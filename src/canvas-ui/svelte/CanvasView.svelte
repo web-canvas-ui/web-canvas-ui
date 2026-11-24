@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: CanvasViewProps & { key?: string | number } = $props();
+    let props: Omit<CanvasViewProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<CanvasView> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'canvasView', props as Record<string, unknown>);

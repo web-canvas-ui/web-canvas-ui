@@ -121,6 +121,7 @@ export interface IconProps extends TransformProps {
     color?: string;
     variant?: IconVariant;
     strokeWidth?: number;
+    onClick?: () => void;
 }
 
 interface IconGlyph {

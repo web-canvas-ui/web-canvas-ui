@@ -1,8 +1,11 @@
 {
     "name": "web-canvas-ui",
-    "private": false,
-    "version": "0.1.2",
+    "private": true,
+    "version": "0.2.0",
     "type": "module",
+    "workspaces": [
+        "tools/angular-build"
+    ],
     "keywords": [
         "web",
         "canvas",
@@ -16,6 +19,8 @@
         "dev": "vite",
         "build": "npm run build:theme && tsc && vite build",
         "build:theme": "sass --no-source-map src/canvas-ui/theme.scss src/canvas-ui/theme.css",
+        "build:packages": "npm run build:theme && node tools/build-packages.mjs",
+        "test:packages": "node tools/test-packages.mjs",
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
         "test:watch": "vitest",
@@ -28,6 +33,7 @@
     "devDependencies": {
         "@angular/core": "^20.0.0",
         "@sveltejs/vite-plugin-svelte": "^7.3.1",
+        "@sveltejs/package": "^2.5.0",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "eslint": "^8.57.1",
@@ -73,9 +79,8 @@
     },
     "license": "MIT",
     "author": "chunan-qiu wangqingzhou311@live.com https://github.com/Neo20161101/web-canvas-ui",
-    "main": "canvas-ui/index.js",
     "description": "Server app that uses the web-canvas-ui package",
     "publishConfig": {
-        "registry": "https://npm.pkg.github.com"
+        "registry": "https://registry.npmjs.org/"
     }
 }

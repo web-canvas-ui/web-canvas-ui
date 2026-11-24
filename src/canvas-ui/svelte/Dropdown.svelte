@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: DropdownProps & { key?: string | number } = $props();
+    let props: Omit<DropdownProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Dropdown> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'dropdown', props as Record<string, unknown>);

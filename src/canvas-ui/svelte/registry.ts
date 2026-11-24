@@ -12,6 +12,7 @@ interface Entry {
 export interface NodeScope {
     entries: Map<object, Entry>;
     changed: () => void;
+    textOnly?: boolean;
 }
 
 export interface NodeRegistration {
@@ -26,6 +27,7 @@ function nodeProps(props: Record<string, unknown>): {
     const next = { ...props };
     const key = next.key;
     delete next.key;
+    delete next.children;
     return {
         key: typeof key === 'string' || typeof key === 'number' ? String(key) : null,
         props: next,
@@ -37,7 +39,24 @@ export function createRootScope(changed: () => void): NodeScope {
 }
 
 export function createChildScope(parent: NodeScope): NodeScope {
-    return { entries: new Map(), changed: parent.changed };
+    return { entries: new Map(), changed: parent.changed, textOnly: parent.textOnly };
+}
+
+export function createTextOnlyScope(): NodeScope {
+    return { entries: new Map(), changed: () => {}, textOnly: true };
+}
+
+function validateLeafProps(
+    kind: ComponentKind,
+    props: Record<string, unknown>,
+    hasChildren: boolean,
+): void {
+    if (!hasChildren && kind !== 'button' && props.children != null) {
+        const name = kind[0].toUpperCase() + kind.slice(1);
+        throw new Error(
+            `<${name}> does not accept children.${kind === 'text' ? ' Use the text prop instead.' : ''}`,
+        );
+    }
 }
 
 export function registerNode(
@@ -46,6 +65,12 @@ export function registerNode(
     props: Record<string, unknown>,
     children?: NodeScope,
 ): NodeRegistration {
+    if (scope.textOnly) {
+        throw new Error(
+            '<Button> accepts only text children; components and elements are not supported.',
+        );
+    }
+    validateLeafProps(kind, props, children !== undefined);
     const token = {};
     const initial = nodeProps(props);
     const entry: Entry = { kind, key: initial.key, props: initial.props, children };
@@ -53,6 +78,7 @@ export function registerNode(
     scope.changed();
     return {
         update(nextProps) {
+            validateLeafProps(kind, nextProps, children !== undefined);
             const next = nodeProps(nextProps);
             entry.key = next.key;
             entry.props = next.props;

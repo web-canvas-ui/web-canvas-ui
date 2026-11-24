@@ -75,17 +75,19 @@ export function syncTextControls(
                 const callback = node.props.onBlur;
                 if (typeof callback === 'function') callback();
             },
-            scroll: (scrollTop, scrollHeight, clientHeight) => {
+            scroll: (scrollTop, scrollHeight, clientHeight, clientWidth) => {
                 if (
                     node.props._scrollTop === scrollTop &&
                     node.props._scrollHeight === scrollHeight &&
-                    node.props._scrollClientHeight === clientHeight
+                    node.props._scrollClientHeight === clientHeight &&
+                    node.props._scrollClientWidth === clientWidth
                 )
                     return;
                 node.setProps({
                     _scrollTop: scrollTop,
                     _scrollHeight: scrollHeight,
                     _scrollClientHeight: clientHeight,
+                    _scrollClientWidth: clientWidth,
                 });
             },
         };

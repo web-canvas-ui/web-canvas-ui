@@ -2,6 +2,73 @@ import type { VNode } from '../types';
 import { number } from '../components/draw-utils';
 import type { CarouselTransition } from './state';
 
+export interface VirtualGridLayout {
+    token: unknown;
+    width: number;
+    contentHeight: number;
+    entries: { child: VNode; index: number; top: number; bottom: number; maxBottom: number }[];
+}
+
+export function createVirtualGridLayout(vnode: VNode): VirtualGridLayout {
+    const layout = layoutGridChildren(vnode);
+    const entries = layout.children.map((child, index) => {
+        const top = number(child.props.y, 0);
+        return {
+            child,
+            index,
+            top,
+            bottom: top + number(child.props._availableHeight, 0),
+            maxBottom: 0,
+        };
+    });
+    entries.sort((a, b) => a.top - b.top || a.index - b.index);
+    let maxBottom = -Infinity;
+    for (const entry of entries) {
+        maxBottom = Math.max(maxBottom, entry.bottom);
+        entry.maxBottom = maxBottom;
+    }
+    return {
+        token: vnode.props._gridCacheToken,
+        width: layout.width,
+        contentHeight: layout.contentHeight,
+        entries,
+    };
+}
+
+export function visibleGridChildren(
+    layout: VirtualGridLayout,
+    scrollTop: number,
+    height: number,
+    overscan: number,
+): VNode[] {
+    const start = scrollTop - overscan;
+    const end = scrollTop + height + overscan;
+    let low = 0;
+    let high = layout.entries.length;
+    while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (layout.entries[mid].maxBottom < start) low = mid + 1;
+        else high = mid;
+    }
+    const visible: typeof layout.entries = [];
+    for (let index = low; index < layout.entries.length; index++) {
+        const entry = layout.entries[index];
+        if (entry.top > end) break;
+        if (entry.bottom >= start) visible.push(entry);
+    }
+    return visible
+        .sort((a, b) => a.index - b.index)
+        .map(({ child, index }) => ({
+            ...child,
+            props: {
+                ...child.props,
+                _gridVirtualIndex: index,
+                _gridBaseY: child.props.y,
+                y: number(child.props.y, 0) - scrollTop,
+            },
+        }));
+}
+
 /**
  * Pure helpers that rewrite a VNode tree during the `prepare` normalization pass,
  * plus metrics used by grid scrolling. They never touch engine state.

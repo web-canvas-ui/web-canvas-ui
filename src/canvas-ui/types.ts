@@ -27,6 +27,7 @@ import type {
     TextProps,
     TextareaProps,
     UploadProps,
+    VideoProps,
 } from './components/types';
 
 export type ComponentKind =
@@ -57,7 +58,8 @@ export type ComponentKind =
     | 'collapse'
     | 'collapseItem'
     | 'customDraw'
-    | 'canvasView';
+    | 'canvasView'
+    | 'video';
 
 export type Transform = readonly [number, number, number, number, number, number];
 
@@ -118,6 +120,7 @@ export type {
     TextProps,
     TextareaProps,
     UploadProps,
+    VideoProps,
 } from './components/types';
 
 export interface CanvasComponentProps {
@@ -126,7 +129,7 @@ export interface CanvasComponentProps {
     gridItem: Omit<GridItemProps, 'children'>;
     rect: RectProps;
     circle: CircleProps;
-    text: Omit<TextProps, 'children'>;
+    text: TextProps;
     input: InputProps;
     datePicker: DatePickerProps;
     radio: RadioProps;
@@ -149,6 +152,7 @@ export interface CanvasComponentProps {
     collapseItem: Omit<CollapseItemProps, 'children'>;
     customDraw: CustomDrawProps;
     canvasView: CanvasViewProps;
+    video: VideoProps;
 }
 
 type KeysOfUnion<T> = T extends T ? keyof T : never;
@@ -184,7 +188,12 @@ export interface InputEvents {
     selection: (cursor: number) => void;
     focus: () => void;
     blur: () => void;
-    scroll: (scrollTop: number, scrollHeight: number, clientHeight: number) => void;
+    scroll: (
+        scrollTop: number,
+        scrollHeight: number,
+        clientHeight: number,
+        clientWidth: number,
+    ) => void;
 }
 
 export interface WebInputBridge {

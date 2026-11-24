@@ -27,6 +27,7 @@ export { default as Collapse } from './Collapse.svelte';
 export { default as CollapseItem } from './CollapseItem.svelte';
 export { default as CustomDraw } from './CustomDraw.svelte';
 export { default as CanvasView } from './CanvasView.svelte';
+export { default as Video } from './Video.svelte';
 export type { CanvasHandle, CanvasExportOptions } from '../canvas-handle';
 export type {
     GroupProps,
@@ -50,6 +51,7 @@ export type {
     CanvasViewPointerEvent,
     CanvasViewPointerEventHandler,
     CanvasViewProps,
+    VideoProps,
     RectProps,
     CircleProps,
     TextProps,

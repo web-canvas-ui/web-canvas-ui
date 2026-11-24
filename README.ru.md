@@ -10,17 +10,32 @@
 
 > **Про адаптеры:** React, Vue, Svelte и Angular импортируются из `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte` и `@web-canvas-ui/angular` соответственно. Выбирайте вход под ваш основной Canvas-фреймворк и не смешивайте компоненты из разных адаптеров — все они повторно используют один и тот же движок и реализацию отрисовки.
 
-> **Общий контракт компонентов:** Каждый контрол находится в каталоге `components/<Component>/`. `index.ts` экспортирует публичный API компонента, `<component>.ts` определяет тип Props и функцию отрисовки на Canvas, а `logic.ts` (при необходимости) хранит логику взаимодействия, специфичную для этого контрола. Общие типы собраны в `components/types.ts` и реэкспортируются через `web-canvas-ui/types.ts`. Адаптеры React, Vue, Svelte и Angular используют один и тот же типовой контракт.
+> **Общий контракт компонентов:** Каждый контрол находится в каталоге `src/canvas-ui/components/<Component>/`. `index.ts` экспортирует публичный API компонента, `<component>.ts` определяет тип Props и функцию отрисовки на Canvas, а `logic.ts` (при необходимости) хранит логику взаимодействия, специфичную для этого контрола. Общие типы собраны в `components/types.ts` и реэкспортируются через `src/canvas-ui/types.ts` и входы фреймворков. Адаптеры React, Vue, Svelte и Angular используют один и тот же типовой контракт. Полный порядок добавления компонентов описан в [руководстве разработчика компонентов](./COMPONENT-DEVELOPMENT.zh-CN.md).
+
+### Клонирование проекта
+
+Клонируйте репозиторий и перейдите в каталог проекта:
+
+```bash
+git clone https://github.com/web-canvas-ui/web-canvas-ui.git
+cd web-canvas-ui
+npm install
+npm run dev
+```
+
+Или:
+
+[▶️ Попробовать интерактивное демо](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
 
 ## Глобальные цвета темы
 
 Цвета темы сосредоточены в [`theme.scss`](src/canvas-ui/theme.scss) в переменной `$primary: #1668dc`. Изменение одной этой переменной обновляет акцентные цвета кнопок, выбранных состояний, рамок фокуса, индикаторов прогресса и т. д. Светлые оттенки получаются смешиванием primary с белым, «нажатые» — снижением светлости primary; общие оттенки также публикуются как CSS-переменные `--canvas-ui-primary*`. `theme.css` — артефакт сборки: импортируйте его как глобальный CSS и не редактируйте сгенерированный файл напрямую:
 
 ```css
-@import 'web-canvas-ui/theme.css';
+@import '@web-canvas-ui/react/theme.css';
 ```
 
-После изменения `theme.scss` выполните `npm run build:theme`, чтобы перегенерировать CSS. Скомпилированные CSS custom properties применимы в React, Vue, Svelte и Angular и обеспечивают тёмные темы `.dark` и `[data-theme="dark"]`. Явно переданный компоненту цвет имеет приоритет над переменными темы.
+В примере используется пакет React; для других фреймворков замените `react` на `vue`, `svelte` или `angular`. После изменения `theme.scss` выполните `npm run build:theme`, чтобы перегенерировать CSS. Скомпилированные CSS custom properties применимы в React, Vue, Svelte и Angular и обеспечивают тёмные темы `.dark` и `[data-theme="dark"]`. Явно переданный компоненту цвет имеет приоритет над переменными темы.
 
 Встроены пять палитр primary: синий, зелёный, фиолетовый, оранжевый и красный. Добавьте соответствующий класс к внешнему контейнеру Canvas, чтобы сменить палитру; их можно комбинировать с тёмной темой:
 
@@ -63,14 +78,12 @@
 
 Чтобы настроить тему отдельного приложения, переопределите нужные переменные в своём CSS, например `.brand { --canvas-ui-button-background: #6d4aff; }`. В таблице выше перечислены все переменные темы, которые реально читают компоненты.
 
+В таблицах свойств ниже запись «тема / значение» означает, что при отсутствии свойства используется соответствующая переменная темы, а если она отсутствует или пуста — указанное резервное значение.
+
 ## Окружение и импорт
 
-Поместите каталог `web-canvas-ui` в проект и убедитесь, что основной Canvas-проект уже настроен под выбранный фреймворк: React 19+, Vue 3, Svelte 5+ или Angular 17+. Vue использует шаблоны однофайловых компонентов — JSX-плагин и `jsxImportSource` не нужны. Для Svelte требуются компилятор Svelte и соответствующий сборочный плагин. Для Angular требуются `@angular/core` и конфигурация сборки Angular. Зависимости фреймворка предоставляет основной Canvas-проект; этот каталог не навязывает зависимости к другим фреймворкам.
+`web-canvas-ui` состоит из общего движка и адаптеров фреймворков. Убедитесь, что основной Canvas-проект уже настроен под выбранный фреймворк: React 19+, Vue 3, Svelte 5+ или Angular 17+. Vue использует шаблоны однофайловых компонентов — JSX-плагин и `jsxImportSource` не нужны. Для Svelte требуются компилятор Svelte и соответствующий сборочный плагин. Для Angular требуются `@angular/core` и конфигурация сборки Angular. Зависимости фреймворка предоставляет основной Canvas-проект; пакеты не навязывают зависимости к другим фреймворкам.
 
-```
-npm install web-canvas-ui
-```
-OR
 ```
 npm install @web-canvas-ui/react
 
@@ -81,12 +94,12 @@ npm install @web-canvas-ui/svelte
 npm install @web-canvas-ui/angular
 ```
 
-| Фреймворк   | Вход                    |
-| ----------- |-------------------------|
-| React       | `web-canvas-ui/react \ @web-canvas-ui/react`     |
-| Vue 3       | `web-canvas-ui/vue \ @web-canvas-ui/vue`         |
-| Svelte 5+   | `web-canvas-ui/svelte \ @web-canvas-ui/svelte`   |
-| Angular 17+ | `web-canvas-ui/angular \ @web-canvas-ui/angular` |
+| Фреймворк   | Вход                                             |
+| ----------- | ------------------------------------------------ |
+| React       | `@web-canvas-ui/react`                           |
+| Vue 3       | `@web-canvas-ui/vue`                             |
+| Svelte 5+   | `@web-canvas-ui/svelte`                          |
+| Angular 17+ | `@web-canvas-ui/angular`                         |
 
 Компоненты должны находиться внутри Canvas-контейнера соответствующего адаптера и использовать компонентные сцены, экспортируемые из входа данного фреймворка. Не помещайте обычные DOM-элементы внутрь Canvas-сцены.
 
@@ -120,9 +133,7 @@ export function ProfileCanvas() {
             <Canvas ref={canvasRef} width={420} height={220}>
                 <Group x={24} y={24}>
                     <Rect width={340} height={170} color="#f5f8fc" radius={12} />
-                    <Text x={16} y={16} fontSize={20} color="#222">
-                        Profile
-                    </Text>
+                    <Text x={16} y={16} fontSize={20} color="#222" text="Profile" />
                     <Input
                         x={16}
                         y={54}
@@ -132,9 +143,7 @@ export function ProfileCanvas() {
                         placeholder="Your name"
                         onChange={setName}
                     />
-                    <Text x={16} y={108} width={280} fontSize={16}>
-                        {name ? `Hello, ${name}` : 'Type your name'}
-                    </Text>
+                    <Text x={16} y={108} width={280} fontSize={16} text={name ? `Hello, ${name}` : 'Type your name'} />
                     <Button
                         x={16}
                         y={136}
@@ -157,7 +166,7 @@ export function ProfileCanvas() {
 
 ## Быстрый старт (Vue 3 SFC)
 
-Vue-адаптер расположен в отдельном входе `web-canvas-ui/vue`. Встраивайте компоненты Canvas UI прямо в шаблон `.vue`-файла — TSX, JSX-плагины и ручная сборка массивов узлов Canvas не нужны:
+Vue-адаптер расположен в отдельном входе `@web-canvas-ui/vue`. Встраивайте компоненты Canvas UI прямо в шаблон `.vue`-файла — TSX, JSX-плагины и ручная сборка массивов узлов Canvas не нужны:
 
 ```vue
 <script setup lang="ts">
@@ -187,7 +196,7 @@ function exportPng() {
     <Canvas ref="canvasRef" :width="420" :height="220">
         <Group :x="24" :y="24">
             <Rect :width="340" :height="170" color="#f5f8fc" :radius="12" />
-            <Text :x="16" :y="16" :font-size="20">Vue 3 Canvas</Text>
+            <Text :x="16" :y="16" :font-size="20" text="Vue 3 Canvas" />
             <Input
                 :x="16"
                 :y="54"
@@ -197,9 +206,7 @@ function exportPng() {
                 placeholder="Your name"
                 @change="name = $event"
             />
-            <Text :x="16" :y="104" :width="280">
-                {{ name ? `Hello, ${name}` : 'Type your name' }}
-            </Text>
+            <Text :x="16" :y="104" :width="280" :text="name ? `Hello, ${name}` : 'Type your name'" />
             <Button :x="16" :y="142" :width="120" :height="36" @click="exportPng">
                 Export Image
             </Button>
@@ -309,7 +316,7 @@ export class ProfileCanvas {
         link.download = 'profile.png';
         link.click();
     }
-    onInputChange(e:any) {
+    onInputChange(e: any) {
         this.name = e;
     }
 }
@@ -449,7 +456,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 </Canvas>;
 ```
 
-Каждый вызов изолирует состояние отрисовки Canvas: цвета, толщина линии, transform внутри колбэка не «протекают» в другие компоненты. Внутри колбэка только рисуйте — не обновляйте UI-состояние и не выполняйте побочные эффекты. Ошибки отрисовки пробрасываются как есть.
+Каждый вызов изолирует состояние отрисовки Canvas: цвета, толщина линии, transform внутри колбэка не «протекают» в другие компоненты. Внутри колбэка только рисуйте — не обновляйте UI-состояние и не выполняйте побочные эффекты. Рендерер записывает ошибки отрисовки в консоль, пропускает этот узел и продолжает рисовать остальные.
 
 ### `<Group>`
 
@@ -461,9 +468,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>
-    <Text x={10} y={10}>
-        Текст внутри группы
-    </Text>
+    <Text x={10} y={10} text="Текст внутри группы" />
 </Group>
 ```
 
@@ -479,6 +484,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 | `cellWidth`  | `number`                      |          нет |            — | Фиксированная логическая ширина ячейки; имеет приоритет над автораспределением `width`. Положительное число.                                                             |
 | `cellHeight` | `number`                      |           да |            — | Логическая высота ячейки; положительное число.                                                                                                                           |
 | `gap`        | `number`                      |          нет |          `0` | Одинаковый интервал по строкам и столбцам; не отрицательный.                                                                                                             |
+| `virtual`    | `boolean`                     |          нет |      `false` | Включает виртуализацию; требуется `height`. |
 | `onScroll`   | `(scrollTop: number) => void` |          нет |            — | Колбэк изменения позиции прокрутки в логических пикселях.                                                                                                                |
 
 Дочерние компоненты сохраняют свои `x`, `y`, к которым добавляется смещение ячейки. Без `cellWidth` ширина столбцов считается как `(width - gap * (columns - 1)) / columns`; размеры детей автоматически не растягиваются.
@@ -511,10 +517,24 @@ Vue и Svelte используют те же свойства; Angular — `<can
 <Grid columns={1} width={280} height={180} cellHeight={44} gap={4}>
     {items.map((item) => (
         <GridItem key={item.id}>
-            <Text>{item.label}</Text>
+            <Text text={item.label} />
         </GridItem>
     ))}
 </Grid>
+```
+
+Для больших списков задайте `<Grid ... height={180} virtual>` (Angular: `[virtual]="true"`). Монтируются элементы видимой области и примерно по одной строке сверху и снизу; при прокрутке окно обновляется, объединение строк и столбцов сохраняется. Вышедшие из окна элементы размонтируются, и внутреннее состояние, например неконтролируемого ввода, теряется. Сохраняйте его с помощью стабильных ключей и контролируемого состояния. Видимость определяется областью ячейки; отображение выходящего за неё содержимого, в том числе при повороте или масштабировании, не гарантируется. Раскладка и создание дочерних элементов фреймворком по-прежнему обрабатывают весь список, поэтому первоначальная загрузка и пересоздание больших списков затратны.
+
+При подходящих условиях статический виртуальный Grid повторно использует кэш при перерисовке других компонентов; при прокрутке, изменении содержимого или темы он перерисовывается. Grid с Video, Image, `CustomDraw` или `CanvasView` не использует этот кэш, чтобы динамическое содержимое обновлялось. В React можно также кэшировать весь элемент Grid через `useMemo`, чтобы не пересоздавать и не компилировать множество детей при других изменениях состояния; зависимости должны включать данные и все значения, влияющие на содержимое списка:
+
+```tsx
+const grid = useMemo(() => (
+    <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
+        {items.map((item) => (
+            <GridItem key={item.id}><Text text={item.label} /></GridItem>
+        ))}
+    </Grid>
+), [items]);
 ```
 
 ### `<GridItem>`
@@ -535,9 +555,7 @@ Grid раскладывает элементы построчно и пропу�
 <Grid columns={3} width={316} cellHeight={50} gap={8}>
     <GridItem columnSpan={2}>
         <Rect width={180} height={40} color="#f5f8fc" />
-        <Text x={8} y={8}>
-            Группа на два столбца
-        </Text>
+        <Text x={8} y={8} text="Группа на два столбца" />
     </GridItem>
     <Rect width={80} height={40} color="#e5efff" />
 </Grid>
@@ -547,6 +565,8 @@ Vue и Svelte используют тот же `<GridItem>`; Angular — `<canva
 
 ### `<Image>`
 
+`Image`, `Text` и `Icon` поддерживают необязательный `onClick: () => void`. В проверке попадания участвуют только узлы с обработчиком; область нажатия — границы компонента. В Angular используется `(click)`, в Vue — `@click`, в React и Svelte — `onClick`.
+
 Загружает изображение из `src` и рисует в Canvas с заданным размером. `objectFit` поддерживает `contain` (по умолчанию), `cover`, `fill`, `none`, `scale-down`; при ошибке вызывается `onError(error)`. В Angular для колбэка ошибки используйте событие `(imageError)`.
 
 | Свойство           | Тип                                                        | Обязательное | По умолчанию | Описание                         |
@@ -555,12 +575,46 @@ Vue и Svelte используют тот же `<GridItem>`; Angular — `<canva
 | `width` / `height` | `number`                                                   |           да | —            | Логический размер Canvas.        |
 | `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |          нет | `"contain"`  | Режим масштабирования и обрезки. |
 | `onError`          | `(error: Error) => void`                                   |          нет | —            | Колбэк ошибки загрузки.          |
+| `onClick` | `() => void` | нет | — | Колбэк клика. |
 
 ```tsx
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
 ```
 
 Удалённые изображения рисуются корректно, но правила CORS для экспорта Canvas по-прежнему действуют: если сервер изображений не авторизовал кросс-доменное чтение, Canvas с таким изображением не удастся экспортировать в PNG.
+
+### `<Video>`
+
+Загружает видео из `src` и рисует его кадры в Canvas через единый цикл рендеринга движка — отдельный цикл анимации не создаётся. Узлы с одинаковым `src` используют один пулированный элемент `<video>` (единый конвейер декодирования), который автоматически освобождается, когда на него больше нет ссылок. `objectFit` поддерживает те же режимы, что и `<Image>`.
+
+| Свойство           | Тип                                                        | Обязательное | По умолчанию | Описание                                                                                                  |
+| ------------------ | ---------------------------------------------------------- | -----------: | ------------ | --------------------------------------------------------------------------------------------------------- |
+| `src`              | `string`                                                   |           да | —            | URL видео.                                                                                                |
+| `width` / `height` | `number`                                                   |          нет | размер видео | Логический размер Canvas; по умолчанию берётся исходный размер видео.                                     |
+| `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |          нет | `"contain"`  | Режим масштабирования и обрезки видео, как у `<Image>`.                                                   |
+| `autoplay`         | `boolean`                                                  |          нет | `false`      | Автозапуск; в зависимости от политики браузера могут потребоваться `muted` или действие пользователя. |
+| `loop`             | `boolean`                                                  |          нет | `false`      | Повторять воспроизведение с начала после завершения.                                                      |
+| `muted`            | `boolean`                                                  |          нет | `false`      | Отключить звуковую дорожку.                                                                               |
+| `paused`           | `boolean`                                                  |          нет | —            | Декларативное воспроизведение/пауза: `false` — играть, `true` — пауза; без значения управляет `autoplay`. |
+| `currentTime`      | `number`                                                   |          нет | —            | Позиция перемотки в секундах; задайте один раз для перехода, не перезаписывайте каждый кадр.              |
+| `onError`          | `(error: Error) => void`                                   |          нет | —            | Колбэк ошибки загрузки видео.                                                                             |
+| `onTimeUpdate`     | `(currentTime: number, duration: number) => void`          |          нет | —            | Колбэк прогресса воспроизведения на основе нативного события `timeupdate` видео.                          |
+
+```tsx
+<Video
+    x={16}
+    y={16}
+    src="/clip.mp4"
+    width={320}
+    height={180}
+    objectFit="cover"
+    muted
+    autoplay
+    loop
+/>
+```
+
+Действуют политики автозапуска браузеров: для воспроизведения со звуком может потребоваться действие пользователя. Видео сначала загружается в режиме CORS; при ошибке выполняется повторная попытка без CORS, а браузер может вывести первоначальную ошибку в консоль. Кросс-доменное видео в обычном режиме может воспроизводиться, но после отрисовки загрязняет Canvas, из-за чего чтение пикселей и экспорт PNG не работают. Для экспорта используйте видео с того же источника или настройте сервер так, чтобы заголовок `Access-Control-Allow-Origin` разрешал текущий сайт. В Angular используется `<canvas-video>` с событиями `(videoError)` и `(timeUpdate)` для колбэков ошибки и прогресса.
 
 ### `<Progress>`
 
@@ -589,6 +643,10 @@ Vue и Svelte используют тот же `<GridItem>`; Angular — `<canva
 | `Carousel`     | `transitionDuration`      | `number`                  | `450`        | Длительность горизонтального перехода в мс; `0` — мгновенно. |
 | `Carousel`     | `loop`                    | `boolean`                 | `true`       | Замыкать ли последний элемент с первым.                      |
 | `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true`       | Показывать ли стрелки и нижние индикаторы.                   |
+| `Carousel` | `backgroundColor` | `string` | `"transparent"` | Цвет фона. |
+| `Carousel` | `arrowColor` | `string` | тема / `"#fff"` | Цвет стрелок. |
+| `Carousel` | `dotColor` | `string` | тема / `"rgba(255,255,255,0.65)"` | Цвет неактивных индикаторов. |
+| `Carousel` | `activeDotColor` | `string` | тема / `"#1677ff"` | Цвет активного индикатора. |
 | `Carousel`     | `onChange`                | `(index: number) => void` | —            | Колбэк смены индекса.                                        |
 | `CarouselItem` | Дети                      | Canvas UI компоненты      | —            | Содержимое текущего слайда.                                  |
 
@@ -618,19 +676,16 @@ Angular: `<canvas-carousel>` и `<canvas-carousel-item>`; контролируе
 | `Tabs`    | `onChange`                                                         | `(key: string) => void` | Колбэк смены вкладки.                                                                                    |
 | `TabItem` | `id` / `title`                                                     | `string`                | Уникальный идентификатор и заголовок; обязательны.                                                       |
 | `TabItem` | `disabled`                                                         | `boolean`               | Запрещает клик по вкладке.                                                                               |
+| `TabItem` | `size` | `{ width?: number; height?: number }` | Публичное свойство; сейчас не используется при раскладке вкладок или содержимого. |
 | `TabItem` | Дети                                                               | Canvas UI компоненты    | Canvas-контент вкладки.                                                                                  |
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
     <TabItem id="profile" title="Profile">
-        <Text x={12} y={12}>
-            Profile content
-        </Text>
+        <Text x={12} y={12} text="Profile content" />
     </TabItem>
     <TabItem id="settings" title="Settings">
-        <Text x={12} y={12}>
-            Settings content
-        </Text>
+        <Text x={12} y={12} text="Settings content" />
     </TabItem>
 </Tabs>
 ```
@@ -657,14 +712,10 @@ Angular: `<canvas-tabs>` и `<canvas-tab-item>`; смена активной в�
 ```tsx
 <Collapse width={320} defaultActiveKeys={['details']} accordion>
     <CollapseItem id="details" title="Details" height={72}>
-        <Text x={12} y={8}>
-            Panel content
-        </Text>
+        <Text x={12} y={8} text="Panel content" />
     </CollapseItem>
     <CollapseItem id="more" title="More">
-        <Text x={12} y={8}>
-            Another panel
-        </Text>
+        <Text x={12} y={8} text="Another panel" />
     </CollapseItem>
 </Collapse>
 ```
@@ -695,7 +746,7 @@ Angular: `<canvas-collapse>` и `<canvas-collapse-item>`; изменение н�
     }}
     onCancel={() => setOpen(false)}
 >
-    <Text width={340}>This action cannot be undone.</Text>
+    <Text width={340} text="This action cannot be undone." />
 </Dialog>
 ```
 
@@ -709,7 +760,7 @@ Angular использует `<canvas-dialog>` с входом `open` и вых�
 | ------------- | -------- | --------------: | ------------------------------------------ |
 | `width`       | `number` |           `100` | Ширина.                                    |
 | `height`      | `number` |            `40` | Высота.                                    |
-| `color`       | `string` | `"transparent"` | Цвет заливки.                              |
+| `color`       | `string` | тема / `"transparent"` | Цвет заливки.                              |
 | `radius`      | `number` |             `0` | Радиус скругления.                         |
 | `stroke`      | `string` |               — | Цвет обводки; если не задан — без обводки. |
 | `strokeWidth` | `number` |             `1` | Толщина обводки.                           |
@@ -721,25 +772,27 @@ Angular использует `<canvas-dialog>` с входом `open` и вых�
 | Свойство      | Тип      | По умолчанию | Описание                                   |
 | ------------- | -------- | -----------: | ------------------------------------------ |
 | `radius`      | `number` |         `10` | Радиус круга.                              |
-| `color`       | `string` |  `"#e74c3c"` | Цвет заливки.                              |
+| `color`       | `string` | тема / `"#e74c3c"` | Цвет заливки.                              |
 | `stroke`      | `string` |            — | Цвет обводки; если не задан — без обводки. |
 | `strokeWidth` | `number` |          `1` | Толщина обводки.                           |
 
 ### `<Text>`
+
+Передавайте содержимое только через свойство `text`: дочернее содержимое не поддерживается. Другие компоненты, не являющиеся контейнерами, также не принимают дочерние компоненты; `Button` допускает только обычный текст.
 
 Рисует однострочный или автоматически перенесённый текст. Узел сообщает размер, который действительно занимают перенесённые строки, поэтому контейнеры вроде `<CollapseItem>` могут подстраивать высоту. Поддерживает [общие свойства](#общие-свойства).
 
 | Свойство     | Тип                             |   По умолчанию | Описание                                                                                                                                                         |
 | ------------ | ------------------------------- | -------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `text`       | `string`                        |              — | Содержимое текста.                                                                                                                                               |
-| Дети         | `string \| number`              |              — | В каждом фреймворке можно передавать текст через нативный template-контент вместо `text`.                                                                        |
 | `fontSize`   | `number`                        |           `16` | Кегль в логических пикселях.                                                                                                                                     |
 | `width`      | `number`                        |              — | Максимальная ширина строки; при превышении включает перенос. CJK-символы тоже переносятся по измеренной ширине. В `<Grid>` по умолчанию равен ширине ячейки.     |
 | `maxLines`   | `number`                        |              — | Максимум отображаемых строк; последняя урезается многоточием. В `<Grid>` по умолчанию равен числу строк, помещающихся в ячейку; без обоих значений не ограничен. |
 | `fontFamily` | `string`                        | `"sans-serif"` | Семейство шрифтов.                                                                                                                                               |
-| `color`      | `string`                        |       `"#333"` | Цвет текста.                                                                                                                                                     |
+| `color`      | `string`                        | тема / `"#333"` | Цвет текста.                                                                                                                                                     |
 | `baseline`   | `CanvasTextBaseline`            |        `"top"` | Базовая линия Canvas-текста.                                                                                                                                     |
-| `textAlign`  | `"left" \| "center" \| "right"` |       `"left"` | Выравнивание; при выставленном `width` — относительно текстовой области.                                                                                         |
+| `textAlign` | `CanvasTextAlign` | `"left"` | Горизонтальное выравнивание: `center` и `right` обрабатываются отдельно, остальные значения — как `left`. При заданном `width` выравнивание выполняется относительно текстовой области. |
+| `onClick` | `() => void` | — | Колбэк клика. |
 
 ### `<Icon>`
 
@@ -749,9 +802,10 @@ Angular использует `<canvas-dialog>` с входом `open` и вых�
 | ------------- | ---------------------- | -----------: | ---------------------------------------------------------------------------- |
 | `name`        | `IconName`             |  обязательно | Название иконки, см. список ниже.                                            |
 | `size`        | `number`               |         `24` | Ширина и высота иконки.                                                      |
-| `color`       | `string`               |     `"#333"` | Цвет иконки; задаётся по умолчанию через `--canvas-ui-icon-color`.           |
+| `color`       | `string`               | тема / `"#333"` | Цвет иконки; задаётся по умолчанию через `--canvas-ui-icon-color`.           |
 | `variant`     | `"outline" \| "solid"` |  `"outline"` | `outline` — контурная; `solid` — толстая линия с заливкой основного контура. |
 | `strokeWidth` | `number`               |          `2` | Толщина контура; solid использует минимум `4`.                               |
+| `onClick` | `() => void` | — | Колбэк клика. |
 
 Поддерживаются: `home`, `house`, `building`, `apartment`, `store`, `mapPin`, `map`, `globe`, `compass`, `navigation`, `flag`, `mountain`, `tree`, `leaf`, `flower`, `sun`, `moon`, `cloud`, `rain`, `snow`, `fire`, `water`, `wind`, `car`, `bus`, `train`, `plane`, `bicycle`, `ship`, `rocket`, `truck`, `walk`, `phone`, `message`, `mail`, `bell`, `calendar`, `clock`, `alarm`, `camera`, `image`, `video`, `music`, `microphone`, `headphones`, `play`, `pause`, `stop`, `record`, `volume`, `wifi`, `bluetooth`, `battery`, `signal`, `power`, `monitor`, `laptop`, `tablet`, `keyboard`, `mouse`, `printer`, `folder`, `file`, `document`, `download`, `upload`, `share`, `link`, `search`, `settings`, `sliders`, `menu`, `close`, `check`, `plus`, `minus`, `edit`, `trash`, `copy`, `save`, `lock`, `unlock`, `key`, `user`, `users`, `heart`, `star`, `bookmark`, `cart`, `bag`, `gift`, `creditCard`, `wallet`, `chart`, `pieChart`, `barChart`, `analytics`, `shield`, `warning`, `info`, `help`, `question`, `tag`, `puzzle`, `code`, `database`, `cloudDownload`.
 
@@ -773,10 +827,10 @@ Angular использует `<canvas-dialog>` с входом `open` и вых�
 | `type`             | `"text" \| "password" \| "number"` |       `"text"` | Тип ввода. Пароль отображается точками на Canvas.         |
 | `fontSize`         | `number`                           |           `14` | Кегль.                                                    |
 | `fontFamily`       | `string`                           | `"sans-serif"` | Семейство шрифтов.                                        |
-| `color`            | `string`                           |       `"#333"` | Цвет вводимого текста.                                    |
-| `bgColor`          | `string`                           |       `"#fff"` | Цвет фона.                                                |
-| `borderColor`      | `string`                           |       `"#ccc"` | Цвет рамки.                                               |
-| `focusBorderColor` | `string`                           |    `"#3498db"` | Цвет рамки в фокусе.                                      |
+| `color` | `string` | тема / `"#333"` | Цвет вводимого текста. |
+| `bgColor` | `string` | тема / `"#fff"` | Цвет фона. |
+| `borderColor` | `string` | тема / `"#d9d9d9"` | Цвет рамки. |
+| `focusBorderColor` | `string` | тема / `"#1677ff"` | Цвет рамки в фокусе. |
 | `borderRadius`     | `number`                           |            `4` | Радиус скругления.                                        |
 | `padding`          | `number`                           |            `8` | Внутренний отступ текста.                                 |
 | `disabled`         | `boolean`                          |        `false` | Отключает ввод.                                           |
@@ -805,17 +859,22 @@ Angular использует `<canvas-dialog>` с входом `open` и вых�
 
 ### `<Upload>`
 
-Рисует кнопку выбора файла: встроенный векторный значок и надпись центрируются вместе как одна группа. По клику открывается нативный браузерный file picker; на сервер компонент ничего не загружает.
+Рисует кнопку выбора файла: встроенный векторный значок и надпись центрируются вместе как одна группа. По клику открывается нативный браузерный file picker; на сервер компонент ничего не загружает. Поддерживает [общие свойства преобразования](#общие-свойства).
 
 | Свойство           | Тип                       |     По умолчанию | Описание                                                                        |
 | ------------------ | ------------------------- | ---------------: | ------------------------------------------------------------------------------- |
 | `width` / `height` | `number`                  |     `120` / `40` | Размер кнопки.                                                                  |
 | `text`             | `string`                  |  `"Choose File"` | Текст кнопки.                                                                   |
 | `icon`             | `IconName`                |       `"upload"` | Встроенный значок перед надписью; можно указать любое имя из [`<Icon>`](#icon). |
-| `iconSize`         | `number`                  | `fontSize × 1.1` | Размер значка.                                                                  |
+| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | Размер значка.                                                   |
 | `accept`           | `string`                  |                — | Фильтр типов файлов, например `"image/*,.pdf"`.                                 |
 | `multiple`         | `boolean`                 |          `false` | Разрешить выбор нескольких файлов.                                              |
 | `disabled`         | `boolean`                 |          `false` | Отключает выбор файлов.                                                         |
+| `backgroundColor`  | `string`                  | тема / `"#1677ff"` | Цвет фона кнопки.                                                             |
+| `textColor`        | `string`                  | тема / `"#fff"` | Цвет текста и значка.                                                             |
+| `borderColor`      | `string`                  | — | Цвет рамки; без значения рамка не рисуется.                                                     |
+| `borderRadius`     | `number`                  | `6` | Радиус скругления.                                                                            |
+| `fontSize`         | `number`                  | `15` | Размер текста.                                                                               |
 | `onChange`         | `(files: File[]) => void` |                — | Колбэк после выбора; при отмене не вызывается.                                  |
 
 ```tsx
@@ -838,10 +897,10 @@ Angular: `<canvas-upload>` и `File[]` через `(change)`.
 | `placeholder`      | `string`                          | `"Select..."` | Текст, пока ничего не выбрано.                           |
 | `disabled`         | `boolean`                         |       `false` | Отключает взаимодействие.                                |
 | `fontSize`         | `number`                          |          `14` | Кегль.                                                   |
-| `color`            | `string`                          |      `"#333"` | Цвет текста.                                             |
-| `bgColor`          | `string`                          |      `"#fff"` | Фон контрола.                                            |
-| `borderColor`      | `string`                          |   `"#c7ccd3"` | Цвет рамки.                                              |
-| `focusBorderColor` | `string`                          |   `"#3478f6"` | Цвет рамки в развёрнутом виде.                           |
+| `color` | `string` | тема / `"#333"` | Цвет текста; резервный цвет стрелки — `"#555"`. |
+| `bgColor` | `string` | тема / `"#fff"` | Цвет фона. |
+| `borderColor` | `string` | тема / `"#d9d9d9"` | Цвет рамки. |
+| `focusBorderColor` | `string` | тема / `"#1677ff"` | Цвет рамки в развёрнутом виде. |
 | `borderRadius`     | `number`                          |           `4` | Радиус скругления.                                       |
 | `onChange`         | `(value: string) => void`         |             — | Колбэк изменения выбора.                                 |
 
@@ -872,6 +931,13 @@ Angular: `<canvas-upload>` и `File[]` через `(change)`.
 | `defaultValue`     | `string`                  |            `""` | Неконтролируемое начальное значение.          |
 | `placeholder`      | `string`                  | `"Select date"` | Текст, пока дата не выбрана.                  |
 | `disabled`         | `boolean`                 |         `false` | Отключает выбор даты.                         |
+| `fontSize` | `number` | `14` | Размер текста. |
+| `color` | `string` | тема / `"#333"` | Цвет даты; резервный цвет значка — `"#666"`. |
+| `bgColor` | `string` | тема / `"#fff"` | Цвет фона. |
+| `borderColor` | `string` | тема / `"#d9d9d9"` | Цвет рамки. |
+| `focusBorderColor` | `string` | тема / `"#1677ff"` | Цвет рамки в фокусе. |
+| `borderRadius` | `number` | `4` | Радиус скругления. |
+| `onFocus` / `onBlur` | `() => void` | — | Колбэки получения и потери фокуса. |
 | `onChange`         | `(value: string) => void` |               — | Колбэк изменения даты.                        |
 
 ### `<Radio>` и `<Checkbox>`
@@ -885,6 +951,15 @@ Angular: `<canvas-upload>` и `File[]` через `(change)`.
 | `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |              — | Неконтролируемое начальное значение. |
 | `direction`        | `"horizontal" \| "vertical"`                                            | `"horizontal"` | Направление раскладки опций.         |
 | `width` / `height` | `number`                                                                |     авторасчёт | Размер контрола.                     |
+| `size` | `{ width?: number; height?: number }` | — | Каждое измерение имеет приоритет над `width` / `height`. |
+| `disabled` | `boolean` | `false` | Отключает всю группу. |
+| `gap` | `number` | `12` | Интервал между вариантами. |
+| `optionHeight` | `number` | `28` | Высота варианта. |
+| `fontSize` | `number` | `14` | Размер текста. |
+| `color` | `string` | тема / `"#333"` | Цвет текста. |
+| `activeColor` | `string` | тема / `"#1677ff"` | Цвет выбранного варианта. |
+| `disabledColor` | `string` | тема / `"#bfbfbf"` | Цвет текста и рамки отключённого варианта. |
+| `borderColor` | `string` | тема / `"#d9d9d9"` | Цвет обычной рамки. |
 | `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |              — | Колбэк изменения выбора.             |
 
 ```tsx
@@ -906,9 +981,9 @@ Angular: `<canvas-date-picker>`, `<canvas-radio>`, `<canvas-checkbox>`; дата
 | `value`            | `number`                  |            — | Контролируемое значение.             |
 | `defaultValue`     | `number`                  |        `min` | Неконтролируемое начальное значение. |
 | `disabled`         | `boolean`                 |      `false` | Отключает перетаскивание.            |
-| `trackColor`       | `string`                  |  `"#d7dde5"` | Цвет дорожки.                        |
-| `activeColor`      | `string`                  |  `"#3478f6"` | Цвет заполненной части и обводки.    |
-| `thumbColor`       | `string`                  |     `"#fff"` | Цвет ползунка.                       |
+| `trackColor` | `string` | тема / `"#f0f0f0"` | Цвет дорожки. |
+| `activeColor` | `string` | тема / `"#1677ff"` | Цвет заполненной части и обводки. |
+| `thumbColor` | `string` | тема / `"#fff"` | Цвет ползунка. |
 | `onChange`         | `(value: number) => void` |            — | Колбэк изменения значения.           |
 
 ### `<Switch>`
@@ -921,9 +996,9 @@ Angular: `<canvas-date-picker>`, `<canvas-radio>`, `<canvas-checkbox>`; дата
 | `checked`          | `boolean`                    |            — | Контролируемое состояние.             |
 | `defaultChecked`   | `boolean`                    |      `false` | Неконтролируемое начальное состояние. |
 | `disabled`         | `boolean`                    |      `false` | Запрещает переключение.               |
-| `onColor`          | `string`                     |  `"#3478f6"` | Цвет дорожки во включённом состоянии. |
-| `offColor`         | `string`                     |  `"#c7ccd3"` | Цвет дорожки в выключенном состоянии. |
-| `thumbColor`       | `string`                     |     `"#fff"` | Цвет ползунка.                        |
+| `onColor` | `string` | тема / `"#1677ff"` | Цвет дорожки во включённом состоянии. |
+| `offColor` | `string` | тема / `"#d9d9d9"` | Цвет дорожки в выключенном состоянии. |
+| `thumbColor` | `string` | тема / `"#fff"` | Цвет ползунка. |
 | `onChange`         | `(checked: boolean) => void` |            — | Колбэк изменения состояния.           |
 
 ### `<Button>`
@@ -936,9 +1011,9 @@ Angular: `<canvas-date-picker>`, `<canvas-radio>`, `<canvas-checkbox>`; дата
 | Дети               | `string \| number` |            — | Текст кнопки; можно заменить на `text`.       |
 | `text`             | `string`           |            — | Текст кнопки; имеет приоритет над `children`. |
 | `fontSize`         | `number`           |         `15` | Кегль.                                        |
-| `fontColor`        | `string`           |     `"#fff"` | Цвет текста.                                  |
-| `backgroundColor`  | `string`           |  `"#3478f6"` | Цвет фона.                                    |
-| `borderColor`      | `string`           |            — | Цвет обводки.                                 |
+| `fontColor` | `string` | тема / `"#fff"` | Цвет текста. |
+| `backgroundColor` | `string` | тема / `"#1677ff"` | Цвет фона; при нажатии используется цвет темы для нажатого состояния (резервный `"#0958d9"`). |
+| `borderColor` | `string` | — | Цвет рамки; без значения рамка не рисуется. |
 | `borderRadius`     | `number`           |          `6` | Радиус скругления.                            |
 | `disabled`         | `boolean`          |      `false` | Отключает кнопку.                             |
 | `onClick`          | `() => void`       |            — | Колбэк клика.                                 |
@@ -997,13 +1072,23 @@ const jpegBlob = await canvasRef.current?.toBlob('image/jpeg', 0.9);
 | `svelte/`             | Svelte 5+ адаптер и template-компоненты.                                                                                                  |
 | `angular/`            | Angular standalone `Canvas` и директивы сцены.                                                                                            |
 | `components/`         | Реализация общих компонентов; каждый — отдельный каталог с индексом, файлом Props/отрисовки и, при необходимости, логикой взаимодействия. |
-| `components/index.ts` | Единый экспорт компонентов и компиляция поддерева.                                                                                        |
 | `components/types.ts` | Свод всех публичных Props-типов.                                                                                                          |
 | `theme.css`           | CSS-переменные светлой/тёмной темы Canvas-компонентов.                                                                                    |
 | `types.ts`            | Свод Props компонентов, типы узлов сцены и input bridge.                                                                                  |
 | `engine.ts`           | Синхронизация сцены, input bridge, hit testing, взаимодействие с контролами.                                                              |
-| `renderer.ts`         | Обход сцены и диспетчер отрисовки Canvas.                                                                                                 |
+| `renderer.ts`         | Регистрация функций отрисовки компонентов, обход сцены и диспетчер отрисовки Canvas. |
+| `scene.ts`            | Узлы сцены и согласование дочерних узлов. |
 | `input-bridge.ts`     | Прозрачный HTML-мост ввода для Input/Textarea.                                                                                            |
-| `types.ts`            | Типы сцены, Canvas и мостов.                                                                                                              |
+| `engine/transform.ts` | Чистые операции с матрицами. |
+| `engine/interaction.ts` | Преобразование pointer/wheel в изменения состояния компонентов. |
+| `engine/layout.ts` | Подготовка и нормализация декларативного дерева. |
+| `engine/carousel.ts` | Машина состояний карусели и временная анимация. |
+| `engine/images.ts` | Жизненный цикл подписок на изображения. |
+| `engine/text-controls.ts` | Синхронизация моста DOM-ввода. |
+| `engine/events.ts` | Генерация общих событий и событий CanvasView. |
+| `engine/hit-test.ts` | Разбор координат и проверка попадания. |
+| `engine/vnodes.ts` | Примитивы дерева VNode, включая `layoutGridChildren`. |
+| `engine/nodes.ts` | Чистые предикаты и производные функции SceneNode, включая `controlSize`. |
+| `engine/state.ts` | Внутренние типы, интерфейс EngineCore и контейнер EngineState. |
 
 Для правки внешнего вида в первую очередь редактируйте функцию отрисовки в `components/<Component>/<component>.ts`; логику взаимодействия конкретного контрола держите в `logic.ts` рядом. Меняйте адаптеры, `engine.ts` и `renderer.ts` только если правите общую раскладку, события или поведение экспорта.

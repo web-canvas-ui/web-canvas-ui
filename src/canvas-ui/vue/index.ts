@@ -29,6 +29,7 @@ export {
     CollapseItem,
     CustomDraw,
     CanvasView,
+    Video,
 } from './components';
 export type { CanvasHandle, CanvasExportOptions } from '../canvas-handle';
 export type {
@@ -71,6 +72,7 @@ export type {
     CanvasViewPointerEvent,
     CanvasViewPointerEventHandler,
     CanvasViewProps,
+    VideoProps,
     CanvasUIEvent,
     CanvasUIPointerEvent,
     CanvasUIWheelEvent,

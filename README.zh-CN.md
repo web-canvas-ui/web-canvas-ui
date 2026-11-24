@@ -10,17 +10,32 @@
 
 > **适配器说明：** React、Vue、Svelte、Angular 分别从 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 导入。请根据主Canvas框架选择入口，不要混用组件。它们可以复用同一套 engine 和控件绘制实现。
 
-> **共享组件契约：** 每个控件按 `components/<Component>/` 归档，入口 `components.ts` 统一导出组件 API，`<component>.ts` 定义 Props 类型和 Canvas 绘制函数，`logic.ts`（需要时）保存该控件独有的交互/业务逻辑。公共类型统一从 `components/types.ts` 汇总，并由 `web-canvas-ui/types.ts` 对外导出；React、Vue、Svelte、Angular 适配器共用此类型契约。
+> **共享组件契约：** 每个控件按 `src/canvas-ui/components/<Component>/` 归档，`<component>.ts` 定义 Props 类型和 Canvas 绘制函数，`logic.ts`（需要时）保存该控件独有的交互/业务逻辑。公共类型从 `components/types.ts` 汇总，再由 `src/canvas-ui/types.ts` 和各框架入口导出；React、Vue、Svelte、Angular 适配器共用此类型契约。新增组件的完整步骤见 [组件开发指南](./COMPONENT-DEVELOPMENT.zh-CN.md)。
+
+### 克隆项目
+
+首先，将代码克隆到本地并进入项目目录：
+
+```bash
+git clone https://github.com/web-canvas-ui/web-canvas-ui.git
+cd web-canvas-ui
+npm install
+npm run dev
+
+OR
+```
+
+[▶️ 试用实时演示](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
 
 ## 全局主题色
 
 主题颜色集中定义在 [`theme.scss`](src/canvas-ui/theme.scss) 的 `$primary: #1668dc`。只需修改这个主色变量，就会统一更新按钮、选中态、聚焦边框、进度条等强调色。浅色由主色与白色混合派生，按压深色由主色降低亮度派生；公共色阶也会输出为 `--canvas-ui-primary*` CSS 变量。`theme.css` 是编译输出，应用全局 CSS 引入它，不要直接编辑生成文件：
 
 ```css
-@import 'web-canvas-ui/theme.css';
+@import '@web-canvas-ui/react/theme.css';
 ```
 
-修改 `theme.scss` 后运行 `npm run build:theme` 重新生成 CSS。编译后的 CSS 自定义属性适用于 React、Vue、Svelte 和 Angular，并提供 `.dark` 与 `[data-theme="dark"]` 深色主题。组件显式传入的颜色属性优先于主题变量。
+上例使用 React 包；其他框架请将 `react` 替换为 `vue`、`svelte` 或 `angular`。修改 `theme.scss` 后运行 `npm run build:theme` 重新生成 CSS。编译后的 CSS 自定义属性适用于 React、Vue、Svelte 和 Angular，并提供 `.dark` 与 `[data-theme="dark"]` 深色主题。组件显式传入的颜色属性优先于主题变量。
 
 内置主色主题为蓝、绿、紫、橙、红，给 Canvas 外层容器添加对应 class 即可切换；可以与深色主题组合：
 
@@ -36,30 +51,30 @@
 </Canvas>
 ```
 
-| 主题     | class          | 主色        |
-|--------|----------------|-----------|
+| 主题         | class          | 主色      |
+| ------------ | -------------- | --------- |
 | 蓝色（默认） | `theme-blue`   | `#1668dc` |
-| 绿色     | `theme-green`  | `#389e0d` |
-| 紫色     | `theme-purple` | `#722ed1` |
-| 橙色     | `theme-orange` | `#d46b08` |
-| 红色     | `theme-red`    | `#cf1322` |
+| 绿色         | `theme-green`  | `#389e0d` |
+| 紫色         | `theme-purple` | `#722ed1` |
+| 橙色         | `theme-orange` | `#d46b08` |
+| 红色         | `theme-red`    | `#cf1322` |
 
 例如同时添加 `dark` 和 `theme-purple`，或添加 `data-theme="dark"` 与 `theme-purple`，即可使用紫色深色主题。所有主题的浅色/按压/深色强调色都根据对应主色由 Sass 统一派生。
 
-| 组件                            | CSS 自定义属性                                                                                                                                                                                                                                                                                     |
-|-------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Button / Upload               | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`、`--canvas-ui-button-pressed-background`                                                                                                                                                                |
-| Carousel                      | `--canvas-ui-carousel-arrow`、`--canvas-ui-carousel-dot`、`--canvas-ui-carousel-active-dot`                                                                                                                                                                                                     |
-| Radio / Checkbox              | `--canvas-ui-choice-active`、`--canvas-ui-choice-border`、`--canvas-ui-choice-color`、`--canvas-ui-choice-disabled`、`--canvas-ui-choice-disabled-background`                                                                                                                                     |
-| Collapse                      | `--canvas-ui-collapse-header-background`、`--canvas-ui-collapse-border`、`--canvas-ui-collapse-color`、`--canvas-ui-collapse-disabled-color`                                                                                                                                                     |
+| 组件                          | CSS 自定义属性                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button / Upload               | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`、`--canvas-ui-button-pressed-background`                                                                                                                                                                    |
+| Carousel                      | `--canvas-ui-carousel-arrow`、`--canvas-ui-carousel-dot`、`--canvas-ui-carousel-active-dot`                                                                                                                                                                                                          |
+| Radio / Checkbox              | `--canvas-ui-choice-active`、`--canvas-ui-choice-border`、`--canvas-ui-choice-color`、`--canvas-ui-choice-disabled`、`--canvas-ui-choice-disabled-background`                                                                                                                                        |
+| Collapse                      | `--canvas-ui-collapse-header-background`、`--canvas-ui-collapse-border`、`--canvas-ui-collapse-color`、`--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
 | Dialog                        | `--canvas-ui-dialog-mask`、`--canvas-ui-dialog-background`、`--canvas-ui-dialog-title-color`、`--canvas-ui-dialog-border`、`--canvas-ui-dialog-confirm-background`、`--canvas-ui-dialog-cancel-background`、`--canvas-ui-dialog-confirm-color`、`--canvas-ui-dialog-cancel-color`                    |
 | Dropdown                      | `--canvas-ui-dropdown-background`、`--canvas-ui-dropdown-color`、`--canvas-ui-dropdown-placeholder-color`、`--canvas-ui-dropdown-border`、`--canvas-ui-dropdown-focus-border`、`--canvas-ui-dropdown-option-background`、`--canvas-ui-dropdown-option-border`、`--canvas-ui-dropdown-disabled-color` |
-| Input / Textarea / DatePicker | `--canvas-ui-input-background`、`--canvas-ui-input-color`、`--canvas-ui-input-placeholder-color`、`--canvas-ui-input-border`、`--canvas-ui-input-focus-border`                                                                                                                                    |
-| Progress                      | `--canvas-ui-progress-track`、`--canvas-ui-progress-active`、`--canvas-ui-progress-text`                                                                                                                                                                                                        |
-| Rect / Circle / Text / Icon   | `--canvas-ui-rect-background`、`--canvas-ui-rect-border`、`--canvas-ui-circle-background`、`--canvas-ui-circle-border`、`--canvas-ui-text-color`、`--canvas-ui-icon-color`                                                                                                                         |
-| Slider                        | `--canvas-ui-slider-track`、`--canvas-ui-slider-active`、`--canvas-ui-slider-thumb`                                                                                                                                                                                                             |
-| Switch                        | `--canvas-ui-switch-on`、`--canvas-ui-switch-off`、`--canvas-ui-switch-thumb`                                                                                                                                                                                                                   |
-| Tabs                          | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                         |
+| Input / Textarea / DatePicker | `--canvas-ui-input-background`、`--canvas-ui-input-color`、`--canvas-ui-input-placeholder-color`、`--canvas-ui-input-border`、`--canvas-ui-input-focus-border`                                                                                                                                       |
+| Progress                      | `--canvas-ui-progress-track`、`--canvas-ui-progress-active`、`--canvas-ui-progress-text`                                                                                                                                                                                                             |
+| Rect / Circle / Text / Icon   | `--canvas-ui-rect-background`、`--canvas-ui-rect-border`、`--canvas-ui-circle-background`、`--canvas-ui-circle-border`、`--canvas-ui-text-color`、`--canvas-ui-icon-color`                                                                                                                           |
+| Slider                        | `--canvas-ui-slider-track`、`--canvas-ui-slider-active`、`--canvas-ui-slider-thumb`                                                                                                                                                                                                                  |
+| Switch                        | `--canvas-ui-switch-on`、`--canvas-ui-switch-off`、`--canvas-ui-switch-thumb`                                                                                                                                                                                                                        |
+| Tabs                          | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                            |
 
 自定义某个应用主题时，可在自己的 CSS 覆盖所需变量，例如 `.brand { --canvas-ui-button-background: #6d4aff; }`。表中列出了所有组件实际读取的主题变量。
 
@@ -67,10 +82,6 @@
 
 `web-canvas-ui`采用了“核心引擎 + 框架适配器”的架构设计。为了让你获得最佳的性能和原生开发体验，并确保主Canvas项目已配置相应框架：React 19+、Vue 3、Svelte 5+ 或 Angular 17+。
 
-```
-npm install web-canvas-ui
-```
-OR
 ```
 npm install @web-canvas-ui/react
 
@@ -81,12 +92,12 @@ npm install @web-canvas-ui/svelte
 npm install @web-canvas-ui/angular
 ```
 
-| 框架          | 入口                                               |
-|-------------|--------------------------------------------------|
-| React       | `web-canvas-ui/react \ @web-canvas-ui/react`     |
-| Vue 3       | `web-canvas-ui/vue \ @web-canvas-ui/vue`         |
-| Svelte 5+   | `web-canvas-ui/svelte \ @web-canvas-ui/svelte`   |
-| Angular 17+ | `web-canvas-ui/angular \ @web-canvas-ui/angular` |
+| 框架        | 入口                                             |
+| ----------- | ------------------------------------------------ |
+| React       | `@web-canvas-ui/react`                           |
+| Vue 3       | `@web-canvas-ui/vue`                             |
+| Svelte 5+   | `@web-canvas-ui/svelte`                          |
+| Angular 17+ | `@web-canvas-ui/angular`                         |
 
 组件必须放在对应适配器的 Canvas 容器内，并使用该框架入口导出的场景组件。不要在 Canvas 场景里放普通 DOM 元素。
 
@@ -120,9 +131,7 @@ export function ProfileCanvas() {
             <Canvas ref={canvasRef} width={420} height={220}>
                 <Group x={24} y={24}>
                     <Rect width={340} height={170} color="#f5f8fc" radius={12} />
-                    <Text x={16} y={16} fontSize={20} color="#222">
-                        Profile
-                    </Text>
+                    <Text x={16} y={16} fontSize={20} color="#222" text="Profile" />
                     <Input
                         x={16}
                         y={54}
@@ -132,9 +141,7 @@ export function ProfileCanvas() {
                         placeholder="Your name"
                         onChange={setName}
                     />
-                    <Text x={16} y={108} width={280} fontSize={16}>
-                        {name ? `Hello, ${name}` : 'Type your name'}
-                    </Text>
+                    <Text x={16} y={108} width={280} fontSize={16} text={name ? `Hello, ${name}` : 'Type your name'} />
                     <Button
                         x={16}
                         y={136}
@@ -187,7 +194,7 @@ function exportPng() {
     <Canvas ref="canvasRef" :width="420" :height="220">
         <Group :x="24" :y="24">
             <Rect :width="340" :height="170" color="#f5f8fc" :radius="12" />
-            <Text :x="16" :y="16" :font-size="20">Vue 3 Canvas</Text>
+            <Text :x="16" :y="16" :font-size="20" text="Vue 3 Canvas" />
             <Input
                 :x="16"
                 :y="54"
@@ -197,9 +204,7 @@ function exportPng() {
                 placeholder="Your name"
                 @change="name = $event"
             />
-            <Text :x="16" :y="104" :width="280">
-                {{ name ? `Hello, ${name}` : 'Type your name' }}
-            </Text>
+            <Text :x="16" :y="104" :width="280" :text="name ? `Hello, ${name}` : 'Type your name'" />
             <Button :x="16" :y="142" :width="120" :height="36" @click="exportPng">
                 导出图片
             </Button>
@@ -309,7 +314,7 @@ export class ProfileCanvas {
         link.download = 'profile.png';
         link.click();
     }
-    onInputChange(e:any) {
+    onInputChange(e: any) {
         this.name = e;
     }
 }
@@ -323,13 +328,13 @@ Angular 使用 `<canvas-...>` 指令选择器声明 Canvas 场景节点。输入
 
 除 `Canvas` 外，所有可视组件都支持以下变换属性：
 
-| 属性         | 类型        |    默认值 | 说明                                |
-|------------|-----------|-------:|-----------------------------------|
-| `x`        | `number`  |    `0` | 相对父级的水平位置。                        |
-| `y`        | `number`  |    `0` | 相对父级的垂直位置。                        |
-| `rotation` | `number`  |    `0` | 旋转弧度。                             |
-| `scaleX`   | `number`  |    `1` | 水平变换缩放。                           |
-| `scaleY`   | `number`  |    `1` | 垂直变换缩放。                           |
+| 属性       | 类型      | 默认值 | 说明                                                      |
+| ---------- | --------- | -----: | --------------------------------------------------------- |
+| `x`        | `number`  |    `0` | 相对父级的水平位置。                                      |
+| `y`        | `number`  |    `0` | 相对父级的垂直位置。                                      |
+| `rotation` | `number`  |    `0` | 旋转弧度。                                                |
+| `scaleX`   | `number`  |    `1` | 水平变换缩放。                                            |
+| `scaleY`   | `number`  |    `1` | 垂直变换缩放。                                            |
 | `visible`  | `boolean` | `true` | 是否绘制；设为 `false` 时，其子组件也隐藏且不会响应点击。 |
 
 ### 尺寸规则
@@ -346,17 +351,17 @@ Angular 使用 `<canvas-...>` 指令选择器声明 Canvas 场景节点。输入
 
 创建 Canvas 场景。尺寸为逻辑像素，实际位图会乘以像素比。
 
-| 属性                                              | 类型                                                                          | 必需 |                                             默认值 | 说明                                                                                          |
-|-------------------------------------------------|-----------------------------------------------------------------------------|---:|------------------------------------------------:|---------------------------------------------------------------------------------------------|
-| `width`                                         | `number`                                                                    |  是 |                                               — | Canvas 逻辑宽度。                                                                                |
-| `height`                                        | `number`                                                                    |  是 |                                               — | Canvas 逻辑高度。                                                                                |
-| 像素比                                             | 自动                                                                          |  — | 自动读取 `window.devicePixelRatio`，且至少为 `1`；无需传入属性。 | Canvas 绘制分辨率比例。                                                                             |
-| `className`（React/Angular）/ `class`（Vue/Svelte） | `string`                                                                    |  否 |                                               — | 外层容器的 CSS class。                                                                            |
-| `style`                                         | 对应框架的样式对象或字符串                                                               |  否 |                                               — | 外层容器样式；容器的 `position`、`width`、`height` 由组件设置。                                               |
-| `ariaLabel`                                     | `string`                                                                    |  否 |                                      `"Canvas"` | Canvas 的无障碍标签。                                                                              |
-| `onFrame`                                       | `(time: number) => void`                                                    |  否 |                                               — | 每帧回调，`time` 是浏览器动画帧时间戳。                                                                     |
-| `onEvent`                                       | `(event: CanvasUIEvent) => void`                                            |  否 |                                               — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
-| 子组件                                             | React children / Vue 默认 slot / Svelte children / Angular content projection |  否 |                                               — | Canvas UI 组件树。                                                                              |
+| 属性                                                | 类型                                                                          | 必需 |                                                           默认值 | 说明                                                                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- | ---: | ---------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------- |
+| `width`                                             | `number`                                                                      |   是 |                                                                — | Canvas 逻辑宽度。                                                                                          |
+| `height`                                            | `number`                                                                      |   是 |                                                                — | Canvas 逻辑高度。                                                                                          |
+| 像素比                                              | 自动                                                                          |    — | 自动读取 `window.devicePixelRatio`，且至少为 `1`；无需传入属性。 | Canvas 绘制分辨率比例。                                                                                    |
+| `className`（React/Angular）/ `class`（Vue/Svelte） | `string`                                                                      |   否 |                                                                — | 外层容器的 CSS class。                                                                                     |
+| `style`                                             | 对应框架的样式对象或字符串                                                    |   否 |                                                                — | 外层容器样式；容器的 `position`、`width`、`height` 由组件设置。                                            |
+| `ariaLabel`                                         | `string`                                                                      |   否 |                                                       `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
+| `onFrame`                                           | `(time: number) => void`                                                      |   否 |                                                                — | 每帧回调，`time` 是浏览器动画帧时间戳。                                                                    |
+| `onEvent`                                           | `(event: CanvasUIEvent) => void`                                              |   否 |                                                                — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
+| 子组件                                              | React children / Vue 默认 slot / Svelte children / Angular content projection |   否 |                                                                — | Canvas UI 组件树。                                                                                         |
 
 `onEvent` 事件包含 Canvas 逻辑坐标 `x`/`y`、命中的 `target`（组件 `type` 和用户 `key`；空白处为 `null`）以及命中组件局部坐标 `localX`/`localY`。`wheel` 事件另含 `deltaY`，指针事件另含 `pointerId`。统一的 `click` 只在同一目标按下并释放、移动距离不超过 8 个逻辑像素时触发一次；拖动或取消不会触发。各组件已有的 `onClick`、`onChange` 等回调仍照常执行，`onEvent` 适合处理跨组件的业务逻辑或统一埋点。
 
@@ -380,12 +385,12 @@ Angular 使用 `<canvas-...>` 指令选择器声明 Canvas 场景节点。输入
 
 将第三方或其他模块创建的同页面 `HTMLCanvasElement` 画面绘制到当前 Canvas 中。只嵌入像素画面，不会把源 Canvas 的 DOM 或事件处理器带入当前 Canvas。
 
-| 属性                 | 类型                                        | 必需 |         默认值 | 说明                                                                                                |
-|--------------------|-------------------------------------------|---:|------------:|---------------------------------------------------------------------------------------------------|
-| `source`           | `HTMLCanvasElement`                       |  是 |           — | 要显示的源 Canvas 实例。                                                                                  |
-| `width` / `height` | `number`                                  |  是 |           — | 在当前 Canvas 中占用的逻辑尺寸。                                                                              |
-| `fit`              | `'contain' \| 'cover' \| 'fill'`          |  否 | `'contain'` | 保持比例完整显示、保持比例裁剪填满，或拉伸填满。                                                                          |
-| `onPointerEvent`   | `(event: CanvasViewPointerEvent) => void` |  否 |           — | 提供映射后的 `pointerdown`、`pointermove`、`pointerup`、`pointercancel` 和 `click` 事件；不会自动向源 Canvas 派发合成事件。 |
+| 属性               | 类型                                      | 必需 |      默认值 | 说明                                                                                                                        |
+| ------------------ | ----------------------------------------- | ---: | ----------: | --------------------------------------------------------------------------------------------------------------------------- |
+| `source`           | `HTMLCanvasElement`                       |   是 |           — | 要显示的源 Canvas 实例。                                                                                                    |
+| `width` / `height` | `number`                                  |   是 |           — | 在当前 Canvas 中占用的逻辑尺寸。                                                                                            |
+| `fit`              | `'contain' \| 'cover' \| 'fill'`          |   否 | `'contain'` | 保持比例完整显示、保持比例裁剪填满，或拉伸填满。                                                                            |
+| `onPointerEvent`   | `(event: CanvasViewPointerEvent) => void` |   否 |           — | 提供映射后的 `pointerdown`、`pointermove`、`pointerup`、`pointercancel` 和 `click` 事件；不会自动向源 Canvas 派发合成事件。 |
 
 ```tsx
 import { Canvas, CanvasView } from '@web-canvas-ui/react';
@@ -419,12 +424,12 @@ canvasRef.current?.requestRender();
 
 当内置组件无法满足绘制需求时，使用 `CustomDraw` 提供 Canvas 2D 绘制回调。它会在每次场景重绘（包括图片导出）时执行；回调坐标原点为组件左上角，并可使用通用位置、旋转、缩放属性。
 
-| 属性                 | 类型                                                                                     | 必需 | 说明                                                                            |
-|--------------------|----------------------------------------------------------------------------------------|---:|-------------------------------------------------------------------------------|
-| `width` / `height` | `number`                                                                               |  是 | 自定义绘制区域尺寸，非负有限数值。                                                             |
-| `draw`             | `(context: CanvasRenderingContext2D, size: { width: number; height: number }) => void` |  是 | 在区域内执行同步绘制；`size` 提供对应宽高。                                                     |
-| `onClick`          | `(event: CustomDrawClickEvent) => void`                                                |  否 | 点击回调；坐标 `x`/`y` 是组件局部坐标，`canvasX`/`canvasY` 是 Canvas 逻辑坐标，并提供尺寸和 `pointerId`。 |
-| `hitTest`          | `(x: number, y: number, size: CustomDrawSize) => boolean`                              |  否 | 自定义图形命中测试；不传时使用整个宽高矩形。返回 `false` 时命中测试会继续检查下层组件。                              |
+| 属性               | 类型                                                                                   | 必需 | 说明                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------- | ---: | --------------------------------------------------------------------------------------------------------- |
+| `width` / `height` | `number`                                                                               |   是 | 自定义绘制区域尺寸，非负有限数值。                                                                        |
+| `draw`             | `(context: CanvasRenderingContext2D, size: { width: number; height: number }) => void` |   是 | 在区域内执行同步绘制；`size` 提供对应宽高。                                                               |
+| `onClick`          | `(event: CustomDrawClickEvent) => void`                                                |   否 | 点击回调；坐标 `x`/`y` 是组件局部坐标，`canvasX`/`canvasY` 是 Canvas 逻辑坐标，并提供尺寸和 `pointerId`。 |
+| `hitTest`          | `(x: number, y: number, size: CustomDrawSize) => boolean`                              |   否 | 自定义图形命中测试；不传时使用整个宽高矩形。返回 `false` 时命中测试会继续检查下层组件。                   |
 
 ```tsx
 import { Canvas, CustomDraw } from '@web-canvas-ui/react';
@@ -449,7 +454,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 </Canvas>;
 ```
 
-每次调用都会隔离 Canvas 绘图状态，回调设置的颜色、线宽、变换等不会污染其他组件。回调只应绘制，不要在其中更新 UI 状态或执行副作用；绘制错误会原样抛出。
+每次调用都会隔离 Canvas 绘图状态，回调设置的颜色、线宽、变换等不会污染其他组件。回调只应绘制，不要在其中更新 UI 状态或执行副作用；渲染器会将绘制错误记录到控制台并跳过该节点，继续绘制其他节点。
 
 ### `<Group>`
 
@@ -461,9 +466,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>
-    <Text x={10} y={10}>
-        组内文字
-    </Text>
+    <Text x={10} y={10} text="组内文字" />
 </Group>
 ```
 
@@ -471,15 +474,16 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 按顺序将子组件放入固定尺寸单元格，填满指定列数后换到下一行。`Grid` 不绘制背景；它是布局容器，可像 `Group` 一样使用变换属性。
 
-| 属性           | 类型                            | 必需 | 默认值 | 说明                                                                          |
-|--------------|-------------------------------|---:|----:|-----------------------------------------------------------------------------|
-| `columns`    | `number`                      |  是 |   — | 每行列数，必须是正整数。                                                                |
-| `width`      | `number`                      |  否 |   — | Grid 总宽度。未传 `cellWidth` 时必需，扣除列间 gap 后平均分配给各列；传入 `cellWidth` 时也可省略，宽度按列数计算。 |
-| `height`     | `number`                      |  否 |   — | 固定可视高度。超出部分裁剪，并显示滚动条；可在 Grid 内滚轮滚动。                                         |
-| `cellWidth`  | `number`                      |  否 |   — | 固定单元格逻辑宽度；传入时优先于 `width` 自动分配。必须为正数。                                        |
-| `cellHeight` | `number`                      |  是 |   — | 单元格逻辑高度，必须为正数。                                                              |
-| `gap`        | `number`                      |  否 | `0` | 行和列之间相同的间距，不能为负数。                                                           |
-| `onScroll`   | `(scrollTop: number) => void` |  否 |   — | 滚动位置变化回调，单位为逻辑像素。                                                           |
+| 属性         | 类型                          | 必需 | 默认值 | 说明                                                                                                               |
+| ------------ | ----------------------------- | ---: | -----: | ------------------------------------------------------------------------------------------------------------------ |
+| `columns`    | `number`                      |   是 |      — | 每行列数，必须是正整数。                                                                                           |
+| `width`      | `number`                      |   否 |      — | Grid 总宽度。未传 `cellWidth` 时必需，扣除列间 gap 后平均分配给各列；传入 `cellWidth` 时也可省略，宽度按列数计算。 |
+| `height`     | `number`                      |   否 |      — | 固定可视高度。超出部分裁剪，并显示滚动条；可在 Grid 内滚轮滚动。                                                   |
+| `cellWidth`  | `number`                      |   否 |      — | 固定单元格逻辑宽度；传入时优先于 `width` 自动分配。必须为正数。                                                    |
+| `cellHeight` | `number`                      |   是 |      — | 单元格逻辑高度，必须为正数。                                                                                       |
+| `gap`        | `number`                      |   否 |    `0` | 行和列之间相同的间距，不能为负数。                                                                                 |
+| `virtual`    | `boolean`                     |   否 | `false` | 开启虚拟化，必须设置 `height`。                                                                                   |
+| `onScroll`   | `(scrollTop: number) => void` |   否 |      — | 滚动位置变化回调，单位为逻辑像素。                                                                                 |
 
 直接子组件保留自己的 `x`、`y`，并叠加所在单元格偏移。未传 `cellWidth` 时按 `(width - gap * (columns - 1)) / columns` 计算等宽列；子组件本身的尺寸不会自动拉伸。
 
@@ -511,23 +515,37 @@ Vue、Svelte 使用相同属性；Angular 使用 `<canvas-grid [columns]="3" [wi
 <Grid columns={1} width={280} height={180} cellHeight={44} gap={4}>
     {items.map((item) => (
         <GridItem key={item.id}>
-            <Text>{item.label}</Text>
+            <Text text={item.label} />
         </GridItem>
     ))}
 </Grid>
+```
+
+大量数据可设置 `<Grid ... height={180} virtual>`（Angular 使用 `[virtual]="true"`）。引擎只挂载可视区域及上下各一行附近的项目，滚动时更新窗口；跨行、跨列仍参与布局。子项离开窗口后会卸载，未受控输入等内部状态会丢失，需由应用使用稳定 key 和受控状态保存。虚拟化按单元格区域判断可见性，不保证显示超出单元格的内容、旋转或缩放后的溢出。布局及框架自身仍需处理全部传入子项，因此首次加载或重建大量子项仍有成本。
+
+条件允许时，静态虚拟 Grid 在其他组件重绘时复用缓存；滚动、内容或主题变化时重新绘制。包含视频、图片、`CustomDraw` 或 `CanvasView` 的 Grid 不使用该绘制缓存，以保持动态内容更新。React 中还可用 `useMemo` 缓存整个 Grid 元素，避免其他状态变化时重新创建和编译大量子项；依赖项应包含数据及所有影响列表内容的值：
+
+```tsx
+const grid = useMemo(() => (
+    <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
+        {items.map((item) => (
+            <GridItem key={item.id}><Text text={item.label} /></GridItem>
+        ))}
+    </Grid>
+), [items]);
 ```
 
 ### `<GridItem>`
 
 `GridItem` 是 Grid 内的分组/布局节点，不会独立绘制。它可以包含多个控件，并让这些控件作为一个栅格项一起定位；组内子组件仍使用自己的尺寸和局部坐标。直接放在 `Grid` 下的普通控件仍然有效，默认占一个单元格。
 
-| 属性                                           | 类型       | 默认值 | 说明                              |
-|----------------------------------------------|----------|----:|---------------------------------|
-| `columnSpan`                                 | `number` | `1` | 占用列数，正整数且不能超过 Grid 的 `columns`。 |
-| `rowSpan`                                    | `number` | `1` | 占用行数，正整数。                       |
-| `backgroundColor`                            | `string` |   — | 绘制栅格项背景，覆盖其跨列/跨行单元格区域。          |
-| `x` / `y`                                    | `number` | `0` | 相对栅格单元格起点的偏移。                   |
-| `rotation` / `scaleX` / `scaleY` / `visible` | —        |   — | 与 `Group` 相同的变换和可见性属性。          |
+| 属性                                         | 类型     | 默认值 | 说明                                           |
+| -------------------------------------------- | -------- | -----: | ---------------------------------------------- |
+| `columnSpan`                                 | `number` |    `1` | 占用列数，正整数且不能超过 Grid 的 `columns`。 |
+| `rowSpan`                                    | `number` |    `1` | 占用行数，正整数。                             |
+| `backgroundColor`                            | `string` |      — | 绘制栅格项背景，覆盖其跨列/跨行单元格区域。    |
+| `x` / `y`                                    | `number` |    `0` | 相对栅格单元格起点的偏移。                     |
+| `rotation` / `scaleX` / `scaleY` / `visible` | —        |      — | 与 `Group` 相同的变换和可见性属性。            |
 
 Grid 会按行优先放置项目，并跳过已被跨行/跨列项目占用的单元格：
 
@@ -535,9 +553,7 @@ Grid 会按行优先放置项目，并跳过已被跨行/跨列项目占用的�
 <Grid columns={3} width={316} cellHeight={50} gap={8}>
     <GridItem columnSpan={2}>
         <Rect width={180} height={40} color="#f5f8fc" />
-        <Text x={8} y={8}>
-            跨两列的内容组
-        </Text>
+        <Text x={8} y={8} text="跨两列的内容组" />
     </GridItem>
     <Rect width={80} height={40} color="#e5efff" />
 </Grid>
@@ -547,6 +563,8 @@ Vue、Svelte 可使用同名 `<GridItem>`；Angular 使用 `<canvas-grid-item [c
 
 ### `<Image>`
 
+`Image`、`Text` 和 `Icon` 支持可选的 `onClick: () => void`。只有绑定点击回调的节点才参与命中检测，点击区域为组件的包围盒。Angular 使用 `(click)`，Vue 使用 `@click`，React 和 Svelte 使用 `onClick`。
+
 从 `src` 加载图片并绘制到 Canvas 指定尺寸。`objectFit` 支持 `contain`（默认）、`cover`、`fill`、`none` 和 `scale-down`；加载失败时调用 `onError(error)`。Angular 使用 `(imageError)` 事件绑定错误回调。
 
 | 属性               | 类型                                                       | 必需 | 默认值      | 说明                 |
@@ -555,12 +573,46 @@ Vue、Svelte 可使用同名 `<GridItem>`；Angular 使用 `<canvas-grid-item [c
 | `width` / `height` | `number`                                                   |   是 | —           | Canvas 逻辑尺寸。    |
 | `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |   否 | `"contain"` | 图片缩放和裁剪方式。 |
 | `onError`          | `(error: Error) => void`                                   |   否 | —           | 图片加载失败回调。   |
+| `onClick`          | `() => void`                                               |   否 | —           | 点击回调。 |
 
 ```tsx
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
 ```
 
 远程图片可正常绘制，但浏览器的 CORS 规则仍适用于 Canvas 导出：若图片服务器未授权跨域，包含该图片的 Canvas 可能无法导出为 PNG。
+
+### `<Video>`
+
+从 `src` 加载视频，并通过引擎统一的渲染循环把视频帧绘制到 Canvas——不会额外创建动画循环。相同 `src` 的多个节点共享同一个池化 `<video>` 元素（单一解码管线），没有节点引用时自动释放。`objectFit` 支持与 `<Image>` 相同的模式。
+
+| 属性               | 类型                                                       | 必需 | 默认值       | 说明                                                                   |
+| ------------------ | ---------------------------------------------------------- | ---: | ------------ | ---------------------------------------------------------------------- |
+| `src`              | `string`                                                   |   是 | —            | 视频 URL。                                                             |
+| `width` / `height` | `number`                                                   |   否 | 视频原始尺寸 | Canvas 逻辑尺寸；默认取视频固有尺寸。                                  |
+| `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |   否 | `"contain"`  | 视频缩放和裁剪方式，与 `<Image>` 一致。                                |
+| `autoplay`         | `boolean`                                                  |   否 | `false`      | 自动开始播放；浏览器要求配合 `muted` 才能自动播放成功。                |
+| `loop`             | `boolean`                                                  |   否 | `false`      | 播放结束后从头循环。                                                   |
+| `muted`            | `boolean`                                                  |   否 | `false`      | 静音。                                                                 |
+| `paused`           | `boolean`                                                  |   否 | —            | 声明式播放/暂停：`false` 播放，`true` 暂停；不传时由 `autoplay` 控制。 |
+| `currentTime`      | `number`                                                   |   否 | —            | 跳转目标秒数；设置一次即可跳转，不要每帧回写。                         |
+| `onError`          | `(error: Error) => void`                                   |   否 | —            | 视频加载失败回调。                                                     |
+| `onTimeUpdate`     | `(currentTime: number, duration: number) => void`          |   否 | —            | 播放进度回调，由视频原生 `timeupdate` 事件驱动。                       |
+
+```tsx
+<Video
+    x={16}
+    y={16}
+    src="/clip.mp4"
+    width={320}
+    height={180}
+    objectFit="cover"
+    muted
+    autoplay
+    loop
+/>
+```
+
+浏览器自动播放策略仍然适用：未设置 `muted` 时，需用户手势后才能开始播放。视频先以 CORS 模式加载；失败时会尝试普通模式，浏览器可能仍在控制台报告首次跨域错误。普通模式的跨域视频可以播放，但绘制后会污染 Canvas，使像素读取和 PNG 导出失败。如需导出，请使用同源视频，或让视频服务器返回允许当前站点的 `Access-Control-Allow-Origin` 响应头。Angular 使用 `<canvas-video>`，错误和进度回调分别用 `(videoError)` 和 `(timeUpdate)` 事件绑定。
 
 ### `<Progress>`
 
@@ -579,18 +631,20 @@ Vue、Svelte 可使用同名 `<GridItem>`；Angular 使用 `<canvas-grid-item [c
 
 `Carousel` 按子项顺序展示一个 `CarouselItem`，可自动轮播、循环切换，并使用左右箭头或底部指示点切换。子项内容支持任意 Canvas UI 组件；未显式传入 `activeIndex` 时为非受控模式，默认从第 0 项开始。
 
-| 组件             | 属性                        | 类型                        | 默认值    | 说明                          |
-|----------------|---------------------------|---------------------------|--------|-----------------------------|
-| `Carousel`     | `width` / `height`        | `number`                  | 必需     | 轮播视口尺寸，内容超出边界会裁剪。           |
-| `Carousel`     | `activeIndex`             | `number`                  | —      | 受控当前项索引；配合 `onChange` 更新。   |
-| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`    | 非受控初始项索引。                   |
-| `Carousel`     | `autoplay`                | `boolean`                 | `true` | 是否自动轮播；少于两项时不自动切换。          |
-| `Carousel`     | `interval`                | `number`                  | `3000` | 自动切换间隔，单位毫秒，最小按 `250` 毫秒处理。 |
+| 组件           | 属性                      | 类型                      | 默认值 | 说明                                              |
+| -------------- | ------------------------- | ------------------------- | ------ | ------------------------------------------------- |
+| `Carousel`     | `width` / `height`        | `number`                  | 必需   | 轮播视口尺寸，内容超出边界会裁剪。                |
+| `Carousel`     | `activeIndex`             | `number`                  | —      | 受控当前项索引；配合 `onChange` 更新。            |
+| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`    | 非受控初始项索引。                                |
+| `Carousel`     | `autoplay`                | `boolean`                 | `true` | 是否自动轮播；少于两项时不自动切换。              |
+| `Carousel`     | `interval`                | `number`                  | `3000` | 自动切换间隔，单位毫秒，最小按 `250` 毫秒处理。   |
 | `Carousel`     | `transitionDuration`      | `number`                  | `450`  | 横向滑动过渡时长，单位毫秒；设为 `0` 可立即切换。 |
-| `Carousel`     | `loop`                    | `boolean`                 | `true` | 到达末项后是否循环回首项。               |
-| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true` | 是否显示左右切换箭头和底部指示点。           |
-| `Carousel`     | `onChange`                | `(index: number) => void` | —      | 当前项变化回调。                    |
-| `CarouselItem` | 子组件                       | Canvas UI 组件              | —      | 当前页要显示的内容。                  |
+| `Carousel`     | `loop`                    | `boolean`                 | `true` | 到达末项后是否循环回首项。                        |
+| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true` | 是否显示左右切换箭头和底部指示点。                |
+| `Carousel`     | `backgroundColor` | `string` | `"transparent"` | 轮播视口背景色。 |
+| `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string` | 主题 / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | 箭头、普通指示点和当前指示点颜色；所列颜色为后备值。 |
+| `Carousel`     | `onChange`                | `(index: number) => void` | —      | 当前项变化回调。                                  |
+| `CarouselItem` | 子组件                    | Canvas UI 组件            | —      | 当前页要显示的内容。                              |
 
 ```tsx
 <Carousel width={320} height={180} interval={4000} onChange={setActiveIndex}>
@@ -618,19 +672,16 @@ Angular 使用 `<canvas-carousel>` 和 `<canvas-carousel-item>`，受控索引�
 | `Tabs`    | `onChange`                                                         | `(key: string) => void` | 标签切换回调。                                           |
 | `TabItem` | `id` / `title`                                                     | `string`                | 标签唯一标识和标题，必需。                               |
 | `TabItem` | `disabled`                                                         | `boolean`               | 禁用标签点击。                                           |
+| `TabItem` | `size`                                                             | `{ width?: number; height?: number }` | 类型中可选；当前不用于决定标签栏或内容区尺寸。 |
 | `TabItem` | 子组件                                                             | Canvas UI 组件          | 该标签的 Canvas 内容。                                   |
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
     <TabItem id="profile" title="Profile">
-        <Text x={12} y={12}>
-            Profile content
-        </Text>
+        <Text x={12} y={12} text="Profile content" />
     </TabItem>
     <TabItem id="settings" title="Settings">
-        <Text x={12} y={12}>
-            Settings content
-        </Text>
+        <Text x={12} y={12} text="Settings content" />
     </TabItem>
 </Tabs>
 ```
@@ -641,30 +692,26 @@ Angular 对应 `<canvas-tabs>` 和 `<canvas-tab-item>`，选中项变更使用 `
 
 每个 `CollapseItem` 的标题栏可点击展开或折叠，子组件作为面板内容。
 
-| 组件             | 属性                                              | 类型                         | 说明                                        |
-|----------------|-------------------------------------------------|----------------------------|-------------------------------------------|
-| `Collapse`     | `width`                                         | `number`                   | 面板宽度，必需。                                  |
-| `Collapse`     | `activeKeys` / `defaultActiveKeys`              | `string[]`                 | 受控展开项 / 非受控初始展开项。                         |
-| `Collapse`     | `accordion`                                     | `boolean`                  | 默认 `false`；为 `true` 时单项展开。                |
-| `Collapse`     | `headerHeight`                                  | `number`                   | 标题栏高度，默认 `40`。                            |
-| `Collapse`     | `backgroundColor` / `textColor` / `borderColor` | `string`                   | 所有标题栏的默认背景、文字和边框颜色。                       |
-| `Collapse`     | `onChange`                                      | `(keys: string[]) => void` | 展开项变化回调。                                  |
-| `CollapseItem` | `id` / `title`                                  | `string`                   | 面板唯一标识和标题，必需。                             |
+| 组件           | 属性                                            | 类型                       | 说明                                                                         |
+| -------------- | ----------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `Collapse`     | `width`                                         | `number`                   | 面板宽度，必需。                                                             |
+| `Collapse`     | `activeKeys` / `defaultActiveKeys`              | `string[]`                 | 受控展开项 / 非受控初始展开项。                                              |
+| `Collapse`     | `accordion`                                     | `boolean`                  | 默认 `false`；为 `true` 时单项展开。                                         |
+| `Collapse`     | `headerHeight`                                  | `number`                   | 标题栏高度，默认 `40`。                                                      |
+| `Collapse`     | `backgroundColor` / `textColor` / `borderColor` | `string`                   | 所有标题栏的默认背景、文字和边框颜色。                                       |
+| `Collapse`     | `onChange`                                      | `(keys: string[]) => void` | 展开项变化回调。                                                             |
+| `CollapseItem` | `id` / `title`                                  | `string`                   | 面板唯一标识和标题，必需。                                                   |
 | `CollapseItem` | `height`                                        | `number`                   | 展开内容高度。默认按子节点所需空间计算，且不低于 `100`；显式指定时始终生效。 |
-| `CollapseItem` | `disabled`                                      | `boolean`                  | 禁止展开/折叠。                                  |
-| `CollapseItem` | `backgroundColor` / `textColor` / `borderColor` | `string`                   | 覆盖该项标题栏的颜色。                               |
+| `CollapseItem` | `disabled`                                      | `boolean`                  | 禁止展开/折叠。                                                              |
+| `CollapseItem` | `backgroundColor` / `textColor` / `borderColor` | `string`                   | 覆盖该项标题栏的颜色。                                                       |
 
 ```tsx
 <Collapse width={320} defaultActiveKeys={['details']} accordion>
     <CollapseItem id="details" title="Details" height={72}>
-        <Text x={12} y={8}>
-            Panel content
-        </Text>
+        <Text x={12} y={8} text="Panel content" />
     </CollapseItem>
     <CollapseItem id="more" title="More">
-        <Text x={12} y={8}>
-            Another panel
-        </Text>
+        <Text x={12} y={8} text="Another panel" />
     </CollapseItem>
 </Collapse>
 ```
@@ -675,15 +722,15 @@ Angular 对应 `<canvas-collapse>` 和 `<canvas-collapse-item>`，展开项变�
 
 确认对话框默认居中覆盖 Canvas，并绘制遮罩、标题、内容区及内置取消/确认按钮。可在内容区放入任意 Canvas UI 组件。对话框打开时在内的 Input/Textarea 暂不可输入，以避免遮罩触摸穿透。
 
-| 属性                           | 类型           |                 默认值 | 说明                         |
-|------------------------------|--------------|--------------------:|----------------------------|
-| `open`                       | `boolean`    |                  必需 | 是否显示对话框。                   |
-| `width` / `height`           | `number`     |       `420` / `240` | 对话框尺寸。                     |
-| `title`                      | `string`     |         `"Confirm"` | 标题。                        |
-| `confirmText` / `cancelText` | `string`     | `"OK"` / `"Cancel"` | 内置按钮文本。                    |
-| `closeOnBackdrop`            | `boolean`    |              `true` | 点击遮罩是否触发取消回调。              |
-| `onConfirm` / `onCancel`     | `() => void` |                   — | 确认和取消回调。                   |
-| 子组件                          | Canvas UI 组件 |                   — | 对话框内容区，可放置任意 Canvas UI 组件。 |
+| 属性                         | 类型           |              默认值 | 说明                                      |
+| ---------------------------- | -------------- | ------------------: | ----------------------------------------- |
+| `open`                       | `boolean`      |                必需 | 是否显示对话框。                          |
+| `width` / `height`           | `number`       |       `420` / `240` | 对话框尺寸。                              |
+| `title`                      | `string`       |         `"Confirm"` | 标题。                                    |
+| `confirmText` / `cancelText` | `string`       | `"OK"` / `"Cancel"` | 内置按钮文本。                            |
+| `closeOnBackdrop`            | `boolean`      |              `true` | 点击遮罩是否触发取消回调。                |
+| `onConfirm` / `onCancel`     | `() => void`   |                   — | 确认和取消回调。                          |
+| 子组件                       | Canvas UI 组件 |                   — | 对话框内容区，可放置任意 Canvas UI 组件。 |
 
 ```tsx
 <Dialog
@@ -695,7 +742,7 @@ Angular 对应 `<canvas-collapse>` 和 `<canvas-collapse-item>`，展开项变�
     }}
     onCancel={() => setOpen(false)}
 >
-    <Text width={340}>This action cannot be undone.</Text>
+    <Text width={340} text="This action cannot be undone." />
 </Dialog>
 ```
 
@@ -705,53 +752,56 @@ Angular 使用 `<canvas-dialog>`，对应 `open` 输入及 `(confirm)` / `(cance
 
 绘制矩形。支持[通用属性](#通用属性)。
 
-| 属性            | 类型       |             默认值 | 说明             |
-|---------------|----------|----------------:|----------------|
-| `width`       | `number` |           `100` | 宽度。            |
-| `height`      | `number` |            `40` | 高度。            |
-| `color`       | `string` | `"transparent"` | 填充颜色。          |
-| `radius`      | `number` |             `0` | 圆角半径。          |
+| 属性          | 类型     |          默认值 | 说明                         |
+| ------------- | -------- | --------------: | ---------------------------- |
+| `width`       | `number` |           `100` | 宽度。                       |
+| `height`      | `number` |            `40` | 高度。                       |
+| `color`       | `string` | 主题 / `"transparent"` | 填充颜色。           |
+| `radius`      | `number` |             `0` | 圆角半径。                   |
 | `stroke`      | `string` |               — | 描边颜色；不传时不绘制描边。 |
-| `strokeWidth` | `number` |             `1` | 描边宽度。          |
+| `strokeWidth` | `number` |             `1` | 描边宽度。                   |
 
 ### `<Circle>`
 
 绘制圆形。支持[通用属性](#通用属性)。
 
-| 属性            | 类型       |         默认值 | 说明             |
-|---------------|----------|------------:|----------------|
-| `radius`      | `number` |        `10` | 圆形半径。          |
-| `color`       | `string` | `"#e74c3c"` | 填充颜色。          |
+| 属性          | 类型     |      默认值 | 说明                         |
+| ------------- | -------- | ----------: | ---------------------------- |
+| `radius`      | `number` |        `10` | 圆形半径。                   |
+| `color`       | `string` | 主题 / `"#e74c3c"` | 填充颜色。            |
 | `stroke`      | `string` |           — | 描边颜色；不传时不绘制描边。 |
-| `strokeWidth` | `number` |         `1` | 描边宽度。          |
+| `strokeWidth` | `number` |         `1` | 描边宽度。                   |
 
 ### `<Text>`
 
+文本只能通过 `text` 属性传入，不能传入子内容。其他非容器组件也不接受子组件；`Button` 仅支持纯文本子内容。
+
 绘制单行或自动换行文本。节点会报告排版后各行的实际占用尺寸，`<CollapseItem>` 等容器可据此自适应高度。支持[通用属性](#通用属性)。
 
-| 属性           | 类型                              |            默认值 | 说明                                                             |
-|--------------|---------------------------------|---------------:|----------------------------------------------------------------|
-| `text`       | `string`                        |              — | 文本内容。                                                          |
-| 子内容          | `string \| number`              |              — | 各框架可用对应的模板文本代替 `text`。                                         |
-| `fontSize`   | `number`                        |           `16` | 字号，单位为逻辑像素。                                                    |
-| `width`      | `number`                        |              — | 最大行宽；超出后自动换行。中文等宽字符也会按测量宽度换行。在 `<Grid>` 内未声明时取单元格宽度。           |
+| 属性         | 类型                            |         默认值 | 说明                                                                                                               |
+| ------------ | ------------------------------- | -------------: | ------------------------------------------------------------------------------------------------------------------ |
+| `text`       | `string`                        |              — | 文本内容。                                                                                                         |
+| `fontSize`   | `number`                        |           `16` | 字号，单位为逻辑像素。                                                                                             |
+| `width`      | `number`                        |              — | 最大行宽；超出后自动换行。中文等宽字符也会按测量宽度换行。在 `<Grid>` 内未声明时取单元格宽度。                     |
 | `maxLines`   | `number`                        |              — | 最大显示行数；最后一行超出部分以省略号截断。在 `<Grid>` 内未声明时按单元格能容纳的行数取值；两者都未给出时不限制。 |
-| `fontFamily` | `string`                        | `"sans-serif"` | 字体族。                                                           |
-| `color`      | `string`                        |       `"#333"` | 字体颜色。                                                          |
-| `baseline`   | `CanvasTextBaseline`            |        `"top"` | Canvas 文本基线。                                                   |
-| `textAlign`  | `"left" \| "center" \| "right"` |       `"left"` | 文字水平对齐方式；设置 `width` 时相对于文本区域对齐。                                |
+| `fontFamily` | `string`                        | `"sans-serif"` | 字体族。                                                                                                           |
+| `color`      | `string`                        | 主题 / `"#333"` | 字体颜色。                                                                                                        |
+| `baseline`   | `CanvasTextBaseline`            |        `"top"` | Canvas 文本基线。                                                                                                  |
+| `textAlign`  | `CanvasTextAlign` | `"left"` | 文本区域内的水平对齐；仅 `center` 和 `right` 特殊处理，其他值按 `left` 绘制。 |
+| `onClick` | `() => void` | — | 点击回调。 |
 
 ### `<Icon>`
 
 原创通用矢量图标，不依赖图标字体或外部图片。支持[通用属性](#通用属性)。
 
-| 属性            | 类型                     |         默认值 | 说明                                         |
-|---------------|------------------------|------------:|--------------------------------------------|
-| `name`        | `IconName`             |          必需 | 图标名称，见下方名称清单。                              |
-| `size`        | `number`               |        `24` | 图标宽高。                                      |
-| `color`       | `string`               |    `"#333"` | 图标颜色；可通过 `--canvas-ui-icon-color` 设置主题默认色。 |
+| 属性          | 类型                   |      默认值 | 说明                                                       |
+| ------------- | ---------------------- | ----------: | ---------------------------------------------------------- |
+| `name`        | `IconName`             |        必需 | 图标名称，见下方名称清单。                                 |
+| `size`        | `number`               |        `24` | 图标宽高。                                                 |
+| `color`       | `string`               | 主题 / `"#333"` | 图标颜色；可通过 `--canvas-ui-icon-color` 设置主题默认色。 |
 | `variant`     | `"outline" \| "solid"` | `"outline"` | `outline` 为线框；`solid` 使用粗线并填充主要图形。         |
-| `strokeWidth` | `number`               |         `2` | 线框线宽；实底风格使用至少 `4` 的线宽。                     |
+| `strokeWidth` | `number`               |         `2` | 线框线宽；实底风格使用至少 `4` 的线宽。                    |
+| `onClick` | `() => void` | — | 点击回调。 |
 
 支持 `home`、`house`、`building`、`apartment`、`store`、`mapPin`、`map`、`globe`、`compass`、`navigation`、`flag`、`mountain`、`tree`、`leaf`、
 `flower`、`sun`、`moon`、`cloud`、`rain`、`snow`、`fire`、`water`、`wind`、`car`、`bus`、`train`、`plane`、`bicycle`、`ship`、`rocket`、`truck`、
@@ -770,26 +820,26 @@ Angular 使用 `<canvas-dialog>`，对应 `open` 输入及 `(confirm)` / `(cance
 
 单行输入框。控件外观绘制在 Canvas 上，透明 HTML input 负责键盘、输入法和选区。
 
-| 属性                 | 类型                                 |            默认值 | 说明                          |
-|--------------------|------------------------------------|---------------:|-----------------------------|
-| `width` / `height` | `number`                           |   `200` / `36` | 控件宽高。                       |
+| 属性               | 类型                               |         默认值 | 说明                                       |
+| ------------------ | ---------------------------------- | -------------: | ------------------------------------------ |
+| `width` / `height` | `number`                           |   `200` / `36` | 控件宽高。                                 |
 | `value`            | `string`                           |              — | 受控输入值；使用时应配合 `onChange` 更新。 |
-| `defaultValue`     | `string`                           |           `""` | 非受控初始值。                     |
-| `placeholder`      | `string`                           |           `""` | 占位文本。                       |
-| `type`             | `"text" \| "password" \| "number"` |       `"text"` | 输入类型。密码内容在 Canvas 上以圆点显示。   |
-| `fontSize`         | `number`                           |           `14` | 字号。                         |
-| `fontFamily`       | `string`                           | `"sans-serif"` | 字体族。                        |
-| `color`            | `string`                           |       `"#333"` | 输入文字颜色。                     |
-| `bgColor`          | `string`                           |       `"#fff"` | 背景颜色。                       |
-| `borderColor`      | `string`                           |       `"#ccc"` | 普通边框颜色。                     |
-| `focusBorderColor` | `string`                           |    `"#3498db"` | 聚焦时边框颜色。                    |
-| `borderRadius`     | `number`                           |            `4` | 圆角半径。                       |
-| `padding`          | `number`                           |            `8` | 文本内边距。                      |
-| `disabled`         | `boolean`                          |        `false` | 禁用输入。                       |
-| `maxLength`        | `number`                           |              — | 最大字符数；非负整数有效。               |
-| `onChange`         | `(value: string) => void`          |              — | 输入变化回调。                     |
-| `onFocus`          | `() => void`                       |              — | 获得焦点回调。                     |
-| `onBlur`           | `() => void`                       |              — | 失去焦点回调。                     |
+| `defaultValue`     | `string`                           |           `""` | 非受控初始值。                             |
+| `placeholder`      | `string`                           |           `""` | 占位文本。                                 |
+| `type`             | `"text" \| "password" \| "number"` |       `"text"` | 输入类型。密码内容在 Canvas 上以圆点显示。 |
+| `fontSize`         | `number`                           |           `14` | 字号。                                     |
+| `fontFamily`       | `string`                           | `"sans-serif"` | 字体族。                                   |
+| `color`            | `string`                           | 主题 / `"#333"` | 输入文字颜色。                             |
+| `bgColor`          | `string`                           | 主题 / `"#fff"` | 背景颜色。                                 |
+| `borderColor`      | `string`                           | 主题 / `"#d9d9d9"` | 普通边框颜色。                          |
+| `focusBorderColor` | `string`                           | 主题 / `"#1677ff"` | 聚焦时边框颜色。                        |
+| `borderRadius`     | `number`                           |            `4` | 圆角半径。                                 |
+| `padding`          | `number`                           |            `8` | 文本内边距。                               |
+| `disabled`         | `boolean`                          |        `false` | 禁用输入。                                 |
+| `maxLength`        | `number`                           |              — | 最大字符数；非负整数有效。                 |
+| `onChange`         | `(value: string) => void`          |              — | 输入变化回调。                             |
+| `onFocus`          | `() => void`                       |              — | 获得焦点回调。                             |
+| `onBlur`           | `() => void`                       |              — | 失去焦点回调。                             |
 
 ### `<Textarea>`
 
@@ -805,18 +855,23 @@ Angular 使用 `<canvas-dialog>`，对应 `open` 输入及 `(confirm)` / `(cance
 
 ### `<Upload>`
 
-绘制文件选择按钮，内置矢量图标与文字作为一个整体水平居中显示。点击后打开浏览器本地文件选择器；此组件不负责上传到服务器。
+绘制文件选择按钮，内置矢量图标与文字作为一个整体水平居中显示。点击后打开浏览器本地文件选择器；此组件不负责上传到服务器。支持[通用属性](#通用属性)。
 
-| 属性                 | 类型                        |              默认值 | 说明                                        |
-|--------------------|---------------------------|-----------------:|-------------------------------------------|
-| `width` / `height` | `number`                  |     `120` / `40` | 按钮宽高。                                     |
-| `text`             | `string`                  |  `"Choose File"` | 按钮文本。                                     |
+| 属性               | 类型                      |           默认值 | 说明                                                            |
+| ------------------ | ------------------------- | ---------------: | --------------------------------------------------------------- |
+| `width` / `height` | `number`                  |     `120` / `40` | 按钮宽高。                                                      |
+| `text`             | `string`                  |  `"Choose File"` | 按钮文本。                                                      |
 | `icon`             | `IconName`                |       `"upload"` | 显示在文字前的内置图标，可传 [`<Icon>`](#icon) 中的任意图标名。 |
-| `iconSize`         | `number`                  | `fontSize × 1.1` | 图标尺寸。                                     |
-| `accept`           | `string`                  |                — | 文件类型筛选，例如 `"image/*,.pdf"`。               |
-| `multiple`         | `boolean`                 |          `false` | 是否允许选择多个文件。                               |
-| `disabled`         | `boolean`                 |          `false` | 禁用文件选择。                                   |
-| `onChange`         | `(files: File[]) => void` |                — | 选择文件后回调；取消选择时不触发。                         |
+| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | 图标尺寸。                                                |
+| `accept`           | `string`                  |                — | 文件类型筛选，例如 `"image/*,.pdf"`。                           |
+| `multiple`         | `boolean`                 |          `false` | 是否允许选择多个文件。                                          |
+| `disabled`         | `boolean`                 |          `false` | 禁用文件选择。                                                  |
+| `backgroundColor`  | `string`                  | 主题 / `"#1677ff"` | 按钮背景色。                                                  |
+| `textColor`        | `string`                  | 主题 / `"#fff"` | 文字和图标颜色。                                                  |
+| `borderColor`      | `string`                  | — | 边框颜色；不传时不绘制边框。                                                     |
+| `borderRadius`     | `number`                  | `6` | 圆角半径。                                                                     |
+| `fontSize`         | `number`                  | `15` | 文字字号。                                                                    |
+| `onChange`         | `(files: File[]) => void` |                — | 选择文件后回调；取消选择时不触发。                              |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
@@ -829,28 +884,28 @@ Angular 使用 `<canvas-upload>` 并通过 `(change)` 获取 `File[]`。
 
 Canvas 绘制的下拉选择框。支持[通用属性](#通用属性)。
 
-| 属性                 | 类型                                |           默认值 | 说明                            |
-|--------------------|-----------------------------------|--------------:|-------------------------------|
-| `width` / `height` | `number`                          |  `200` / `36` | 控件宽高。                         |
-| `options`          | `Array<string \| DropdownOption>` |            必需 | 选项列表。字符串选项的 label 和 value 相同。 |
-| `value`            | `string`                          |             — | 受控选中值。                        |
-| `defaultValue`     | `string`                          |             — | 非受控初始值。                       |
-| `placeholder`      | `string`                          | `"Select..."` | 未选择时显示的文本。                    |
-| `disabled`         | `boolean`                         |       `false` | 禁用交互。                         |
-| `fontSize`         | `number`                          |          `14` | 字号。                           |
-| `color`            | `string`                          |      `"#333"` | 文字颜色。                         |
-| `bgColor`          | `string`                          |      `"#fff"` | 控件背景色。                        |
-| `borderColor`      | `string`                          |   `"#c7ccd3"` | 普通边框颜色。                       |
-| `focusBorderColor` | `string`                          |   `"#3478f6"` | 展开时边框颜色。                      |
-| `borderRadius`     | `number`                          |           `4` | 圆角半径。                         |
-| `onChange`         | `(value: string) => void`         |             — | 选择变化回调。                       |
+| 属性               | 类型                              |        默认值 | 说明                                         |
+| ------------------ | --------------------------------- | ------------: | -------------------------------------------- |
+| `width` / `height` | `number`                          |  `200` / `36` | 控件宽高。                                   |
+| `options`          | `Array<string \| DropdownOption>` |          必需 | 选项列表。字符串选项的 label 和 value 相同。 |
+| `value`            | `string`                          |             — | 受控选中值。                                 |
+| `defaultValue`     | `string`                          |             — | 非受控初始值。                               |
+| `placeholder`      | `string`                          | `"Select..."` | 未选择时显示的文本。                         |
+| `disabled`         | `boolean`                         |       `false` | 禁用交互。                                   |
+| `fontSize`         | `number`                          |          `14` | 字号。                                       |
+| `color`            | `string`                          | 主题 / `"#333"` | 文字颜色；箭头后备色为 `"#555"`。           |
+| `bgColor`          | `string`                          | 主题 / `"#fff"` | 控件背景色。                               |
+| `borderColor`      | `string`                          | 主题 / `"#d9d9d9"` | 普通边框颜色。                          |
+| `focusBorderColor` | `string`                          | 主题 / `"#1677ff"` | 展开时边框颜色。                        |
+| `borderRadius`     | `number`                          |           `4` | 圆角半径。                                   |
+| `onChange`         | `(value: string) => void`         |             — | 选择变化回调。                               |
 
 `DropdownOption` 类型：
 
-| 属性         | 类型        | 说明       |
-|------------|-----------|----------|
-| `label`    | `string`  | 展示文本。    |
-| `value`    | `string`  | 选项值。     |
+| 属性       | 类型      | 说明             |
+| ---------- | --------- | ---------------- |
+| `label`    | `string`  | 展示文本。       |
+| `value`    | `string`  | 选项值。         |
 | `disabled` | `boolean` | 是否禁用该选项。 |
 
 ```tsx
@@ -865,27 +920,38 @@ Canvas 绘制的下拉选择框。支持[通用属性](#通用属性)。
 
 Canvas 绘制日期输入框，点击后使用浏览器原生日期选择器。
 
-| 属性                 | 类型                        |             默认值 | 说明                      |
-|--------------------|---------------------------|----------------:|-------------------------|
-| `width` / `height` | `number`                  |    `200` / `36` | 控件宽高。                   |
+| 属性               | 类型                      |          默认值 | 说明                              |
+| ------------------ | ------------------------- | --------------: | --------------------------------- |
+| `width` / `height` | `number`                  |    `200` / `36` | 控件宽高。                        |
 | `value`            | `string`                  |               — | 受控日期值，格式为 `YYYY-MM-DD`。 |
-| `defaultValue`     | `string`                  |            `""` | 非受控初始日期值。               |
+| `defaultValue`     | `string`                  |            `""` | 非受控初始日期值。                |
 | `placeholder`      | `string`                  | `"Select date"` | 未选择时显示的文本。              |
-| `disabled`         | `boolean`                 |         `false` | 禁用日期选择。                 |
-| `onChange`         | `(value: string) => void` |               — | 日期变化回调。                 |
+| `disabled`         | `boolean`                 |         `false` | 禁用日期选择。                    |
+| `fontSize` | `number` | `14` | 文字字号。 |
+| `color` | `string` | 主题 / `"#333"` | 日期文字颜色；图标后备色为 `"#666"`。 |
+| `bgColor` | `string` | 主题 / `"#fff"` | 背景颜色。 |
+| `borderColor` / `focusBorderColor` | `string` | 主题 / `"#d9d9d9"` / `"#1677ff"` | 普通和聚焦边框颜色；所列颜色为后备值。 |
+| `borderRadius` | `number` | `4` | 圆角半径。 |
+| `onChange`         | `(value: string) => void` |               — | 日期变化回调。                    |
+| `onFocus` / `onBlur` | `() => void` | — | 获取 / 失去焦点时回调。 |
 
 ### `<Radio>` 和 `<Checkbox>`
 
 两者都接受 `options` 选项数组；Radio 单选，Checkbox 多选。字符串选项的 label 和 value 相同，也可以传 `{ label, value, disabled }` 对象。
 
-| 属性                 | 类型                                                                      |            默认值 | 说明        |
-|--------------------|-------------------------------------------------------------------------|---------------:|-----------|
-| `options`          | `Array<string \| ChoiceOption>`                                         |             必需 | 选项列表。     |
-| `value`            | Radio: `string`; Checkbox: `string[]`                                   |              — | 受控选中值。    |
+| 属性               | 类型                                                                    |         默认值 | 说明               |
+| ------------------ | ----------------------------------------------------------------------- | -------------: | ------------------ |
+| `options`          | `Array<string \| ChoiceOption>`                                         |           必需 | 选项列表。         |
+| `value`            | Radio: `string`; Checkbox: `string[]`                                   |              — | 受控选中值。       |
 | `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |              — | 非受控初始选中值。 |
-| `direction`        | `"horizontal" \| "vertical"`                                            | `"horizontal"` | 选项排列方向。   |
-| `width` / `height` | `number`                                                                |           自动计算 | 控件尺寸。     |
-| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |              — | 选中项变化回调。  |
+| `direction`        | `"horizontal" \| "vertical"`                                            | `"horizontal"` | 选项排列方向。     |
+| `width` / `height` | `number`                                                                |       自动计算 | 控件尺寸。         |
+| `size` | `{ width?: number; height?: number }` | — | 各维度优先于单独的 `width` / `height`。 |
+| `disabled` | `boolean` | `false` | 禁用整个选项组。 |
+| `gap` / `optionHeight` | `number` | `12` / `28` | 选项间距和选项高度。 |
+| `fontSize` | `number` | `14` | 选项文字字号。 |
+| `color` / `activeColor` / `disabledColor` / `borderColor` | `string` | 主题 / `"#333"` / `"#1677ff"` / `"#bfbfbf"` / `"#d9d9d9"` | 文字、选中态、禁用选项和边框颜色；所列颜色为后备值。 |
+| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |              — | 选中项变化回调。   |
 
 ```tsx
 <Radio options={['Small', 'Medium', 'Large']} value={size} onChange={setSize} />
@@ -898,50 +964,50 @@ Angular 分别使用 `<canvas-date-picker>`, `<canvas-radio>` 和 `<canvas-check
 
 拖动滑块。支持[通用属性](#通用属性)。
 
-| 属性                 | 类型                        |          默认值 | 说明         |
-|--------------------|---------------------------|-------------:|------------|
-| `width` / `height` | `number`                  | `160` / `32` | 滑块宽高。      |
-| `min` / `max`      | `number`                  |  `0` / `100` | 最小值和最大值。   |
-| `step`             | `number`                  |          `1` | 每次变化的步长。   |
-| `value`            | `number`                  |            — | 受控值。       |
-| `defaultValue`     | `number`                  |        `min` | 非受控初始值。    |
-| `disabled`         | `boolean`                 |      `false` | 禁用拖动。      |
-| `trackColor`       | `string`                  |  `"#d7dde5"` | 滑轨颜色。      |
-| `activeColor`      | `string`                  |  `"#3478f6"` | 已选轨道及描边颜色。 |
-| `thumbColor`       | `string`                  |     `"#fff"` | 滑块圆点颜色。    |
-| `onChange`         | `(value: number) => void` |            — | 值变化回调。     |
+| 属性               | 类型                      |       默认值 | 说明                 |
+| ------------------ | ------------------------- | -----------: | -------------------- |
+| `width` / `height` | `number`                  | `160` / `32` | 滑块宽高。           |
+| `min` / `max`      | `number`                  |  `0` / `100` | 最小值和最大值。     |
+| `step`             | `number`                  |          `1` | 每次变化的步长。     |
+| `value`            | `number`                  |            — | 受控值。             |
+| `defaultValue`     | `number`                  |        `min` | 非受控初始值。       |
+| `disabled`         | `boolean`                 |      `false` | 禁用拖动。           |
+| `trackColor`       | `string`                  | 主题 / `"#f0f0f0"` | 滑轨颜色。           |
+| `activeColor`      | `string`                  | 主题 / `"#1677ff"` | 已选轨道及描边颜色。 |
+| `thumbColor`       | `string`                  | 主题 / `"#fff"` | 滑块圆点颜色。       |
+| `onChange`         | `(value: number) => void` |            — | 值变化回调。         |
 
 ### `<Switch>`
 
 开关控件。支持[通用属性](#通用属性)。
 
-| 属性                 | 类型                           |         默认值 | 说明        |
-|--------------------|------------------------------|------------:|-----------|
-| `width` / `height` | `number`                     | `44` / `24` | 开关宽高。     |
-| `checked`          | `boolean`                    |           — | 受控开关状态。   |
-| `defaultChecked`   | `boolean`                    |     `false` | 非受控初始状态。  |
-| `disabled`         | `boolean`                    |     `false` | 禁止切换。     |
-| `onColor`          | `string`                     | `"#3478f6"` | 开启时的轨道颜色。 |
-| `offColor`         | `string`                     | `"#c7ccd3"` | 关闭时的轨道颜色。 |
-| `thumbColor`       | `string`                     |    `"#fff"` | 滑块颜色。     |
-| `onChange`         | `(checked: boolean) => void` |           — | 状态变化回调。   |
+| 属性               | 类型                         |      默认值 | 说明               |
+| ------------------ | ---------------------------- | ----------: | ------------------ |
+| `width` / `height` | `number`                     | `44` / `24` | 开关宽高。         |
+| `checked`          | `boolean`                    |           — | 受控开关状态。     |
+| `defaultChecked`   | `boolean`                    |     `false` | 非受控初始状态。   |
+| `disabled`         | `boolean`                    |     `false` | 禁止切换。         |
+| `onColor`          | `string`                     | 主题 / `"#1677ff"` | 开启时的轨道颜色。 |
+| `offColor`         | `string`                     | 主题 / `"#d9d9d9"` | 关闭时的轨道颜色。 |
+| `thumbColor`       | `string`                     | 主题 / `"#fff"` | 滑块颜色。         |
+| `onChange`         | `(checked: boolean) => void` |           — | 状态变化回调。     |
 
 ### `<Button>`
 
 Canvas 绘制按钮。支持[通用属性](#通用属性)。
 
-| 属性                 | 类型                 |          默认值 | 说明                        |
-|--------------------|--------------------|-------------:|---------------------------|
-| `width` / `height` | `number`           | `120` / `40` | 按钮宽高。                     |
-| 子内容                | `string \| number` |            — | 按钮文字，可用 `text` 替代。        |
+| 属性               | 类型               |       默认值 | 说明                                    |
+| ------------------ | ------------------ | -----------: | --------------------------------------- |
+| `width` / `height` | `number`           | `120` / `40` | 按钮宽高。                              |
+| 子内容             | `string \| number` |            — | 按钮文字，可用 `text` 替代。            |
 | `text`             | `string`           |            — | 按钮文字；同时提供时优先于 `children`。 |
-| `fontSize`         | `number`           |         `15` | 字号。                       |
-| `fontColor`        | `string`           |     `"#fff"` | 文字颜色。                     |
-| `backgroundColor`  | `string`           |  `"#3478f6"` | 背景颜色。                     |
-| `borderColor`      | `string`           |            — | 描边颜色。                     |
-| `borderRadius`     | `number`           |          `6` | 圆角半径。                     |
-| `disabled`         | `boolean`          |      `false` | 禁用按钮。                     |
-| `onClick`          | `() => void`       |            — | 按钮点击回调。                   |
+| `fontSize`         | `number`           |         `15` | 字号。                                  |
+| `fontColor`        | `string`           | 主题 / `"#fff"` | 文字颜色。                           |
+| `backgroundColor`  | `string`           | 主题 / `"#1677ff"` | 背景颜色。                        |
+| `borderColor`      | `string`           |            — | 描边颜色。                              |
+| `borderRadius`     | `number`           |          `6` | 圆角半径。                              |
+| `disabled`         | `boolean`          |      `false` | 禁用按钮。                              |
+| `onClick`          | `() => void`       |            — | 按钮点击回调。                          |
 
 ## 图片导出
 
@@ -971,13 +1037,13 @@ const canvasElement = canvasRef.current?.getCanvas();
 
 `CanvasExportOptions` 参数：
 
-| 属性           | 类型       |            默认值 | 说明                                                                    |
-|--------------|----------|---------------:|-----------------------------------------------------------------------|
-| `width`      | `number` | 当前 Canvas 逻辑宽度 | 导出图逻辑宽度。                                                              |
-| `height`     | `number` | 当前 Canvas 逻辑高度 | 导出图逻辑高度。                                                              |
-| `pixelRatio` | `number` |    Canvas 的像素比 | 输出像素密度；最终位图尺寸约为 `width × pixelRatio` 乘 `height × pixelRatio`。         |
-| `type`       | `string` |  `"image/png"` | 图片 MIME 类型，如 `image/png`、`image/jpeg`、`image/webp`。浏览器不支持的格式会回退到 PNG。 |
-| `quality`    | `number` |         浏览器默认值 | 有损格式的质量，范围 `0` 到 `1`；PNG 通常不使用此参数。                                    |
+| 属性         | 类型     |               默认值 | 说明                                                                                         |
+| ------------ | -------- | -------------------: | -------------------------------------------------------------------------------------------- |
+| `width`      | `number` | 当前 Canvas 逻辑宽度 | 导出图逻辑宽度。                                                                             |
+| `height`     | `number` | 当前 Canvas 逻辑高度 | 导出图逻辑高度。                                                                             |
+| `pixelRatio` | `number` |      Canvas 的像素比 | 输出像素密度；最终位图尺寸约为 `width × pixelRatio` 乘 `height × pixelRatio`。               |
+| `type`       | `string` |        `"image/png"` | 图片 MIME 类型，如 `image/png`、`image/jpeg`、`image/webp`。浏览器不支持的格式会回退到 PNG。 |
+| `quality`    | `number` |         浏览器默认值 | 有损格式的质量，范围 `0` 到 `1`；PNG 通常不使用此参数。                                      |
 
 兼容简写调用：
 
@@ -990,31 +1056,32 @@ const jpegBlob = await canvasRef.current?.toBlob('image/jpeg', 0.9);
 
 ## 文件结构
 
-| 文件                         | 用途                                         |
-|----------------------------|--------------------------------------------|
-| `react/`                   | React 组件和 Canvas 容器适配器。                    |
-| `vue/`                     | Vue 3 组件和 Canvas 容器适配器。                    |
-| `svelte/`                  | Svelte 5+ 组件适配器和模板组件。                      |
-| `angular/`                 | Angular standalone Canvas 组件和场景指令。         |
+以下路径相对于 `src/canvas-ui/`。
+
+| 文件                       | 用途                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `react/`                   | React 组件和 Canvas 容器适配器。                                              |
+| `vue/`                     | Vue 3 组件和 Canvas 容器适配器。                                              |
+| `svelte/`                  | Svelte 5+ 组件适配器和模板组件。                                              |
+| `angular/`                 | Angular standalone Canvas 组件和场景指令。                                    |
 | `components/`              | 共用组件实现；每个组件有独立目录、入口和 Props/绘制文件，需要时另含交互逻辑。 |
-| `components/components.ts` | 组件统一导出及子树编译。                               |
-| `components/types.ts`      | 汇总所有公开组件 Props 类型。                         |
-| `theme.css`                | Canvas 组件的浅色/深色 CSS 主题变量。                  |
-| `types.ts`                 | 组件 Props 汇总、场景节点和输入桥接类型。                   |
-| `renderer.ts`              | 场景遍历及 Canvas 绘制调度。                         |
-| `input-bridge.ts`          | Input/Textarea 的透明 HTML 输入桥接。              |
-| `types.ts`                 | 场景、Canvas 和桥接相关类型。                         |
-| `engine.ts`                | 场景同步、输入桥接、命中测试和控件交互。                       |
-| `engine/transform.ts`      | 纯矩阵数学。                                     |
-| `engine/interaction.ts`    | pointer/wheel → 组件状态变更。                    |
-| `engine/layout.ts`         | prepare 声明式树归一化。                           |
-| `engine/carousel.ts`       | 轮播状态机 + 时序动画。                              |
-| `engine/images.ts`         | 图片订阅生命周期。                                  |
-| `engine/text-controls.ts`  | DOM 输入桥接同步。                                |
-| `engine/events.ts`         | 公共事件 / canvasView 事件发射。                    |
-| `engine/hit-test.ts`       | 坐标解析 + 命中测试。                               |
-| `engine/vnodes.ts`         | VNode 树原语（layoutGridChildren 等）。           |
-| `engine/nodes.ts`          | SceneNode 纯谓词/派生（controlSize 等）。           |
-| `engine/state.ts`          | 内部类型 + EngineCore 接口 + EngineState 容器。     |
+| `components/types.ts`      | 汇总所有公开组件 Props 类型。                                                 |
+| `theme.css`                | Canvas 组件的浅色/深色 CSS 主题变量。                                         |
+| `types.ts`                 | 组件 Props 汇总、场景节点和输入桥接类型。                                     |
+| `renderer.ts`              | 组件绘制注册、场景遍历及 Canvas 绘制调度。                                    |
+| `scene.ts`                 | 场景节点及子节点协调。                                                        |
+| `input-bridge.ts`          | Input/Textarea 的透明 HTML 输入桥接。                                         |
+| `engine.ts`                | 场景同步、输入桥接、命中测试和控件交互。                                      |
+| `engine/transform.ts`      | 纯矩阵数学。                                                                  |
+| `engine/interaction.ts`    | pointer/wheel → 组件状态变更。                                                |
+| `engine/layout.ts`         | prepare 声明式树归一化。                                                      |
+| `engine/carousel.ts`       | 轮播状态机 + 时序动画。                                                       |
+| `engine/images.ts`         | 图片订阅生命周期。                                                            |
+| `engine/text-controls.ts`  | DOM 输入桥接同步。                                                            |
+| `engine/events.ts`         | 公共事件 / canvasView 事件发射。                                              |
+| `engine/hit-test.ts`       | 坐标解析 + 命中测试。                                                         |
+| `engine/vnodes.ts`         | VNode 树原语（layoutGridChildren 等）。                                       |
+| `engine/nodes.ts`          | SceneNode 纯谓词/派生（controlSize 等）。                                     |
+| `engine/state.ts`          | 内部类型 + EngineCore 接口 + EngineState 容器。                               |
 
 只需修改组件外观时，优先编辑对应的 `components/<Component>/<component>.ts` 绘制函数；组件专属交互逻辑放在同目录的 `logic.ts`。修改通用布局、事件、导出行为时再编辑对应适配器、`engine.ts` 或 `renderer.ts`。

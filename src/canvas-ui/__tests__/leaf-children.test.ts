@@ -1,0 +1,133 @@
+import React from 'react';
+import { Comment, Fragment, Text as VueText, createVNode, h } from 'vue';
+import { describe, expect, it } from 'vitest';
+import { Button, Group, Icon, Image, Rect, Text, compileChildren } from '../react/components';
+import { compileVueChildren } from '../vue/compile';
+import {
+    Button as VueButton,
+    Group as VueGroup,
+    Icon as VueIcon,
+    Image as VueImage,
+    Rect as VueRect,
+    Text as VueTextComponent,
+} from '../vue/components';
+import { buildTree, createRootScope, registerNode } from '../svelte/registry';
+
+describe('leaf click callback forwarding', () => {
+    it('preserves click callbacks in React and Vue compiled nodes', () => {
+        const click = () => {};
+        const reactNodes = [
+            React.createElement(Text, { text: 'a', onClick: click }),
+            React.createElement(Image, { src: 'a.png', width: 10, height: 10, onClick: click }),
+            React.createElement(Icon, { name: 'home', onClick: click }),
+        ];
+        const vueNodes = [
+            h(VueTextComponent, { text: 'a', onClick: click }),
+            h(VueImage, { src: 'a.png', width: 10, height: 10, onClick: click }),
+            h(VueIcon, { name: 'home', onClick: click }),
+        ];
+        expect(compileChildren(reactNodes).map((node) => node.props.onClick)).toEqual([
+            click,
+            click,
+            click,
+        ]);
+        expect(compileVueChildren(vueNodes).map((node) => node.props.onClick)).toEqual([
+            click,
+            click,
+            click,
+        ]);
+    });
+
+    it('updates Svelte node click callbacks', () => {
+        const scope = createRootScope(() => {});
+        const first = () => {};
+        const second = () => {};
+        const registration = registerNode(scope, 'icon', { onClick: first });
+        expect(buildTree(scope)[0].props.onClick).toBe(first);
+        registration.update({ onClick: second });
+        expect(buildTree(scope)[0].props.onClick).toBe(second);
+    });
+});
+
+describe('React leaf children', () => {
+    it('uses the text property and rejects text and component children on Text', () => {
+        expect(compileChildren(React.createElement(Text, { text: 'hello' }))[0].props.text).toBe(
+            'hello',
+        );
+        expect(() => compileChildren(React.createElement(Text, null, 'hello'))).toThrow(
+            'Use the text prop instead',
+        );
+        expect(() =>
+            compileChildren(
+                React.createElement(Text, { text: 'hello' }, React.createElement(Button)),
+            ),
+        ).toThrow('does not accept children');
+    });
+
+    it('rejects children on other leaves and preserves container children', () => {
+        expect(() =>
+            compileChildren(React.createElement(Rect, null, React.createElement(Button))),
+        ).toThrow('does not accept children');
+        expect(
+            compileChildren(React.createElement(Group, null, React.createElement(Rect)))[0]
+                .children,
+        ).toHaveLength(1);
+    });
+
+    it('retains Button text children, but rejects elements even with an explicit text prop', () => {
+        expect(compileChildren(React.createElement(Button, null, 'click'))[0].props.text).toBe(
+            'click',
+        );
+        expect(
+            compileChildren(React.createElement(Button, { text: 'first' }, 'second'))[0].props.text,
+        ).toBe('first');
+        expect(() =>
+            compileChildren(
+                React.createElement(Button, { text: 'click' }, React.createElement(Rect)),
+            ),
+        ).toThrow('accepts only text children');
+    });
+});
+
+describe('Vue leaf children', () => {
+    it('uses text and rejects text or component slots on Text', () => {
+        expect(compileVueChildren(h(VueTextComponent, { text: 'hello' }))[0].props.text).toBe(
+            'hello',
+        );
+        expect(() => compileVueChildren(h(VueTextComponent, null, () => 'hello'))).toThrow(
+            'Use the text prop instead',
+        );
+        expect(() =>
+            compileVueChildren(h(VueTextComponent, { text: 'hello' }, () => h(VueButton))),
+        ).toThrow('does not accept children');
+    });
+
+    it('rejects other leaf elements while allowing whitespace and container slots', () => {
+        expect(() => compileVueChildren(h(VueRect, null, () => h(VueButton)))).toThrow(
+            'does not accept children',
+        );
+        expect(() =>
+            compileVueChildren(
+                h(VueRect, null, () => [createVNode(Comment), createVNode(VueText, null, ' ')]),
+            ),
+        ).not.toThrow();
+        expect(compileVueChildren(h(VueGroup, null, () => h(VueRect)))[0].children).toHaveLength(1);
+        expect(() => compileVueChildren(h(VueRect, { children: h(VueButton) }))).toThrow(
+            'does not accept children',
+        );
+        expect(() => compileVueChildren(h(VueRect, null, { extra: () => h(VueButton) }))).toThrow(
+            'does not accept children',
+        );
+    });
+
+    it('retains Button text slots and rejects nested elements', () => {
+        const text = () => [createVNode(Fragment, null, [createVNode(VueText, null, 'click')])];
+        expect(compileVueChildren(h(VueButton, null, text))[0].props.text).toBe('click');
+        expect(compileVueChildren(h(VueButton, { text: 'first' }, text))[0].props.text).toBe(
+            'first',
+        );
+        expect(() => compileVueChildren(h(VueButton, { text: 'click' }, () => h(VueRect)))).toThrow(
+            'accepts only text children',
+        );
+    });
+});

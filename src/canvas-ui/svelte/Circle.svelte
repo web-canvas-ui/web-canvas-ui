@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: CircleProps & { key?: string | number } = $props();
+    let props: Omit<CircleProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Circle> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'circle', props as Record<string, unknown>);

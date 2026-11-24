@@ -29,6 +29,9 @@ export function overlayTextStyle(
     return {
         fontFamily,
         fontSize: `${fontSize}px`,
+        letterSpacing: '0px',
+        fontKerning: 'auto',
+        textRendering: 'auto',
         paddingLeft: `${padding}px`,
         paddingRight: `${padding}px`,
         // A textarea also needs the vertical inset and the 1.35 leading the Canvas line box uses.
@@ -130,7 +133,12 @@ export class WebInputBridge implements WebInputBridgeContract {
         });
         if (multiline) {
             element.wrap = 'soft';
-            mounted.events.scroll(element.scrollTop, element.scrollHeight, element.clientHeight);
+            mounted.events.scroll(
+                element.scrollTop,
+                element.scrollHeight,
+                element.clientHeight,
+                element.clientWidth,
+            );
         }
     }
 
@@ -279,6 +287,7 @@ export class WebInputBridge implements WebInputBridgeContract {
                 mounted.element.scrollTop,
                 mounted.element.scrollHeight,
                 mounted.element.clientHeight,
+                mounted.element.clientWidth,
             );
         }
     };

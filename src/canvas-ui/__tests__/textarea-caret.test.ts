@@ -93,4 +93,53 @@ describe('textarea caret', () => {
         });
         expect(caret).toBeUndefined();
     });
+
+    it('keeps a half-typed word on the line the full wrapping moved it to', () => {
+        // 'aaa aaa ' fills 40px of the 52px content width; the whole 'aaaa' word (20px) no longer
+        // fits and moves down, but its two-character prefix (10px) still would. Re-wrapping the
+        // prefix alone kept it on line 1 and painted the caret a row above its glyphs.
+        const props = { ...BASE, value: 'aaa aaa aaaa' };
+        const { caret, lines } = caretOf({ ...props, cursorPos: 10 });
+        expect(lines.map((line) => line.text)).toEqual(['aaa aaa', 'aaaa']);
+        expect(caret?.[1]).toBe(lines[1]?.y);
+        expect(caret?.[0]).toBe(8 + 2 * 5);
+        // The word's first character already belongs to the second line.
+        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[1]).toBe(lines[1]?.y);
+        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[0]).toBe(8);
+        // Before the break the caret stays on the first line, after the trailing space.
+        expect(caretOf({ ...props, cursorPos: 7 }).caret?.[1]).toBe(lines[0]?.y);
+    });
+
+    it('wraps at the content width the DOM element reported, not the probe estimate', () => {
+        // A scrollbar style the probe cannot see (overlay/fluent) still shrinks the transparent
+        // textarea's clientWidth; the reported value has to win so both wrappings stay identical.
+        const props: InputDrawProps = {
+            ...BASE,
+            value: 'a'.repeat(20),
+            _scrollClientWidth: 58,
+            cursorPos: 9,
+        };
+        const { caret, lines } = caretOf(props);
+        // 68 - 10 (gutter) - 16 (padding) = 42px -> eight characters per line, so position 9 is
+        // the second character of line 2.
+        expect(lines.map((line) => line.text)).toEqual([
+            'a'.repeat(8),
+            'a'.repeat(8),
+            'a'.repeat(4),
+        ]);
+        expect(caret?.[1]).toBe(lines[1]?.y);
+        expect(caret?.[0]).toBe(8 + 1 * 5);
+    });
+
+    it('places the caret around consecutive hard breaks on the right line', () => {
+        const props = { ...BASE, value: 'a\n\nb' };
+        // Before the first newline: end of line 1, not the empty line below it.
+        expect(caretOf({ ...props, cursorPos: 1 }).caret?.[1]).toBe(8);
+        // Between the two newlines: the empty line.
+        expect(caretOf({ ...props, cursorPos: 2 }).caret?.[1]).toBe(8 + LINE_HEIGHT);
+        // After the second newline: start of line 3.
+        const third = caretOf({ ...props, cursorPos: 3 });
+        expect(third.caret?.[1]).toBe(8 + 2 * LINE_HEIGHT);
+        expect(third.caret?.[0]).toBe(8);
+    });
 });

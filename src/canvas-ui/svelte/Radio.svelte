@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: RadioProps & { key?: string | number } = $props();
+    let props: Omit<RadioProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Radio> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'radio', props as Record<string, unknown>);

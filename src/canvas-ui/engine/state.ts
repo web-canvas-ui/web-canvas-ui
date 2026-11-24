@@ -1,6 +1,7 @@
 import type { SceneNode } from '../scene';
 import type { CanvasRenderer } from '../renderer';
 import type { CanvasUIEvent, InputLayout, TextControlProps, WebInputBridge } from '../types';
+import type { VirtualGridLayout } from './vnodes';
 
 /** A text input/date/textarea currently mirrored into the DOM overlay bridge. */
 export interface MountedTextControl {
@@ -37,6 +38,13 @@ export interface GridScrollGesture {
     scrollTop: number;
 }
 
+/** Per-video-node tracker of the last observed playback position, for dirty scheduling. */
+export interface VideoFrameTracker {
+    src: string;
+    time: number;
+    playing: boolean;
+}
+
 /**
  * Immutable services and configuration shared by every engine behaviour module:
  * the scene graph, renderer, canvas context, DOM input bridge and callbacks.
@@ -50,6 +58,7 @@ export interface EngineCore {
     readonly pixelRatio: number;
     readonly onFrame?: (time: number) => void;
     readonly onEvent?: (event: CanvasUIEvent) => void;
+    readonly refreshVirtualGrids: () => void;
 }
 
 /**
@@ -61,12 +70,16 @@ export class EngineState {
     readonly textControls = new Map<string, MountedTextControl>();
     readonly inputValues = new Map<string, string>();
     readonly imageSubscriptions = new Map<string, () => void>();
+    readonly videoSubscriptions = new Map<string, () => void>();
+    readonly videoFrames = new Map<SceneNode, VideoFrameTracker>();
     readonly tabSelections = new Map<string, string>();
     readonly carouselSelections = new Map<string, number>();
     readonly carouselFrameTimes = new Map<string, number>();
     readonly carouselTransitions = new Map<string, CarouselTransition>();
     readonly collapseSelections = new Map<string, Set<string>>();
     readonly gridScrollPositions = new Map<string, number>();
+    readonly virtualGridLayouts = new Map<string, VirtualGridLayout>();
+    readonly activeVirtualGridKeys = new Set<string>();
     readonly pointerSequences = new Map<number, PointerSequence>();
     activeSlider: SceneNode | null = null;
     activeButton: SceneNode | null = null;

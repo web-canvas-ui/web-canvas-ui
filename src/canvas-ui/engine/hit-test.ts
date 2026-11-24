@@ -115,7 +115,12 @@ export function findHit(
             node.type === 'dialog'
                 ? multiplyTransform(IDENTITY_TRANSFORM, node.props)
                 : multiplyTransform(parent, node.props);
-        if (isInteractive(node.type) || (node.type === 'dialog' && node.props.open === true)) {
+        if (
+            isInteractive(node.type) ||
+            (node.type === 'dialog' && node.props.open === true) ||
+            ((node.type === 'text' || node.type === 'image' || node.type === 'icon') &&
+                typeof node.props.onClick === 'function')
+        ) {
             candidates.push({ node, transform });
         }
         node.children.forEach((child) => collect(child, transform, visible));

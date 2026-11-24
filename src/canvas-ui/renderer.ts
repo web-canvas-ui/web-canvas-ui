@@ -17,6 +17,7 @@ import { drawCarousel, drawCarouselControls } from './components/Carousel';
 import { drawRect } from './components/Rect';
 import { drawSlider } from './components/Slider';
 import { drawSwitch } from './components/Switch';
+import { drawVideo } from './components/Video';
 import { drawTabs } from './components/Tabs';
 import { drawText } from './components/Text';
 import { drawTextarea } from './components/Textarea';
@@ -41,8 +42,10 @@ import type { ButtonDrawProps } from './components/Button';
 import type { ImageProps } from './components/Image';
 import type { IconProps } from './components/Icon';
 import type { ProgressProps } from './components/Progress';
+import type { VideoProps } from './components/Video';
 import type { TabsDrawProps } from './components/Tabs';
 import type { CollapseItemDrawProps } from './components/Collapse';
+import { setThemeCanvasSource } from './components/draw-utils';
 
 /** Maps every drawable component kind to the exact props type its draw function consumes. */
 interface DrawPropsMap {
@@ -67,6 +70,7 @@ interface DrawPropsMap {
     progress: ProgressProps;
     tabs: TabsDrawProps;
     collapseItem: CollapseItemDrawProps;
+    video: VideoProps;
 }
 
 type DrawRegistry = {
@@ -97,6 +101,7 @@ const drawComponent: DrawRegistry = {
     progress: drawProgress,
     tabs: drawTabs,
     collapseItem: drawCollapseItem,
+    video: drawVideo,
 };
 
 type LooseDraw = (context: CanvasRenderingContext2D, props: Record<string, unknown>) => void;
@@ -117,8 +122,28 @@ function eraseDraw<P>(draw: (context: CanvasRenderingContext2D, props: P) => voi
 // (which left Switch/Input/Textarea/DatePicker/Dropdown with no disabled feedback at all).
 const DISABLED_OPACITY = 0.5;
 
+interface GridCache {
+    canvas: HTMLCanvasElement;
+    sourceCanvas: HTMLCanvasElement;
+    width: number;
+    height: number;
+    scaleX: number;
+    scaleY: number;
+    offsetX: number;
+    offsetY: number;
+}
+
 export class CanvasRenderer {
-    render(context: CanvasRenderingContext2D, root: SceneNode): void {
+    private gridCaches = new WeakMap<SceneNode, GridCache>();
+    private cacheEnabled = true;
+
+    invalidateGridCache(): void {
+        this.gridCaches = new WeakMap();
+    }
+
+    render(context: CanvasRenderingContext2D, root: SceneNode, cacheEnabled = true): void {
+        this.cacheEnabled = cacheEnabled;
+        if (!cacheEnabled) this.invalidateGridCache();
         const canvas = context.canvas;
         context.save();
         context.setTransform(1, 0, 0, 1, 0, 0);
@@ -172,18 +197,7 @@ export class CanvasRenderer {
         }
         if (node.type !== 'root') this.safeDraw(context, looseDrawComponent[node.type], node);
         if (node.type === 'grid' && typeof node.props.height === 'number') {
-            context.save();
-            context.beginPath();
-            context.rect(
-                0,
-                0,
-                number(node.props._gridWidth, number(node.props.width, 0)),
-                number(node.props.height, 0),
-            );
-            context.clip();
-            node.children.forEach((child) => this.drawNode(context, child));
-            context.restore();
-            drawGridScrollbar(context, node);
+            if (!this.drawCachedGrid(context, node)) this.drawGrid(context, node);
         } else if (node.type === 'tabs') {
             const width = number(node.props.width, 300);
             const height = number(node.props.height, 200);
@@ -206,6 +220,88 @@ export class CanvasRenderer {
             node.children.forEach((child) => this.drawNode(context, child));
         }
         context.restore();
+    }
+
+    private drawGrid(context: CanvasRenderingContext2D, node: SceneNode): void {
+        context.save();
+        context.beginPath();
+        context.rect(
+            0,
+            0,
+            number(node.props._gridWidth, number(node.props.width, 0)),
+            number(node.props.height, 0),
+        );
+        context.clip();
+        node.children.forEach((child) => this.drawNode(context, child));
+        context.restore();
+        drawGridScrollbar(context, node);
+    }
+
+    private drawCachedGrid(context: CanvasRenderingContext2D, node: SceneNode): boolean {
+        if (
+            !this.cacheEnabled ||
+            node.props.virtual !== true ||
+            context.globalAlpha !== 1 ||
+            context.globalCompositeOperation !== 'source-over' ||
+            context.filter !== 'none' ||
+            context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+            hasDynamicGridContent(node)
+        )
+            return false;
+        const transform = context.getTransform();
+        if (transform.b !== 0 || transform.c !== 0 || transform.a <= 0 || transform.d <= 0) {
+            return false;
+        }
+        const width = number(node.props._gridWidth, number(node.props.width, 0));
+        const height = number(node.props.height, 0);
+        const left = Math.floor(transform.e);
+        const top = Math.floor(transform.f);
+        const offsetX = transform.e - left;
+        const offsetY = transform.f - top;
+        const pixelWidth = Math.ceil(offsetX + width * transform.a);
+        const pixelHeight = Math.ceil(offsetY + height * transform.d);
+        if (pixelWidth <= 0 || pixelHeight <= 0 || pixelWidth > 4096 || pixelHeight > 4096)
+            return false;
+        let cached = this.gridCaches.get(node);
+        if (
+            !cached ||
+            node.dirty ||
+            cached.sourceCanvas !== context.canvas ||
+            cached.width !== width ||
+            cached.height !== height ||
+            cached.scaleX !== transform.a ||
+            cached.scaleY !== transform.d ||
+            cached.offsetX !== offsetX ||
+            cached.offsetY !== offsetY
+        ) {
+            const canvas = cached?.canvas ?? context.canvas.ownerDocument.createElement('canvas');
+            canvas.width = pixelWidth;
+            canvas.height = pixelHeight;
+            const cachedContext = canvas.getContext('2d');
+            if (!cachedContext) {
+                this.gridCaches.delete(node);
+                return false;
+            }
+            setThemeCanvasSource(canvas, context.canvas);
+            cachedContext.setTransform(transform.a, 0, 0, transform.d, offsetX, offsetY);
+            this.drawGrid(cachedContext, node);
+            cached = {
+                canvas,
+                sourceCanvas: context.canvas,
+                width,
+                height,
+                scaleX: transform.a,
+                scaleY: transform.d,
+                offsetX,
+                offsetY,
+            };
+            this.gridCaches.set(node, cached);
+        }
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.drawImage(cached.canvas, left, top);
+        context.restore();
+        return true;
     }
 
     private drawDialogs(context: CanvasRenderingContext2D, node: SceneNode): void {
@@ -268,6 +364,20 @@ export class CanvasRenderer {
         }
         context.restore();
     }
+}
+
+function hasDynamicGridContent(node: SceneNode): boolean {
+    for (const child of node.children) {
+        if (
+            child.type === 'video' ||
+            child.type === 'image' ||
+            child.type === 'customDraw' ||
+            child.type === 'canvasView' ||
+            hasDynamicGridContent(child)
+        )
+            return true;
+    }
+    return false;
 }
 
 function drawGridItemBackground(context: CanvasRenderingContext2D, node: SceneNode): void {

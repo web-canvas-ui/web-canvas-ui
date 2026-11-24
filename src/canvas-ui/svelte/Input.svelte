@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: InputProps & { key?: string | number } = $props();
+    let props: Omit<InputProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Input> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'input', props as Record<string, unknown>);

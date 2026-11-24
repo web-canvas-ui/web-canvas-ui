@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: UploadProps & { key?: string | number } = $props();
+    let props: Omit<UploadProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Upload> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'upload', props as Record<string, unknown>);

@@ -70,6 +70,7 @@ const PROP_KEYS = [
     'columns',
     'cellWidth',
     'cellHeight',
+    'virtual',
     'gap',
     'columnSpan',
     'rowSpan',
@@ -118,6 +119,10 @@ const PROP_KEYS = [
     'source',
     'fit',
     'onPointerEvent',
+    'muted',
+    'paused',
+    'currentTime',
+    'onTimeUpdate',
 ] as const satisfies readonly CanvasNodePropKey[];
 
 // type AssertNever<T extends never> = T;
@@ -180,6 +185,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() columns?: CanvasNodePropValue<'columns'>;
     @AngularInput() cellWidth?: CanvasNodePropValue<'cellWidth'>;
     @AngularInput() cellHeight?: CanvasNodePropValue<'cellHeight'>;
+    @AngularInput() virtual?: CanvasNodePropValue<'virtual'>;
     @AngularInput() gap?: CanvasNodePropValue<'gap'>;
     @AngularInput() columnSpan?: CanvasNodePropValue<'columnSpan'>;
     @AngularInput() rowSpan?: CanvasNodePropValue<'rowSpan'>;
@@ -228,6 +234,10 @@ export abstract class CanvasNodeDirective {
     @AngularInput() name?: CanvasNodePropValue<'name'>;
     @AngularInput() variant?: CanvasNodePropValue<'variant'>;
     @AngularInput() onPointerEvent?: CanvasNodePropValue<'onPointerEvent'>;
+    @AngularInput() muted?: CanvasNodePropValue<'muted'>;
+    @AngularInput() paused?: CanvasNodePropValue<'paused'>;
+    @AngularInput() currentTime?: CanvasNodePropValue<'currentTime'>;
+    @AngularInput() onTimeUpdate?: CanvasNodePropValue<'onTimeUpdate'>;
 
     @AngularInput() onChange?: CanvasNodePropValue<'onChange'>;
     @AngularInput() onClick?: CanvasNodePropValue<'onClick'>;
@@ -243,6 +253,8 @@ export abstract class CanvasNodeDirective {
     @Output() readonly confirm = new EventEmitter<void>();
     @Output() readonly cancel = new EventEmitter<void>();
     @Output() readonly imageError = new EventEmitter<Error>();
+    @Output() readonly videoError = new EventEmitter<Error>();
+    @Output() readonly timeUpdate = new EventEmitter<{ currentTime: number; duration: number }>();
     @Output() readonly click = new EventEmitter<void | CustomDrawClickEvent>();
     @Output() readonly focus = new EventEmitter<void>();
     @Output() readonly blur = new EventEmitter<void>();
@@ -261,12 +273,19 @@ export abstract class CanvasNodeDirective {
         }
         if (this.key !== undefined) props.key = String(this.key);
         props.onChange = this.dispatchChange;
-        props.onClick = this.dispatchClick;
+        if (
+            (this.kind !== 'text' && this.kind !== 'image' && this.kind !== 'icon') ||
+            typeof this.onClick === 'function' ||
+            this.click.observed
+        ) {
+            props.onClick = this.dispatchClick;
+        }
         props.onFocus = this.dispatchFocus;
         props.onBlur = this.dispatchBlur;
         props.onConfirm = this.dispatchConfirm;
         props.onCancel = this.dispatchCancel;
-        props.onError = this.dispatchImageError;
+        props.onError = this.dispatchMediaError;
+        props.onTimeUpdate = this.dispatchTimeUpdate;
         return props;
     }
 
@@ -326,9 +345,16 @@ export abstract class CanvasNodeDirective {
         this.cancel.emit();
     };
 
-    readonly dispatchImageError = (error: Error): void => {
+    readonly dispatchMediaError = (error: Error): void => {
         this.onError?.(error);
-        this.imageError.emit(error);
+        // `onError` is shared by image and video nodes; route it to the matching output.
+        if (this.kind === 'video') this.videoError.emit(error);
+        else this.imageError.emit(error);
+    };
+
+    readonly dispatchTimeUpdate = (currentTime: number, duration: number): void => {
+        this.onTimeUpdate?.(currentTime, duration);
+        this.timeUpdate.emit({ currentTime, duration });
     };
 }
 
@@ -359,6 +385,14 @@ export class GridItem extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-image', standalone: true })
 export class Image extends CanvasNodeDirective {
     readonly kind = 'image';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-video', standalone: true })
+export class Video extends CanvasNodeDirective {
+    readonly kind = 'video';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }

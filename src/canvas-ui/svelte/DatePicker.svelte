@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: DatePickerProps & { key?: string | number } = $props();
+    let props: Omit<DatePickerProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<DatePicker> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'datePicker', props as Record<string, unknown>);

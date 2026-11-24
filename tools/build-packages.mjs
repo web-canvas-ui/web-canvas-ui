@@ -1,0 +1,190 @@
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { basename, resolve, join } from 'node:path';
+import process from 'node:process';
+import { build } from 'vite';
+
+const root = resolve(import.meta.dirname, '..');
+const source = join(root, 'src', 'canvas-ui');
+const output = join(root, 'dist', 'packages');
+const angularTools = join(root, 'tools', 'angular-build');
+const stage = join(angularTools, '.stage');
+const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const frameworks = ['react', 'vue', 'svelte', 'angular'];
+
+function run(script, args, cwd = root) {
+    execFileSync(process.execPath, [script, ...args], { cwd, stdio: 'inherit' });
+}
+
+function stageSource(framework) {
+    const target = join(stage, framework);
+    mkdirSync(target, { recursive: true });
+    for (const name of [
+        'canvas-handle.ts',
+        'engine.ts',
+        'image-assets.ts',
+        'input-bridge.ts',
+        'renderer.ts',
+        'scene.ts',
+        'types.ts',
+        'video-assets.ts',
+        'components',
+        'engine',
+        framework,
+    ]) {
+        cpSync(join(source, name), join(target, name), {
+            recursive: true,
+            filter: (path) => basename(path) !== '__tests__',
+        });
+    }
+    return target;
+}
+
+function writeConfig(path, framework, angular = false) {
+    const compilerOptions = {
+        target: 'ES2022',
+        module: 'ESNext',
+        moduleResolution: 'bundler',
+        lib: ['ES2022', 'DOM'],
+        strict: true,
+        skipLibCheck: true,
+        declaration: true,
+        jsx: 'react-jsx',
+        ...(angular
+            ? { experimentalDecorators: true, useDefineForClassFields: false }
+            : { emitDeclarationOnly: true }),
+    };
+    writeFileSync(
+        path,
+        JSON.stringify(
+            {
+                compilerOptions,
+                ...(angular ? { angularCompilerOptions: { compilationMode: 'partial' } } : {}),
+                files: [`./${framework}/index.ts`],
+            },
+            null,
+            4,
+        ),
+    );
+}
+
+function manifest(framework) {
+    const svelte = framework === 'svelte';
+    const peers = {
+        react: { react: '>=19.0.0' },
+        vue: { vue: '>=3.0.0' },
+        svelte: { svelte: '>=5.0.0' },
+        angular: { '@angular/core': '>=17.0.0' },
+    };
+    return {
+        name: `@web-canvas-ui/${framework}`,
+        version: rootPackage.version,
+        description: `Canvas UI components for ${framework}`,
+        license: rootPackage.license,
+        author: rootPackage.author,
+        repository: {
+            type: 'git',
+            url: 'git+https://github.com/web-canvas-ui/web-canvas-ui.git',
+        },
+        type: 'module',
+        ...(svelte
+            ? { svelte: './svelte/index.js', types: './svelte/index.d.ts' }
+            : {
+                  main: './index.js',
+                  module: './index.js',
+                  types: './types/' + framework + '/index.d.ts',
+              }),
+        exports: {
+            '.': svelte
+                ? {
+                      types: './svelte/index.d.ts',
+                      svelte: './svelte/index.js',
+                      default: './svelte/index.js',
+                  }
+                : { types: './types/' + framework + '/index.d.ts', import: './index.js' },
+            './theme.css': './theme.css',
+            './package.json': './package.json',
+        },
+        files: [
+            'index.js',
+            'types',
+            'theme.css',
+            ...(svelte ? ['svelte', 'components', 'engine', '*.js', '*.d.ts'] : []),
+        ],
+        sideEffects: ['*.css'],
+        peerDependencies: peers[framework],
+        ...(framework === 'angular' ? { dependencies: { tslib: '^2.3.0' } } : {}),
+        publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/' },
+    };
+}
+
+mkdirSync(output, { recursive: true });
+mkdirSync(stage, { recursive: true });
+try {
+    for (const framework of frameworks) {
+        const out = join(output, framework);
+        rmSync(out, { recursive: true, force: true });
+        const input = stageSource(framework);
+        const config = join(input, 'tsconfig.json');
+        const angular = framework === 'angular';
+        writeConfig(config, framework, angular);
+        mkdirSync(out, { recursive: true });
+
+        if (framework === 'svelte') {
+            writeFileSync(join(input, 'package.json'), JSON.stringify(manifest(framework)));
+            run(
+                join(root, 'node_modules', '@sveltejs', 'package', 'svelte-package.js'),
+                ['--input', input, '--output', out, '--tsconfig', config],
+                input,
+            );
+        } else {
+            const compiler = angular
+                ? join(
+                      angularTools,
+                      'node_modules',
+                      '@angular',
+                      'compiler-cli',
+                      'bundles',
+                      'src',
+                      'bin',
+                      'ngc.js',
+                  )
+                : join(root, 'node_modules', 'typescript', 'bin', 'tsc');
+            const compiled = angular ? join(stage, 'angular-compiled') : join(out, 'types');
+            run(compiler, ['-p', config, '--outDir', compiled]);
+            const entry = angular
+                ? join(compiled, 'angular', 'index.js')
+                : join(input, framework, 'index.ts');
+            await build({
+                configFile: false,
+                build: {
+                    outDir: out,
+                    emptyOutDir: false,
+                    lib: { entry, formats: ['es'], fileName: () => 'index.js' },
+                    rollupOptions: {
+                        external: (id) =>
+                            id === 'react' ||
+                            id.startsWith('react/') ||
+                            id === 'vue' ||
+                            id.startsWith('@angular/') ||
+                            id === 'tslib',
+                    },
+                },
+            });
+            if (angular) {
+                cpSync(compiled, join(out, 'types'), {
+                    recursive: true,
+                    filter: (path) => !path.endsWith('.js'),
+                });
+            }
+        }
+        cpSync(join(source, 'theme.css'), join(out, 'theme.css'));
+        cpSync(join(root, 'README.md'), join(out, 'README.md'));
+        writeFileSync(
+            join(out, 'package.json'),
+            JSON.stringify(manifest(framework), null, 4) + '\n',
+        );
+    }
+} finally {
+    rmSync(stage, { recursive: true, force: true });
+}

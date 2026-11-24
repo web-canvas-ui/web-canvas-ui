@@ -211,30 +211,44 @@ export class Canvas
             const props = directive.getProps();
             const keyValue = props['key'];
             delete props['key'];
-            if (
-                (directive.kind === 'text' || directive.kind === 'button') &&
-                props['text'] === undefined
-            ) {
-                const content = element.textContent?.trim();
-                if (content) props['text'] = content;
+            const hasChildren =
+                directive.kind === 'group' ||
+                directive.kind === 'grid' ||
+                directive.kind === 'gridItem' ||
+                directive.kind === 'dialog' ||
+                directive.kind === 'tabs' ||
+                directive.kind === 'tabItem' ||
+                directive.kind === 'collapse' ||
+                directive.kind === 'collapseItem' ||
+                directive.kind === 'carousel' ||
+                directive.kind === 'carouselItem';
+            if (!hasChildren) {
+                let text = '';
+                for (const node of Array.from(element.childNodes)) {
+                    if (node.nodeType === Node.COMMENT_NODE) continue;
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        const content = node.nodeValue ?? '';
+                        if (directive.kind === 'button') {
+                            text += content;
+                            continue;
+                        }
+                        if (!content.trim()) continue;
+                    }
+                    throw new Error(
+                        directive.kind === 'button'
+                            ? '<Button> accepts only text children; components and elements are not supported.'
+                            : `<${directive.kind}> does not accept children.${directive.kind === 'text' ? ' Use the text prop instead.' : ''}`,
+                    );
+                }
+                if (directive.kind === 'button' && props['text'] === undefined && text.trim()) {
+                    props['text'] = text.trim();
+                }
             }
             result.push({
                 type: directive.kind,
                 key: keyValue === undefined ? null : String(keyValue),
                 props,
-                children:
-                    directive.kind === 'group' ||
-                    directive.kind === 'grid' ||
-                    directive.kind === 'gridItem' ||
-                    directive.kind === 'dialog' ||
-                    directive.kind === 'tabs' ||
-                    directive.kind === 'tabItem' ||
-                    directive.kind === 'collapse' ||
-                    directive.kind === 'collapseItem' ||
-                    directive.kind === 'carousel' ||
-                    directive.kind === 'carouselItem'
-                        ? this.compileFrom(element)
-                        : [],
+                children: hasChildren ? this.compileFrom(element) : [],
             });
         }
         return result;

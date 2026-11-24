@@ -39,21 +39,36 @@ export class SceneNode {
     syncChildren(vnodes: VNode[], onRemove: (node: SceneNode) => void): void {
         const oldChildren = [...this.children];
         const used = new Set<SceneNode>();
+        const virtualChildren = new Map<number, SceneNode>();
+        if (vnodes.some((vnode) => typeof vnode.props._gridVirtualIndex === 'number')) {
+            for (const child of oldChildren) {
+                if (typeof child.props._gridVirtualIndex === 'number') {
+                    virtualChildren.set(child.props._gridVirtualIndex, child);
+                }
+            }
+        }
         const nextChildren = vnodes.map((vnode, index) => {
             const key = vnode.key === null ? null : `${vnode.type}:${vnode.key}`;
             const existing =
                 key === null
-                    ? oldChildren[index]?.type === vnode.type && !used.has(oldChildren[index])
-                        ? oldChildren[index]
-                        : undefined
+                    ? typeof vnode.props._gridVirtualIndex === 'number'
+                        ? virtualChildren.get(vnode.props._gridVirtualIndex)
+                        : oldChildren[index]?.type === vnode.type &&
+                            (oldChildren[index].props._gridVirtualIndex === undefined ||
+                                oldChildren[index].props._gridVirtualIndex === index) &&
+                            !used.has(oldChildren[index])
+                          ? oldChildren[index]
+                          : undefined
                     : oldChildren.find(
                           (child) =>
                               child.props._key === key &&
                               child.type === vnode.type &&
                               !used.has(child),
                       );
-            const node = existing ?? new SceneNode(vnode.type);
-            if (existing) used.add(existing);
+            const matched =
+                existing?.type === vnode.type && !used.has(existing) ? existing : undefined;
+            const node = matched ?? new SceneNode(vnode.type);
+            if (matched) used.add(matched);
             else node.parent = this;
 
             const props: Record<string, unknown> = { ...vnode.props, _key: key };
@@ -66,7 +81,7 @@ export class SceneNode {
             ) {
                 if (props.value === undefined) {
                     props.value =
-                        existing?.props.value ??
+                        matched?.props.value ??
                         props.defaultValue ??
                         (vnode.type === 'slider' ? (props.min ?? 0) : '');
                 }
@@ -75,19 +90,19 @@ export class SceneNode {
                     vnode.type === 'datePicker' ||
                     vnode.type === 'textarea'
                 ) {
-                    props.focused = existing?.props.focused ?? false;
-                    props.cursorPos = existing?.props.cursorPos ?? String(props.value).length;
+                    props.focused = matched?.props.focused ?? false;
+                    props.cursorPos = matched?.props.cursorPos ?? String(props.value).length;
                 }
-                if (vnode.type === 'dropdown') props.open = existing?.props.open ?? false;
+                if (vnode.type === 'dropdown') props.open = matched?.props.open ?? false;
             }
             if (vnode.type === 'switch') {
                 props.checked =
-                    props.checked ?? existing?.props.checked ?? props.defaultChecked ?? false;
+                    props.checked ?? matched?.props.checked ?? props.defaultChecked ?? false;
             }
             if (vnode.type === 'radio' || vnode.type === 'checkbox') {
                 props.value =
                     props.value ??
-                    existing?.props.value ??
+                    matched?.props.value ??
                     props.defaultValue ??
                     (vnode.type === 'checkbox' ? [] : '');
             }
@@ -118,5 +133,8 @@ export class SceneNode {
 }
 
 export function descriptorKey(vnode: VNode, index: number, parentPath: string): string {
-    return vnode.key === null ? `${parentPath}/i${index}` : `${parentPath}/k${vnode.key}`;
+    const originalIndex = vnode.props._gridVirtualIndex;
+    return vnode.key === null
+        ? `${parentPath}/i${typeof originalIndex === 'number' ? originalIndex : index}`
+        : `${parentPath}/k${vnode.key}`;
 }

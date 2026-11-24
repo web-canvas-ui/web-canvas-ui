@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: IconProps & { key?: string | number } = $props();
+    let props: Omit<IconProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Icon> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'icon', props as Record<string, unknown>);

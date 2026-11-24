@@ -122,6 +122,9 @@ describe('overlayTextStyle', () => {
         ).toMatchObject({
             fontFamily: 'monospace',
             fontSize: '20px',
+            letterSpacing: '0px',
+            fontKerning: 'auto',
+            textRendering: 'auto',
             paddingLeft: '12px',
             paddingRight: '12px',
         });

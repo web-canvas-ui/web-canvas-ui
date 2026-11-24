@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: CustomDrawProps & { key?: string | number } = $props();
+    let props: Omit<CustomDrawProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<CustomDraw> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'customDraw', props as Record<string, unknown>);

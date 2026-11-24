@@ -138,7 +138,13 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         } else {
             node.setProps({ open: true });
         }
-    } else if (node.type !== 'customDraw' && node.type !== 'canvasView') {
+    } else if (
+        node.type !== 'customDraw' &&
+        node.type !== 'canvasView' &&
+        node.type !== 'text' &&
+        node.type !== 'image' &&
+        node.type !== 'icon'
+    ) {
         return;
     }
 
@@ -255,6 +261,14 @@ export function pointerUp(
             if (hit?.node.type === 'canvasView') {
                 emitCanvasViewPointerEvent('click', hit.node, hit.x, hit.y, event);
             }
+            if (
+                hit &&
+                hit.node.props.disabled !== true &&
+                (hit.node.type === 'text' || hit.node.type === 'image' || hit.node.type === 'icon')
+            ) {
+                const onClick = hit.node.props.onClick;
+                if (typeof onClick === 'function') onClick();
+            }
             if (hit?.node.type === 'customDraw') {
                 const onClick = hit.node.props.onClick;
                 if (typeof onClick === 'function') {
@@ -343,6 +357,11 @@ function setGridScroll(
     grid.setProps({ _scrollTop: scrollTop });
     const id = String(grid.props._gridStateKey ?? '');
     state.gridScrollPositions.set(id, scrollTop);
+    if (grid.props.virtual === true) {
+        core.refreshVirtualGrids();
+        (grid.props.onScroll as ((scrollTop: number) => void) | undefined)?.(scrollTop);
+        return true;
+    }
     for (const child of grid.children) {
         child.setProps({ y: number(child.props._gridBaseY, number(child.props.y, 0)) - scrollTop });
     }

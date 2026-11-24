@@ -32,6 +32,7 @@ export type InputDrawProps = InputProps & {
     cursorPos?: number;
     _scrollTop?: number;
     _scrollHeight?: number;
+    _scrollClientWidth?: number;
 };
 
 export function drawInput(
@@ -74,13 +75,20 @@ export function drawInput(
         ? string(props.color, themeColor(context, '--canvas-ui-input-color', '#333'))
         : themeColor(context, '--canvas-ui-input-placeholder-color', '#999');
     const lineHeight = fontSize * 1.35;
-    // The text being drawn is really the transparent DOM element's text, and that element wraps at its
-    // own content width: as soon as the value overflows, its vertical scrollbar takes room away from
-    // the text. Wrapping a few pixels wider here breaks the same paragraph at other words, and the
-    // caret - resolved from a character index the element reported - then lands on a line the reader
-    // never clicked. Reserve the gutter the element reserves to keep the two wrappings identical.
+    // The text being drawn is really the transparent DOM element's text, and that element wraps at
+    // its own content width: as soon as the value overflows, its vertical scrollbar takes room away
+    // from the text. Wrapping a few pixels wider here breaks the same paragraph at other words, and
+    // the caret - resolved from a character index the element reported - then lands on a line the
+    // reader never clicked. Prefer the element's reported clientWidth: it is the exact width the
+    // browser laid the text out at, whatever scrollbar style the platform draws (classic, overlay,
+    // fluent). The probe only serves environments where nothing has reported yet (tests, SSR).
+    const reportedClientWidth = number(props._scrollClientWidth, 0);
     const gutter =
-        multiline && number(props._scrollHeight, 0) > height ? verticalScrollbarWidth() : 0;
+        multiline && reportedClientWidth > 0
+            ? Math.max(0, width - reportedClientWidth)
+            : multiline && number(props._scrollHeight, 0) > height
+              ? verticalScrollbarWidth()
+              : 0;
     const contentWidth = Math.max(1, width - padding * 2 - gutter);
     const lines = multiline ? wrapText(context, text || placeholder, contentWidth) : [];
     const contentHeight = multiline
@@ -100,14 +108,39 @@ export function drawInput(
     }
 
     if (props.focused && !props.disabled) {
-        const cursorPosition = number(props.cursorPos, value.length);
-        const cursorLines = multiline
-            ? wrapText(context, text.slice(0, cursorPosition), contentWidth)
-            : text.slice(0, cursorPosition).split('\n');
-        const cursorWidth = context.measureText(cursorLines[cursorLines.length - 1] ?? '').width;
-        const cursorY = multiline
-            ? padding + (cursorLines.length - 1) * lineHeight - scrollTop
-            : (height - fontSize) / 2;
+        const cursorPosition = Math.max(
+            0,
+            Math.min(number(props.cursorPos, value.length), text.length),
+        );
+        let cursorWidth: number;
+        let cursorY: number;
+        if (multiline) {
+            // Resolve the caret against the very lines that were painted above. Re-wrapping the
+            // prefix instead diverges at soft breaks: a word the full wrapping moved to the next
+            // line still fits the previous one while only half typed, so the prefix wraps a line
+            // short and the caret lands a row above the glyph it belongs to.
+            const starts: number[] = [];
+            let searchFrom = 0;
+            for (const line of lines) {
+                let start = text.indexOf(line, searchFrom);
+                if (start < 0) start = searchFrom;
+                // An empty line from a hard break sits after the newline that ended the previous
+                // line, not on it: the caret before that newline still belongs to the line above.
+                if (starts.length > 0 && line === '' && text[start] === '\n') start += 1;
+                starts.push(start);
+                searchFrom = start + line.length;
+            }
+            let row = 0;
+            for (let index = 1; index < starts.length; index++) {
+                if (cursorPosition < starts[index]) break;
+                row = index;
+            }
+            cursorWidth = context.measureText(text.slice(starts[row] ?? 0, cursorPosition)).width;
+            cursorY = padding + row * lineHeight - scrollTop;
+        } else {
+            cursorWidth = context.measureText(text.slice(0, cursorPosition)).width;
+            cursorY = (height - fontSize) / 2;
+        }
         context.fillStyle = string(
             props.color,
             themeColor(context, '--canvas-ui-input-color', '#333'),

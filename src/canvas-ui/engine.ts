@@ -11,6 +11,7 @@ import { IDENTITY_TRANSFORM } from './types';
 import { hasVisibleOpenDialog } from './engine/nodes';
 import { removeTextControls, syncTextControls } from './engine/text-controls';
 import { syncImages } from './engine/images';
+import { advanceVideos, syncVideos } from './engine/videos';
 import { prepare } from './engine/layout';
 import { advanceCarousels } from './engine/carousel';
 import { pointerDown, pointerMove, pointerUp, wheel } from './engine/interaction';
@@ -26,7 +27,7 @@ import type { EngineCore } from './engine/state';
  * {@link EngineCore} services and the {@link EngineState} container, wires them into
  * a render loop, and delegates every concrete behaviour to a cohesive module under
  * {@code ./engine} (layout normalization, hit-testing, interaction, carousel,
- * text controls, images, events). The public surface is unchanged from when this
+ * text controls, images, videos, events). The public surface is unchanged from when this
  * was a single God class.</p>
  */
 export class CanvasEngine {
@@ -38,6 +39,7 @@ export class CanvasEngine {
     private animationFrame: number | null = null;
     private themeObserver: MutationObserver | null = null;
     private running = false;
+    private tree: VNode[] = [];
 
     constructor(
         context: CanvasRenderingContext2D,
@@ -55,24 +57,39 @@ export class CanvasEngine {
             pixelRatio,
             onFrame,
             onEvent,
+            refreshVirtualGrids: () => this.reconcile(),
         };
     }
 
     update(tree: VNode[]): void {
+        this.tree = tree;
+        for (const [key, layout] of this.state.virtualGridLayouts) {
+            if (layout.token === undefined) this.state.virtualGridLayouts.delete(key);
+        }
+        this.reconcile();
+    }
+
+    private reconcile(): void {
         const descriptions: TextControlDescription[] = [];
+        this.state.activeVirtualGridKeys.clear();
         const normalized = prepare(
             this.core,
             this.state,
-            tree,
+            this.tree,
             IDENTITY_TRANSFORM,
             true,
             'root',
             descriptions,
         );
+        for (const key of this.state.virtualGridLayouts.keys()) {
+            if (!this.state.activeVirtualGridKeys.has(key))
+                this.state.virtualGridLayouts.delete(key);
+        }
         this.scene.syncChildren(normalized, (node) => removeTextControls(this.state, node));
         this.core.inputBridge.setOverlayVisible(!hasVisibleOpenDialog(this.scene, true));
         syncTextControls(this.core, this.state, descriptions);
-        syncImages(this.core, this.state, tree);
+        syncImages(this.core, this.state, normalized);
+        syncVideos(this.core, this.state);
     }
 
     render(): void {
@@ -80,13 +97,14 @@ export class CanvasEngine {
     }
 
     requestRender(): void {
+        this.renderer.invalidateGridCache();
         this.scene.markDirty();
     }
 
     renderTo(context: CanvasRenderingContext2D, scaleX: number, scaleY: number): void {
         context.save();
         context.scale(scaleX, scaleY);
-        this.renderer.render(context, this.scene);
+        this.renderer.render(context, this.scene, false);
         context.restore();
     }
 
@@ -99,6 +117,7 @@ export class CanvasEngine {
                 // A class/style change may flip any CSS custom property, so drop the memoised
                 // theme colours before repainting; the next draw recomputes them once per token.
                 invalidateThemeColors();
+                this.renderer.invalidateGridCache();
                 this.scene.markDirty();
             });
             let element: Element | null = this.context.canvas;
@@ -113,6 +132,7 @@ export class CanvasEngine {
         const frame = (time: number) => {
             if (!this.running) return;
             advanceCarousels(this.core, this.state, time);
+            advanceVideos(this.core, this.state);
             if (this.scene.dirty) this.render();
             this.core.onFrame?.(time);
             if (this.running) this.animationFrame = requestAnimationFrame(frame);
@@ -147,12 +167,19 @@ export class CanvasEngine {
         this.state.inputValues.clear();
         this.state.imageSubscriptions.forEach((dispose) => dispose());
         this.state.imageSubscriptions.clear();
+        // Disposing a video subscription also drops its pool reference, unloading freed sources.
+        this.state.videoSubscriptions.forEach((dispose) => dispose());
+        this.state.videoSubscriptions.clear();
+        this.state.videoFrames.clear();
         this.state.tabSelections.clear();
         this.state.carouselSelections.clear();
         this.state.carouselFrameTimes.clear();
         this.state.carouselTransitions.clear();
         this.state.collapseSelections.clear();
         this.state.gridScrollPositions.clear();
+        this.state.virtualGridLayouts.clear();
+        this.state.activeVirtualGridKeys.clear();
+        this.tree = [];
         this.state.pointerSequences.clear();
         this.state.activeSlider = null;
         this.state.activeButton = null;

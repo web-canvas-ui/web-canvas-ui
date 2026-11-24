@@ -8,9 +8,11 @@ import { multiplyTransform } from './transform';
 import { setTreeVisibility } from './nodes';
 import {
     carouselItemOffset,
+    createVirtualGridLayout,
     layoutGridChildren,
     setVNodeVisibility,
     translateChildren,
+    visibleGridChildren,
 } from './vnodes';
 import { transitionProgress } from './carousel';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
@@ -174,7 +176,20 @@ export function prepare(
         let children = vnode.children;
         if (vnode.type === 'grid') {
             const stateKey = path;
-            const layout = layoutGridChildren(vnode);
+            if (props.virtual === true && typeof props.height !== 'number') {
+                throw new RangeError('Virtual Grid requires a positive finite height.');
+            }
+            let virtualLayout =
+                props.virtual === true ? state.virtualGridLayouts.get(stateKey) : undefined;
+            if (virtualLayout && virtualLayout.token !== props._gridCacheToken) {
+                virtualLayout = undefined;
+            }
+            if (props.virtual === true) state.activeVirtualGridKeys.add(stateKey);
+            if (props.virtual === true && !virtualLayout) {
+                virtualLayout = createVirtualGridLayout(vnode);
+                state.virtualGridLayouts.set(stateKey, virtualLayout);
+            }
+            const layout = virtualLayout ?? layoutGridChildren(vnode);
             const maxScroll =
                 typeof props.height === 'number'
                     ? Math.max(0, layout.contentHeight - props.height)
@@ -188,14 +203,22 @@ export function prepare(
             nextProps._gridWidth = layout.width;
             nextProps._gridContentHeight = layout.contentHeight;
             nextProps._scrollTop = scrollTop;
-            children = layout.children.map((child) => ({
-                ...child,
-                props: {
-                    ...child.props,
-                    _gridBaseY: child.props.y,
-                    y: number(child.props.y, 0) - scrollTop,
-                },
-            }));
+            children =
+                'entries' in layout
+                    ? visibleGridChildren(
+                          layout,
+                          scrollTop,
+                          number(props.height, 0),
+                          number(props.cellHeight, 0) + number(props.gap, 0),
+                      )
+                    : layout.children.map((child) => ({
+                          ...child,
+                          props: {
+                              ...child.props,
+                              _gridBaseY: child.props.y,
+                              y: number(child.props.y, 0) - scrollTop,
+                          },
+                      }));
         }
         if (vnode.type === 'dialog') {
             nextProps._viewportWidth = core.context.canvas.width / core.pixelRatio;

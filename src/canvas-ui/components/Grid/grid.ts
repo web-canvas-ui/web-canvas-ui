@@ -8,6 +8,8 @@ export interface GridProps extends TransformProps {
     cellWidth?: number;
     cellHeight: number;
     gap?: number;
+    /** Render only items near the viewport. Requires height; offscreen items are unmounted. */
+    virtual?: boolean;
     children?: unknown;
     onScroll?: (scrollTop: number) => void;
 }

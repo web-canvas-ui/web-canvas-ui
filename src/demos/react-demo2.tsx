@@ -1,20 +1,21 @@
-import { StrictMode, useRef,useState,useEffect } from 'react';
+import { StrictMode, useState,useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../canvas-ui/theme.css';
 import {
     Canvas, Group,
-    Input, Rect, Text, Dropdown, Slider, Textarea, Switch,
-    Button, Grid, GridItem, Collapse, CollapseItem, Dialog,
+    Input, Rect, Text, Slider, Textarea, Switch,
+    Button, Grid, GridItem, Collapse, CollapseItem,
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
-    Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle
+    Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
+    Video
 } from '../canvas-ui/react';
-import type { CanvasExportOptions, CanvasHandle } from '../canvas-ui/react';
 
 function DemoApp() {
     const [count, setCount] = useState(0);
     const [volume, setVolume] = useState(40);
     const [dark, setDark] = useState(false);
     const [name, setName] = useState('canvas-ui');
+    const [data, setData] = useState<{ id: number; name: string; value: number }[]>([]);
 
     const bg = dark ? '#1f1f1f' : '#fafafa';
     const border = dark ? '#444' : '#e5e5e5';
@@ -22,12 +23,29 @@ function DemoApp() {
     const muted = dark ? '#aaa' : '#666';
     const width = 1200;
     const height = 800;
-    const canvasRef = useRef<CanvasHandle>(null);
-    const [open, setOpen] = useState(false);
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);
     const [radioValue, setRadioValue] = useState('Medium');
     const [checkboxValues, setCheckboxValues] = useState<string[]>(['SMS']);
+    const grid = useMemo(() => (
+        <Grid x={760} y={280} columns={3} width={395} height={300} cellHeight={150} gap={8} virtual>
+            <GridItem columnSpan={2} backgroundColor={'#ccc'}>
+                <Rect width={span2Width} height={40} color="red" />
+                <Text y={6} width={span2Width} text="跨两列的内容组" />
+                <Text y={24} textAlign={'center'} width={span2Width} text="跨两列的内容组" />
+            </GridItem>
+            <GridItem backgroundColor={'#ddd'}>
+                <Rect width={80} height={40} color="#d5e5ff" />
+                <Text y={6} text="1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组" />
+            </GridItem>
+            {data.map((item) => (
+                <GridItem key={item.id} backgroundColor={'#ddd'}>
+                    <Rect width={80} height={40} color="#d5e5ff" />
+                    <Text y={6} text={item.name} />
+                </GridItem>
+            ))}
+        </Grid>
+    ), [data, span2Width]);
 
     const getGridItemWidth = ({ width, columns, gap, columnSpan }: {
         width: number;
@@ -42,29 +60,20 @@ function DemoApp() {
     useEffect(() => {
         const w = getGridItemWidth({ width: 395, columns: 3, gap: 8, columnSpan: 2 });
         setSpan2Width(w);
+        const array = []
+        for (let i = 0; i < 10000; i++) {
+            array.push({
+                id: i,
+                name: `Item ${i}`,
+                value: Math.floor(Math.random() * 100),
+            });
+        }
+        setData(array);
     },[])
 
     const onCanvasEvent = (event:any) => {
         console.log('Canvas event:', event);
     }
-
-    const onBtnClick = () => {
-        console.log('Name:', name);
-        setOpen(!open);
-    }
-    const exportPng = () => {
-        console.log(canvasRef.current)
-        const dataUrl = canvasRef.current?.toDataURL({
-            type: 'image/png',
-            pixelRatio: 2,
-        });
-        if (!dataUrl) return;
-
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = 'profile.png';
-        link.click();
-    };
     const handleFiles = (files: File[]) => {
         console.log('Selected files:', files);
     }
@@ -134,10 +143,10 @@ function DemoApp() {
                     <Circle x={96} y={364} radius={30} color="#1677ff" />
                     <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile">
                         <TabItem id="profile" title="Profile">
-                            <Text x={12} y={12}>Profile content</Text>
+                            <Text x={12} y={12} text="Profile content" />
                         </TabItem>
                         <TabItem id="settings" title="Settings">
-                            <Text x={12} y={12}>Settings content</Text>
+                            <Text x={12} y={12} text="Settings content" />
                         </TabItem>
                     </Tabs>
                     <Textarea x={16} y={524} width={280} height={96} value={name} onChange={setName} />
@@ -146,10 +155,10 @@ function DemoApp() {
                 <Image x={425} y={130} src={'https://image.taixg.cn/202603/1772683098734.jpg'} width={320} height={100} />
                 <Collapse x={425} y={240} width={320} defaultActiveKeys={['details']} accordion>
                     <CollapseItem id="details" title="Details" height={72}>
-                        <Text x={12} y={8}>Panel content</Text>
+                        <Text x={12} y={8} text="Panel content" />
                     </CollapseItem>
                     <CollapseItem id="more" title="More">
-                        <Text x={12} y={8}>Another panel</Text>
+                        <Text x={12} y={8} text="Another panel" />
                     </CollapseItem>
                 </Collapse>
                 <DatePicker x={425} y={400} />
@@ -158,10 +167,10 @@ function DemoApp() {
                 <Upload x={425} y={510} height={60} accept="image/*" icon={'search'} text={'上传'} multiple onChange={files => handleFiles(files)} />
                 <Carousel x={425} y={580} width={320} height={180} onChange={setActiveIndex} autoplay={false}>
                     <CarouselItem>
-                        <Image width={320} height={180} src='https://image.taixg.cn/202506/1750046321943.jpg' objectFit="cover" />
+                        <Image width={320} height={180} src='https://picsum.photos/id/1/200/300' objectFit="cover" />
                     </CarouselItem>
                     <CarouselItem>
-                        <Image width={320} height={180} src="https://image.taixg.cn/202603/1772683098734.jpg" objectFit="cover" />
+                        <Image width={320} height={180} src="https://picsum.photos/id/237/200/300" objectFit="cover" />
                     </CarouselItem>
                 </Carousel>
                 <CustomDraw
@@ -184,26 +193,18 @@ function DemoApp() {
                 <Icon name="heart" x={825} y={134} variant="solid" color="#e74c3c" />
 
 
-                <Grid x={760} y={280} columns={3} width={395} cellHeight={150} gap={8}>
-                    <GridItem columnSpan={2} backgroundColor={'#ccc'}>
-                        <Rect width={span2Width} height={40} color="red" />
-                        <Text y={6} width={span2Width}>跨两列的内容组</Text>
-                        <Text y={24} textAlign={'center'} width={span2Width}>跨两列的内容组</Text>
-                    </GridItem>
-                    <GridItem backgroundColor={'#ddd'}>
-                        <Rect width={80} height={40} color="#d5e5ff" />
-                        <Text y={6}>1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组</Text>
-                    </GridItem>
-                    <GridItem backgroundColor={'#ddd'}>
-                        <Rect width={80} height={40} color="#d5e5ff" />
-                    </GridItem>
-                    <GridItem backgroundColor={'#ddd'}>
-                        <Rect width={80} height={40} color="#d5e5ff" />
-                    </GridItem>
-                    <GridItem backgroundColor={'#ddd'}>
-                        <Rect width={80} height={40} color="#d5e5ff" />
-                    </GridItem>
-                </Grid>
+                {grid}
+                {/*<Video*/}
+                {/*    x={760}*/}
+                {/*    y={590}*/}
+                {/*    src="/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4"*/}
+                {/*    width={320}*/}
+                {/*    height={180}*/}
+                {/*    objectFit="cover"*/}
+                {/*    muted*/}
+                {/*    autoplay*/}
+                {/*    loop*/}
+                {/*/>*/}
             </Canvas>
         </div>
     );

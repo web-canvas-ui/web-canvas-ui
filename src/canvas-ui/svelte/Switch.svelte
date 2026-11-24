@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: SwitchProps & { key?: string | number } = $props();
+    let props: Omit<SwitchProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Switch> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'switch', props as Record<string, unknown>);

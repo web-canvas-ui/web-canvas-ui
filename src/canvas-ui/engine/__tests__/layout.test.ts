@@ -176,6 +176,74 @@ describe('prepare · grid', () => {
         expect(out[0].children[0].props.y).toBe(-20);
     });
 
+    it('prepares only the visible virtual items while retaining full scroll metrics', () => {
+        const state = new EngineState();
+        const children = Array.from({ length: 10_000 }, (_, index) =>
+            vnode('gridItem', {}, [vnode('input')], String(index)),
+        );
+        const tree = [
+            vnode(
+                'grid',
+                { columns: 2, width: 200, height: 100, cellHeight: 20, virtual: true },
+                children,
+                'g',
+            ),
+        ];
+        const descriptions: TextControlDescription[] = [];
+        const out = prepare(
+            makeCore(),
+            state,
+            tree,
+            [1, 0, 0, 1, 0, 0],
+            true,
+            'root',
+            descriptions,
+        );
+        expect(out[0].props._gridContentHeight).toBe(100_000);
+        expect(out[0].children.length).toBeLessThan(20);
+        expect(descriptions).toHaveLength(out[0].children.length);
+
+        state.gridScrollPositions.set('root/kg', 99_900);
+        const bottom = prepare(makeCore(), state, tree, [1, 0, 0, 1, 0, 0], true, 'root', []);
+        expect(bottom[0].children.length).toBeLessThan(20);
+        expect(bottom[0].children.at(-1)?.key).toBe('9999');
+        expect(bottom[0].children.at(-1)?.props.y).toBe(80);
+    });
+
+    it('includes spanning and offset items intersecting a virtual viewport', () => {
+        const state = new EngineState();
+        state.gridScrollPositions.set('root/kg', 120);
+        const tree = [
+            vnode(
+                'grid',
+                { columns: 2, width: 200, height: 20, cellHeight: 20, virtual: true },
+                [
+                    vnode('gridItem', { rowSpan: 8 }, [], 'span'),
+                    ...Array.from({ length: 12 }, (_, index) =>
+                        vnode('gridItem', {}, [], String(index)),
+                    ),
+                ],
+                'g',
+            ),
+        ];
+        const out = prepare(makeCore(), state, tree, [1, 0, 0, 1, 0, 0], true, 'root', []);
+        expect(out[0].children.some((child) => child.key === 'span')).toBe(true);
+    });
+
+    it('requires a fixed height for virtual grids', () => {
+        expect(() =>
+            prepare(
+                makeCore(),
+                new EngineState(),
+                [vnode('grid', { columns: 1, width: 100, cellHeight: 20, virtual: true })],
+                [1, 0, 0, 1, 0, 0],
+                true,
+                'root',
+                [],
+            ),
+        ).toThrow('Virtual Grid requires a positive finite height');
+    });
+
     it('hands each child the box of the cell it occupies', () => {
         const state = new EngineState();
         const tree = [

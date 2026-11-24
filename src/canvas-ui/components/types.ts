@@ -34,4 +34,5 @@ export type { TabItemProps, TabsProps } from './Tabs';
 export type { TextProps } from './Text';
 export type { TextareaProps } from './Textarea';
 export type { UploadProps } from './Upload';
+export type { VideoProps } from './Video';
 export type { ComponentSize } from './size';

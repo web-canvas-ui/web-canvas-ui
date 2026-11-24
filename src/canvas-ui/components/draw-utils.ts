@@ -162,6 +162,68 @@ function estimateTextWidth(text: string, font: string): number {
     }, 0);
 }
 
+/** How a media source is fitted into its box; shared by the `<Image>` and `<Video>` draw paths. */
+export type MediaObjectFit = 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
+
+/**
+ * Draws a raster source (image or video frame) into the `width`x`height` box at the current
+ * origin under the CSS `objectFit` semantics, clipping to the box. Shared so `<Image>` and
+ * `<Video>` scale identically; the caller saves/restores the context around the clip.
+ */
+export function drawFitMedia(
+    context: CanvasRenderingContext2D,
+    source: CanvasImageSource,
+    sourceWidth: number,
+    sourceHeight: number,
+    width: number,
+    height: number,
+    fit: MediaObjectFit,
+): void {
+    context.beginPath();
+    context.rect(0, 0, width, height);
+    context.clip();
+    if (!(sourceWidth > 0) || !(sourceHeight > 0) || !(width > 0) || !(height > 0)) return;
+    if (fit === 'fill') {
+        context.drawImage(source, 0, 0, width, height);
+        return;
+    }
+    const scale =
+        fit === 'cover'
+            ? Math.max(width / sourceWidth, height / sourceHeight)
+            : fit === 'none'
+              ? 1
+              : fit === 'scale-down'
+                ? Math.min(1, width / sourceWidth, height / sourceHeight)
+                : Math.min(width / sourceWidth, height / sourceHeight);
+    if (fit === 'cover') {
+        // Cover crops the source instead of letterboxing: scale so the box is filled, then take
+        // the centred window of source pixels that maps exactly onto it.
+        const sourceWidthInBox = width / scale;
+        const sourceHeightInBox = height / scale;
+        context.drawImage(
+            source,
+            (sourceWidth - sourceWidthInBox) / 2,
+            (sourceHeight - sourceHeightInBox) / 2,
+            sourceWidthInBox,
+            sourceHeightInBox,
+            0,
+            0,
+            width,
+            height,
+        );
+        return;
+    }
+    const drawWidth = sourceWidth * scale;
+    const drawHeight = sourceHeight * scale;
+    context.drawImage(
+        source,
+        (width - drawWidth) / 2,
+        (height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+    );
+}
+
 let cachedScrollbarWidth: number | null = null;
 
 /**
@@ -171,9 +233,10 @@ let cachedScrollbarWidth: number | null = null;
  */
 export function verticalScrollbarWidth(): number {
     if (cachedScrollbarWidth !== null) return cachedScrollbarWidth;
-    cachedScrollbarWidth = 0;
     const body = typeof document === 'undefined' ? null : document.body;
-    if (!body) return cachedScrollbarWidth;
+    // Without a body there is nothing to measure yet; leave the cache unset so a later call
+    // (once the document exists) still gets a real measurement instead of a sticky zero.
+    if (!body) return 0;
     const host = document.createElement('div');
     host.style.position = 'absolute';
     host.style.top = '-9999px';
@@ -182,7 +245,10 @@ export function verticalScrollbarWidth(): number {
     host.style.overflowY = 'scroll';
     const inner = document.createElement('div');
     inner.style.width = '10px';
-    inner.style.height = '10px';
+    // The inner box must overflow: overlay-style scrollbars only take space while scrolling is
+    // actually possible, and a non-overflowing probe would report 0 where the textarea's own
+    // scrolling content still reserves a gutter.
+    inner.style.height = '200px';
     host.appendChild(inner);
     body.appendChild(host);
     cachedScrollbarWidth = Math.max(0, host.offsetWidth - host.clientWidth);
@@ -201,6 +267,11 @@ interface CachedThemeColor {
 // global generation counter; bumping the generation invalidates every entry at once.
 let themeGeneration = 0;
 const themeColorCache = new WeakMap<HTMLCanvasElement, Map<string, CachedThemeColor>>();
+const themeCanvasSources = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
+export function setThemeCanvasSource(canvas: HTMLCanvasElement, source: HTMLCanvasElement): void {
+    themeCanvasSources.set(canvas, themeCanvasSources.get(source) ?? source);
+}
 
 /**
  * Drops every cached theme colour so the next read recomputes it. Call this whenever the theme can
@@ -216,7 +287,7 @@ export function themeColor(
     fallback: string,
 ): string {
     if (typeof getComputedStyle !== 'function') return fallback;
-    const canvas = context.canvas;
+    const canvas = themeCanvasSources.get(context.canvas) ?? context.canvas;
     let byToken = themeColorCache.get(canvas);
     if (!byToken) {
         byToken = new Map();

@@ -1,5 +1,6 @@
 {
   "name": "@web-canvas-ui/react",
+  "private": true,
   "version": "0.1.1",
   "description": "A declarative component library built on Canvas 2D",
   "keywords": [

@@ -29,6 +29,7 @@ import type {
     CollapseItemProps,
     CustomDrawProps,
     CanvasViewProps,
+    VideoProps,
 } from '../types';
 
 export const vueKindSymbol = Symbol.for('rnative55.web-canvas-ui.vue-kind');
@@ -82,3 +83,4 @@ export const Collapse = createComponent<CollapseProps>('collapse');
 export const CollapseItem = createComponent<CollapseItemProps>('collapseItem');
 export const CustomDraw = createComponent<CustomDrawProps>('customDraw');
 export const CanvasView = createComponent<CanvasViewProps>('canvasView');
+export const Video = createComponent<VideoProps>('video');

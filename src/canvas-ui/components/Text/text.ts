@@ -12,7 +12,7 @@ import { createComponent } from '../shared';
 
 export interface TextProps extends TransformProps {
     text?: string;
-    children?: string | number;
+    children?: never;
     fontSize?: number;
     /** Wrap width. Falls back to the box the parent container hands down when unset. */
     width?: number;
@@ -25,6 +25,7 @@ export interface TextProps extends TransformProps {
     color?: string;
     baseline?: CanvasTextBaseline;
     textAlign?: CanvasTextAlign;
+    onClick?: () => void;
 }
 
 export interface TextBox {

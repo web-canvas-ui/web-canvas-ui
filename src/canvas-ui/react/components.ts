@@ -1,8 +1,8 @@
 import React from 'react';
-import { kindSymbol, type MarkedComponent } from '../components/shared.ts';
-import type { VNode } from '../types.ts';
+import { kindSymbol, type MarkedComponent } from '../components/shared';
+import type { VNode } from '../types';
 
-export type * from '../components/types.ts';
+export type * from '../components/types';
 
 export { Group } from '../components/Group';
 export { Grid } from '../components/Grid';
@@ -30,6 +30,9 @@ export { Tabs, TabItem } from '../components/Tabs';
 export { Collapse, CollapseItem } from '../components/Collapse';
 export { CustomDraw } from '../components/CustomDraw';
 export { CanvasView } from '../components/CanvasView';
+export { Video } from '../components/Video';
+
+const compiledElements = new WeakMap<React.ReactElement, VNode[]>();
 
 function compileChild(child: unknown, path: string): VNode[] {
     if (child === null || child === undefined || typeof child === 'boolean') return [];
@@ -50,47 +53,59 @@ function compileChild(child: unknown, path: string): VNode[] {
             `Unsupported component inside <Canvas> at ${path}. Use Canvas UI components.`,
         );
     }
+    if (kind === 'grid') {
+        const cached = compiledElements.get(child);
+        if (cached) return cached;
+    }
 
     const props = { ...(child.props as Record<string, unknown>) };
     const children = props.children as React.ReactNode;
     delete props.children;
     const key = child.key ?? (typeof props.key === 'string' ? props.key : null);
     delete props.key;
+    if (kind === 'grid' && props.virtual === true) props._gridCacheToken = child;
 
-    if (kind === 'text') {
-        if (props.text === undefined) {
-            props.text =
-                typeof children === 'string' || typeof children === 'number'
-                    ? String(children)
-                    : '';
+    const hasChildren =
+        kind === 'group' ||
+        kind === 'grid' ||
+        kind === 'gridItem' ||
+        kind === 'dialog' ||
+        kind === 'tabs' ||
+        kind === 'tabItem' ||
+        kind === 'collapse' ||
+        kind === 'collapseItem' ||
+        kind === 'carousel' ||
+        kind === 'carouselItem';
+
+    if (
+        !hasChildren &&
+        children !== undefined &&
+        children !== null &&
+        typeof children !== 'boolean'
+    ) {
+        if (kind !== 'button' || (typeof children !== 'string' && typeof children !== 'number')) {
+            throw new Error(
+                kind === 'button'
+                    ? '<Button> accepts only text children; components and elements are not supported.'
+                    : `<${kind}> does not accept children.${kind === 'text' ? ' Use the text prop instead.' : ''}`,
+            );
         }
-        return [{ type: kind, key, props, children: [] }];
     }
     if (kind === 'button' && props.text === undefined) {
         props.text =
             typeof children === 'string' || typeof children === 'number' ? String(children) : '';
     }
 
-    return [
+    const nodes: VNode[] = [
         {
             type: kind,
             key,
             props,
-            children:
-                kind === 'group' ||
-                kind === 'grid' ||
-                kind === 'gridItem' ||
-                kind === 'dialog' ||
-                kind === 'tabs' ||
-                kind === 'tabItem' ||
-                kind === 'collapse' ||
-                kind === 'collapseItem' ||
-                kind === 'carousel' ||
-                kind === 'carouselItem'
-                    ? compileChild(children, path)
-                    : [],
+            children: hasChildren ? compileChild(children, path) : [],
         },
     ];
+    if (kind === 'grid' && props.virtual === true) compiledElements.set(child, nodes);
+    return nodes;
 }
 
 export function compileChildren(children: unknown): VNode[] {

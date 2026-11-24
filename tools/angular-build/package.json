@@ -1,0 +1,11 @@
+{
+    "name": "angular-build-tools",
+    "private": true,
+    "type": "module",
+    "devDependencies": {
+        "@angular/compiler": "17.3.12",
+        "@angular/compiler-cli": "17.3.12",
+        "@angular/core": "17.3.12",
+        "typescript": "~5.4.5"
+    }
+}

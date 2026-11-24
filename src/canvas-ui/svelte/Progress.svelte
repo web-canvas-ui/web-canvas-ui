@@ -4,7 +4,7 @@
     import { canvasScopeKey, registerNode } from './registry';
     import type { NodeScope } from './registry';
 
-    let props: ProgressProps & { key?: string | number } = $props();
+    let props: Omit<ProgressProps, 'children'> & { children?: never; key?: string | number } = $props();
     const scope = getContext<NodeScope>(canvasScopeKey);
     if (!scope) throw new Error('<Progress> must be used inside <Canvas>.');
     const registration = registerNode(scope, 'progress', props as Record<string, unknown>);
