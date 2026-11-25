@@ -1,7 +1,10 @@
 export { Canvas } from './Canvas';
+export { createFormController } from '../components/Form';
 export type { CanvasExportOptions, CanvasHandle } from './Canvas';
 export {
     Group,
+    Form,
+    FormItem,
     Grid,
     GridItem,
     Rect,
@@ -34,6 +37,13 @@ export {
 export type {
     CanvasProps,
     GroupProps,
+    FormProps,
+    FormItemProps,
+    FormRule,
+    FormValue,
+    FormValues,
+    FormErrors,
+    FormController,
     GridProps,
     GridItemProps,
     ImageProps,
@@ -54,6 +64,7 @@ export type {
     RadioProps,
     CheckboxProps,
     UploadProps,
+    UploadRejection,
     CarouselProps,
     CarouselItemProps,
     ChoiceOption,

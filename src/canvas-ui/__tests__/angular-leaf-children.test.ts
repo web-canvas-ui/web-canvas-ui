@@ -104,6 +104,36 @@ describe('Angular leaf children', () => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
     });
 
+    describe('Angular form components', () => {
+        afterEach(() => vi.unstubAllGlobals());
+
+        it('compiles nested form fields and forwards submit events', () => {
+            vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
+            const Form = directives.Form as new (ref: angular.ElementRef<HTMLElement>) => {
+                formSubmit: angular.EventEmitter<Record<string, string>>;
+                getProps(): Record<string, unknown>;
+            };
+            const FormItem = directives.FormItem as new (ref: angular.ElementRef<HTMLElement>) => {
+                name?: string;
+            };
+            const Input = directives.Input as new (ref: angular.ElementRef<HTMLElement>) => object;
+            const inputNode = element();
+            const itemNode = element(inputNode);
+            const formNode = element(itemNode);
+            attach(inputNode, Input);
+            attach(itemNode, FormItem).name = 'email';
+            const form = attach(formNode, Form);
+            const listener = vi.fn();
+            form.formSubmit.subscribe(listener);
+            const compiled = compile(element(formNode));
+            expect(compiled[0].children[0].children[0].type).toBe('input');
+            (form.getProps().onSubmit as (values: Record<string, string>) => void)({
+                email: 'a@b',
+            });
+            expect(listener).toHaveBeenCalledWith({ email: 'a@b' });
+        });
+    });
+
     afterEach(() => {
         vi.unstubAllGlobals();
     });

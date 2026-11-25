@@ -93,6 +93,8 @@ function compileChild(child: unknown, path: string): VNode[] {
 
     const hasChildren =
         kind === 'group' ||
+        kind === 'form' ||
+        kind === 'formItem' ||
         kind === 'grid' ||
         kind === 'gridItem' ||
         kind === 'dialog' ||

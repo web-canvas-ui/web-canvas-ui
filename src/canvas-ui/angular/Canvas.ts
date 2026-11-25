@@ -40,6 +40,7 @@ import { readCanvasNode } from './node-directives';
                 [style.height]="'100%'"
                 (pointerdown)="pointerDown($event)"
                 (pointermove)="pointerMove($event)"
+                (pointerleave)="pointerLeave($event)"
                 (pointerup)="pointerUp($event)"
                 (pointercancel)="pointerCancel($event)"
             ></canvas>
@@ -141,6 +142,10 @@ export class Canvas
         if (normalized) this.engine?.pointerMove(normalized);
     }
 
+    pointerLeave(event: PointerEvent): void {
+        this.engine?.pointerLeave(event.pointerType);
+    }
+
     pointerUp(event: PointerEvent): void {
         const normalized = this.normalizePointerEvent(event);
         if (normalized) this.engine?.pointerUp(normalized);
@@ -213,6 +218,8 @@ export class Canvas
             delete props['key'];
             const hasChildren =
                 directive.kind === 'group' ||
+                directive.kind === 'form' ||
+                directive.kind === 'formItem' ||
                 directive.kind === 'grid' ||
                 directive.kind === 'gridItem' ||
                 directive.kind === 'dialog' ||

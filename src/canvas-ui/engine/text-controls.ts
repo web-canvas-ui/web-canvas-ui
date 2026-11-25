@@ -1,6 +1,6 @@
 import type { SceneNode } from '../scene';
 import type { InputEvents, TextControlProps } from '../types';
-import { isTextControlVisible } from './nodes';
+import { activeDialog, textControlLayout } from './nodes';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 
 /**
@@ -29,13 +29,11 @@ export function syncTextControls(
         }
     }
 
+    const modal = activeDialog(core.scene);
     for (const description of descriptions) {
         const node = nodes.get(description.id);
         if (!node) continue;
-        const layout = {
-            ...description.layout,
-            visible: isTextControlVisible(node, description.layout),
-        };
+        const layout = textControlLayout(node, description.layout, modal);
         const value =
             description.props.value ??
             state.inputValues.get(description.id) ??
@@ -102,9 +100,13 @@ export function syncTextControls(
 }
 
 export function updateTextControlVisibility(core: EngineCore, state: EngineState): void {
+    const modal = activeDialog(core.scene);
     for (const mounted of state.textControls.values()) {
-        const visible = isTextControlVisible(mounted.node, mounted.layout);
-        mounted.layout = { ...mounted.layout, visible };
+        mounted.layout = textControlLayout(
+            mounted.node,
+            { ...mounted.layout, visible: true },
+            modal,
+        );
         core.inputBridge.update(
             String(mounted.node.props._canvasInputId),
             mounted.node.props as unknown as TextControlProps,

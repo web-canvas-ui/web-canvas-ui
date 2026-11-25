@@ -1,14 +1,25 @@
 import type { SceneNode } from '../scene';
 import type { CanvasPointerEvent, CanvasWheelEvent } from '../types';
 import type { CustomDrawClickEvent } from '../components/CustomDraw';
-import { number } from '../components/draw-utils';
+import { number, measureTextWidth } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
 import { activateButton, setButtonPressed } from '../components/Button';
 import { choiceAt, checkboxSelection, radioSelection } from '../components/ChoiceGroup';
 import { tabKeyAt } from '../components/Tabs';
 import { dropdownOptionAt, selectDropdownOption } from '../components/Dropdown';
 import { sliderValueAt } from '../components/Slider';
+import { chooseUploadFiles, removeUploadFile, uploadRowAt } from './uploads';
 import { toggleCollapseKeys } from '../components/Collapse';
+import {
+    formatVideoTime,
+    seekVideoTime,
+    toggleVideoPlayback,
+    videoControlsLayout,
+    videoControlsRegion,
+    videoSeekRatio,
+    VIDEO_CONTROLS_FONT,
+    type VideoControlsLayout,
+} from '../components/Video';
 import { controlSize, eventTarget, isDescendantOf, setTreeVisibility } from './nodes';
 import { nodeTransform } from './transform';
 import { gridScrollbarMetrics } from './vnodes';
@@ -23,6 +34,7 @@ import { emitCanvasViewPointerEvent, emitPointerEvent } from './events';
 import { changeCarousel } from './carousel';
 import { updateTextControlVisibility } from './text-controls';
 import { activeCollapseKeys, layoutCollapseNodes } from './layout';
+import { enterVideoFullscreen } from './videos';
 import type { EngineCore, EngineState } from './state';
 
 /**
@@ -59,6 +71,31 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
             emitCanvasViewPointerEvent('pointerdown', hit.node, hit.x, hit.y, event);
         }
     }
+    if (event.pointerType === 'touch') {
+        const target =
+            hit?.node.type === 'video' &&
+            hit.node.props.controls === true &&
+            hit.node.props.controlsOnHover === true &&
+            !hit.node.props.disabled
+                ? hit.node
+                : null;
+        if (target !== state.hoveredVideo) {
+            setHoveredVideo(state, target);
+            if (target) {
+                event.preventDefault();
+                return;
+            }
+        } else if (
+            target &&
+            !videoControlsRegion(videoControlsLayoutFor(state, target), hit?.x ?? 0, hit?.y ?? 0)
+        ) {
+            setHoveredVideo(state, null);
+            event.preventDefault();
+            return;
+        }
+    } else if (!state.activeVideo) {
+        updateVideoHover(state, hit?.node ?? null);
+    }
     if (carouselControl) {
         changeCarousel(core, state, carouselControl.node, carouselControl.index);
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -78,6 +115,19 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
     if (node.type === 'slider') {
         state.activeSlider = node;
         updateSlider(node, x);
+    } else if (node.type === 'video' && node.props.controls === true) {
+        const region = videoControlsRegion(videoControlsLayoutFor(state, node), x, y);
+        if (region === 'play') {
+            toggleVideoNode(state, node);
+        } else if (region === 'fullscreen') {
+            const managed = state.videoElements.get(node);
+            if (managed) enterVideoFullscreen(managed, node);
+        } else if (region === 'track') {
+            state.activeVideo = node;
+            previewVideoSeek(core, state, node, x);
+        } else {
+            return;
+        }
     } else if (node.type === 'switch') {
         toggleSwitch(node);
     } else if (node.type === 'radio') {
@@ -94,12 +144,9 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         if (node.props._controlledValue !== true) node.setProps({ value: next });
         (node.props.onChange as ((value: string[]) => void) | undefined)?.(next);
     } else if (node.type === 'upload') {
-        core.inputBridge.pickFiles(
-            typeof node.props.accept === 'string' ? node.props.accept : undefined,
-            Boolean(node.props.multiple),
-            (files) =>
-                (node.props.onChange as ((selectedFiles: File[]) => void) | undefined)?.(files),
-        );
+        const row = uploadRowAt(node, x, y);
+        if (row !== undefined) removeUploadFile(node, core, row);
+        else if (y <= number(node.props.height, 40)) chooseUploadFiles(node, core);
     } else if (node.type === 'button') {
         state.activeButton = node;
         setButtonPressed(node, true);
@@ -154,6 +201,8 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
 
 export function pointerMove(core: EngineCore, state: EngineState, event: CanvasPointerEvent): void {
     const hit = findHit(core, event.currentTarget, event.clientX, event.clientY);
+    if (event.pointerType !== 'touch' && !state.activeVideo)
+        updateVideoHover(state, hit?.node ?? null);
     const canvasPosition = canvasPoint(core, event.currentTarget, event.clientX, event.clientY);
     if (canvasPosition) emitPointerEvent(core, 'pointermove', event, hit, canvasPosition);
     const sequence = state.pointerSequences.get(event.pointerId);
@@ -194,6 +243,18 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
                 );
             }
         }
+        return;
+    }
+    if (state.activeVideo) {
+        const activeVideo = state.activeVideo;
+        const localPosition = localPoint(
+            core,
+            event.currentTarget,
+            event.clientX,
+            event.clientY,
+            activeVideo,
+        );
+        if (localPosition) previewVideoSeek(core, state, activeVideo, localPosition.x);
         return;
     }
     if (!state.activeSlider) return;
@@ -286,8 +347,26 @@ export function pointerUp(
             }
         }
     }
+    if (state.activeVideo) {
+        const activeVideo = state.activeVideo;
+        // A cancelled gesture drops the pending seek preview without touching the element;
+        // a normal release commits the preview as the one real seek of the gesture.
+        if (cancelled) activeVideo.setProps({ _videoScrubRatio: undefined });
+        else commitVideoSeek(core, state, activeVideo);
+    }
     state.activeSlider = null;
+    state.activeVideo = null;
     state.activeGridScroll = null;
+    if (event.pointerType !== 'touch') {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const inside =
+            !cancelled &&
+            event.clientX >= rect.left &&
+            event.clientX <= rect.left + rect.width &&
+            event.clientY >= rect.top &&
+            event.clientY <= rect.top + rect.height;
+        updateVideoHover(state, inside ? (hit?.node ?? null) : null);
+    }
     if (state.activeButton) {
         const button = state.activeButton;
         setButtonPressed(button, false);
@@ -297,6 +376,29 @@ export function pointerUp(
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
     }
+}
+
+function setHoveredVideo(state: EngineState, node: SceneNode | null): void {
+    if (state.hoveredVideo === node) return;
+    state.hoveredVideo?.setProps({ _videoControlsVisible: false });
+    state.hoveredVideo = node;
+    node?.setProps({ _videoControlsVisible: true });
+}
+
+function updateVideoHover(state: EngineState, node: SceneNode | null): void {
+    setHoveredVideo(
+        state,
+        node?.type === 'video' &&
+            node.props.controls === true &&
+            node.props.controlsOnHover === true &&
+            node.props.disabled !== true
+            ? node
+            : null,
+    );
+}
+
+export function pointerLeave(state: EngineState, pointerType: string): void {
+    if (pointerType !== 'touch' && !state.activeVideo) setHoveredVideo(state, null);
 }
 
 export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEvent): void {
@@ -458,4 +560,70 @@ function updateSlider(node: SceneNode, localX: number): void {
     if (node.props.value === value) return;
     node.setProps({ value });
     (node.props.onChange as ((value: number) => void) | undefined)?.(value);
+}
+
+// The layout needs the measured time-text width, which itself needs the element's current
+// time and duration, so it resolves per node from the engine's dedicated video elements.
+function videoControlsLayoutFor(state: EngineState, node: SceneNode): VideoControlsLayout {
+    const { width, height } = controlSize(node);
+    const video = state.videoElements.get(node)?.video;
+    // While a seek gesture is pending, the hit regions must match the bar the draw pass
+    // paints, so the text is measured from the pending preview time, not the element's.
+    const scrubRatio =
+        typeof node.props._videoScrubRatio === 'number' ? node.props._videoScrubRatio : null;
+    const time =
+        scrubRatio !== null ? (video?.duration ?? 0) * scrubRatio : (video?.currentTime ?? 0);
+    const timeText = `${formatVideoTime(time)} / ${formatVideoTime(video?.duration ?? 0)}`;
+    return videoControlsLayout(width, height, measureTextWidth(timeText, VIDEO_CONTROLS_FONT));
+}
+
+function toggleVideoNode(state: EngineState, node: SceneNode): void {
+    const managed = state.videoElements.get(node);
+    if (!managed) return;
+    toggleVideoPlayback(
+        managed.video,
+        node.props.onPausedChange as ((paused: boolean) => void) | undefined,
+    );
+    // Mirror the resulting state into the node so the per-frame advance pass agrees with what
+    // the user just did instead of undoing it; an uncontrolled app never passes `paused` again,
+    // so its next reconcile drops the mirror and leaves the element state intact.
+    node.setProps({ paused: managed.video.paused });
+}
+
+// A seek gesture in progress never touches the element: assigning `currentTime` on every
+// pointermove fires a network range request per move on unbuffered media, which looks like
+// the video reloading itself over and over. Instead the pending ratio is mirrored into the
+// node for the draw pass to preview, and the element is seeked exactly once, on release.
+function previewVideoSeek(
+    core: EngineCore,
+    state: EngineState,
+    node: SceneNode,
+    localX: number,
+): void {
+    const ratio = videoSeekRatio(videoControlsLayoutFor(state, node), localX);
+    node.setProps({ _videoScrubRatio: ratio });
+    core.scene.markDirty();
+}
+
+function commitVideoSeek(core: EngineCore, state: EngineState, node: SceneNode): void {
+    const ratio = node.props._videoScrubRatio;
+    if (typeof ratio !== 'number') return;
+    // Drop the preview and the declarative seek target first: a playing element's
+    // `currentTime` moves on every frame, so a stale `currentTime` prop would make the
+    // per-frame advance pass re-seek the element back to it forever, freezing playback after
+    // the gesture. An app that owns `currentTime` restores its own target on the next
+    // reconcile.
+    node.setProps({ _videoScrubRatio: undefined, currentTime: undefined });
+    const managed = state.videoElements.get(node);
+    if (!managed) return;
+    seekVideoTime(
+        managed.video,
+        ratio,
+        node.props.onSeek as ((currentTime: number) => void) | undefined,
+        () => {
+            managed.captureFrame();
+            node.props._videoFrame = managed.frame;
+        },
+    );
+    core.scene.markDirty();
 }

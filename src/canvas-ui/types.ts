@@ -14,6 +14,8 @@ import type {
     GridItemProps,
     GridProps,
     GroupProps,
+    FormProps,
+    FormItemProps,
     IconProps,
     ImageProps,
     InputProps,
@@ -32,6 +34,8 @@ import type {
 
 export type ComponentKind =
     | 'group'
+    | 'form'
+    | 'formItem'
     | 'grid'
     | 'gridItem'
     | 'rect'
@@ -70,6 +74,8 @@ export interface TransformProps {
     scaleX?: number;
     scaleY?: number;
     visible?: boolean;
+    /** Accessible name for interactive controls. */
+    ariaLabel?: string;
 }
 
 export interface CanvasWheelEvent {
@@ -105,6 +111,13 @@ export type {
     GridItemProps,
     GridProps,
     GroupProps,
+    FormProps,
+    FormItemProps,
+    FormRule,
+    FormValue,
+    FormValues,
+    FormErrors,
+    FormController,
     IconName,
     IconProps,
     IconVariant,
@@ -120,11 +133,14 @@ export type {
     TextProps,
     TextareaProps,
     UploadProps,
+    UploadRejection,
     VideoProps,
 } from './components/types';
 
 export interface CanvasComponentProps {
     group: Omit<GroupProps, 'children'>;
+    form: Omit<FormProps, 'children'>;
+    formItem: Omit<FormItemProps, 'children'>;
     grid: Omit<GridProps, 'children'>;
     gridItem: Omit<GridItemProps, 'children'>;
     rect: RectProps;
@@ -179,6 +195,7 @@ export interface InputLayout {
     height: number;
     transform: Transform;
     visible: boolean;
+    clipPath?: string;
 }
 
 export type TextControlProps = InputProps | DatePickerProps | TextareaProps;
@@ -196,6 +213,31 @@ export interface InputEvents {
     ) => void;
 }
 
+export interface AccessibleControl {
+    id: string;
+    kind: 'button' | 'switch' | 'checkbox' | 'radio' | 'slider' | 'select';
+    label: string;
+    layout: InputLayout;
+    disabled: boolean;
+    checked?: boolean;
+    group?: string;
+    value?: string | number;
+    min?: number;
+    max?: number;
+    step?: number;
+    options?: Array<{ label: string; value: string; disabled?: boolean }>;
+    error?: string;
+    activate?: () => void;
+    change?: (value: string) => void;
+    blur?: () => void;
+}
+
+export interface AccessibilitySnapshot {
+    controls: AccessibleControl[];
+    order: string[];
+    dialog?: { id: string; label: string; cancel: () => void };
+}
+
 export interface WebInputBridge {
     mount(
         id: string,
@@ -210,6 +252,8 @@ export interface WebInputBridge {
         onChange: (files: File[]) => void,
     ): void;
     setOverlayVisible(visible: boolean): void;
+    prepareAccessibility?(dialogId: string | undefined): void;
+    syncAccessibility?(snapshot: AccessibilitySnapshot): void;
     destroy(): void;
 }
 

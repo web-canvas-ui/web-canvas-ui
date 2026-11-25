@@ -1,91 +1,219 @@
-import { peekCanvasVideo, releaseCanvasVideo, subscribeCanvasVideo } from '../video-assets';
+import { createCanvasVideo } from '../video-assets';
+import type { ManagedVideo } from '../video-assets';
 import type { SceneNode } from '../scene';
+import { applyVideoControl } from '../components/Video';
+import type { VideoProps } from '../components/Video';
 import type { EngineCore, EngineState } from './state';
 
-/**
- * Subscribes the engine to the shared video pool for every `video` source in the scene,
- * tearing down (and unloading) subscriptions for sources that disappear. Load events mark
- * the scene dirty and forward to each video node's `onError`/`onTimeUpdate` callbacks.
- */
+type NativeFullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
+export function enterVideoFullscreen(managed: ManagedVideo, node: SceneNode): void {
+    if (managed.fullscreenCleanup) return;
+    const video: NativeFullscreenVideo = managed.video;
+    const document = video.ownerDocument;
+    const reportError = (reason: unknown) => {
+        const error =
+            reason instanceof Error
+                ? reason
+                : new Error(`Video fullscreen failed: ${String(reason)}`);
+        const onError = node.props.onError;
+        if (typeof onError === 'function') (onError as (error: Error) => void)(error);
+        else console.error('[canvas-ui] Failed to enter video fullscreen:', error);
+    };
+    if (!document.body) {
+        reportError(new Error('Video fullscreen requires a document body.'));
+        return;
+    }
+
+    const previousStyle = video.getAttribute('style');
+    const previousControls = video.controls;
+    let entered = false;
+    const onFullscreenChange = () => {
+        if (document.fullscreenElement === video) entered = true;
+        else if (entered) cleanup();
+    };
+    const onWebkitBegin = () => {
+        entered = true;
+    };
+    const onPlaybackChange = () => {
+        node.setProps({ paused: video.paused });
+        (node.props.onPausedChange as ((paused: boolean) => void) | undefined)?.(video.paused);
+    };
+    const onSeeking = () => node.setProps({ currentTime: undefined });
+    const onSeeked = () => {
+        node.markDirty();
+        (node.props.onSeek as ((currentTime: number) => void) | undefined)?.(video.currentTime);
+    };
+    const cleanup = () => {
+        if (entered) node.setProps({ paused: video.paused });
+        document.removeEventListener('fullscreenchange', onFullscreenChange);
+        video.removeEventListener('webkitbeginfullscreen', onWebkitBegin);
+        video.removeEventListener('webkitendfullscreen', cleanup);
+        video.removeEventListener('play', onPlaybackChange);
+        video.removeEventListener('pause', onPlaybackChange);
+        video.removeEventListener('seeking', onSeeking);
+        video.removeEventListener('seeked', onSeeked);
+        video.controls = previousControls;
+        if (previousStyle === null) video.removeAttribute('style');
+        else video.setAttribute('style', previousStyle);
+        video.remove();
+        managed.fullscreenCleanup = undefined;
+        node.markDirty();
+    };
+
+    managed.fullscreenCleanup = cleanup;
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    video.addEventListener('webkitbeginfullscreen', onWebkitBegin);
+    video.addEventListener('webkitendfullscreen', cleanup);
+    video.addEventListener('play', onPlaybackChange);
+    video.addEventListener('pause', onPlaybackChange);
+    video.addEventListener('seeking', onSeeking);
+    video.addEventListener('seeked', onSeeked);
+    try {
+        video.controls = true;
+        video.style.cssText =
+            'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2147483647';
+        document.body.appendChild(video);
+        if (typeof video.requestFullscreen === 'function') {
+            void video.requestFullscreen().catch((error: unknown) => {
+                if (managed.fullscreenCleanup !== cleanup) return;
+                cleanup();
+                reportError(error);
+            });
+        } else if (typeof video.webkitEnterFullscreen === 'function') {
+            video.webkitEnterFullscreen();
+        } else {
+            cleanup();
+            reportError(new Error('Native video fullscreen is not supported by this browser.'));
+        }
+    } catch (error) {
+        cleanup();
+        reportError(error);
+    }
+}
+
+/**
+ * Rebuilds the cached list of `video` scene nodes and gives every node a dedicated
+ * `<video>` element, tearing down (and unloading) elements for nodes that leave the scene or
+ * switch `src`. Each element reports load errors and `timeupdate` directly to its own node's
+ * callbacks, and is injected as the `_videoElement` draw prop so the draw path paints the node's
+ * element — same-src nodes therefore never share playback state.
+ *
+ * <p>Called from `reconcile()` after the scene children synced, so the cache stays accurate:
+ * nodes only enter or leave the scene during a reconcile, which always runs this pass.</p>
+ */
 export function syncVideos(core: EngineCore, state: EngineState): void {
-    const sources = new Set<string>();
+    // The array is reused in place (never reassigned), so `replaceProps` never invalidates it.
+    const nodes = state.videoNodes;
+    nodes.length = 0;
     core.scene.traverse((node) => {
         if (node.type !== 'video') return;
         const src = node.props.src;
         if (typeof src !== 'string' || !src) return;
-        sources.add(src);
+        nodes.push(node);
     });
-    for (const [source, dispose] of state.videoSubscriptions) {
-        if (!sources.has(source)) {
-            dispose();
-            state.videoSubscriptions.delete(source);
-            releaseCanvasVideo(source);
+    if (
+        state.hoveredVideo &&
+        (!nodes.includes(state.hoveredVideo) ||
+            state.hoveredVideo.props.controls !== true ||
+            state.hoveredVideo.props.controlsOnHover !== true ||
+            state.hoveredVideo.props.visible === false ||
+            state.hoveredVideo.props.disabled === true)
+    ) {
+        state.hoveredVideo = null;
+    }
+    // Release dedicated elements of nodes that left the scene or switched src.
+    for (const [node, managed] of state.videoElements) {
+        const src = node.props.src;
+        if (!nodes.includes(node) || managed.src !== src) {
+            managed.dispose();
+            state.videoElements.delete(node);
         }
     }
-    for (const source of sources) {
-        if (state.videoSubscriptions.has(source)) continue;
-        const dispose = subscribeCanvasVideo(
-            source,
-            (error) => {
-                core.scene.markDirty();
-                if (error) {
-                    core.scene.traverse((node) => {
-                        if (node.type === 'video' && node.props.src === source) {
-                            (node.props.onError as ((error: Error) => void) | undefined)?.(error);
-                        }
-                    });
-                }
-            },
-            (currentTime, duration) => {
-                core.scene.traverse((node) => {
-                    if (node.type === 'video' && node.props.src === source) {
-                        (
-                            node.props.onTimeUpdate as
-                                ((currentTime: number, duration: number) => void) | undefined
-                        )?.(currentTime, duration);
+    for (const node of nodes) {
+        const src = node.props.src as string;
+        let managed = state.videoElements.get(node);
+        if (!managed || managed.src !== src) {
+            managed = createCanvasVideo(
+                src,
+                (error) => {
+                    core.scene.markDirty();
+                    if (error) {
+                        (node.props.onError as ((error: Error) => void) | undefined)?.(error);
                     }
-                });
-            },
-        );
-        state.videoSubscriptions.set(source, dispose);
+                },
+                (currentTime, duration) => {
+                    (
+                        node.props.onTimeUpdate as
+                            ((currentTime: number, duration: number) => void) | undefined
+                    )?.(currentTime, duration);
+                },
+                // A paused element's post-seek frame only reaches the Canvas through a repaint:
+                // `currentTime` flips the instant a seek is issued (one repaint then, while the
+                // media is still traveling), so without this nudge on `seeked` the new frame
+                // would never paint and a paused clip would sit blank after a seek.
+                () => core.scene.markDirty(),
+            );
+            state.videoElements.set(node, managed);
+        }
+        // `replaceProps` rebuilds the props object every reconcile, so re-inject the draw prop.
+        node.props._videoElement = managed.video;
+        node.props._videoFrame = managed.frame;
+        node.props._videoControlsVisible = state.hoveredVideo === node;
+    }
+    // Recycle trackers of video nodes that left the scene since the last pass; the list is
+    // small, so an includes() scan per tracker beats allocating a Set every reconcile.
+    for (const node of state.videoFrames.keys()) {
+        if (!nodes.includes(node)) state.videoFrames.delete(node);
     }
 }
 
 /**
  * Keeps the scene dirty exactly while a video advances: a drawn frame is worth one repaint,
- * so a new frame (or a video that just started playing) dirties the scene once. Paused,
- * ended and hidden videos cost nothing, and the loop survives seeks and playback-rate
- * changes because it watches `currentTime` rather than a paused flag.
+ * so a new frame (or a video that just started playing) dirties the scene once. Paused, ended
+ * and hidden videos cost nothing, and the loop survives seeks and playback-rate changes
+ * because it watches `currentTime` rather than a paused flag.
+ *
+ * <p>Walks the node list cached by {@link syncVideos} instead of traversing the scene, so this
+ * per-frame pass costs O(video nodes) rather than O(scene nodes); recycling of trackers for
+ * removed nodes also happens once per reconcile instead of once per frame. Each node's
+ * declarative playback control is applied to its own dedicated element here — the draw path
+ * (including image export via `renderTo`) never mutates playback state.</p>
  */
 export function advanceVideos(core: EngineCore, state: EngineState): void {
-    // No subscriptions and no trackers means the scene held no video node on every recent
-    // pass, so there is nothing to advance and nothing to recycle; skip the traverse.
-    if (state.videoSubscriptions.size === 0 && state.videoFrames.size === 0) return;
+    // No cached nodes means the last reconcile held no video node and `syncVideos` has
+    // recycled every tracker; there is nothing to advance, so skip the loop entirely.
+    const nodes = state.videoNodes;
+    if (nodes.length === 0 && state.videoFrames.size === 0) return;
     let repaint = false;
-    const visited = new Set<SceneNode>();
-    core.scene.traverse((node) => {
-        if (node.type !== 'video') return;
-        visited.add(node);
+    for (const node of nodes) {
         const src = node.props.src;
-        if (typeof src !== 'string' || !src || node.props.visible === false) return;
+        if (typeof src !== 'string' || !src || node.props.visible === false) continue;
+        const managed = state.videoElements.get(node);
+        if (!managed || managed.src !== src) continue;
+        const video = managed.video;
+        const props = node.props as unknown as VideoProps;
+        // Native media events are queued: applying stale playback/seek props before they
+        // arrive would undo a fullscreen control gesture.
+        const controlProps = managed.fullscreenCleanup
+            ? { ...props, paused: undefined, autoplay: false, currentTime: undefined }
+            : props;
+        applyVideoControl(video, controlProps, () => {
+            managed.captureFrame();
+            node.props._videoFrame = managed.frame;
+        });
         const frame = state.videoFrames.get(node);
         if (!frame || frame.src !== src) {
             // First draw of this node (or a src switch): the frame is on screen now.
             state.videoFrames.set(node, { src, time: -1, playing: false });
             repaint = true;
-            return;
+            continue;
         }
-        const video = peekCanvasVideo(src);
-        const playing = Boolean(video && !video.paused && !video.ended);
-        const time = video ? video.currentTime : 0;
+        const playing = !video.paused && !video.ended;
+        const time = video.currentTime;
         if (playing || time !== frame.time || frame.playing) repaint = true;
         frame.time = time;
         frame.playing = playing;
-    });
-    // Recycle trackers of video nodes that left the scene since the last pass.
-    for (const node of state.videoFrames.keys()) {
-        if (!visited.has(node)) state.videoFrames.delete(node);
     }
     if (repaint) core.scene.markDirty();
 }

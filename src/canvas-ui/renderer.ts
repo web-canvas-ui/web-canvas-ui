@@ -42,7 +42,7 @@ import type { ButtonDrawProps } from './components/Button';
 import type { ImageProps } from './components/Image';
 import type { IconProps } from './components/Icon';
 import type { ProgressProps } from './components/Progress';
-import type { VideoProps } from './components/Video';
+import type { VideoDrawProps } from './components/Video';
 import type { TabsDrawProps } from './components/Tabs';
 import type { CollapseItemDrawProps } from './components/Collapse';
 import { setThemeCanvasSource } from './components/draw-utils';
@@ -70,7 +70,7 @@ interface DrawPropsMap {
     progress: ProgressProps;
     tabs: TabsDrawProps;
     collapseItem: CollapseItemDrawProps;
-    video: VideoProps;
+    video: VideoDrawProps;
 }
 
 type DrawRegistry = {

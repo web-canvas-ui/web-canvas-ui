@@ -8,6 +8,8 @@ export interface ButtonProps extends TransformProps {
     width?: number;
     height?: number;
     disabled?: boolean;
+    /** Submit or reset the nearest Form. */
+    formAction?: 'submit' | 'reset';
     backgroundColor?: string;
     fontColor?: string;
     borderColor?: string;

@@ -125,6 +125,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
                 style={{ display: 'block', width: '100%', height: '100%' }}
                 onPointerDown={(event) => engineRef.current?.pointerDown(event)}
                 onPointerMove={(event) => engineRef.current?.pointerMove(event)}
+                onPointerLeave={(event) => engineRef.current?.pointerLeave(event.pointerType)}
                 onPointerUp={(event) => engineRef.current?.pointerUp(event)}
                 onPointerCancel={(event) => engineRef.current?.pointerUp(event, true)}
             />

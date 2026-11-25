@@ -106,6 +106,14 @@ export class SceneNode {
                     props.defaultValue ??
                     (vnode.type === 'checkbox' ? [] : '');
             }
+            if (vnode.type === 'upload') {
+                props._controlledValue = vnode.props.value !== undefined;
+                props.value = props.value ?? matched?.props.value ?? props.defaultValue ?? [];
+                props._uploadError =
+                    matched?.props._formResetVersion === props._formResetVersion
+                        ? matched?.props._uploadError
+                        : undefined;
+            }
             node.replaceProps(props);
             node.syncChildren(vnode.children, onRemove);
             return node;

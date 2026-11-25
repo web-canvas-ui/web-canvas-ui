@@ -54,7 +54,10 @@ export function localPoint(
     const y = ((clientY - rect.top) * canvas.height) / rect.height / core.pixelRatio;
     let result: { x: number; y: number } | null = null;
     const find = (node: SceneNode, parent: Transform): boolean => {
-        const transform = multiplyTransform(parent, node.props);
+        const transform =
+            node.type === 'dialog'
+                ? multiplyTransform(IDENTITY_TRANSFORM, node.props)
+                : multiplyTransform(parent, node.props);
         if (node === target) {
             result = invertPoint(x, y, transform);
             return true;
@@ -77,6 +80,7 @@ export function isWithinClip(
 ): boolean {
     let parent = node.parent;
     while (parent) {
+        if (parent.type === 'dialog') break;
         if (
             (parent.type === 'grid' && typeof parent.props.height === 'number') ||
             parent.type === 'carousel'
@@ -107,9 +111,15 @@ export function findHit(
     const pointX = ((clientX - rect.left) * canvas.width) / rect.width / core.pixelRatio;
     const pointY = ((clientY - rect.top) * canvas.height) / rect.height / core.pixelRatio;
     const candidates: Array<{ node: SceneNode; transform: Transform }> = [];
-    const collect = (node: SceneNode, parent: Transform, parentVisible: boolean) => {
+    const collect = (
+        node: SceneNode,
+        parent: Transform,
+        parentVisible: boolean,
+        insideDialog: boolean,
+    ) => {
         const visible = parentVisible && node.props.visible !== false;
-        if (!visible) return;
+        if (!visible || (node.type === 'dialog' && (insideDialog || node.props.open !== true)))
+            return;
         // Dialogs render in viewport space, outside their enclosing group transforms.
         const transform =
             node.type === 'dialog'
@@ -119,13 +129,16 @@ export function findHit(
             isInteractive(node.type) ||
             (node.type === 'dialog' && node.props.open === true) ||
             ((node.type === 'text' || node.type === 'image' || node.type === 'icon') &&
-                typeof node.props.onClick === 'function')
+                typeof node.props.onClick === 'function') ||
+            (node.type === 'video' && node.props.controls === true)
         ) {
             candidates.push({ node, transform });
         }
-        node.children.forEach((child) => collect(child, transform, visible));
+        node.children.forEach((child) =>
+            collect(child, transform, visible, insideDialog || node.type === 'dialog'),
+        );
     };
-    collect(core.scene, IDENTITY_TRANSFORM, true);
+    collect(core.scene, IDENTITY_TRANSFORM, true, false);
     const modal = [...candidates].reverse().find((candidate) => candidate.node.type === 'dialog');
 
     for (let index = candidates.length - 1; index >= 0; index--) {

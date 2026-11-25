@@ -1,7 +1,9 @@
 import type { SceneNode } from '../scene';
 import type { CanvasRenderer } from '../renderer';
 import type { CanvasUIEvent, InputLayout, TextControlProps, WebInputBridge } from '../types';
+import type { ManagedVideo } from '../video-assets';
 import type { VirtualGridLayout } from './vnodes';
+import type { FormState } from './forms';
 
 /** A text input/date/textarea currently mirrored into the DOM overlay bridge. */
 export interface MountedTextControl {
@@ -70,8 +72,12 @@ export class EngineState {
     readonly textControls = new Map<string, MountedTextControl>();
     readonly inputValues = new Map<string, string>();
     readonly imageSubscriptions = new Map<string, () => void>();
-    readonly videoSubscriptions = new Map<string, () => void>();
+    /** Dedicated video element per scene node, so same-src nodes stay independently controllable. */
+    readonly videoElements = new Map<SceneNode, ManagedVideo>();
     readonly videoFrames = new Map<SceneNode, VideoFrameTracker>();
+    /** Video nodes with a usable `src`, collected by the last `syncVideos` pass, so the
+     * per-frame advance loop walks this cache instead of traversing the whole scene. */
+    readonly videoNodes: SceneNode[] = [];
     readonly tabSelections = new Map<string, string>();
     readonly carouselSelections = new Map<string, number>();
     readonly carouselFrameTimes = new Map<string, number>();
@@ -80,9 +86,14 @@ export class EngineState {
     readonly gridScrollPositions = new Map<string, number>();
     readonly virtualGridLayouts = new Map<string, VirtualGridLayout>();
     readonly activeVirtualGridKeys = new Set<string>();
+    readonly forms = new Map<string, FormState>();
+    readonly activeFormKeys = new Set<string>();
     readonly pointerSequences = new Map<number, PointerSequence>();
     activeSlider: SceneNode | null = null;
     activeButton: SceneNode | null = null;
     activeGridScroll: GridScrollGesture | null = null;
+    /** The video node whose seek track is being scrubbed, mirroring the slider drag gesture. */
+    activeVideo: SceneNode | null = null;
+    hoveredVideo: SceneNode | null = null;
     currentFrameTime = 0;
 }

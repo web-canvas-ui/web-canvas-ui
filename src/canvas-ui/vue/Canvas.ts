@@ -50,6 +50,7 @@ export const Canvas = defineComponent({
         let pixelRatio = 1;
         let mounted = false;
         let wheelTarget: HTMLElement | null = null;
+        let renderedTree: ReturnType<typeof compileVueChildren> = [];
 
         const renderTree = () => compileVueChildren(slots.default?.() ?? []);
         const disposeEngine = () => {
@@ -75,7 +76,7 @@ export const Canvas = defineComponent({
                 pixelRatio,
                 (event) => props.onEvent?.(event),
             );
-            engine.update(renderTree());
+            engine.update(renderedTree);
             engine.start();
         };
         const pointerEvent = (event: PointerEvent) => {
@@ -102,6 +103,7 @@ export const Canvas = defineComponent({
             const normalized = pointerEvent(event);
             if (normalized) engine?.pointerMove(normalized);
         };
+        const pointerLeave = (event: PointerEvent) => engine?.pointerLeave(event.pointerType);
         const pointerUp = (event: PointerEvent) => {
             const normalized = pointerEvent(event);
             if (normalized) engine?.pointerUp(normalized);
@@ -159,11 +161,12 @@ export const Canvas = defineComponent({
             wheelTarget = canvas?.parentElement ?? null;
             canvas?.addEventListener('pointerdown', pointerDown);
             canvas?.addEventListener('pointermove', pointerMove);
+            canvas?.addEventListener('pointerleave', pointerLeave);
             canvas?.addEventListener('pointerup', pointerUp);
             canvas?.addEventListener('pointercancel', pointerCancel);
             wheelTarget?.addEventListener('wheel', wheel, { passive: false });
         });
-        onUpdated(() => engine?.update(renderTree()));
+        onUpdated(() => engine?.update(renderedTree));
         watch(
             () => [props.width, props.height] as const,
             () => {
@@ -175,6 +178,7 @@ export const Canvas = defineComponent({
             const canvas = canvasRef.value;
             canvas?.removeEventListener('pointerdown', pointerDown);
             canvas?.removeEventListener('pointermove', pointerMove);
+            canvas?.removeEventListener('pointerleave', pointerLeave);
             canvas?.removeEventListener('pointerup', pointerUp);
             canvas?.removeEventListener('pointercancel', pointerCancel);
             wheelTarget?.removeEventListener('wheel', wheel);
@@ -183,8 +187,9 @@ export const Canvas = defineComponent({
             disposeEngine();
         });
 
-        return (): VueVNode =>
-            h(
+        return (): VueVNode => {
+            renderedTree = renderTree();
+            return h(
                 'div',
                 {
                     class: props.class,
@@ -212,5 +217,6 @@ export const Canvas = defineComponent({
                     }),
                 ],
             );
+        };
     },
 });

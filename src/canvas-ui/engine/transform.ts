@@ -57,5 +57,12 @@ export function nodeTransform(node: SceneNode): Transform {
     }
     return ancestors
         .reverse()
-        .reduce((transform, item) => multiplyTransform(transform, item.props), IDENTITY_TRANSFORM);
+        .reduce(
+            (transform, item) =>
+                multiplyTransform(
+                    item.type === 'dialog' ? IDENTITY_TRANSFORM : transform,
+                    item.props,
+                ),
+            IDENTITY_TRANSFORM,
+        );
 }

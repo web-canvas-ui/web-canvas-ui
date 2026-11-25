@@ -99,15 +99,17 @@ export function changeCarousel(
     (node.props.onChange as ((index: number) => void) | undefined)?.(nextIndex);
 }
 
-export function advanceCarousels(core: EngineCore, state: EngineState, time: number): void {
+export function advanceCarousels(core: EngineCore, state: EngineState, time: number): boolean {
     state.currentFrameTime = time;
     const activeKeys = new Set<string>();
+    let changed = false;
     core.scene.traverse((node) => {
         if (node.type !== 'carousel') return;
         const stateKey = String(node.props._stateKey ?? '');
         activeKeys.add(stateKey);
         const transition = state.carouselTransitions.get(stateKey);
         if (transition) {
+            changed = true;
             if (time - transition.startedAt >= transition.duration) {
                 state.carouselTransitions.delete(stateKey);
                 node.setProps({ _transitionProgress: 1 });
@@ -140,6 +142,7 @@ export function advanceCarousels(core: EngineCore, state: EngineState, time: num
         if (time - lastTime < interval) return;
         state.carouselFrameTimes.set(stateKey, time);
         changeCarousel(core, state, node, number(node.props._activeIndex, 0) + 1);
+        changed = true;
     });
     for (const key of state.carouselFrameTimes.keys()) {
         if (!activeKeys.has(key)) state.carouselFrameTimes.delete(key);
@@ -147,4 +150,5 @@ export function advanceCarousels(core: EngineCore, state: EngineState, time: num
     for (const key of state.carouselTransitions.keys()) {
         if (!activeKeys.has(key)) state.carouselTransitions.delete(key);
     }
+    return changed;
 }

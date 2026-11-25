@@ -1,7 +1,7 @@
 {
     "name": "web-canvas-ui",
     "private": true,
-    "version": "0.2.0",
+    "version": "0.3.0",
     "type": "module",
     "workspaces": [
         "tools/angular-build"
@@ -32,8 +32,8 @@
     },
     "devDependencies": {
         "@angular/core": "^20.0.0",
-        "@sveltejs/vite-plugin-svelte": "^7.3.1",
         "@sveltejs/package": "^2.5.0",
+        "@sveltejs/vite-plugin-svelte": "^7.3.1",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "eslint": "^8.57.1",

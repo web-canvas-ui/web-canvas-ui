@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peekCanvasVideo, releaseCanvasVideo, subscribeCanvasVideo } from '../video-assets';
 import { drawVideo } from '../components/Video';
 import { SceneNode } from '../scene';
-import { syncVideos } from '../engine/videos';
+import { syncVideos, advanceVideos } from '../engine/videos';
 import { EngineState } from '../engine/state';
 import type { EngineCore } from '../engine/state';
 
@@ -16,6 +16,11 @@ class MockVideo extends EventTarget {
     duration = 0;
     load = vi.fn();
     pause = vi.fn();
+    play = vi.fn((): Promise<void> => Promise.resolve());
+    paused = false;
+    ended = false;
+    muted = false;
+    loop = false;
 
     removeAttribute(name: string): void {
         if (name === 'crossorigin') this.crossOrigin = null;
@@ -25,6 +30,212 @@ class MockVideo extends EventTarget {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+});
+
+describe('advanceVideos node cache', () => {
+    it('advances cached nodes per frame and recycles trackers when syncVideos rebuilds the cache', () => {
+        const video = new MockVideo();
+        vi.stubGlobal('document', { createElement: () => video });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        subscribeCanvasVideo('advance.mp4', vi.fn(), vi.fn());
+
+        scene.syncChildren(
+            [
+                { type: 'video', key: 'a', props: { src: 'advance.mp4' }, children: [] },
+                { type: 'video', key: 'b', props: { src: 'advance.mp4' }, children: [] },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        expect(state.videoNodes.length).toBe(2);
+
+        scene.dirty = false;
+        advanceVideos(core, state);
+        // Both cached nodes got a tracker and the playing video dirtied the scene once.
+        expect(state.videoFrames.size).toBe(2);
+        expect(scene.dirty).toBe(true);
+
+        // Removing a node and rebuilding the cache recycles its tracker at reconcile time.
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'advance.mp4' }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        expect(state.videoNodes.length).toBe(1);
+        expect(state.videoFrames.size).toBe(1);
+
+        scene.dirty = false;
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(true);
+
+        scene.syncChildren([], () => {});
+        syncVideos(core, state);
+        releaseCanvasVideo('advance.mp4');
+    });
+
+    it('skips the loop entirely when no video nodes are cached', () => {
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        scene.syncChildren(
+            [{ type: 'rect', key: null, props: { width: 10, height: 10 }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        scene.dirty = false;
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(false);
+    });
+
+    it('leaves hidden videos costless but keeps their tracker recycled on rebuild', () => {
+        const video = new MockVideo();
+        vi.stubGlobal('document', { createElement: () => video });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        subscribeCanvasVideo('hidden.mp4', vi.fn(), vi.fn());
+
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'a',
+                    props: { src: 'hidden.mp4', visible: false },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        scene.dirty = false;
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(false);
+
+        releaseCanvasVideo('hidden.mp4');
+    });
+    it('applies playback control in the per-frame pass instead of the draw path', () => {
+        const video = new MockVideo();
+        video.paused = true;
+        vi.stubGlobal('document', { createElement: () => video });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        subscribeCanvasVideo('control.mp4', vi.fn(), vi.fn());
+
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'a',
+                    props: {
+                        src: 'control.mp4',
+                        autoplay: true,
+                        muted: true,
+                        loop: true,
+                        currentTime: 5,
+                    },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+
+        // The draw path only paints: it must not resume playback or touch element state.
+        drawVideo({} as CanvasRenderingContext2D, { src: 'control.mp4', autoplay: true });
+        expect(video.play).not.toHaveBeenCalled();
+
+        advanceVideos(core, state);
+        expect(video.play).toHaveBeenCalledOnce();
+        expect(video.muted).toBe(true);
+        expect(video.loop).toBe(true);
+        expect(video.currentTime).toBe(5);
+
+        // An already-playing element is not resumed again on later passes.
+        video.paused = false;
+        advanceVideos(core, state);
+        expect(video.play).toHaveBeenCalledOnce();
+
+        releaseCanvasVideo('control.mp4');
+    });
+
+    it('pauses a playing element from the per-frame pass when the node declares paused', () => {
+        const video = new MockVideo();
+        vi.stubGlobal('document', { createElement: () => video });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        subscribeCanvasVideo('pausing.mp4', vi.fn(), vi.fn());
+
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'a',
+                    props: { src: 'pausing.mp4', paused: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        advanceVideos(core, state);
+        expect(video.pause).toHaveBeenCalledOnce();
+
+        releaseCanvasVideo('pausing.mp4');
+    });
+    it('controls same-src nodes independently through dedicated elements', () => {
+        const elements: MockVideo[] = [];
+        vi.stubGlobal('document', {
+            createElement: () => {
+                const video = new MockVideo();
+                elements.push(video);
+                return video;
+            },
+        });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'paused',
+                    props: { src: 'dup.mp4', paused: true },
+                    children: [],
+                },
+                {
+                    type: 'video',
+                    key: 'playing',
+                    props: { src: 'dup.mp4', autoplay: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        // Each node got its own dedicated element, injected as the draw prop.
+        expect(elements.length).toBe(2);
+        expect(state.videoElements.size).toBe(2);
+        expect(scene.children[0].props._videoElement).toBe(elements[0]);
+        expect(scene.children[1].props._videoElement).toBe(elements[1]);
+
+        // autoplay only resumes its own element; it must not wake the paused sibling.
+        elements[1].paused = true;
+        advanceVideos(core, state);
+        expect(elements[0].pause).toHaveBeenCalledOnce();
+        expect(elements[1].play).toHaveBeenCalledOnce();
+        expect(elements[1].pause).not.toHaveBeenCalled();
+        expect(elements[0].play).not.toHaveBeenCalled();
+
+        // Removing the nodes releases both dedicated elements.
+        scene.syncChildren([], () => {});
+        syncVideos(core, state);
+        expect(state.videoElements.size).toBe(0);
+    });
 });
 
 describe('video loading', () => {

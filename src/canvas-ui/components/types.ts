@@ -7,6 +7,15 @@ export type {
 } from './CanvasView';
 export type { CarouselItemProps, CarouselProps } from './Carousel';
 export type { CheckboxProps } from './Checkbox';
+export type {
+    FormProps,
+    FormItemProps,
+    FormRule,
+    FormValue,
+    FormValues,
+    FormErrors,
+    FormController,
+} from './Form';
 export type { ChoiceGroupProps, ChoiceOption } from './ChoiceGroup';
 export type { CircleProps } from './Circle';
 export type { CollapseItemProps, CollapseProps } from './Collapse';
@@ -33,6 +42,6 @@ export type { SwitchProps } from './Switch';
 export type { TabItemProps, TabsProps } from './Tabs';
 export type { TextProps } from './Text';
 export type { TextareaProps } from './Textarea';
-export type { UploadProps } from './Upload';
+export type { UploadProps, UploadRejection } from './Upload';
 export type { VideoProps } from './Video';
 export type { ComponentSize } from './size';

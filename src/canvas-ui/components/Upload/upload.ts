@@ -11,6 +11,9 @@ export interface UploadProps extends TransformProps {
     iconSize?: number;
     accept?: string;
     multiple?: boolean;
+    value?: File[];
+    defaultValue?: File[];
+    maxSize?: number;
     disabled?: boolean;
     backgroundColor?: string;
     textColor?: string;
@@ -18,6 +21,19 @@ export interface UploadProps extends TransformProps {
     borderRadius?: number;
     fontSize?: number;
     onChange?: (files: File[]) => void;
+    onReject?: (files: UploadRejection[]) => void;
+}
+
+export interface UploadRejection {
+    file: File;
+    reason: 'type' | 'size';
+}
+
+export const UPLOAD_ROW_HEIGHT = 28;
+
+export function uploadHeight(props: Record<string, unknown>): number {
+    const files = Array.isArray(props.value) ? props.value : [];
+    return number(props.height, 40) + files.length * UPLOAD_ROW_HEIGHT;
 }
 
 export const Upload = createComponent<UploadProps>('upload');
@@ -38,7 +54,8 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
         context.stroke();
     }
 
-    const label = string(props.text, 'Choose File');
+    const error = (props as UploadProps & { _uploadError?: string })._uploadError;
+    const label = error ? 'Invalid file' : string(props.text, 'Choose File');
     const color = string(props.textColor, themeColor(context, '--canvas-ui-button-color', '#fff'));
     const fontSize = number(props.fontSize, 15);
     const iconSize = number(props.iconSize, Math.round(fontSize * 1.1));
@@ -63,4 +80,20 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
 
     context.fillStyle = color;
     context.fillText(fittedLabel, cursorX, centerY);
+
+    const files = props.value ?? [];
+    context.font = '13px sans-serif';
+    context.textAlign = 'left';
+    for (const [index, file] of files.entries()) {
+        const rowY = height + index * UPLOAD_ROW_HEIGHT;
+        context.fillStyle = themeColor(context, '--canvas-ui-input-color', '#333');
+        context.fillText(
+            fitText(context, file.name, Math.max(0, width - 32)),
+            4,
+            rowY + UPLOAD_ROW_HEIGHT / 2,
+        );
+        context.textAlign = 'center';
+        context.fillText('×', width - 12, rowY + UPLOAD_ROW_HEIGHT / 2);
+        context.textAlign = 'left';
+    }
 }

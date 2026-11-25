@@ -25,7 +25,9 @@ npm run dev
 OR
 ```
 
-[▶️ Try Live Demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
+[▶️ ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
+
+[▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
 
 ## Global Theme Colors
 
@@ -92,12 +94,12 @@ npm install @web-canvas-ui/svelte
 npm install @web-canvas-ui/angular
 ```
 
-| Framework   | Entry                                            |
-| ----------- | ------------------------------------------------ |
-| React       | `@web-canvas-ui/react`                           |
-| Vue 3       | `@web-canvas-ui/vue`                             |
-| Svelte 5+   | `@web-canvas-ui/svelte`                          |
-| Angular 17+ | `@web-canvas-ui/angular`                         |
+| Framework   | Entry                    |
+| ----------- | ------------------------ |
+| React       | `@web-canvas-ui/react`   |
+| Vue 3       | `@web-canvas-ui/vue`     |
+| Svelte 5+   | `@web-canvas-ui/svelte`  |
+| Angular 17+ | `@web-canvas-ui/angular` |
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.
 
@@ -141,7 +143,13 @@ export function ProfileCanvas() {
                         placeholder="Your name"
                         onChange={setName}
                     />
-                    <Text x={16} y={108} width={280} fontSize={16} text={name ? `Hello, ${name}` : 'Type your name'} />
+                    <Text
+                        x={16}
+                        y={108}
+                        width={280}
+                        fontSize={16}
+                        text={name ? `Hello, ${name}` : 'Type your name'}
+                    />
                     <Button
                         x={16}
                         y={136}
@@ -204,7 +212,12 @@ function exportPng() {
                 placeholder="Your name"
                 @change="name = $event"
             />
-            <Text :x="16" :y="104" :width="280" :text="name ? `Hello, ${name}` : 'Type your name'" />
+            <Text
+                :x="16"
+                :y="104"
+                :width="280"
+                :text="name ? `Hello, ${name}` : 'Type your name'"
+            />
             <Button :x="16" :y="142" :width="120" :height="36" @click="exportPng">
                 Export Image
             </Button>
@@ -336,6 +349,12 @@ Every visible component except `<Canvas>` supports the following transform props
 | `scaleX`   | `number`  |     `1` | Horizontal transform scale.                                                                              |
 | `scaleY`   | `number`  |     `1` | Vertical transform scale.                                                                                |
 | `visible`  | `boolean` |  `true` | Whether the component is drawn; when `false`, its children are also hidden and do not respond to clicks. |
+
+### Keyboard and accessibility
+
+`Input`, `Textarea`, `DatePicker`, `Button`, `Upload`, `Switch`, `Radio`, `Checkbox`, `Slider`, and `Dropdown` support keyboard focus and native accessibility semantics. Use Tab to move between controls, Enter/Space for buttons and switches, and the browser's native keys for choices and sliders. Keyboard operation of Dropdown uses a native selection list. Set `ariaLabel` on interactive components for a meaningful name, for example `<Switch ariaLabel="Notifications" />`; text inputs fall back to their placeholder. Form errors are associated with their fields for assistive technology.
+
+Keyboard support for Tabs, Collapse, Carousel, Video, and custom-drawn controls is not yet included. Test keyboard and screen-reader behavior in your application.
 
 ### Sizing Rules
 
@@ -470,6 +489,79 @@ Used to group, position, and transform children. Supports [Common Props](#common
 </Group>
 ```
 
+### `<Form>` and `<FormItem>`
+
+`Form` manages field values, validation, and submission. Each `FormItem` needs a unique `name` and exactly one direct `Input`, `Textarea`, `DatePicker`, `Radio`, `Checkbox`, `Dropdown`, `Slider`, `Switch`, or `Upload`. Child positions are relative to the item; nested forms are not supported.
+
+```tsx
+<Form
+    initialValues={{ email: '', role: 'Individual' }}
+    onSubmit={(values) => console.log(values)}
+    onInvalid={(errors) => console.log(errors)}
+>
+    <FormItem
+        x={20}
+        y={20}
+        name="email"
+        rules={[
+            { required: true, message: 'Enter an email' },
+            { pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Invalid email' },
+        ]}
+    >
+        <Input placeholder="Email" />
+    </FormItem>
+    <FormItem x={20} y={90} name="role">
+        <Radio options={['Individual', 'Team']} />
+    </FormItem>
+    <Button x={20} y={140} text="Submit" formAction="submit" />
+    <Button x={160} y={140} text="Reset" formAction="reset" />
+</Form>
+```
+
+`Form` and `FormItem` also support [Common Props](#common-props). Field value types depend on the control: `Checkbox` uses `string[]`, `Upload` uses `File[]`, `Switch` uses `boolean`, `Slider` uses `number`, and the other supported controls use `string`. The exported types include `FormValue`, `FormValues` (field names to values), and `FormErrors` (field names to error messages).
+
+**Form props**
+
+| Prop             | Type                                              | Required | Description |
+| ---------------- | ------------------------------------------------- | -------- | ----------- |
+| `children`       | Child components                                  | No       | Form items, buttons, and layout components. |
+| `initialValues`  | `FormValues`                                      | No       | Initial values by field name; takes precedence over control initial values. |
+| `controller`     | `FormController`                                  | No       | Created by `createFormController()` to read or set fields. |
+| `onSubmit`       | `(values: FormValues) => void`                    | No       | Called when submission passes validation. |
+| `onInvalid`      | `(errors: FormErrors, values: FormValues) => void` | No      | Called when submission fails validation. |
+| `onValuesChange` | `(values: FormValues) => void`                    | No       | Called with all current field values when a field changes. |
+| `onReset`        | `() => void`                                      | No       | Called after a reset. |
+
+**FormItem props**
+
+| Prop            | Type         | Required | Default     | Description |
+| --------------- | ------------ | -------- | ----------- | ----------- |
+| `children`      | Child component | Yes   | —           | Must contain exactly one direct supported form control. |
+| `name`          | `string`     | Yes      | —           | Nonempty field name, unique within the form. |
+| `rules`         | `FormRule[]` | No       | `[]`        | Validation rules evaluated in order. |
+| `errorY`        | `number`     | No       | control height + 4 | Error text's vertical position relative to the item; its horizontal position is `0`. |
+| `errorColor`    | `string`     | No       | `'#d93025'` | Error text color. |
+| `errorFontSize` | `number`     | No       | `12`        | Error text font size. |
+
+**FormRule properties**
+
+| Property    | Type                                                                    | Description |
+| ----------- | ----------------------------------------------------------------------- | ----------- |
+| `required`  | `boolean`                                                               | When `true`, whitespace-only strings, empty arrays, and `false` fail validation; `0` is not empty. |
+| `minLength` | `number`                                                                | Minimum length for nonempty strings or arrays. |
+| `maxLength` | `number`                                                                | Maximum length for nonempty strings or arrays. |
+| `pattern`   | `RegExp`                                                                | Pattern that a nonempty string must match. |
+| `validator` | `(value: FormValue, values: Readonly<FormValues>) => string \| undefined \| Promise<string \| undefined>` | Synchronous or asynchronous validation; return an error string to fail, or `undefined` or an empty string to pass. |
+| `message`   | `string`                                                                | Overrides the rule's default or custom validation error message. |
+
+- `initialValues` supplies initial field values; otherwise the control's `value` / `defaultValue` (or `checked` / `defaultChecked` for Switch) or its default is used. Form owns these values, but the control's original `onChange` still fires.
+- Rules run in order; validators may return a Promise, and rejections appear as `Validation failed: ...`. Required treats whitespace-only strings, empty arrays and `false` as empty. Length applies to strings and arrays; patterns apply to strings.
+- Text inputs validate on blur, other controls when their keyboard focus leaves, and all fields on submit. After the first submit, edits revalidate the form. Submission waits for async validation; stale results after edits, reset or unmount are ignored. Errors default to 4 pixels below the control; reserve room for errors and upload lists or override `errorY`.
+- `onValuesChange(values)` fires for field edits. A reset button restores the current `initialValues` / control defaults, clears errors and calls `onReset()`. Removed fields are omitted from submission.
+- All four adapters export `Form`, `FormItem`, and their types. Angular uses `<canvas-form>` and `<canvas-form-item>` with `(formSubmit)`, `(formInvalid)`, `(valuesChange)`, and `(formReset)` events.
+
+Create a controller with `createFormController()` from the framework entry point and pass it as `controller`. Once mounted, use `controller.getValues()`, `controller.getFieldValue('email')`, or `controller.setFieldValue('email', 'a@example.com')`. Setting a field fires `onValuesChange` and revalidates after a submit, but does not fire the control's `onChange`; arrays returned by the getters are copies. Unknown fields, invalid types, use while unmounted, and sharing a controller between mounted forms throw errors. Angular uses `[controller]`.
+
 ### `<Grid>`
 
 Places children in order into fixed-size cells, wrapping to the next row once a row fills the specified column count. `Grid` does not draw a background; it is a layout container and can use transform props like `Group`.
@@ -482,7 +574,7 @@ Places children in order into fixed-size cells, wrapping to the next row once a 
 | `cellWidth`  | `number`                      |       No |       — | Fixed logical cell width; takes precedence over `width` auto-distribution. Must be positive.                                                                                                                            |
 | `cellHeight` | `number`                      |      Yes |       — | Logical cell height; must be positive.                                                                                                                                                                                  |
 | `gap`        | `number`                      |       No |     `0` | Equal row and column spacing; must not be negative.                                                                                                                                                                     |
-| `virtual`    | `boolean`                     |       No | `false` | Mount only items near the viewport; requires `height`.                                                                                                                                                                    |
+| `virtual`    | `boolean`                     |       No | `false` | Mount only items near the viewport; requires `height`.                                                                                                                                                                  |
 | `onScroll`   | `(scrollTop: number) => void` |       No |       — | Scroll position change callback, in logical pixels.                                                                                                                                                                     |
 
 Direct children keep their own `x` and `y`, plus the offset of the cell they fall into. When `cellWidth` is not passed, columns are equal-width: `(width - gap * (columns - 1)) / columns`. A child's own size is not automatically stretched.
@@ -526,13 +618,18 @@ For large data sets, use `<Grid ... height={180} virtual>` (Angular: `[virtual]=
 Where possible, unchanged static virtual grids reuse their drawing when other components repaint. Scrolling, content changes, and theme changes invalidate it. Grids containing videos, images, `CustomDraw`, or `CanvasView` are drawn normally to keep dynamic content current. In React, memoize the whole Grid element with `useMemo` to avoid recreating and compiling its children when unrelated state changes; include the data and all values affecting the list in the dependency array:
 
 ```tsx
-const grid = useMemo(() => (
-    <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
-        {items.map((item) => (
-            <GridItem key={item.id}><Text text={item.label} /></GridItem>
-        ))}
-    </Grid>
-), [items]);
+const grid = useMemo(
+    () => (
+        <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
+            {items.map((item) => (
+                <GridItem key={item.id}>
+                    <Text text={item.label} />
+                </GridItem>
+            ))}
+        </Grid>
+    ),
+    [items],
+);
 ```
 
 ### `<GridItem>`
@@ -573,7 +670,7 @@ Loads an image from `src` and draws it into the Canvas at the specified size. `o
 | `width` / `height` | `number`                                                   |      Yes | —           | Canvas logical size.                |
 | `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |       No | `"contain"` | Image scaling and cropping mode.    |
 | `onError`          | `(error: Error) => void`                                   |       No | —           | Fires when the image fails to load. |
-| `onClick`          | `() => void`                                               |       No | —           | Click callback. |
+| `onClick`          | `() => void`                                               |       No | —           | Click callback.                     |
 
 ```tsx
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
@@ -583,20 +680,27 @@ Remote images draw correctly, but browser CORS rules still apply to Canvas expor
 
 ### `<Video>`
 
-Loads a video from `src` and paints its frames into the Canvas through the engine's render loop — no extra animation loop is created. Nodes sharing the same `src` reuse one pooled `<video>` element (a single decode pipeline), which is released automatically once no node references it. `objectFit` supports the same modes as `<Image>`.
+Loads a video from `src` and paints its frames into the Canvas through the engine's render loop — no extra animation loop is created. Every `<Video>` node owns a dedicated `<video>` element: nodes sharing the same `src` can still be played, paused and seeked independently, and the element is released automatically when the node leaves the scene. `objectFit` supports the same modes as `<Image>`. Set `controls` to draw the built-in controls bar — a play/pause toggle, a seekable progress track and the time text — and to make the bar's regions pointer-interactive.
 
-| Prop               | Type                                                       | Required | Default        | Description                                                                                 |
-| ------------------ | ---------------------------------------------------------- | -------: | -------------- | ------------------------------------------------------------------------------------------- |
-| `src`              | `string`                                                   |      Yes | —              | Video URL.                                                                                  |
-| `width` / `height` | `number`                                                   |       No | Video's native | Canvas logical size; defaults to the video's intrinsic size.                                |
-| `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |       No | `"contain"`    | Video scaling and cropping mode, identical to `<Image>`.                                    |
-| `autoplay`         | `boolean`                                                  |       No | `false`        | Start playback automatically; browsers require `muted` for autoplay to succeed.             |
-| `loop`             | `boolean`                                                  |       No | `false`        | Restart from the beginning when playback ends.                                              |
-| `muted`            | `boolean`                                                  |       No | `false`        | Mute the audio track.                                                                       |
-| `paused`           | `boolean`                                                  |       No | —              | Declarative play/pause: `false` plays, `true` pauses; omitted leaves control to `autoplay`. |
-| `currentTime`      | `number`                                                   |       No | —              | Seek target in seconds; set it once to jump, not on every frame.                            |
-| `onError`          | `(error: Error) => void`                                   |       No | —              | Fires when the video fails to load.                                                         |
-| `onTimeUpdate`     | `(currentTime: number, duration: number) => void`          |       No | —              | Fires on playback progress, driven by the video's native `timeupdate` event.                |
+| Prop                 | Type                                                       | Required | Default                    | Description                                                                                 |
+| -------------------- | ---------------------------------------------------------- | -------: | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `src`                | `string`                                                   |      Yes | —                          | Video URL.                                                                                  |
+| `width` / `height`   | `number`                                                   |       No | Video's native             | Canvas logical size; defaults to the video's intrinsic size.                                |
+| `objectFit`          | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |       No | `"contain"`                | Video scaling and cropping mode, identical to `<Image>`.                                    |
+| `autoplay`           | `boolean`                                                  |       No | `false`                    | Start playback automatically; browsers require `muted` for autoplay to succeed.             |
+| `loop`               | `boolean`                                                  |       No | `false`                    | Restart from the beginning when playback ends.                                              |
+| `muted`              | `boolean`                                                  |       No | `false`                    | Mute the audio track.                                                                       |
+| `paused`             | `boolean`                                                  |       No | —                          | Declarative play/pause: `false` plays, `true` pauses; omitted leaves control to `autoplay`. |
+| `currentTime`        | `number`                                                   |       No | —                          | Seek target in seconds; set it once to jump, not on every frame.                            |
+| `controls`           | `boolean`                                                  |       No | `false`                    | Show the built-in controls bar and accept pointer input on its toggle and track.            |
+| `controlsOnHover`    | `boolean`                                                  |       No | `false`                    | Show controls on hover; on touch devices, tap the video to show or hide them.                |
+| `controlsBarColor`   | `string`                                                   |       No | `"rgba(0,0,0,0.55)"`       | Background of the controls bar.                                                             |
+| `controlsColor`      | `string`                                                   |       No | `"#fff"`                   | Play/pause icon, played track, thumb and time text color.                                   |
+| `controlsTrackColor` | `string`                                                   |       No | `"rgba(255,255,255,0.35)"` | Idle part of the seek track.                                                                |
+| `onError`            | `(error: Error) => void`                                   |       No | —                          | Fires when the video fails to load.                                                         |
+| `onTimeUpdate`       | `(currentTime: number, duration: number) => void`          |       No | —                          | Fires on playback progress, driven by the video's native `timeupdate` event.                |
+| `onPausedChange`     | `(paused: boolean) => void`                                |       No | —                          | Fires when the user toggles playback through the controls bar.                              |
+| `onSeek`             | `(currentTime: number) => void`                            |       No | —                          | Fires when the user seeks through the controls bar (press or drag on the track).            |
 
 ```tsx
 <Video
@@ -609,10 +713,17 @@ Loads a video from `src` and paints its frames into the Canvas through the engin
     muted
     autoplay
     loop
+    controls
+    controlsOnHover
+    onSeek={(currentTime) => console.log(currentTime)}
 />
 ```
 
-Browser autoplay policies apply: without `muted`, playback only starts after a user gesture. Videos are first loaded with CORS; on failure, loading is retried without CORS, although the browser may still report the initial error in its console. A cross-origin video loaded without CORS can play, but drawing it taints the Canvas and prevents pixel reads and PNG export. For export, use a same-origin video or configure the video server to return an `Access-Control-Allow-Origin` header permitting the current site. Angular uses `<canvas-video>`, with `(videoError)` and `(timeUpdate)` event bindings.
+During a seek, the previous frame stays visible until the target frame can be drawn. Seeking to unbuffered content may still require the browser to load data. When controlling `paused`, update its state in `onPausedChange` so the next update does not undo a controls-bar action.
+
+The fullscreen button opens the current video in the browser's native fullscreen player. Native play, pause, and seek actions also trigger `onPausedChange` and `onSeek`. Native controls take precedence while fullscreen is active: `paused`, `autoplay`, and `currentTime` are not applied to the player until fullscreen exits. Fullscreen errors are reported through `onError`, or logged if no handler is provided.
+
+Browser autoplay policies apply: without `muted`, playback only starts after a user gesture. Videos are first loaded with CORS; on failure, loading is retried without CORS, although the browser may still report the initial error in its console. A cross-origin video loaded without CORS can play, but drawing it taints the Canvas and prevents pixel reads and PNG export. For export, use a same-origin video or configure the video server to return an `Access-Control-Allow-Origin` header permitting the current site. Angular uses `<canvas-video>`, with `(videoError)`, `(timeUpdate)`, `(pausedChange)` and `(seek)` event bindings.
 
 ### `<Progress>`
 
@@ -631,20 +742,20 @@ Draws a non-interactive progress bar. `value` is clamped between `min` and `max`
 
 `Carousel` shows one `CarouselItem` at a time in child order, with optional autoplay, looping, prev/next arrows, and bottom indicator dots. Item content supports any Canvas UI component; when `activeIndex` is not passed explicitly, the carousel runs uncontrolled starting at index 0.
 
-| Component      | Prop                      | Type                      | Default  | Description                                                              |
-| -------------- | ------------------------- | ------------------------- | -------- | ------------------------------------------------------------------------ |
-| `Carousel`     | `width` / `height`        | `number`                  | Required | Viewport size; content overflowing the bounds is clipped.                |
-| `Carousel`     | `activeIndex`             | `number`                  | —        | Controlled current index; combine with `onChange` to update.             |
-| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`      | Uncontrolled initial index.                                              |
-| `Carousel`     | `autoplay`                | `boolean`                 | `true`   | Whether to auto-advance; disabled when there are fewer than two items.   |
-| `Carousel`     | `interval`                | `number`                  | `3000`   | Autoplay interval in ms; treated as a minimum of `250`.                  |
-| `Carousel`     | `transitionDuration`      | `number`                  | `450`    | Horizontal slide transition duration in ms; set `0` to switch instantly. |
-| `Carousel`     | `loop`                    | `boolean`                 | `true`   | Whether to loop back to the first item at the end.                       |
-| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true`   | Whether to show the prev/next arrows and bottom indicator dots.          |
-| `Carousel`     | `backgroundColor` | `string` | `"transparent"` | Viewport background color. |
-| `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string` | theme / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | Arrow, inactive dot and active dot colors; the listed colors are fallbacks. |
-| `Carousel`     | `onChange`                | `(index: number) => void` | —        | Fires when the active index changes.                                     |
-| `CarouselItem` | Children                  | Canvas UI components      | —        | Content shown for this slide.                                            |
+| Component      | Prop                                         | Type                      | Default                                                     | Description                                                                 |
+| -------------- | -------------------------------------------- | ------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `Carousel`     | `width` / `height`                           | `number`                  | Required                                                    | Viewport size; content overflowing the bounds is clipped.                   |
+| `Carousel`     | `activeIndex`                                | `number`                  | —                                                           | Controlled current index; combine with `onChange` to update.                |
+| `Carousel`     | `defaultActiveIndex`                         | `number`                  | `0`                                                         | Uncontrolled initial index.                                                 |
+| `Carousel`     | `autoplay`                                   | `boolean`                 | `true`                                                      | Whether to auto-advance; disabled when there are fewer than two items.      |
+| `Carousel`     | `interval`                                   | `number`                  | `3000`                                                      | Autoplay interval in ms; treated as a minimum of `250`.                     |
+| `Carousel`     | `transitionDuration`                         | `number`                  | `450`                                                       | Horizontal slide transition duration in ms; set `0` to switch instantly.    |
+| `Carousel`     | `loop`                                       | `boolean`                 | `true`                                                      | Whether to loop back to the first item at the end.                          |
+| `Carousel`     | `showArrows` / `showDots`                    | `boolean`                 | `true`                                                      | Whether to show the prev/next arrows and bottom indicator dots.             |
+| `Carousel`     | `backgroundColor`                            | `string`                  | `"transparent"`                                             | Viewport background color.                                                  |
+| `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string`                  | theme / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | Arrow, inactive dot and active dot colors; the listed colors are fallbacks. |
+| `Carousel`     | `onChange`                                   | `(index: number) => void` | —                                                           | Fires when the active index changes.                                        |
+| `CarouselItem` | Children                                     | Canvas UI components      | —                                                           | Content shown for this slide.                                               |
 
 ```tsx
 <Carousel width={320} height={180} interval={4000} onChange={setActiveIndex}>
@@ -663,17 +774,17 @@ Angular uses `<canvas-carousel>` and `<canvas-carousel-item>`; controlled index 
 
 `Tabs` uses `TabItem` to declare tabs and their corresponding Canvas subtrees. The first `TabItem` is selected by default.
 
-| Component | Prop                                                               | Type                    | Description                                                                                             |
-| --------- | ------------------------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Tabs`    | `width` / `height`                                                 | `number`                | Size of the tab container; required. Content is drawn below the header and clipped to the content area. |
-| `Tabs`    | `activeKey` / `defaultActiveKey`                                   | `string`                | Controlled selected key / uncontrolled initial key.                                                     |
-| `Tabs`    | `headerHeight`                                                     | `number`                | Header bar height; default `40`.                                                                        |
-| `Tabs`    | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                | Colors for the tab bar, text, active state, and indicator line.                                         |
-| `Tabs`    | `onChange`                                                         | `(key: string) => void` | Fires when the selected tab changes.                                                                    |
-| `TabItem` | `id` / `title`                                                     | `string`                | Unique identifier and label; required.                                                                  |
-| `TabItem` | `disabled`                                                         | `boolean`               | Disables clicking on this tab.                                                                          |
-| `TabItem` | `size` | `{ width?: number; height?: number }` | Optional in the public type; currently does not determine the header or content area size. |
-| `TabItem` | Children                                                           | Canvas UI components    | Canvas content for this tab.                                                                            |
+| Component | Prop                                                               | Type                                  | Description                                                                                             |
+| --------- | ------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `Tabs`    | `width` / `height`                                                 | `number`                              | Size of the tab container; required. Content is drawn below the header and clipped to the content area. |
+| `Tabs`    | `activeKey` / `defaultActiveKey`                                   | `string`                              | Controlled selected key / uncontrolled initial key.                                                     |
+| `Tabs`    | `headerHeight`                                                     | `number`                              | Header bar height; default `40`.                                                                        |
+| `Tabs`    | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                              | Colors for the tab bar, text, active state, and indicator line.                                         |
+| `Tabs`    | `onChange`                                                         | `(key: string) => void`               | Fires when the selected tab changes.                                                                    |
+| `TabItem` | `id` / `title`                                                     | `string`                              | Unique identifier and label; required.                                                                  |
+| `TabItem` | `disabled`                                                         | `boolean`                             | Disables clicking on this tab.                                                                          |
+| `TabItem` | `size`                                                             | `{ width?: number; height?: number }` | Optional in the public type; currently does not determine the header or content area size.              |
+| `TabItem` | Children                                                           | Canvas UI components                  | Canvas content for this tab.                                                                            |
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
@@ -720,7 +831,7 @@ Angular counterparts are `<canvas-collapse>` and `<canvas-collapse-item>`; expan
 
 ### `<Dialog>`
 
-The confirmation dialog overlays the Canvas centered by default, painting a mask, title, content area, and built-in Cancel/Confirm buttons. The content area accepts any Canvas UI component. While the dialog is open, `Input`/`Textarea` inside it cannot accept text — this prevents mask click-through.
+The confirmation dialog overlays the Canvas centered by default, painting a mask, title, content area, and built-in Cancel/Confirm buttons. Only inputs in the topmost dialog are editable while it is open; background inputs are blocked and dialog inputs are clipped to the content area. Focus cycles within the dialog, Escape invokes `onCancel`, and closing restores the previous focus. The mask and focus restriction apply to this Canvas; applications must manage page content outside it.
 
 | Prop                         | Type                 |             Default | Description                                              |
 | ---------------------------- | -------------------- | ------------------: | -------------------------------------------------------- |
@@ -752,54 +863,54 @@ Angular uses `<canvas-dialog>`, with the `open` input and `(confirm)` / `(cancel
 
 Draws a rectangle. Supports [Common Props](#common-props).
 
-| Prop          | Type     |         Default | Description                            |
-| ------------- | -------- | --------------: | -------------------------------------- |
-| `width`       | `number` |           `100` | Width.                                 |
-| `height`      | `number` |            `40` | Height.                                |
-| `color`       | `string` | theme / `"transparent"` | Fill color.                    |
-| `radius`      | `number` |             `0` | Corner radius.                         |
-| `stroke`      | `string` |               — | Stroke color; omitted means no stroke. |
-| `strokeWidth` | `number` |             `1` | Stroke width.                          |
+| Prop          | Type     |                 Default | Description                            |
+| ------------- | -------- | ----------------------: | -------------------------------------- |
+| `width`       | `number` |                   `100` | Width.                                 |
+| `height`      | `number` |                    `40` | Height.                                |
+| `color`       | `string` | theme / `"transparent"` | Fill color.                            |
+| `radius`      | `number` |                     `0` | Corner radius.                         |
+| `stroke`      | `string` |                       — | Stroke color; omitted means no stroke. |
+| `strokeWidth` | `number` |                     `1` | Stroke width.                          |
 
 ### `<Circle>`
 
 Draws a circle. Supports [Common Props](#common-props).
 
-| Prop          | Type     |     Default | Description                            |
-| ------------- | -------- | ----------: | -------------------------------------- |
-| `radius`      | `number` |        `10` | Circle radius.                         |
-| `color`       | `string` | theme / `"#e74c3c"` | Fill color.                    |
-| `stroke`      | `string` |           — | Stroke color; omitted means no stroke. |
-| `strokeWidth` | `number` |         `1` | Stroke width.                          |
+| Prop          | Type     |             Default | Description                            |
+| ------------- | -------- | ------------------: | -------------------------------------- |
+| `radius`      | `number` |                `10` | Circle radius.                         |
+| `color`       | `string` | theme / `"#e74c3c"` | Fill color.                            |
+| `stroke`      | `string` |                   — | Stroke color; omitted means no stroke. |
+| `strokeWidth` | `number` |                 `1` | Stroke width.                          |
 
 ### `<Text>`
 
 Draws single-line or auto-wrapped text. Pass content through `text`; `<Text>` does not accept children. Other non-container components also reject child components; `<Button>` accepts plain text children only. The node reports the box its rendered lines actually need, so containers such as `<CollapseItem>` can size themselves to it. Supports [Common Props](#common-props).
 
-| Prop         | Type                            |        Default | Description                                                                                                                                                      |
-| ------------ | ------------------------------- | -------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`       | `string`                        |              — | Text content.                                                                                                                                                    |
-| `fontSize`   | `number`                        |           `16` | Font size, in logical pixels.                                                                                                                                    |
-| `width`      | `number`                        |              — | Max line width; content wraps beyond it. Monospaced CJK characters also wrap based on measured width. Inside a `<Grid>`, defaults to the cell's width.           |
-| `maxLines`   | `number`                        |              — | Maximum lines to show; the last visible line is cut with an ellipsis. Inside a `<Grid>`, defaults to the lines that fit the cell; unlimited when neither is set. |
-| `fontFamily` | `string`                        | `"sans-serif"` | Font family.                                                                                                                                                     |
-| `color`      | `string`                        | theme / `"#333"` | Font color.                                                                                                                                                    |
-| `baseline`   | `CanvasTextBaseline`            |        `"top"` | Canvas text baseline.                                                                                                                                            |
-| `textAlign`  | `CanvasTextAlign` | `"left"` | Horizontal alignment within the text box; only `center` and `right` are special, other values render as `left`. |
-| `onClick` | `() => void` | — | Click callback. |
+| Prop         | Type                 |          Default | Description                                                                                                                                                      |
+| ------------ | -------------------- | ---------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`       | `string`             |                — | Text content.                                                                                                                                                    |
+| `fontSize`   | `number`             |             `16` | Font size, in logical pixels.                                                                                                                                    |
+| `width`      | `number`             |                — | Max line width; content wraps beyond it. Monospaced CJK characters also wrap based on measured width. Inside a `<Grid>`, defaults to the cell's width.           |
+| `maxLines`   | `number`             |                — | Maximum lines to show; the last visible line is cut with an ellipsis. Inside a `<Grid>`, defaults to the lines that fit the cell; unlimited when neither is set. |
+| `fontFamily` | `string`             |   `"sans-serif"` | Font family.                                                                                                                                                     |
+| `color`      | `string`             | theme / `"#333"` | Font color.                                                                                                                                                      |
+| `baseline`   | `CanvasTextBaseline` |          `"top"` | Canvas text baseline.                                                                                                                                            |
+| `textAlign`  | `CanvasTextAlign`    |         `"left"` | Horizontal alignment within the text box; only `center` and `right` are special, other values render as `left`.                                                  |
+| `onClick`    | `() => void`         |                — | Click callback.                                                                                                                                                  |
 
 ### `<Icon>`
 
 Original vector icons with no dependency on icon fonts or external images. Supports [Common Props](#common-props).
 
-| Prop          | Type                   |     Default | Description                                                                              |
-| ------------- | ---------------------- | ----------: | ---------------------------------------------------------------------------------------- |
-| `name`        | `IconName`             |    Required | Icon name; see the list below.                                                           |
-| `size`        | `number`               |        `24` | Icon width and height.                                                                   |
-| `color`       | `string`               | theme / `"#333"` | Icon color; can be set via `--canvas-ui-icon-color`.                                |
-| `variant`     | `"outline" \| "solid"` | `"outline"` | `outline` for stroked shapes; `solid` uses thicker strokes and fills the primary shapes. |
-| `strokeWidth` | `number`               |         `2` | Outline stroke width; solid style uses at least `4`.                                     |
-| `onClick` | `() => void` | — | Click callback. |
+| Prop          | Type                   |          Default | Description                                                                              |
+| ------------- | ---------------------- | ---------------: | ---------------------------------------------------------------------------------------- |
+| `name`        | `IconName`             |         Required | Icon name; see the list below.                                                           |
+| `size`        | `number`               |             `24` | Icon width and height.                                                                   |
+| `color`       | `string`               | theme / `"#333"` | Icon color; can be set via `--canvas-ui-icon-color`.                                     |
+| `variant`     | `"outline" \| "solid"` |      `"outline"` | `outline` for stroked shapes; `solid` uses thicker strokes and fills the primary shapes. |
+| `strokeWidth` | `number`               |              `2` | Outline stroke width; solid style uses at least `4`.                                     |
+| `onClick`     | `() => void`           |                — | Click callback.                                                                          |
 
 Supported: `home`, `house`, `building`, `apartment`, `store`, `mapPin`, `map`, `globe`, `compass`, `navigation`, `flag`, `mountain`, `tree`, `leaf`, `flower`, `sun`, `moon`, `cloud`, `rain`, `snow`, `fire`, `water`, `wind`, `car`, `bus`, `train`, `plane`, `bicycle`, `ship`, `rocket`, `truck`, `walk`, `phone`, `message`, `mail`, `bell`, `calendar`, `clock`, `alarm`, `camera`, `image`, `video`, `music`, `microphone`, `headphones`, `play`, `pause`, `stop`, `record`, `volume`, `wifi`, `bluetooth`, `battery`, `signal`, `power`, `monitor`, `laptop`, `tablet`, `keyboard`, `mouse`, `printer`, `folder`, `file`, `document`, `download`, `upload`, `share`, `link`, `search`, `settings`, `sliders`, `menu`, `close`, `check`, `plus`, `minus`, `edit`, `trash`, `copy`, `save`, `lock`, `unlock`, `key`, `user`, `users`, `heart`, `star`, `bookmark`, `cart`, `bag`, `gift`, `creditCard`, `wallet`, `chart`, `pieChart`, `barChart`, `analytics`, `shield`, `warning`, `info`, `help`, `question`, `tag`, `puzzle`, `code`, `database`, and `cloudDownload`.
 
@@ -812,26 +923,26 @@ Supported: `home`, `house`, `building`, `apartment`, `store`, `mapPin`, `map`, `
 
 Single-line input. The control's appearance is painted onto the Canvas; a transparent HTML input handles keyboard, IME, and selection.
 
-| Prop               | Type                               |        Default | Description                                                  |
-| ------------------ | ---------------------------------- | -------------: | ------------------------------------------------------------ |
-| `width` / `height` | `number`                           |   `200` / `36` | Control size.                                                |
-| `value`            | `string`                           |              — | Controlled input value; pair with `onChange` to update.      |
-| `defaultValue`     | `string`                           |           `""` | Uncontrolled initial value.                                  |
-| `placeholder`      | `string`                           |           `""` | Placeholder text.                                            |
-| `type`             | `"text" \| "password" \| "number"` |       `"text"` | Input type. Password content is shown as dots on the Canvas. |
-| `fontSize`         | `number`                           |           `14` | Font size.                                                   |
-| `fontFamily`       | `string`                           | `"sans-serif"` | Font family.                                                 |
-| `color`            | `string`                           | theme / `"#333"` | Input text color.                                          |
-| `bgColor`          | `string`                           | theme / `"#fff"` | Background color.                                          |
-| `borderColor`      | `string`                           | theme / `"#d9d9d9"` | Normal border color.                                    |
-| `focusBorderColor` | `string`                           | theme / `"#1677ff"` | Focused border color.                                   |
-| `borderRadius`     | `number`                           |            `4` | Corner radius.                                               |
-| `padding`          | `number`                           |            `8` | Text padding.                                                |
-| `disabled`         | `boolean`                          |        `false` | Disables input.                                              |
-| `maxLength`        | `number`                           |              — | Max character count; a non-negative integer takes effect.    |
-| `onChange`         | `(value: string) => void`          |              — | Fires when the input changes.                                |
-| `onFocus`          | `() => void`                       |              — | Fires when focused.                                          |
-| `onBlur`           | `() => void`                       |              — | Fires when blurred.                                          |
+| Prop               | Type                               |             Default | Description                                                  |
+| ------------------ | ---------------------------------- | ------------------: | ------------------------------------------------------------ |
+| `width` / `height` | `number`                           |        `200` / `36` | Control size.                                                |
+| `value`            | `string`                           |                   — | Controlled input value; pair with `onChange` to update.      |
+| `defaultValue`     | `string`                           |                `""` | Uncontrolled initial value.                                  |
+| `placeholder`      | `string`                           |                `""` | Placeholder text.                                            |
+| `type`             | `"text" \| "password" \| "number"` |            `"text"` | Input type. Password content is shown as dots on the Canvas. |
+| `fontSize`         | `number`                           |                `14` | Font size.                                                   |
+| `fontFamily`       | `string`                           |      `"sans-serif"` | Font family.                                                 |
+| `color`            | `string`                           |    theme / `"#333"` | Input text color.                                            |
+| `bgColor`          | `string`                           |    theme / `"#fff"` | Background color.                                            |
+| `borderColor`      | `string`                           | theme / `"#d9d9d9"` | Normal border color.                                         |
+| `focusBorderColor` | `string`                           | theme / `"#1677ff"` | Focused border color.                                        |
+| `borderRadius`     | `number`                           |                 `4` | Corner radius.                                               |
+| `padding`          | `number`                           |                 `8` | Text padding.                                                |
+| `disabled`         | `boolean`                          |             `false` | Disables input.                                              |
+| `maxLength`        | `number`                           |                   — | Max character count; a non-negative integer takes effect.    |
+| `onChange`         | `(value: string) => void`          |                   — | Fires when the input changes.                                |
+| `onFocus`          | `() => void`                       |                   — | Fires when focused.                                          |
+| `onBlur`           | `() => void`                       |                   — | Fires when blurred.                                          |
 
 ### `<Textarea>`
 
@@ -855,48 +966,51 @@ Multi-line text input; inherits value, size, style, and callback props from `<In
 
 Draws a file-picker button. A built-in vector icon and the label are drawn together as one horizontally centered group. Clicking opens the browser's native file picker; this component does not upload to a server. Supports [Common Props](#common-props).
 
-| Prop               | Type                      |          Default | Description                                                                |
-| ------------------ | ------------------------- | ---------------: | -------------------------------------------------------------------------- |
-| `width` / `height` | `number`                  |     `120` / `40` | Button size.                                                               |
-| `text`             | `string`                  |  `"Choose File"` | Button label.                                                              |
-| `icon`             | `IconName`                |       `"upload"` | Built-in icon drawn before the label; use any name from [`<Icon>`](#icon). |
-| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | Icon size.                                                           |
-| `accept`           | `string`                  |                — | File type filter, e.g. `"image/*,.pdf"`.                                   |
-| `multiple`         | `boolean`                 |          `false` | Allow multi-selection.                                                     |
-| `disabled`         | `boolean`                 |          `false` | Disables file selection.                                                   |
-| `backgroundColor`  | `string`                  | theme / `"#1677ff"` | Button background color.                                             |
-| `textColor`        | `string`                  | theme / `"#fff"` | Label and icon color.                                                    |
-| `borderColor`      | `string`                  | — | Border color; omitted means no border.                                                   |
-| `borderRadius`     | `number`                  | `6` | Corner radius.                                                                         |
-| `fontSize`         | `number`                  | `15` | Label font size.                                                                      |
-| `onChange`         | `(files: File[]) => void` |                — | Fires after files are selected; canceled picks do not fire.                |
+| Prop               | Type                      |                 Default | Description                                                                |
+| ------------------ | ------------------------- | ----------------------: | -------------------------------------------------------------------------- |
+| `width` / `height` | `number`                  |            `120` / `40` | Button size.                                                               |
+| `text`             | `string`                  |         `"Choose File"` | Button label.                                                              |
+| `icon`             | `IconName`                |              `"upload"` | Built-in icon drawn before the label; use any name from [`<Icon>`](#icon). |
+| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | Icon size.                                                                 |
+| `accept`           | `string`                  |                       — | File type filter, e.g. `"image/*,.pdf"`.                                   |
+| `multiple`         | `boolean`                 |                 `false` | Allow multi-selection.                                                     |
+| `value` / `defaultValue` | `File[]`            |                    `[]` | Controlled file list / uncontrolled initial list. |
+| `maxSize`          | `number`                  |                       — | Maximum size per file, in bytes. |
+| `disabled`         | `boolean`                 |                 `false` | Disables file selection.                                                   |
+| `backgroundColor`  | `string`                  |     theme / `"#1677ff"` | Button background color.                                                   |
+| `textColor`        | `string`                  |        theme / `"#fff"` | Label and icon color.                                                      |
+| `borderColor`      | `string`                  |                       — | Border color; omitted means no border.                                     |
+| `borderRadius`     | `number`                  |                     `6` | Corner radius.                                                             |
+| `fontSize`         | `number`                  |                    `15` | Label font size.                                                           |
+| `onChange`         | `(files: File[]) => void` |                       — | Receives the complete list after selection or removal; canceled picks do not fire. |
+| `onReject`         | `(files: UploadRejection[]) => void` |             — | Rejected files and their reasons (`type` or `size`). |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
 <Upload icon="cloud" text="Upload Photos" />
 ```
 
-Angular uses `<canvas-upload>` and receives `File[]` via `(change)`.
+Files and removal buttons appear below the picker. Single selection replaces the file; multiple selection appends. `accept` and `maxSize` are checked locally; validate files on the server too. Angular uses `<canvas-upload>`, `(change)` and `(reject)`.
 
 ### `<Dropdown>`
 
 Canvas-drawn dropdown select. Supports [Common Props](#common-props).
 
-| Prop               | Type                              |       Default | Description                                                         |
-| ------------------ | --------------------------------- | ------------: | ------------------------------------------------------------------- |
-| `width` / `height` | `number`                          |  `200` / `36` | Control size.                                                       |
-| `options`          | `Array<string \| DropdownOption>` |      Required | Option list; string options use the same value for label and value. |
-| `value`            | `string`                          |             — | Controlled selected value.                                          |
-| `defaultValue`     | `string`                          |             — | Uncontrolled initial value.                                         |
-| `placeholder`      | `string`                          | `"Select..."` | Text shown when nothing is selected.                                |
-| `disabled`         | `boolean`                         |       `false` | Disables interaction.                                               |
-| `fontSize`         | `number`                          |          `14` | Font size.                                                          |
-| `color`            | `string`                          | theme / `"#333"` | Text color; the arrow fallback is `"#555"`.                      |
-| `bgColor`          | `string`                          | theme / `"#fff"` | Control background.                                              |
-| `borderColor`      | `string`                          | theme / `"#d9d9d9"` | Normal border color.                                          |
-| `focusBorderColor` | `string`                          | theme / `"#1677ff"` | Opened border color.                                          |
-| `borderRadius`     | `number`                          |           `4` | Corner radius.                                                      |
-| `onChange`         | `(value: string) => void`         |             — | Selection change callback.                                          |
+| Prop               | Type                              |             Default | Description                                                         |
+| ------------------ | --------------------------------- | ------------------: | ------------------------------------------------------------------- |
+| `width` / `height` | `number`                          |        `200` / `36` | Control size.                                                       |
+| `options`          | `Array<string \| DropdownOption>` |            Required | Option list; string options use the same value for label and value. |
+| `value`            | `string`                          |                   — | Controlled selected value.                                          |
+| `defaultValue`     | `string`                          |                   — | Uncontrolled initial value.                                         |
+| `placeholder`      | `string`                          |       `"Select..."` | Text shown when nothing is selected.                                |
+| `disabled`         | `boolean`                         |             `false` | Disables interaction.                                               |
+| `fontSize`         | `number`                          |                `14` | Font size.                                                          |
+| `color`            | `string`                          |    theme / `"#333"` | Text color; the arrow fallback is `"#555"`.                         |
+| `bgColor`          | `string`                          |    theme / `"#fff"` | Control background.                                                 |
+| `borderColor`      | `string`                          | theme / `"#d9d9d9"` | Normal border color.                                                |
+| `focusBorderColor` | `string`                          | theme / `"#1677ff"` | Opened border color.                                                |
+| `borderRadius`     | `number`                          |                 `4` | Corner radius.                                                      |
+| `onChange`         | `(value: string) => void`         |                   — | Selection change callback.                                          |
 
 `DropdownOption` type:
 
@@ -918,38 +1032,38 @@ Canvas-drawn dropdown select. Supports [Common Props](#common-props).
 
 Canvas-drawn date input; clicking opens the browser's native date picker.
 
-| Prop               | Type                      |         Default | Description                                 |
-| ------------------ | ------------------------- | --------------: | ------------------------------------------- |
-| `width` / `height` | `number`                  |    `200` / `36` | Control size.                               |
-| `value`            | `string`                  |               — | Controlled date value, format `YYYY-MM-DD`. |
-| `defaultValue`     | `string`                  |            `""` | Uncontrolled initial date value.            |
-| `placeholder`      | `string`                  | `"Select date"` | Text shown when nothing is selected.        |
-| `disabled`         | `boolean`                 |         `false` | Disables date selection.                    |
-| `fontSize` | `number` | `14` | Text font size. |
-| `color` | `string` | theme / `"#333"` | Date text color; icon fallback is `"#666"`. |
-| `bgColor` | `string` | theme / `"#fff"` | Background color. |
-| `borderColor` / `focusBorderColor` | `string` | theme / `"#d9d9d9"` / `"#1677ff"` | Normal and focused border colors; listed colors are fallbacks. |
-| `borderRadius` | `number` | `4` | Corner radius. |
-| `onChange`         | `(value: string) => void` |               — | Fires when the date changes.                |
-| `onFocus` / `onBlur` | `() => void` | — | Called when focus is gained / lost. |
+| Prop                               | Type                      |                           Default | Description                                                    |
+| ---------------------------------- | ------------------------- | --------------------------------: | -------------------------------------------------------------- |
+| `width` / `height`                 | `number`                  |                      `200` / `36` | Control size.                                                  |
+| `value`                            | `string`                  |                                 — | Controlled date value, format `YYYY-MM-DD`.                    |
+| `defaultValue`                     | `string`                  |                              `""` | Uncontrolled initial date value.                               |
+| `placeholder`                      | `string`                  |                   `"Select date"` | Text shown when nothing is selected.                           |
+| `disabled`                         | `boolean`                 |                           `false` | Disables date selection.                                       |
+| `fontSize`                         | `number`                  |                              `14` | Text font size.                                                |
+| `color`                            | `string`                  |                  theme / `"#333"` | Date text color; icon fallback is `"#666"`.                    |
+| `bgColor`                          | `string`                  |                  theme / `"#fff"` | Background color.                                              |
+| `borderColor` / `focusBorderColor` | `string`                  | theme / `"#d9d9d9"` / `"#1677ff"` | Normal and focused border colors; listed colors are fallbacks. |
+| `borderRadius`                     | `number`                  |                               `4` | Corner radius.                                                 |
+| `onChange`                         | `(value: string) => void` |                                 — | Fires when the date changes.                                   |
+| `onFocus` / `onBlur`               | `() => void`              |                                 — | Called when focus is gained / lost.                            |
 
 ### `<Radio>` and `<Checkbox>`
 
 Both accept an `options` array; Radio is single-select and Checkbox is multi-select. String options use the same value for label and value; you may also pass `{ label, value, disabled }` objects.
 
-| Prop               | Type                                                                    |        Default | Description                       |
-| ------------------ | ----------------------------------------------------------------------- | -------------: | --------------------------------- |
-| `options`          | `Array<string \| ChoiceOption>`                                         |       Required | Option list.                      |
-| `value`            | Radio: `string`; Checkbox: `string[]`                                   |              — | Controlled selected value.        |
-| `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |              — | Uncontrolled initial value.       |
-| `direction`        | `"horizontal" \| "vertical"`                                            | `"horizontal"` | Option layout direction.          |
-| `width` / `height` | `number`                                                                |           Auto | Control size.                     |
-| `size` | `{ width?: number; height?: number }` | — | Each dimension takes precedence over `width` / `height`. |
-| `disabled` | `boolean` | `false` | Disables the whole group. |
-| `gap` / `optionHeight` | `number` | `12` / `28` | Spacing between options and option height. |
-| `fontSize` | `number` | `14` | Option label font size. |
-| `color` / `activeColor` / `disabledColor` / `borderColor` | `string` | theme / `"#333"` / `"#1677ff"` / `"#bfbfbf"` / `"#d9d9d9"` | Label, selected, disabled option and border colors; listed colors are fallbacks. |
-| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |              — | Fires when the selection changes. |
+| Prop                                                      | Type                                                                    |                                                    Default | Description                                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------: | -------------------------------------------------------------------------------- |
+| `options`                                                 | `Array<string \| ChoiceOption>`                                         |                                                   Required | Option list.                                                                     |
+| `value`                                                   | Radio: `string`; Checkbox: `string[]`                                   |                                                          — | Controlled selected value.                                                       |
+| `defaultValue`                                            | Radio: `string`; Checkbox: `string[]`                                   |                                                          — | Uncontrolled initial value.                                                      |
+| `direction`                                               | `"horizontal" \| "vertical"`                                            |                                             `"horizontal"` | Option layout direction.                                                         |
+| `width` / `height`                                        | `number`                                                                |                                                       Auto | Control size.                                                                    |
+| `size`                                                    | `{ width?: number; height?: number }`                                   |                                                          — | Each dimension takes precedence over `width` / `height`.                         |
+| `disabled`                                                | `boolean`                                                               |                                                    `false` | Disables the whole group.                                                        |
+| `gap` / `optionHeight`                                    | `number`                                                                |                                                `12` / `28` | Spacing between options and option height.                                       |
+| `fontSize`                                                | `number`                                                                |                                                       `14` | Option label font size.                                                          |
+| `color` / `activeColor` / `disabledColor` / `borderColor` | `string`                                                                | theme / `"#333"` / `"#1677ff"` / `"#bfbfbf"` / `"#d9d9d9"` | Label, selected, disabled option and border colors; listed colors are fallbacks. |
+| `onChange`                                                | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |                                                          — | Fires when the selection changes.                                                |
 
 ```tsx
 <Radio options={['Small', 'Medium', 'Large']} value={size} onChange={setSize} />
@@ -962,50 +1076,50 @@ Angular uses `<canvas-date-picker>`, `<canvas-radio>`, and `<canvas-checkbox>`; 
 
 Draggable slider. Supports [Common Props](#common-props).
 
-| Prop               | Type                      |      Default | Description                    |
-| ------------------ | ------------------------- | -----------: | ------------------------------ |
-| `width` / `height` | `number`                  | `160` / `32` | Slider size.                   |
-| `min` / `max`      | `number`                  |  `0` / `100` | Min and max values.            |
-| `step`             | `number`                  |          `1` | Step size.                     |
-| `value`            | `number`                  |            — | Controlled value.              |
-| `defaultValue`     | `number`                  |        `min` | Uncontrolled initial value.    |
-| `disabled`         | `boolean`                 |      `false` | Disables dragging.             |
+| Prop               | Type                      |             Default | Description                    |
+| ------------------ | ------------------------- | ------------------: | ------------------------------ |
+| `width` / `height` | `number`                  |        `160` / `32` | Slider size.                   |
+| `min` / `max`      | `number`                  |         `0` / `100` | Min and max values.            |
+| `step`             | `number`                  |                 `1` | Step size.                     |
+| `value`            | `number`                  |                   — | Controlled value.              |
+| `defaultValue`     | `number`                  |               `min` | Uncontrolled initial value.    |
+| `disabled`         | `boolean`                 |             `false` | Disables dragging.             |
 | `trackColor`       | `string`                  | theme / `"#f0f0f0"` | Track color.                   |
 | `activeColor`      | `string`                  | theme / `"#1677ff"` | Filled track and border color. |
-| `thumbColor`       | `string`                  | theme / `"#fff"` | Thumb color.                   |
-| `onChange`         | `(value: number) => void` |            — | Fires when the value changes.  |
+| `thumbColor`       | `string`                  |    theme / `"#fff"` | Thumb color.                   |
+| `onChange`         | `(value: number) => void` |                   — | Fires when the value changes.  |
 
 ### `<Switch>`
 
 Toggle switch. Supports [Common Props](#common-props).
 
-| Prop               | Type                         |     Default | Description                   |
-| ------------------ | ---------------------------- | ----------: | ----------------------------- |
-| `width` / `height` | `number`                     | `44` / `24` | Switch size.                  |
-| `checked`          | `boolean`                    |           — | Controlled checked state.     |
-| `defaultChecked`   | `boolean`                    |     `false` | Uncontrolled initial state.   |
-| `disabled`         | `boolean`                    |     `false` | Blocks toggling.              |
+| Prop               | Type                         |             Default | Description                   |
+| ------------------ | ---------------------------- | ------------------: | ----------------------------- |
+| `width` / `height` | `number`                     |         `44` / `24` | Switch size.                  |
+| `checked`          | `boolean`                    |                   — | Controlled checked state.     |
+| `defaultChecked`   | `boolean`                    |             `false` | Uncontrolled initial state.   |
+| `disabled`         | `boolean`                    |             `false` | Blocks toggling.              |
 | `onColor`          | `string`                     | theme / `"#1677ff"` | Track color when on.          |
 | `offColor`         | `string`                     | theme / `"#d9d9d9"` | Track color when off.         |
-| `thumbColor`       | `string`                     | theme / `"#fff"` | Thumb color.                  |
-| `onChange`         | `(checked: boolean) => void` |           — | Fires when the state changes. |
+| `thumbColor`       | `string`                     |    theme / `"#fff"` | Thumb color.                  |
+| `onChange`         | `(checked: boolean) => void` |                   — | Fires when the state changes. |
 
 ### `<Button>`
 
 Canvas-drawn button. Supports [Common Props](#common-props).
 
-| Prop               | Type               |      Default | Description                                                |
-| ------------------ | ------------------ | -----------: | ---------------------------------------------------------- |
-| `width` / `height` | `number`           | `120` / `40` | Button size.                                               |
-| Children           | `string \| number` |            — | Button label; can be replaced by `text`.                   |
-| `text`             | `string`           |            — | Button label; wins over `children` when both are provided. |
-| `fontSize`         | `number`           |         `15` | Font size.                                                 |
-| `fontColor`        | `string`           | theme / `"#fff"` | Text color.                                            |
-| `backgroundColor`  | `string`           | theme / `"#1677ff"` | Background color.                                   |
-| `borderColor`      | `string`           |            — | Stroke color.                                              |
-| `borderRadius`     | `number`           |          `6` | Corner radius.                                             |
-| `disabled`         | `boolean`          |      `false` | Disables the button.                                       |
-| `onClick`          | `() => void`       |            — | Click callback.                                            |
+| Prop               | Type               |             Default | Description                                                |
+| ------------------ | ------------------ | ------------------: | ---------------------------------------------------------- |
+| `width` / `height` | `number`           |        `120` / `40` | Button size.                                               |
+| Children           | `string \| number` |                   — | Button label; can be replaced by `text`.                   |
+| `text`             | `string`           |                   — | Button label; wins over `children` when both are provided. |
+| `fontSize`         | `number`           |                `15` | Font size.                                                 |
+| `fontColor`        | `string`           |    theme / `"#fff"` | Text color.                                                |
+| `backgroundColor`  | `string`           | theme / `"#1677ff"` | Background color.                                          |
+| `borderColor`      | `string`           |                   — | Stroke color.                                              |
+| `borderRadius`     | `number`           |                 `6` | Corner radius.                                             |
+| `disabled`         | `boolean`          |             `false` | Disables the button.                                       |
+| `onClick`          | `() => void`       |                   — | Click callback.                                            |
 
 ## Image Export
 
@@ -1056,30 +1170,30 @@ Export size and pixel ratio must be positive numbers. If the scene contains a cr
 
 Paths below are relative to `src/canvas-ui/`.
 
-| File | Purpose |
-| ---- | ------- |
-| `react/` | React components and Canvas container adapter. |
-| `vue/` | Vue 3 components and Canvas container adapter. |
-| `svelte/` | Svelte 5+ adapter and template components. |
-| `angular/` | Angular standalone Canvas component and scene directives. |
-| `components/` | Shared implementations, each with its own directory, entry, Props and drawing code, and optional interaction logic. |
-| `components/types.ts` | Aggregates public component Props types. |
-| `theme.css` | Light and dark CSS theme variables for Canvas components. |
-| `types.ts` | Component Props, scene, Canvas, and input-bridge types. |
-| `renderer.ts` | Drawing registration, scene traversal, and Canvas rendering. |
-| `scene.ts` | Scene nodes and child reconciliation. |
-| `input-bridge.ts` | Transparent HTML input bridge for Input and Textarea. |
-| `engine.ts` | Orchestrates scene updates, rendering, input, and interaction. |
-| `engine/transform.ts` | Pure matrix math. |
-| `engine/interaction.ts` | Pointer and wheel interactions and state changes. |
-| `engine/layout.ts` | Declarative tree preparation and layout. |
-| `engine/carousel.ts` | Carousel state and animation timing. |
-| `engine/images.ts` | Image subscription lifecycle. |
-| `engine/text-controls.ts` | DOM input bridge synchronization. |
-| `engine/events.ts` | Public and CanvasView event dispatch. |
-| `engine/hit-test.ts` | Coordinate resolution and hit testing. |
-| `engine/vnodes.ts` | VNode tree and Grid layout helpers. |
-| `engine/nodes.ts` | SceneNode predicates and derived values. |
-| `engine/state.ts` | Internal types, EngineCore interface, and EngineState container. |
+| File                      | Purpose                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `react/`                  | React components and Canvas container adapter.                                                                      |
+| `vue/`                    | Vue 3 components and Canvas container adapter.                                                                      |
+| `svelte/`                 | Svelte 5+ adapter and template components.                                                                          |
+| `angular/`                | Angular standalone Canvas component and scene directives.                                                           |
+| `components/`             | Shared implementations, each with its own directory, entry, Props and drawing code, and optional interaction logic. |
+| `components/types.ts`     | Aggregates public component Props types.                                                                            |
+| `theme.css`               | Light and dark CSS theme variables for Canvas components.                                                           |
+| `types.ts`                | Component Props, scene, Canvas, and input-bridge types.                                                             |
+| `renderer.ts`             | Drawing registration, scene traversal, and Canvas rendering.                                                        |
+| `scene.ts`                | Scene nodes and child reconciliation.                                                                               |
+| `input-bridge.ts`         | Transparent HTML input bridge for Input and Textarea.                                                               |
+| `engine.ts`               | Orchestrates scene updates, rendering, input, and interaction.                                                      |
+| `engine/transform.ts`     | Pure matrix math.                                                                                                   |
+| `engine/interaction.ts`   | Pointer and wheel interactions and state changes.                                                                   |
+| `engine/layout.ts`        | Declarative tree preparation and layout.                                                                            |
+| `engine/carousel.ts`      | Carousel state and animation timing.                                                                                |
+| `engine/images.ts`        | Image subscription lifecycle.                                                                                       |
+| `engine/text-controls.ts` | DOM input bridge synchronization.                                                                                   |
+| `engine/events.ts`        | Public and CanvasView event dispatch.                                                                               |
+| `engine/hit-test.ts`      | Coordinate resolution and hit testing.                                                                              |
+| `engine/vnodes.ts`        | VNode tree and Grid layout helpers.                                                                                 |
+| `engine/nodes.ts`         | SceneNode predicates and derived values.                                                                            |
+| `engine/state.ts`         | Internal types, EngineCore interface, and EngineState container.                                                    |
 
 For appearance changes, edit the drawing function in `components/<Component>/<component>.ts`; place component-specific interaction logic in `logic.ts` in the same directory. For shared layout, event, or export behavior, edit the relevant adapter, `engine.ts`, or `renderer.ts`.

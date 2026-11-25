@@ -7,7 +7,7 @@ import {
     Button, Grid, GridItem, Collapse, CollapseItem,
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
-    Video
+    Video,Dialog
 } from '../canvas-ui/react';
 
 function DemoApp() {
@@ -16,13 +16,16 @@ function DemoApp() {
     const [dark, setDark] = useState(false);
     const [name, setName] = useState('canvas-ui');
     const [data, setData] = useState<{ id: number; name: string; value: number }[]>([]);
+    const [paused, setPaused] = useState(true);
+    const [open, setOpen] = useState(false);
+
 
     const bg = dark ? '#1f1f1f' : '#fafafa';
     const border = dark ? '#444' : '#e5e5e5';
     const fg = dark ? '#f5f5f5' : '#222';
     const muted = dark ? '#aaa' : '#666';
     const width = 1200;
-    const height = 800;
+    const height = 1200;
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);
     const [radioValue, setRadioValue] = useState('Medium');
@@ -70,6 +73,9 @@ function DemoApp() {
         }
         setData(array);
     },[])
+    const onBtnClick = () => {
+        setOpen(!open);
+    }
 
     const onCanvasEvent = (event:any) => {
         console.log('Canvas event:', event);
@@ -141,6 +147,23 @@ function DemoApp() {
                     <Text x={96} y={264} fontSize={14} color={fg} text="Dark mode" />
 
                     <Circle x={96} y={364} radius={30} color="#1677ff" />
+                    <Button x={150} y={364} onClick={onBtnClick}>弹窗</Button>
+                    <Dialog
+                        open={open}
+                        title="Delete item?"
+                        width={320}
+                        closeOnBackdrop={false}
+                        onConfirm={onBtnClick}
+                        onCancel={() => setOpen(false)}
+                    >
+                        <Text width={340} text={'This action cannot be undone.'}></Text>
+                        {/*<Input*/}
+                        {/*    width={280}*/}
+                        {/*    placeholder="Type a name…"*/}
+                        {/*    value={name}*/}
+                        {/*    onChange={setName}*/}
+                        {/*/>*/}
+                    </Dialog>
                     <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile">
                         <TabItem id="profile" title="Profile">
                             <Text x={12} y={12} text="Profile content" />
@@ -194,17 +217,31 @@ function DemoApp() {
 
 
                 {grid}
-                {/*<Video*/}
-                {/*    x={760}*/}
-                {/*    y={590}*/}
-                {/*    src="/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4"*/}
-                {/*    width={320}*/}
-                {/*    height={180}*/}
-                {/*    objectFit="cover"*/}
-                {/*    muted*/}
-                {/*    autoplay*/}
-                {/*    loop*/}
-                {/*/>*/}
+                <Video
+                    x={760}
+                    y={590}
+                    src="https://meilin.siginfo.cn/txgh5/static/city/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4"
+                    width={320}
+                    height={180}
+                    objectFit="cover"
+                    muted
+                    paused={paused}
+                    onPausedChange={setPaused}
+                    controls
+                    controlsOnHover
+                    loop
+                />
+                <Button x={1080} y={590} width={100} onClick={() => setPaused((p) => !p)} >{paused ? '播放' : '暂停'}</Button>
+                <Video
+                    x={760}
+                    y={790}
+                    src="https://meilin.siginfo.cn/txgh5/static/city/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4"
+                    width={320}
+                    height={180}
+                    objectFit="cover"
+                    muted
+                    loop
+                />
             </Canvas>
         </div>
     );

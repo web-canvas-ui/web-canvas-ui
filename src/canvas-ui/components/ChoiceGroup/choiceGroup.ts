@@ -167,6 +167,6 @@ export function choiceAt(
  * The horizontal footprint an option occupies (control + label + trailing padding).
  * Uses the shared real `measureText` so draw, hit-test and layout never diverge.
  */
-function optionLayoutWidth(label: string, fontSize: number): number {
+export function optionLayoutWidth(label: string, fontSize: number): number {
     return Math.max(24, measureTextWidth(label, `${fontSize}px sans-serif`)) + 24;
 }

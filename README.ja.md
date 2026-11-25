@@ -23,7 +23,9 @@ npm install
 npm run dev
 ```
 
-または[▶️ ライブデモを試す](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)こともできます。
+[▶️ ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
+
+[▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
 
 ## グローバルテーマカラー
 
@@ -92,12 +94,12 @@ npm install @web-canvas-ui/svelte
 npm install @web-canvas-ui/angular
 ```
 
-| フレームワーク | エントリ                                         |
-| -------------- | ------------------------------------------------ |
-| React          | `@web-canvas-ui/react`                           |
-| Vue 3          | `@web-canvas-ui/vue`                             |
-| Svelte 5+      | `@web-canvas-ui/svelte`                          |
-| Angular 17+    | `@web-canvas-ui/angular`                         |
+| フレームワーク | エントリ                 |
+| -------------- | ------------------------ |
+| React          | `@web-canvas-ui/react`   |
+| Vue 3          | `@web-canvas-ui/vue`     |
+| Svelte 5+      | `@web-canvas-ui/svelte`  |
+| Angular 17+    | `@web-canvas-ui/angular` |
 
 コンポーネントは対応するアダプターの Canvas コンテナ内部に配置し、そのフレームワークのエントリからエクスポートされたシーンコンポーネントを使用してください。Canvas シーン内にプレーンな DOM 要素を置かないでください。
 
@@ -141,7 +143,13 @@ export function ProfileCanvas() {
                         placeholder="Your name"
                         onChange={setName}
                     />
-                    <Text x={16} y={108} width={280} fontSize={16} text={name ? `Hello, ${name}` : 'Type your name'} />
+                    <Text
+                        x={16}
+                        y={108}
+                        width={280}
+                        fontSize={16}
+                        text={name ? `Hello, ${name}` : 'Type your name'}
+                    />
                     <Button
                         x={16}
                         y={136}
@@ -204,7 +212,12 @@ function exportPng() {
                 placeholder="Your name"
                 @change="name = $event"
             />
-            <Text :x="16" :y="104" :width="280" :text="name ? `Hello, ${name}` : 'Type your name'" />
+            <Text
+                :x="16"
+                :y="104"
+                :width="280"
+                :text="name ? `Hello, ${name}` : 'Type your name'"
+            />
             <Button :x="16" :y="142" :width="120" :height="36" @click="exportPng">
                 Export Image
             </Button>
@@ -483,7 +496,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 | `cellWidth`  | `number`                      | いいえ |          — | セルの論理幅を固定。指定時は `width` 自動等分より優先されます。正の数。                                                                    |
 | `cellHeight` | `number`                      |   はい |          — | セルの論理高さ。正の数。                                                                                                                   |
 | `gap`        | `number`                      | いいえ |        `0` | 行・列の共通間隔。負値不可。                                                                                                               |
-| `virtual`    | `boolean`                     | いいえ |    `false` | 仮想化を有効化します。`height` の指定が必要です。                                                                                         |
+| `virtual`    | `boolean`                     | いいえ |    `false` | 仮想化を有効化します。`height` の指定が必要です。                                                                                          |
 | `onScroll`   | `(scrollTop: number) => void` | いいえ |          — | スクロール位置変化コールバック。単位は論理ピクセル。                                                                                       |
 
 直接の子は自身の `x`、`y` を保持し、配置セルのオフセットが加算されます。`cellWidth` 未指定時は `(width - gap * (columns - 1)) / columns` で等幅列を算出します。子自身のサイズは自動的に引き伸ばされません。
@@ -529,13 +542,18 @@ Vue・Svelte は同じプロップ名を使用。Angular は `<canvas-grid [colu
 ```tsx
 import { useMemo } from 'react';
 
-const grid = useMemo(() => (
-    <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
-        {items.map((item) => (
-            <GridItem key={item.id}><Text text={item.label} /></GridItem>
-        ))}
-    </Grid>
-), [items]);
+const grid = useMemo(
+    () => (
+        <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
+            {items.map((item) => (
+                <GridItem key={item.id}>
+                    <Text text={item.label} />
+                </GridItem>
+            ))}
+        </Grid>
+    ),
+    [items],
+);
 ```
 
 ### `<GridItem>`
@@ -576,7 +594,7 @@ Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [
 | `width` / `height` | `number`                                                   |   はい | —           | Canvas 論理サイズ。                  |
 | `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` | いいえ | `"contain"` | 画像のスケーリングとトリミング方法。 |
 | `onError`          | `(error: Error) => void`                                   | いいえ | —           | 画像読み込み失敗時のコールバック。   |
-| `onClick` | `() => void` | いいえ | — | クリックコールバック。 |
+| `onClick`          | `() => void`                                               | いいえ | —           | クリックコールバック。               |
 
 ```tsx
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
@@ -586,20 +604,29 @@ Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [
 
 ### `<Video>`
 
-`src` から動画を読み込み、エンジン統一のレンダリングループで動画フレームを Canvas に描画します。追加のアニメーションループは作成されません。同じ `src` を使う複数ノードは 1 つのプールされた `<video>` 要素（単一のデコードパイプライン）を共有し、参照するノードがなくなると自動的に解放されます。`objectFit` は `<Image>` と同じモードに対応します。
+全画面ボタンは現在の動画をブラウザーのネイティブプレーヤーで表示します。ネイティブ操作でも `onPausedChange` と `onSeek` が呼び出されます。
 
-| プロップ           | 型                                                         |   必須 | デフォルト     | 説明                                                                                         |
-| ------------------ | ---------------------------------------------------------- | -----: | -------------- | -------------------------------------------------------------------------------------------- |
-| `src`              | `string`                                                   |   はい | —              | 動画 URL。                                                                                   |
-| `width` / `height` | `number`                                                   | いいえ | 動画の元サイズ | Canvas 論理サイズ。未指定時は動画の固有サイズを使用。                                        |
-| `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` | いいえ | `"contain"`    | 動画のスケーリングとトリミング方法。`<Image>` と同一。                                       |
-| `autoplay`         | `boolean`                                                  | いいえ | `false`        | 自動再生。ブラウザの制約により `muted` と併用しないと成功しません。                          |
-| `loop`             | `boolean`                                                  | いいえ | `false`        | 再生終了後に先頭からループ再生。                                                             |
-| `muted`            | `boolean`                                                  | いいえ | `false`        | 音声トラックをミュート。                                                                     |
-| `paused`           | `boolean`                                                  | いいえ | —              | 宣言的な再生/一時停止。`false` で再生、`true` で一時停止。未指定時は `autoplay` に従います。 |
-| `currentTime`      | `number`                                                   | いいえ | —              | シーク先の秒数。ジャンプ時に一度だけ設定し、毎フレーム書き戻さないでください。               |
-| `onError`          | `(error: Error) => void`                                   | いいえ | —              | 動画読み込み失敗時のコールバック。                                                           |
-| `onTimeUpdate`     | `(currentTime: number, duration: number) => void`          | いいえ | —              | 再生進捗コールバック。動画ネイティブの `timeupdate` イベントで駆動。                         |
+`src` から動画を読み込み、エンジン統一のレンダリングループで動画フレームを Canvas に描画します。追加のアニメーションループは作成されません。各 `<Video>` ノードは専用の `<video>` 要素を持ち、同じ `src` の複数ノードも独立して再生・一時停止・シークできます。ノードがシーンから離れると要素は自動的に解放されます。`objectFit` は `<Image>` と同じモードに対応します。`controls` を設定すると内蔵コントロールバー（再生/一時停止ボタン、ドラッグ可能なシークバー、時間テキスト）を描画し、コントロール領域がポインター操作に応答します。
+
+| プロップ             | 型                                                         |   必須 | デフォルト                 | 説明                                                                                             |
+| -------------------- | ---------------------------------------------------------- | -----: | -------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src`                | `string`                                                   |   はい | —                          | 動画 URL。                                                                                       |
+| `width` / `height`   | `number`                                                   | いいえ | 動画の元サイズ             | Canvas 論理サイズ。未指定時は動画の固有サイズを使用。                                            |
+| `objectFit`          | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` | いいえ | `"contain"`                | 動画のスケーリングとトリミング方法。`<Image>` と同一。                                           |
+| `autoplay`           | `boolean`                                                  | いいえ | `false`                    | 自動再生。ブラウザの制約により `muted` と併用しないと成功しません。                              |
+| `loop`               | `boolean`                                                  | いいえ | `false`                    | 再生終了後に先頭からループ再生。                                                                 |
+| `muted`              | `boolean`                                                  | いいえ | `false`                    | 音声トラックをミュート。                                                                         |
+| `paused`             | `boolean`                                                  | いいえ | —                          | 宣言的な再生/一時停止。`false` で再生、`true` で一時停止。未指定時は `autoplay` に従います。     |
+| `currentTime`        | `number`                                                   | いいえ | —                          | シーク先の秒数。ジャンプ時に一度だけ設定し、毎フレーム書き戻さないでください。                   |
+| `controls`           | `boolean`                                                  | いいえ | `false`                    | 内蔵コントロールバーを表示し、再生ボタンとシークバーのポインター操作を受け付けます。             |
+| `controlsOnHover`    | `boolean`                                                  | いいえ | `false`                    | ホバー時にコントロールを表示します。タッチ操作では動画をタップして表示・非表示を切り替えます。 |
+| `controlsBarColor`   | `string`                                                   | いいえ | `"rgba(0,0,0,0.55)"`       | コントロールバーの背景色。                                                                       |
+| `controlsColor`      | `string`                                                   | いいえ | `"#fff"`                   | 再生/一時停止アイコン、再生済みトラック、つまみ、時間テキストの色。                              |
+| `controlsTrackColor` | `string`                                                   | いいえ | `"rgba(255,255,255,0.35)"` | シークバーの未再生部分の色。                                                                     |
+| `onError`            | `(error: Error) => void`                                   | いいえ | —                          | 動画読み込み失敗時のコールバック。                                                               |
+| `onTimeUpdate`       | `(currentTime: number, duration: number) => void`          | いいえ | —                          | 再生進捗コールバック。動画ネイティブの `timeupdate` イベントで駆動。                             |
+| `onPausedChange`     | `(paused: boolean) => void`                                | いいえ | —                          | ユーザーがコントロールバーで再生/一時停止を切り替えたときのコールバック。                        |
+| `onSeek`             | `(currentTime: number) => void`                            | いいえ | —                          | ユーザーがコントロールバーのシークバーでシーク（クリックまたはドラッグ）したときのコールバック。 |
 
 ```tsx
 <Video
@@ -612,10 +639,12 @@ Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [
     muted
     autoplay
     loop
+    controls
+    onSeek={(currentTime) => console.log(currentTime)}
 />
 ```
 
-ブラウザの自動再生ポリシーが適用されます。`muted` を指定しない場合、再生はユーザー操作後にのみ開始されます。動画はまず CORS モードで読み込まれ、失敗すると通常モードで再試行します。ブラウザは最初のクロスオリジンエラーをコンソールに表示することがあります。通常モードのクロスオリジン動画は再生できますが、描画後は Canvas が汚染され、ピクセル読み取りと PNG エクスポートが失敗します。エクスポートするには同一オリジンの動画を使用するか、動画サーバーが現在のサイトを許可する `Access-Control-Allow-Origin` レスポンスヘッダーを返すようにしてください。Angular では `<canvas-video>` を使用し、エラーと進捗のコールバックにはそれぞれ `(videoError)` と `(timeUpdate)` イベントバインディングを使います。
+ブラウザの自動再生ポリシーが適用されます。`muted` を指定しない場合、再生はユーザー操作後にのみ開始されます。動画はまず CORS モードで読み込まれ、失敗すると通常モードで再試行します。ブラウザは最初のクロスオリジンエラーをコンソールに表示することがあります。通常モードのクロスオリジン動画は再生できますが、描画後は Canvas が汚染され、ピクセル読み取りと PNG エクスポートが失敗します。エクスポートするには同一オリジンの動画を使用するか、動画サーバーが現在のサイトを許可する `Access-Control-Allow-Origin` レスポンスヘッダーを返すようにしてください。Angular では `<canvas-video>` を使用し、イベントバインディングには `(videoError)`、`(timeUpdate)`、`(pausedChange)`、`(seek)` を使います。
 
 ### `<Progress>`
 
@@ -634,22 +663,22 @@ Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [
 
 `Carousel` は子要素順に 1 つの `CarouselItem` を表示し、自動送信中はループや前後矢印、下部インジケーターで切り替えられます。子内容は任意の Canvas UI コンポーネント可。`activeIndex` を明示しない場合は非制御モードで、デフォルトは 0 番目です。
 
-| コンポーネント | プロップ                  | 型                        | デフォルト | 説明                                                                 |
-| -------------- | ------------------------- | ------------------------- | ---------- | -------------------------------------------------------------------- |
-| `Carousel`     | `width` / `height`        | `number`                  | 必須       | .Carousel のビューポートサイズ。はみ出した内容はトリミングされます。 |
-| `Carousel`     | `activeIndex`             | `number`                  | —          | 制御された現在のインデックス。`onChange` と組み合わせて更新します。  |
-| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`        | 非制御時の初期インデックス。                                         |
-| `Carousel`     | `autoplay`                | `boolean`                 | `true`     | 自動送信中。項目が 2 件未満のときは自動で切り替わりません。          |
-| `Carousel`     | `interval`                | `number`                  | `3000`     | 自動切り替え間隔（ミリ秒）。最小は `250` ms として扱われます。       |
-| `Carousel`     | `transitionDuration`      | `number`                  | `450`      | 横スライド遷移時間（ミリ秒）。`0` で即時切り替え。                   |
-| `Carousel`     | `loop`                    | `boolean`                 | `true`     | 末尾から先頭へループするかどうか。                                   |
-| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true`     | 前後矢印・下部インジケーターの表示有無。                             |
-| `Carousel` | `backgroundColor` | `string` | `"transparent"` | 背景色。 |
-| `Carousel` | `arrowColor` | `string` | テーマ / `"#fff"` | 矢印の色。 |
-| `Carousel` | `dotColor` | `string` | テーマ / `"rgba(255,255,255,0.65)"` | 未選択のインジケーターの色。 |
-| `Carousel` | `activeDotColor` | `string` | テーマ / `"#1677ff"` | 選択中のインジケーターの色。 |
-| `Carousel`     | `onChange`                | `(index: number) => void` | —          | 現在インデックス変化時のコールバック。                               |
-| `CarouselItem` | 子要素                    | Canvas UI コンポーネント  | —          | 現在のスライドで表示する内容。                                       |
+| コンポーネント | プロップ                  | 型                        | デフォルト                          | 説明                                                                 |
+| -------------- | ------------------------- | ------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| `Carousel`     | `width` / `height`        | `number`                  | 必須                                | .Carousel のビューポートサイズ。はみ出した内容はトリミングされます。 |
+| `Carousel`     | `activeIndex`             | `number`                  | —                                   | 制御された現在のインデックス。`onChange` と組み合わせて更新します。  |
+| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`                                 | 非制御時の初期インデックス。                                         |
+| `Carousel`     | `autoplay`                | `boolean`                 | `true`                              | 自動送信中。項目が 2 件未満のときは自動で切り替わりません。          |
+| `Carousel`     | `interval`                | `number`                  | `3000`                              | 自動切り替え間隔（ミリ秒）。最小は `250` ms として扱われます。       |
+| `Carousel`     | `transitionDuration`      | `number`                  | `450`                               | 横スライド遷移時間（ミリ秒）。`0` で即時切り替え。                   |
+| `Carousel`     | `loop`                    | `boolean`                 | `true`                              | 末尾から先頭へループするかどうか。                                   |
+| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true`                              | 前後矢印・下部インジケーターの表示有無。                             |
+| `Carousel`     | `backgroundColor`         | `string`                  | `"transparent"`                     | 背景色。                                                             |
+| `Carousel`     | `arrowColor`              | `string`                  | テーマ / `"#fff"`                   | 矢印の色。                                                           |
+| `Carousel`     | `dotColor`                | `string`                  | テーマ / `"rgba(255,255,255,0.65)"` | 未選択のインジケーターの色。                                         |
+| `Carousel`     | `activeDotColor`          | `string`                  | テーマ / `"#1677ff"`                | 選択中のインジケーターの色。                                         |
+| `Carousel`     | `onChange`                | `(index: number) => void` | —                                   | 現在インデックス変化時のコールバック。                               |
+| `CarouselItem` | 子要素                    | Canvas UI コンポーネント  | —                                   | 現在のスライドで表示する内容。                                       |
 
 ```tsx
 <Carousel width={320} height={180} interval={4000} onChange={setActiveIndex}>
@@ -668,17 +697,17 @@ Angular では `<canvas-carousel>` と `<canvas-carousel-item>` を使用。制�
 
 `Tabs` は `TabItem` でタブとその Canvas サブツリーを宣言します。デフォルトは先頭の TabItem が選択されます。
 
-| コンポーネント | プロップ                                                           | 型                       | 説明                                                                                               |
-| -------------- | ------------------------------------------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------- |
-| `Tabs`         | `width` / `height`                                                 | `number`                 | タブコンテナのサイズ。必須。内容はヘッダーバー下側に表示され、コンテンツ領域にトリミングされます。 |
-| `Tabs`         | `activeKey` / `defaultActiveKey`                                   | `string`                 | 制御された選択キー／非制御時の初期キー。                                                           |
-| `Tabs`         | `headerHeight`                                                     | `number`                 | ヘッダーバー高さ。デフォルト `40`。                                                                |
-| `Tabs`         | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                 | タブバー・テキスト・選択状態・インジケーター線の色。                                               |
-| `Tabs`         | `onChange`                                                         | `(key: string) => void`  | タブ切り替え時のコールバック。                                                                     |
-| `TabItem`      | `id` / `title`                                                     | `string`                 | タブの一意 ID とタイトル。必須。                                                                   |
-| `TabItem`      | `disabled`                                                         | `boolean`                | タブクリックを無効化。                                                                             |
-| `TabItem` | `size` | `{ width?: number; height?: number }` | 公開プロップですが、現在はタブやコンテンツのレイアウトに使用されません。 |
-| `TabItem`      | 子要素                                                             | Canvas UI コンポーネント | そのタブの Canvas コンテンツ。                                                                     |
+| コンポーネント | プロップ                                                           | 型                                    | 説明                                                                                               |
+| -------------- | ------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Tabs`         | `width` / `height`                                                 | `number`                              | タブコンテナのサイズ。必須。内容はヘッダーバー下側に表示され、コンテンツ領域にトリミングされます。 |
+| `Tabs`         | `activeKey` / `defaultActiveKey`                                   | `string`                              | 制御された選択キー／非制御時の初期キー。                                                           |
+| `Tabs`         | `headerHeight`                                                     | `number`                              | ヘッダーバー高さ。デフォルト `40`。                                                                |
+| `Tabs`         | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                              | タブバー・テキスト・選択状態・インジケーター線の色。                                               |
+| `Tabs`         | `onChange`                                                         | `(key: string) => void`               | タブ切り替え時のコールバック。                                                                     |
+| `TabItem`      | `id` / `title`                                                     | `string`                              | タブの一意 ID とタイトル。必須。                                                                   |
+| `TabItem`      | `disabled`                                                         | `boolean`                             | タブクリックを無効化。                                                                             |
+| `TabItem`      | `size`                                                             | `{ width?: number; height?: number }` | 公開プロップですが、現在はタブやコンテンツのレイアウトに使用されません。                           |
+| `TabItem`      | 子要素                                                             | Canvas UI コンポーネント              | そのタブの Canvas コンテンツ。                                                                     |
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
@@ -725,7 +754,7 @@ Angular では `<canvas-collapse>` と `<canvas-collapse-item>` を使用し、�
 
 ### `<Dialog>`
 
-確認ダイアログはデフォルトで Canvas 中央にオーバーレイし、マスク、タイトル、コンテンツ領域、組み込みのキャンセル／確認ボタンを描画します。コンテンツ領域には任意の Canvas UI コンポーネントを配置できます。ダイアログが開いている間は、マスクへのクリック透過を防ぐため、その中の Input/Textarea は入力不可になります。
+確認ダイアログはデフォルトで Canvas 中央にオーバーレイし、マスク、タイトル、コンテンツ領域、組み込みのキャンセル／確認ボタンを描画します。最前面のダイアログ内では入力でき、背後の入力は無効になります。入力領域はコンテンツ領域にクリップされます。
 
 | プロップ                     | 型                       |          デフォルト | 説明                                                                  |
 | ---------------------------- | ------------------------ | ------------------: | --------------------------------------------------------------------- |
@@ -757,25 +786,25 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 矩形を描画します。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ      | 型       |      デフォルト | 説明                             |
-| ------------- | -------- | --------------: | -------------------------------- |
-| `width`       | `number` |           `100` | 幅。                             |
-| `height`      | `number` |            `40` | 高さ。                           |
+| プロップ      | 型       |               デフォルト | 説明                             |
+| ------------- | -------- | -----------------------: | -------------------------------- |
+| `width`       | `number` |                    `100` | 幅。                             |
+| `height`      | `number` |                     `40` | 高さ。                           |
 | `color`       | `string` | テーマ / `"transparent"` | 塗り色。                         |
-| `radius`      | `number` |             `0` | 角丸半径。                       |
-| `stroke`      | `string` |               — | 線の色。未指定時は描画しません。 |
-| `strokeWidth` | `number` |             `1` | 線幅。                           |
+| `radius`      | `number` |                      `0` | 角丸半径。                       |
+| `stroke`      | `string` |                        — | 線の色。未指定時は描画しません。 |
+| `strokeWidth` | `number` |                      `1` | 線幅。                           |
 
 ### `<Circle>`
 
 円を描画します。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ      | 型       |  デフォルト | 説明                             |
-| ------------- | -------- | ----------: | -------------------------------- |
-| `radius`      | `number` |        `10` | 半径。                           |
+| プロップ      | 型       |           デフォルト | 説明                             |
+| ------------- | -------- | -------------------: | -------------------------------- |
+| `radius`      | `number` |                 `10` | 半径。                           |
 | `color`       | `string` | テーマ / `"#e74c3c"` | 塗り色。                         |
-| `stroke`      | `string` |           — | 線の色。未指定時は描画しません。 |
-| `strokeWidth` | `number` |         `1` | 線幅。                           |
+| `stroke`      | `string` |                    — | 線の色。未指定時は描画しません。 |
+| `strokeWidth` | `number` |                  `1` | 線幅。                           |
 
 ### `<Text>`
 
@@ -783,30 +812,30 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 1 行または自動改行テキストを描画します。ノードは折り返し後の各行が実際に必要とする領域のサイズを報告するため、`<CollapseItem>` などのコンテナは高さを自動調整できます。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ     | 型                              |     デフォルト | 説明                                                                                                                                |
-| ------------ | ------------------------------- | -------------: | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `text`       | `string`                        |              — | テキスト内容。                                                                                                                      |
-| `fontSize`   | `number`                        |           `16` | 文字サイズ（論理ピクセル単位）。                                                                                                    |
-| `width`      | `number`                        |              — | 最大行幅。超過後は自動改行。中文など等幅文字も計測幅に基づき改行。`<Grid>` 内で未指定時はセル幅を使用。                             |
-| `maxLines`   | `number`                        |              — | 表示する最大行数。最終行の超過分は省略記号で切り詰めます。`<Grid>` 内で未指定時はセルに収まる行数を使用し、どちらも不明なら無制限。 |
-| `fontFamily` | `string`                        | `"sans-serif"` | フォントファミリ。                                                                                                                  |
-| `color`      | `string`                        | テーマ / `"#333"` | 文字色。                                                                                                                            |
-| `baseline`   | `CanvasTextBaseline`            |        `"top"` | Canvas のテキストベースライン。                                                                                                     |
-| `textAlign` | `CanvasTextAlign` | `"left"` | 水平揃え。`center` と `right` を特別に処理し、その他は `left` として扱います。`width` 指定時はテキスト領域を基準に揃えます。 |
-| `onClick` | `() => void` | — | クリックコールバック。 |
+| プロップ     | 型                   |        デフォルト | 説明                                                                                                                                |
+| ------------ | -------------------- | ----------------: | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `text`       | `string`             |                 — | テキスト内容。                                                                                                                      |
+| `fontSize`   | `number`             |              `16` | 文字サイズ（論理ピクセル単位）。                                                                                                    |
+| `width`      | `number`             |                 — | 最大行幅。超過後は自動改行。中文など等幅文字も計測幅に基づき改行。`<Grid>` 内で未指定時はセル幅を使用。                             |
+| `maxLines`   | `number`             |                 — | 表示する最大行数。最終行の超過分は省略記号で切り詰めます。`<Grid>` 内で未指定時はセルに収まる行数を使用し、どちらも不明なら無制限。 |
+| `fontFamily` | `string`             |    `"sans-serif"` | フォントファミリ。                                                                                                                  |
+| `color`      | `string`             | テーマ / `"#333"` | 文字色。                                                                                                                            |
+| `baseline`   | `CanvasTextBaseline` |           `"top"` | Canvas のテキストベースライン。                                                                                                     |
+| `textAlign`  | `CanvasTextAlign`    |          `"left"` | 水平揃え。`center` と `right` を特別に処理し、その他は `left` として扱います。`width` 指定時はテキスト領域を基準に揃えます。        |
+| `onClick`    | `() => void`         |                 — | クリックコールバック。                                                                                                              |
 
 ### `<Icon>`
 
 アイコンフォントや外部画像に依存しない、オリジナルの汎用ベクターアイコン。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ      | 型                     |  デフォルト | 説明                                                          |
-| ------------- | ---------------------- | ----------: | ------------------------------------------------------------- |
-| `name`        | `IconName`             |        必須 | アイコン名。下記一覧を参照。                                  |
-| `size`        | `number`               |        `24` | アイコンの幅と高さ。                                          |
+| プロップ      | 型                     |        デフォルト | 説明                                                          |
+| ------------- | ---------------------- | ----------------: | ------------------------------------------------------------- |
+| `name`        | `IconName`             |              必須 | アイコン名。下記一覧を参照。                                  |
+| `size`        | `number`               |              `24` | アイコンの幅と高さ。                                          |
 | `color`       | `string`               | テーマ / `"#333"` | アイコン色。`--canvas-ui-icon-color` でテーマ既定色を設定可。 |
-| `variant`     | `"outline" \| "solid"` | `"outline"` | `outline` は線、`solid` は太線と主要図形の塗り。              |
-| `strokeWidth` | `number`               |         `2` | アウトライン線幅。ソリッドスタイルは最低 `4`。                |
-| `onClick` | `() => void` | — | クリックコールバック。 |
+| `variant`     | `"outline" \| "solid"` |       `"outline"` | `outline` は線、`solid` は太線と主要図形の塗り。              |
+| `strokeWidth` | `number`               |               `2` | アウトライン線幅。ソリッドスタイルは最低 `4`。                |
+| `onClick`     | `() => void`           |                 — | クリックコールバック。                                        |
 
 対応名：`home`、`house`、`building`、`apartment`、`store`、`mapPin`、`map`、`globe`、`compass`、`navigation`、`flag`、`mountain`、`tree`、`leaf`、`flower`、`sun`、`moon`、`cloud`、`rain`、`snow`、`fire`、`water`、`wind`、`car`、`bus`、`train`、`plane`、`bicycle`、`ship`、`rocket`、`truck`、`walk`、`phone`、`message`、`mail`、`bell`、`calendar`、`clock`、`alarm`、`camera`、`image`、`video`、`music`、`microphone`、`headphones`、`play`、`pause`、`stop`、`record`、`volume`、`wifi`、`bluetooth`、`battery`、`signal`、`power`、`monitor`、`laptop`、`tablet`、`keyboard`、`mouse`、`printer`、`folder`、`file`、`document`、`download`、`upload`、`share`、`link`、`search`、`settings`、`sliders`、`menu`、`close`、`check`、`plus`、`minus`、`edit`、`trash`、`copy`、`save`、`lock`、`unlock`、`key`、`user`、`users`、`heart`、`star`、`bookmark`、`cart`、`bag`、`gift`、`creditCard`、`wallet`、`chart`、`pieChart`、`barChart`、`analytics`、`shield`、`warning`、`info`、`help`、`question`、`tag`、`puzzle`、`code`、`database`、`cloudDownload`。
 
@@ -819,26 +848,26 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 1 行入力欄。コントロールの見た目は Canvas 上に描画し、透明な HTML input がキーボード・IME・選択範囲を担当します。
 
-| プロップ           | 型                                 |     デフォルト | 説明                                                    |
-| ------------------ | ---------------------------------- | -------------: | ------------------------------------------------------- |
-| `width` / `height` | `number`                           |   `200` / `36` | コントロールサイズ。                                    |
-| `value`            | `string`                           |              — | 制御された入力値。`onChange` と組み合わせて更新します。 |
-| `defaultValue`     | `string`                           |           `""` | 非制御時の初期値。                                      |
-| `placeholder`      | `string`                           |           `""` | プレースホルダーテキスト。                              |
-| `type`             | `"text" \| "password" \| "number"` |       `"text"` | 入力タイプ。パスワードの内容は Canvas 上にドット表示。  |
-| `fontSize`         | `number`                           |           `14` | 文字サイズ。                                            |
-| `fontFamily`       | `string`                           | `"sans-serif"` | フォントファミリ。                                      |
-| `color` | `string` | テーマ / `"#333"` | 入力テキストの色。 |
-| `bgColor` | `string` | テーマ / `"#fff"` | 背景色。 |
-| `borderColor` | `string` | テーマ / `"#d9d9d9"` | 通常時の枠線色。 |
-| `focusBorderColor` | `string` | テーマ / `"#1677ff"` | フォーカス時の枠線色。 |
-| `borderRadius`     | `number`                           |            `4` | 角丸半径。                                              |
-| `padding`          | `number`                           |            `8` | テキスト内側の余白。                                    |
-| `disabled`         | `boolean`                          |        `false` | 入力不可。                                              |
-| `maxLength`        | `number`                           |              — | 最大文字数。非負整数が有効。                            |
-| `onChange`         | `(value: string) => void`          |              — | 入力変化コールバック。                                  |
-| `onFocus`          | `() => void`                       |              — | フォーカス取得時コールバック。                          |
-| `onBlur`           | `() => void`                       |              — | フォーカス解除時コールバック。                          |
+| プロップ           | 型                                 |           デフォルト | 説明                                                    |
+| ------------------ | ---------------------------------- | -------------------: | ------------------------------------------------------- |
+| `width` / `height` | `number`                           |         `200` / `36` | コントロールサイズ。                                    |
+| `value`            | `string`                           |                    — | 制御された入力値。`onChange` と組み合わせて更新します。 |
+| `defaultValue`     | `string`                           |                 `""` | 非制御時の初期値。                                      |
+| `placeholder`      | `string`                           |                 `""` | プレースホルダーテキスト。                              |
+| `type`             | `"text" \| "password" \| "number"` |             `"text"` | 入力タイプ。パスワードの内容は Canvas 上にドット表示。  |
+| `fontSize`         | `number`                           |                 `14` | 文字サイズ。                                            |
+| `fontFamily`       | `string`                           |       `"sans-serif"` | フォントファミリ。                                      |
+| `color`            | `string`                           |    テーマ / `"#333"` | 入力テキストの色。                                      |
+| `bgColor`          | `string`                           |    テーマ / `"#fff"` | 背景色。                                                |
+| `borderColor`      | `string`                           | テーマ / `"#d9d9d9"` | 通常時の枠線色。                                        |
+| `focusBorderColor` | `string`                           | テーマ / `"#1677ff"` | フォーカス時の枠線色。                                  |
+| `borderRadius`     | `number`                           |                  `4` | 角丸半径。                                              |
+| `padding`          | `number`                           |                  `8` | テキスト内側の余白。                                    |
+| `disabled`         | `boolean`                          |              `false` | 入力不可。                                              |
+| `maxLength`        | `number`                           |                    — | 最大文字数。非負整数が有効。                            |
+| `onChange`         | `(value: string) => void`          |                    — | 入力変化コールバック。                                  |
+| `onFocus`          | `() => void`                       |                    — | フォーカス取得時コールバック。                          |
+| `onBlur`           | `() => void`                       |                    — | フォーカス解除時コールバック。                          |
 
 ### `<Textarea>`
 
@@ -862,21 +891,21 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 ファイル選択ボタンを描画します。組み込みのベクターアイコンとラベルがひとまとまりになり、水平中央に配置されます。クリックするとブラウザのローカルファイル選択ダイアログが開きますが、このコンポーネントはサーバーへのアップロードは行いません。[共通の変換プロップ](#共通プロップ)に対応します。
 
-| プロップ           | 型                        |       デフォルト | 説明                                                                                         |
-| ------------------ | ------------------------- | ---------------: | -------------------------------------------------------------------------------------------- |
-| `width` / `height` | `number`                  |     `120` / `40` | ボタンサイズ。                                                                               |
-| `text`             | `string`                  |  `"Choose File"` | ボタンテキスト。                                                                             |
-| `icon`             | `IconName`                |       `"upload"` | ラベルの前に描画される組み込みアイコン。[`<Icon>`](#icon) の任意のアイコン名を指定できます。 |
-| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | アイコンサイズ。                                                       |
-| `accept`           | `string`                  |                — | ファイルタイプ絞り込み。例：`"image/*,.pdf"`。                                               |
-| `multiple`         | `boolean`                 |          `false` | 複数選択を許可するか。                                                                       |
-| `disabled`         | `boolean`                 |          `false` | ファイル選択を無効化。                                                                       |
-| `backgroundColor`  | `string`                  | テーマ / `"#1677ff"` | ボタンの背景色。                                                                       |
-| `textColor`        | `string`                  | テーマ / `"#fff"` | ラベルとアイコンの色。                                                                    |
-| `borderColor`      | `string`                  | — | 枠線の色。未指定時は枠線を描画しません。                                                                    |
-| `borderRadius`     | `number`                  | `6` | 角の半径。                                                                                               |
-| `fontSize`         | `number`                  | `15` | ラベルのフォントサイズ。                                                                                |
-| `onChange`         | `(files: File[]) => void` |                — | ファイル選択後のコールバック。選択キャンセル時は発火しません。                               |
+| プロップ           | 型                        |              デフォルト | 説明                                                                                         |
+| ------------------ | ------------------------- | ----------------------: | -------------------------------------------------------------------------------------------- |
+| `width` / `height` | `number`                  |            `120` / `40` | ボタンサイズ。                                                                               |
+| `text`             | `string`                  |         `"Choose File"` | ボタンテキスト。                                                                             |
+| `icon`             | `IconName`                |              `"upload"` | ラベルの前に描画される組み込みアイコン。[`<Icon>`](#icon) の任意のアイコン名を指定できます。 |
+| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | アイコンサイズ。                                                                             |
+| `accept`           | `string`                  |                       — | ファイルタイプ絞り込み。例：`"image/*,.pdf"`。                                               |
+| `multiple`         | `boolean`                 |                 `false` | 複数選択を許可するか。                                                                       |
+| `disabled`         | `boolean`                 |                 `false` | ファイル選択を無効化。                                                                       |
+| `backgroundColor`  | `string`                  |    テーマ / `"#1677ff"` | ボタンの背景色。                                                                             |
+| `textColor`        | `string`                  |       テーマ / `"#fff"` | ラベルとアイコンの色。                                                                       |
+| `borderColor`      | `string`                  |                       — | 枠線の色。未指定時は枠線を描画しません。                                                     |
+| `borderRadius`     | `number`                  |                     `6` | 角の半径。                                                                                   |
+| `fontSize`         | `number`                  |                    `15` | ラベルのフォントサイズ。                                                                     |
+| `onChange`         | `(files: File[]) => void` |                       — | ファイル選択後のコールバック。選択キャンセル時は発火しません。                               |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
@@ -889,21 +918,21 @@ Angular では `<canvas-upload>` を使い、`(change)` で `File[]` を受け�
 
 Canvas で描画されるドロップダウン選択欄。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ           | 型                                |    デフォルト | 説明                                                       |
-| ------------------ | --------------------------------- | ------------: | ---------------------------------------------------------- |
-| `width` / `height` | `number`                          |  `200` / `36` | コントロールサイズ。                                       |
-| `options`          | `Array<string \| DropdownOption>` |          必須 | オプション一覧。文字列オプションは label と value が同じ。 |
-| `value`            | `string`                          |             — | 制御された選択値。                                         |
-| `defaultValue`     | `string`                          |             — | 非制御時の初期値。                                         |
-| `placeholder`      | `string`                          | `"Select..."` | 未選択時に表示するテキスト。                               |
-| `disabled`         | `boolean`                         |       `false` | インタラクション無効化。                                   |
-| `fontSize`         | `number`                          |          `14` | 文字サイズ。                                               |
-| `color` | `string` | テーマ / `"#333"` | テキスト色。矢印のフォールバックは `"#555"`。 |
-| `bgColor` | `string` | テーマ / `"#fff"` | 背景色。 |
-| `borderColor` | `string` | テーマ / `"#d9d9d9"` | 通常時の枠線色。 |
-| `focusBorderColor` | `string` | テーマ / `"#1677ff"` | 展開時の枠線色。 |
-| `borderRadius`     | `number`                          |           `4` | 角丸半径。                                                 |
-| `onChange`         | `(value: string) => void`         |             — | 選択変化コールバック。                                     |
+| プロップ           | 型                                |           デフォルト | 説明                                                       |
+| ------------------ | --------------------------------- | -------------------: | ---------------------------------------------------------- |
+| `width` / `height` | `number`                          |         `200` / `36` | コントロールサイズ。                                       |
+| `options`          | `Array<string \| DropdownOption>` |                 必須 | オプション一覧。文字列オプションは label と value が同じ。 |
+| `value`            | `string`                          |                    — | 制御された選択値。                                         |
+| `defaultValue`     | `string`                          |                    — | 非制御時の初期値。                                         |
+| `placeholder`      | `string`                          |        `"Select..."` | 未選択時に表示するテキスト。                               |
+| `disabled`         | `boolean`                         |              `false` | インタラクション無効化。                                   |
+| `fontSize`         | `number`                          |                 `14` | 文字サイズ。                                               |
+| `color`            | `string`                          |    テーマ / `"#333"` | テキスト色。矢印のフォールバックは `"#555"`。              |
+| `bgColor`          | `string`                          |    テーマ / `"#fff"` | 背景色。                                                   |
+| `borderColor`      | `string`                          | テーマ / `"#d9d9d9"` | 通常時の枠線色。                                           |
+| `focusBorderColor` | `string`                          | テーマ / `"#1677ff"` | 展開時の枠線色。                                           |
+| `borderRadius`     | `number`                          |                  `4` | 角丸半径。                                                 |
+| `onChange`         | `(value: string) => void`         |                    — | 選択変化コールバック。                                     |
 
 `DropdownOption` 型：
 
@@ -925,43 +954,43 @@ Canvas で描画されるドロップダウン選択欄。[共通プロップ](#
 
 Canvas で描画する日付入力欄。クリックするとブラウザのネイティブピッカーを使用します。
 
-| プロップ           | 型                        |      デフォルト | 説明                                            |
-| ------------------ | ------------------------- | --------------: | ----------------------------------------------- |
-| `width` / `height` | `number`                  |    `200` / `36` | コントロールサイズ。                            |
-| `value`            | `string`                  |               — | 制御された日付値。フォーマットは `YYYY-MM-DD`。 |
-| `defaultValue`     | `string`                  |            `""` | 非制御時の初期日付値。                          |
-| `placeholder`      | `string`                  | `"Select date"` | 未選択時の表示テキスト。                        |
-| `disabled`         | `boolean`                 |         `false` | 日付選択を無効化。                              |
-| `fontSize` | `number` | `14` | 文字サイズ。 |
-| `color` | `string` | テーマ / `"#333"` | 日付の文字色。アイコンのフォールバックは `"#666"`。 |
-| `bgColor` | `string` | テーマ / `"#fff"` | 背景色。 |
-| `borderColor` | `string` | テーマ / `"#d9d9d9"` | 枠線色。 |
-| `focusBorderColor` | `string` | テーマ / `"#1677ff"` | フォーカス時の枠線色。 |
-| `borderRadius` | `number` | `4` | 角丸半径。 |
-| `onFocus` / `onBlur` | `() => void` | — | フォーカス取得時 / 喪失時のコールバック。 |
-| `onChange`         | `(value: string) => void` |               — | 日付変化コールバック。                          |
+| プロップ             | 型                        |           デフォルト | 説明                                                |
+| -------------------- | ------------------------- | -------------------: | --------------------------------------------------- |
+| `width` / `height`   | `number`                  |         `200` / `36` | コントロールサイズ。                                |
+| `value`              | `string`                  |                    — | 制御された日付値。フォーマットは `YYYY-MM-DD`。     |
+| `defaultValue`       | `string`                  |                 `""` | 非制御時の初期日付値。                              |
+| `placeholder`        | `string`                  |      `"Select date"` | 未選択時の表示テキスト。                            |
+| `disabled`           | `boolean`                 |              `false` | 日付選択を無効化。                                  |
+| `fontSize`           | `number`                  |                 `14` | 文字サイズ。                                        |
+| `color`              | `string`                  |    テーマ / `"#333"` | 日付の文字色。アイコンのフォールバックは `"#666"`。 |
+| `bgColor`            | `string`                  |    テーマ / `"#fff"` | 背景色。                                            |
+| `borderColor`        | `string`                  | テーマ / `"#d9d9d9"` | 枠線色。                                            |
+| `focusBorderColor`   | `string`                  | テーマ / `"#1677ff"` | フォーカス時の枠線色。                              |
+| `borderRadius`       | `number`                  |                  `4` | 角丸半径。                                          |
+| `onFocus` / `onBlur` | `() => void`              |                    — | フォーカス取得時 / 喪失時のコールバック。           |
+| `onChange`           | `(value: string) => void` |                    — | 日付変化コールバック。                              |
 
 ### `<Radio>` と `<Checkbox>`
 
 どちらも `options` 配列を受け取ります。Radio は単一選択、Checkbox は複数選択。文字列オプションは label と value が同じになり、`{ label, value, disabled }` オブジェクトも渡せます。
 
-| プロップ           | 型                                                                      |     デフォルト | 説明                   |
-| ------------------ | ----------------------------------------------------------------------- | -------------: | ---------------------- |
-| `options`          | `Array<string \| ChoiceOption>`                                         |           必須 | オプション一覧。       |
-| `value`            | Radio: `string`; Checkbox: `string[]`                                   |              — | 制御された選択値。     |
-| `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |              — | 非制御時の初期値。     |
-| `direction`        | `"horizontal" \| "vertical"`                                            | `"horizontal"` | 選択肢の並び方向。     |
-| `width` / `height` | `number`                                                                |       自動計算 | コントロールサイズ。   |
-| `size` | `{ width?: number; height?: number }` | — | 各寸法は `width` / `height` より優先されます。 |
-| `disabled` | `boolean` | `false` | グループ全体を無効化します。 |
-| `gap` | `number` | `12` | 選択肢の間隔。 |
-| `optionHeight` | `number` | `28` | 選択肢の高さ。 |
-| `fontSize` | `number` | `14` | 文字サイズ。 |
-| `color` | `string` | テーマ / `"#333"` | 文字色。 |
-| `activeColor` | `string` | テーマ / `"#1677ff"` | 選択状態の色。 |
-| `disabledColor` | `string` | テーマ / `"#bfbfbf"` | 無効時の文字と枠線の色。 |
-| `borderColor` | `string` | テーマ / `"#d9d9d9"` | 通常時の枠線色。 |
-| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |              — | 選択変化コールバック。 |
+| プロップ           | 型                                                                      |           デフォルト | 説明                                           |
+| ------------------ | ----------------------------------------------------------------------- | -------------------: | ---------------------------------------------- |
+| `options`          | `Array<string \| ChoiceOption>`                                         |                 必須 | オプション一覧。                               |
+| `value`            | Radio: `string`; Checkbox: `string[]`                                   |                    — | 制御された選択値。                             |
+| `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |                    — | 非制御時の初期値。                             |
+| `direction`        | `"horizontal" \| "vertical"`                                            |       `"horizontal"` | 選択肢の並び方向。                             |
+| `width` / `height` | `number`                                                                |             自動計算 | コントロールサイズ。                           |
+| `size`             | `{ width?: number; height?: number }`                                   |                    — | 各寸法は `width` / `height` より優先されます。 |
+| `disabled`         | `boolean`                                                               |              `false` | グループ全体を無効化します。                   |
+| `gap`              | `number`                                                                |                 `12` | 選択肢の間隔。                                 |
+| `optionHeight`     | `number`                                                                |                 `28` | 選択肢の高さ。                                 |
+| `fontSize`         | `number`                                                                |                 `14` | 文字サイズ。                                   |
+| `color`            | `string`                                                                |    テーマ / `"#333"` | 文字色。                                       |
+| `activeColor`      | `string`                                                                | テーマ / `"#1677ff"` | 選択状態の色。                                 |
+| `disabledColor`    | `string`                                                                | テーマ / `"#bfbfbf"` | 無効時の文字と枠線の色。                       |
+| `borderColor`      | `string`                                                                | テーマ / `"#d9d9d9"` | 通常時の枠線色。                               |
+| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |                    — | 選択変化コールバック。                         |
 
 ```tsx
 <Radio options={['Small', 'Medium', 'Large']} value={size} onChange={setSize} />
@@ -974,50 +1003,50 @@ Angular では `<canvas-date-picker>`、`<canvas-radio>`、`<canvas-checkbox>` �
 
 スライダー操作。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ           | 型                        |   デフォルト | 説明                           |
-| ------------------ | ------------------------- | -----------: | ------------------------------ |
-| `width` / `height` | `number`                  | `160` / `32` | スライダーサイズ。             |
-| `min` / `max`      | `number`                  |  `0` / `100` | 最小値・最大値。               |
-| `step`             | `number`                  |          `1` | ステップ幅。                   |
-| `value`            | `number`                  |            — | 制御された値。                 |
-| `defaultValue`     | `number`                  |        `min` | 非制御時の初期値。             |
-| `disabled`         | `boolean`                 |      `false` | ドラッグ禁止。                 |
-| `trackColor` | `string` | テーマ / `"#f0f0f0"` | トラック色。 |
-| `activeColor` | `string` | テーマ / `"#1677ff"` | 選択済みトラックと枠線の色。 |
-| `thumbColor` | `string` | テーマ / `"#fff"` | つまみの色。 |
-| `onChange`         | `(value: number) => void` |            — | 値変化コールバック。           |
+| プロップ           | 型                        |           デフォルト | 説明                         |
+| ------------------ | ------------------------- | -------------------: | ---------------------------- |
+| `width` / `height` | `number`                  |         `160` / `32` | スライダーサイズ。           |
+| `min` / `max`      | `number`                  |          `0` / `100` | 最小値・最大値。             |
+| `step`             | `number`                  |                  `1` | ステップ幅。                 |
+| `value`            | `number`                  |                    — | 制御された値。               |
+| `defaultValue`     | `number`                  |                `min` | 非制御時の初期値。           |
+| `disabled`         | `boolean`                 |              `false` | ドラッグ禁止。               |
+| `trackColor`       | `string`                  | テーマ / `"#f0f0f0"` | トラック色。                 |
+| `activeColor`      | `string`                  | テーマ / `"#1677ff"` | 選択済みトラックと枠線の色。 |
+| `thumbColor`       | `string`                  |    テーマ / `"#fff"` | つまみの色。                 |
+| `onChange`         | `(value: number) => void` |                    — | 値変化コールバック。         |
 
 ### `<Switch>`
 
 スイッチコントロール。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ           | 型                           |  デフォルト | 説明                   |
-| ------------------ | ---------------------------- | ----------: | ---------------------- |
-| `width` / `height` | `number`                     | `44` / `24` | スイッチサイズ。       |
-| `checked`          | `boolean`                    |           — | 制御されたオン／オフ。 |
-| `defaultChecked`   | `boolean`                    |     `false` | 非制御時の初期値。     |
-| `disabled`         | `boolean`                    |     `false` | 切り替え禁止。         |
-| `onColor` | `string` | テーマ / `"#1677ff"` | オン時のトラック色。 |
-| `offColor` | `string` | テーマ / `"#d9d9d9"` | オフ時のトラック色。 |
-| `thumbColor` | `string` | テーマ / `"#fff"` | つまみの色。 |
-| `onChange`         | `(checked: boolean) => void` |           — | 状態変化コールバック。 |
+| プロップ           | 型                           |           デフォルト | 説明                   |
+| ------------------ | ---------------------------- | -------------------: | ---------------------- |
+| `width` / `height` | `number`                     |          `44` / `24` | スイッチサイズ。       |
+| `checked`          | `boolean`                    |                    — | 制御されたオン／オフ。 |
+| `defaultChecked`   | `boolean`                    |              `false` | 非制御時の初期値。     |
+| `disabled`         | `boolean`                    |              `false` | 切り替え禁止。         |
+| `onColor`          | `string`                     | テーマ / `"#1677ff"` | オン時のトラック色。   |
+| `offColor`         | `string`                     | テーマ / `"#d9d9d9"` | オフ時のトラック色。   |
+| `thumbColor`       | `string`                     |    テーマ / `"#fff"` | つまみの色。           |
+| `onChange`         | `(checked: boolean) => void` |                    — | 状態変化コールバック。 |
 
 ### `<Button>`
 
 Canvas で描画するボタン。[共通プロップ](#共通プロップ)に対応。
 
-| プロップ           | 型                 |   デフォルト | 説明                                         |
-| ------------------ | ------------------ | -----------: | -------------------------------------------- |
-| `width` / `height` | `number`           | `120` / `40` | ボタンサイズ。                               |
-| 子内容             | `string \| number` |            — | ボタンテキスト。`text` でも代用可。          |
-| `text`             | `string`           |            — | ボタンテキスト。両方指定時は `text` が優先。 |
-| `fontSize`         | `number`           |         `15` | 文字サイズ。                                 |
-| `fontColor` | `string` | テーマ / `"#fff"` | テキスト色。 |
-| `backgroundColor` | `string` | テーマ / `"#1677ff"` | 背景色。押下時は押下状態のテーマ色（フォールバック `"#0958d9"`）を使用します。 |
-| `borderColor` | `string` | — | 枠線色。未指定時は枠線を描画しません。 |
-| `borderRadius`     | `number`           |          `6` | 角丸半径。                                   |
-| `disabled`         | `boolean`          |      `false` | ボタン無効化。                               |
-| `onClick`          | `() => void`       |            — | クリックコールバック。                       |
+| プロップ           | 型                 |           デフォルト | 説明                                                                           |
+| ------------------ | ------------------ | -------------------: | ------------------------------------------------------------------------------ |
+| `width` / `height` | `number`           |         `120` / `40` | ボタンサイズ。                                                                 |
+| 子内容             | `string \| number` |                    — | ボタンテキスト。`text` でも代用可。                                            |
+| `text`             | `string`           |                    — | ボタンテキスト。両方指定時は `text` が優先。                                   |
+| `fontSize`         | `number`           |                 `15` | 文字サイズ。                                                                   |
+| `fontColor`        | `string`           |    テーマ / `"#fff"` | テキスト色。                                                                   |
+| `backgroundColor`  | `string`           | テーマ / `"#1677ff"` | 背景色。押下時は押下状態のテーマ色（フォールバック `"#0958d9"`）を使用します。 |
+| `borderColor`      | `string`           |                    — | 枠線色。未指定時は枠線を描画しません。                                         |
+| `borderRadius`     | `number`           |                  `6` | 角丸半径。                                                                     |
+| `disabled`         | `boolean`          |              `false` | ボタン無効化。                                                                 |
+| `onClick`          | `() => void`       |                    — | クリックコールバック。                                                         |
 
 ## 画像エクスポート
 
@@ -1068,30 +1097,30 @@ const jpegBlob = await canvasRef.current?.toBlob('image/jpeg', 0.9);
 
 以下のパスは `src/canvas-ui/` からの相対パスです。
 
-| ファイル              | 用途                                                                                                                                                                   |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `react/`              | React コンポーネントと Canvas コンテナアダプター。                                                                                                                     |
-| `vue/`                | Vue 3 コンポーネントと Canvas コンテナアダプター。                                                                                                                     |
-| `svelte/`             | Svelte 5+ コンポーネントアダプターとテンプレートコンポーネント。                                                                                                       |
-| `angular/`            | Angular standalone の Canvas コンポーネントとシーンディレクティブ。                                                                                                    |
-| `components/`         | 共有コンポーネント実装。各コンポーネントは専用ディレクトリを持ち、エントリと Props／描画関数を分離し、必要に応じてインタラクションロジックを `logic.ts` に配置します。 |
-| `components/types.ts` | すべての公開 Props 型を集約。                                                                                                                                          |
-| `theme.css`           | Canvas コンポーネントのライト／ダーク CSS テーマ変数。                                                                                                                 |
-| `types.ts`            | コンポーネント Props 集約、シーンノード、入力ブリッジ型。                                                                                                              |
-| `engine.ts`           | シーン同期、入力ブリッジ、ヒットテスト、コントロールインタラクション。                                                                                                 |
-| `renderer.ts`         | コンポーネント描画の登録、シーントラバースと Canvas 描画ディスパッチ。                                                                                                 |
-| `scene.ts`            | シーンノードと子ノードの調整。                                                                                                                                         |
-| `input-bridge.ts`     | Input/Textarea の透明 HTML 入力ブリッジ。                                                                                                                              |
-| `engine/transform.ts` | 純粋な行列演算。                                                                                                                                                       |
-| `engine/interaction.ts` | pointer/wheel からコンポーネント状態への変換。                                                                                                                      |
-| `engine/layout.ts`    | 宣言的なツリーの準備と正規化。                                                                                                                                         |
-| `engine/carousel.ts`  | カルーセルの状態機械とタイミングアニメーション。                                                                                                                       |
-| `engine/images.ts`    | 画像購読のライフサイクル。                                                                                                                                             |
-| `engine/text-controls.ts` | DOM 入力ブリッジの同期。                                                                                                                                          |
-| `engine/events.ts`    | 共通イベントと CanvasView イベントの発行。                                                                                                                             |
-| `engine/hit-test.ts`  | 座標解析とヒットテスト。                                                                                                                                               |
-| `engine/vnodes.ts`    | VNode ツリーの基本操作（layoutGridChildren など）。                                                                                                                    |
-| `engine/nodes.ts`     | SceneNode の純粋な判定・派生値（controlSize など）。                                                                                                                   |
-| `engine/state.ts`     | 内部型、EngineCore インターフェース、EngineState コンテナ。                                                                                                            |
+| ファイル                  | 用途                                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `react/`                  | React コンポーネントと Canvas コンテナアダプター。                                                                                                                     |
+| `vue/`                    | Vue 3 コンポーネントと Canvas コンテナアダプター。                                                                                                                     |
+| `svelte/`                 | Svelte 5+ コンポーネントアダプターとテンプレートコンポーネント。                                                                                                       |
+| `angular/`                | Angular standalone の Canvas コンポーネントとシーンディレクティブ。                                                                                                    |
+| `components/`             | 共有コンポーネント実装。各コンポーネントは専用ディレクトリを持ち、エントリと Props／描画関数を分離し、必要に応じてインタラクションロジックを `logic.ts` に配置します。 |
+| `components/types.ts`     | すべての公開 Props 型を集約。                                                                                                                                          |
+| `theme.css`               | Canvas コンポーネントのライト／ダーク CSS テーマ変数。                                                                                                                 |
+| `types.ts`                | コンポーネント Props 集約、シーンノード、入力ブリッジ型。                                                                                                              |
+| `engine.ts`               | シーン同期、入力ブリッジ、ヒットテスト、コントロールインタラクション。                                                                                                 |
+| `renderer.ts`             | コンポーネント描画の登録、シーントラバースと Canvas 描画ディスパッチ。                                                                                                 |
+| `scene.ts`                | シーンノードと子ノードの調整。                                                                                                                                         |
+| `input-bridge.ts`         | Input/Textarea の透明 HTML 入力ブリッジ。                                                                                                                              |
+| `engine/transform.ts`     | 純粋な行列演算。                                                                                                                                                       |
+| `engine/interaction.ts`   | pointer/wheel からコンポーネント状態への変換。                                                                                                                         |
+| `engine/layout.ts`        | 宣言的なツリーの準備と正規化。                                                                                                                                         |
+| `engine/carousel.ts`      | カルーセルの状態機械とタイミングアニメーション。                                                                                                                       |
+| `engine/images.ts`        | 画像購読のライフサイクル。                                                                                                                                             |
+| `engine/text-controls.ts` | DOM 入力ブリッジの同期。                                                                                                                                               |
+| `engine/events.ts`        | 共通イベントと CanvasView イベントの発行。                                                                                                                             |
+| `engine/hit-test.ts`      | 座標解析とヒットテスト。                                                                                                                                               |
+| `engine/vnodes.ts`        | VNode ツリーの基本操作（layoutGridChildren など）。                                                                                                                    |
+| `engine/nodes.ts`         | SceneNode の純粋な判定・派生値（controlSize など）。                                                                                                                   |
+| `engine/state.ts`         | 内部型、EngineCore インターフェース、EngineState コンテナ。                                                                                                            |
 
 見た目のみを変更する場合は、まず対応する `components/<Component>/<component>.ts` の描画関数を編集してください。コンポーネント固有のインタラクションロジックは同じディレクトリの `logic.ts` に配置します。汎用的なレイアウト・イベント・エクスポート挙動を変更する場合のみ、対応アダプターや `engine.ts`、`renderer.ts` を編集してください。

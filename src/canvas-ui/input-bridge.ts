@@ -1,4 +1,6 @@
 import type {
+    AccessibleControl,
+    AccessibilitySnapshot,
     InputEvents,
     InputLayout,
     TextControlProps,
@@ -9,6 +11,14 @@ interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
     events: InputEvents;
 }
+
+interface MountedAccessible {
+    element: HTMLButtonElement | HTMLInputElement | HTMLSelectElement;
+    ring: HTMLDivElement;
+    control: AccessibleControl;
+}
+
+let nextErrorId = 0;
 
 /**
  * The CSS that makes the transparent element lay its text out where the Canvas drawing puts it: same
@@ -49,11 +59,18 @@ export function overlayTextStyle(
 
 export class WebInputBridge implements WebInputBridgeContract {
     private readonly mounted = new Map<string, MountedInput>();
+    private readonly accessible = new Map<string, MountedAccessible>();
+    private readonly errors = new Map<string, HTMLSpanElement>();
     private readonly fileInputs = new Set<HTMLInputElement>();
     private readonly originalDisplay: string;
     private overlayHidden = false;
     private selectionTracked = 0;
     private readonly overlay: HTMLElement;
+    private dialogElement: HTMLDivElement | null = null;
+    private dialogId: string | undefined;
+    private returnFocus: HTMLElement | null = null;
+    private returnFocusId: string | undefined;
+    private dialogCancel: (() => void) | undefined;
 
     constructor(overlay: HTMLElement) {
         this.overlay = overlay;
@@ -68,7 +85,6 @@ export class WebInputBridge implements WebInputBridgeContract {
     ): () => void {
         this.unmount(id);
         const element = document.createElement(id.startsWith('textarea:') ? 'textarea' : 'input');
-        element.setAttribute('aria-label', props.placeholder || 'Canvas input');
         if (element instanceof HTMLInputElement) element.autocomplete = 'off';
         Object.assign(element.style, {
             position: 'absolute',
@@ -113,6 +129,14 @@ export class WebInputBridge implements WebInputBridgeContract {
                   : 'text';
         }
         element.placeholder = props.placeholder ?? '';
+        element.setAttribute('aria-label', props.ariaLabel || props.placeholder || 'Canvas input');
+        const error =
+            '_formError' in props && typeof props._formError === 'string'
+                ? props._formError
+                : undefined;
+        this.setError(id, element, error);
+        const description = this.errors.get(id);
+        if (description) description.hidden = !layout.visible;
         element.disabled = props.disabled ?? false;
         const maxLength = 'maxLength' in props ? props.maxLength : undefined;
         if (typeof maxLength === 'number' && Number.isInteger(maxLength) && maxLength >= 0) {
@@ -122,11 +146,13 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
         if (element.value !== value) element.value = value;
         const multiline = element instanceof HTMLTextAreaElement;
+        if (!layout.visible && element === this.overlay.ownerDocument.activeElement) element.blur();
         Object.assign(element.style, {
             display: layout.visible ? 'block' : 'none',
             width: `${layout.width}px`,
             height: `${layout.height}px`,
             transform: `matrix(${layout.transform.join(',')})`,
+            clipPath: layout.clipPath ?? '',
             resize: 'none',
             whiteSpace: multiline ? 'pre-wrap' : 'normal',
             ...overlayTextStyle(props, multiline),
@@ -197,6 +223,318 @@ export class WebInputBridge implements WebInputBridgeContract {
         this.overlayHidden = true;
     }
 
+    prepareAccessibility(dialogId: string | undefined): void {
+        if (!this.dialogId && dialogId) {
+            const active = this.overlay.ownerDocument.activeElement;
+            this.returnFocus = active instanceof HTMLElement ? active : null;
+            this.returnFocusId = [...this.accessible.entries()].find(
+                ([, item]) => item.element === active,
+            )?.[0];
+        }
+    }
+
+    syncAccessibility(snapshot: AccessibilitySnapshot): void {
+        const previousDialogId = this.dialogId;
+        const nextDialogId = snapshot.dialog?.id;
+        if (nextDialogId && !this.dialogElement) {
+            const element = this.overlay.ownerDocument.createElement('div');
+            element.setAttribute('role', 'dialog');
+            element.setAttribute('aria-modal', 'true');
+            element.tabIndex = -1;
+            Object.assign(element.style, {
+                position: 'absolute',
+                inset: '0',
+                pointerEvents: 'none',
+            });
+            element.addEventListener('keydown', this.handleDialogKey);
+            this.overlay.appendChild(element);
+            this.dialogElement = element;
+        }
+        if (this.dialogElement && snapshot.dialog) {
+            this.dialogElement.setAttribute('aria-label', snapshot.dialog.label);
+            this.dialogCancel = snapshot.dialog.cancel;
+        }
+        const activeIds = new Set(snapshot.controls.map((control) => control.id));
+        const activeElement = this.overlay.ownerDocument.activeElement;
+        const removedUploadButton = [...this.accessible]
+            .find(
+                ([id, mounted]) =>
+                    id.includes(':remove:') &&
+                    !activeIds.has(id) &&
+                    mounted.element === activeElement,
+            )?.[0]
+            .split(':remove:')[0];
+        for (const [id, mounted] of this.accessible) {
+            if (activeIds.has(id)) continue;
+            mounted.element.remove();
+            mounted.ring.remove();
+            this.removeError(id);
+            this.accessible.delete(id);
+        }
+        for (const control of snapshot.controls) this.updateAccessible(control);
+
+        const parent = nextDialogId ? this.dialogElement : this.overlay;
+        if (!parent) return;
+        if (!nextDialogId && this.dialogElement) {
+            for (const mounted of this.mounted.values()) {
+                if (this.dialogElement.contains(mounted.element))
+                    this.overlay.appendChild(mounted.element);
+            }
+            for (const mounted of this.accessible.values()) {
+                if (this.dialogElement.contains(mounted.element))
+                    this.overlay.appendChild(mounted.element);
+            }
+        }
+        const elements = snapshot.order.flatMap((id) => {
+            const element = this.mounted.get(id)?.element ?? this.accessible.get(id)?.element;
+            return element ? [element] : [];
+        });
+        const wanted = new Set<Element>(elements);
+        let next: Element | null = null;
+        for (const element of [...elements].reverse()) {
+            let nextWanted = element.nextElementSibling;
+            while (nextWanted && !wanted.has(nextWanted))
+                nextWanted = nextWanted.nextElementSibling;
+            if (element.parentElement !== parent || nextWanted !== next)
+                parent.insertBefore(element, next);
+            next = element;
+        }
+        const orderedIds = new Set(snapshot.order);
+        for (const [id, description] of this.errors) {
+            const target = nextDialogId && orderedIds.has(id) ? parent : this.overlay;
+            if (description.parentElement !== target) target.appendChild(description);
+        }
+        if (!nextDialogId && this.dialogElement) {
+            this.dialogElement.removeEventListener('keydown', this.handleDialogKey);
+            this.dialogElement.remove();
+            this.dialogElement = null;
+            this.dialogCancel = undefined;
+        }
+        this.dialogId = nextDialogId;
+        if (nextDialogId && nextDialogId !== previousDialogId) {
+            const first = this.dialogFocusable()[0];
+            (first ?? this.dialogElement)?.focus();
+        } else if (previousDialogId && !nextDialogId) {
+            const target = this.returnFocusId
+                ? this.accessible.get(this.returnFocusId)?.element
+                : this.returnFocus;
+            if (target?.isConnected) target.focus();
+            this.returnFocus = null;
+            this.returnFocusId = undefined;
+        } else if (removedUploadButton) {
+            this.accessible.get(removedUploadButton)?.element.focus();
+        }
+    }
+
+    private updateAccessible(control: AccessibleControl): void {
+        let mounted = this.accessible.get(control.id);
+        if (mounted && mounted.control.kind !== control.kind) {
+            mounted.element.remove();
+            mounted.ring.remove();
+            this.removeError(control.id);
+            this.accessible.delete(control.id);
+            mounted = undefined;
+        }
+        if (!mounted) {
+            const document = this.overlay.ownerDocument;
+            const element =
+                control.kind === 'button' || control.kind === 'switch'
+                    ? document.createElement('button')
+                    : control.kind === 'select'
+                      ? document.createElement('select')
+                      : document.createElement('input');
+            if (element instanceof HTMLButtonElement) element.type = 'button';
+            if (element instanceof HTMLInputElement) {
+                element.type =
+                    control.kind === 'slider'
+                        ? 'range'
+                        : control.kind === 'radio'
+                          ? 'radio'
+                          : 'checkbox';
+            }
+            const ring = document.createElement('div');
+            ring.setAttribute('aria-hidden', 'true');
+            Object.assign(ring.style, {
+                position: 'absolute',
+                left: '0',
+                top: '0',
+                pointerEvents: 'none',
+                outline: '2px solid #1677ff',
+                outlineOffset: '2px',
+                display: 'none',
+                transformOrigin: '0 0',
+                boxSizing: 'border-box',
+            });
+            Object.assign(element.style, {
+                position: 'absolute',
+                left: '0',
+                top: '0',
+                margin: '0',
+                opacity: '0',
+                pointerEvents: 'none',
+                transformOrigin: '0 0',
+                boxSizing: 'border-box',
+            });
+            const item: MountedAccessible = { element, ring, control };
+            element.addEventListener('focus', () => {
+                item.ring.style.display = 'block';
+            });
+            element.addEventListener('blur', () => {
+                item.ring.style.display = 'none';
+                item.control.blur?.();
+            });
+            element.addEventListener('click', () => {
+                if (item.control.kind === 'button' || item.control.kind === 'switch')
+                    item.control.activate?.();
+            });
+            element.addEventListener('change', () => {
+                if (item.control.kind === 'checkbox' || item.control.kind === 'radio')
+                    item.control.activate?.();
+                else if (item.control.kind === 'select') item.control.change?.(item.element.value);
+            });
+            element.addEventListener('input', () => {
+                if (item.control.kind === 'slider') item.control.change?.(item.element.value);
+            });
+            this.overlay.appendChild(ring);
+            this.overlay.appendChild(element);
+            this.accessible.set(control.id, item);
+            mounted = item;
+        }
+        mounted.control = control;
+        const { element, ring } = mounted;
+        element.setAttribute('aria-label', control.label);
+        element.disabled = control.disabled;
+        if (control.kind === 'switch') {
+            element.setAttribute('role', 'switch');
+            element.setAttribute('aria-checked', String(Boolean(control.checked)));
+        }
+        if (element instanceof HTMLInputElement) {
+            if (control.kind === 'radio') element.name = control.group ?? control.id;
+            if (control.kind === 'radio' || control.kind === 'checkbox')
+                element.checked = Boolean(control.checked);
+            if (control.kind === 'slider') {
+                element.min = String(control.min);
+                element.max = String(control.max);
+                element.step = String(control.step);
+                element.value = String(control.value);
+            }
+        }
+        if (element instanceof HTMLSelectElement) {
+            const options = control.options ?? [];
+            const signature = JSON.stringify([options, control.label]);
+            let placeholderValue = '__canvas_ui_placeholder__';
+            while (options.some((option) => option.value === placeholderValue))
+                placeholderValue += '_';
+            if (element.dataset.options !== signature) {
+                element.replaceChildren();
+                const placeholder = this.overlay.ownerDocument.createElement('option');
+                placeholder.value = placeholderValue;
+                placeholder.textContent = control.label;
+                placeholder.disabled = true;
+                element.appendChild(placeholder);
+                for (const option of options) {
+                    const item = this.overlay.ownerDocument.createElement('option');
+                    item.value = option.value;
+                    item.textContent = option.label;
+                    item.disabled = option.disabled === true;
+                    element.appendChild(item);
+                }
+                element.dataset.options = signature;
+            }
+            const value = String(control.value ?? '');
+            element.value = options.some((option) => option.value === value)
+                ? value
+                : placeholderValue;
+        }
+        this.setError(control.id, element, control.error);
+        const { width, height, transform, clipPath } = control.layout;
+        const position = {
+            width: `${width}px`,
+            height: `${height}px`,
+            transform: `matrix(${transform.join(',')})`,
+            clipPath: clipPath ?? '',
+        };
+        Object.assign(element.style, position);
+        Object.assign(ring.style, position);
+    }
+
+    private setError(id: string, element: HTMLElement, message: string | undefined): void {
+        if (!message) {
+            this.removeError(id);
+            element.removeAttribute('aria-invalid');
+            element.removeAttribute('aria-describedby');
+            return;
+        }
+        let description = this.errors.get(id);
+        if (!description) {
+            description = this.overlay.ownerDocument.createElement('span');
+            description.id = `canvas-ui-error-${++nextErrorId}`;
+            description.setAttribute('aria-live', 'polite');
+            Object.assign(description.style, {
+                position: 'absolute',
+                width: '1px',
+                height: '1px',
+                overflow: 'hidden',
+                clipPath: 'inset(50%)',
+            });
+            this.overlay.appendChild(description);
+            this.errors.set(id, description);
+        }
+        if (description.textContent !== message) description.textContent = message;
+        element.setAttribute('aria-invalid', 'true');
+        element.setAttribute('aria-describedby', description.id);
+    }
+
+    private removeError(id: string): void {
+        this.errors.get(id)?.remove();
+        this.errors.delete(id);
+    }
+
+    private dialogFocusable(): HTMLElement[] {
+        if (!this.dialogElement) return [];
+        const elements = Array.from(
+            this.dialogElement.querySelectorAll<HTMLElement>('input, textarea, select, button'),
+        );
+        const visible = elements.filter(
+            (element) =>
+                !('disabled' in element && element.disabled) && element.style.display !== 'none',
+        );
+        return visible.filter((element) => {
+            if (!(element instanceof HTMLInputElement) || element.type !== 'radio') return true;
+            const group = visible.filter(
+                (item): item is HTMLInputElement =>
+                    item instanceof HTMLInputElement &&
+                    item.type === 'radio' &&
+                    item.name === element.name,
+            );
+            return element === (group.find((item) => item.checked) ?? group[0]);
+        });
+    }
+
+    private readonly handleDialogKey = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            this.dialogCancel?.();
+        } else if (event.key === 'Tab') {
+            const items = this.dialogFocusable();
+            if (!items.length) {
+                event.preventDefault();
+                this.dialogElement?.focus();
+                return;
+            }
+            const index = items.indexOf(this.overlay.ownerDocument.activeElement as HTMLElement);
+            const next = event.shiftKey
+                ? index <= 0
+                    ? items.length - 1
+                    : index - 1
+                : index < 0 || index === items.length - 1
+                  ? 0
+                  : index + 1;
+            event.preventDefault();
+            items[next].focus();
+        }
+    };
+
     private unmount(id: string): void {
         const mounted = this.mounted.get(id);
         if (!mounted) return;
@@ -210,12 +548,22 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
         this.untrackSelections();
         element.remove();
+        this.removeError(id);
         this.mounted.delete(id);
     }
 
     destroy(): void {
         this.setOverlayVisible(true);
         for (const id of this.mounted.keys()) this.unmount(id);
+        for (const item of this.accessible.values()) {
+            item.element.remove();
+            item.ring.remove();
+        }
+        this.accessible.clear();
+        for (const id of this.errors.keys()) this.removeError(id);
+        this.dialogElement?.removeEventListener('keydown', this.handleDialogKey);
+        this.dialogElement?.remove();
+        this.dialogElement = null;
         this.fileInputs.forEach((input) => input.remove());
         this.fileInputs.clear();
     }

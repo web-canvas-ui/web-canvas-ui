@@ -172,6 +172,7 @@
         style="display:block;width:100%;height:100%"
         onpointerdown={event => engine?.pointerDown(normalizePointer(event))}
         onpointermove={event => engine?.pointerMove(normalizePointer(event))}
+        onpointerleave={event => engine?.pointerLeave(event.pointerType)}
         onpointerup={event => engine?.pointerUp(normalizePointer(event))}
         onpointercancel={event => engine?.pointerUp(normalizePointer(event), true)}
     ></canvas>

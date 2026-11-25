@@ -5,6 +5,7 @@ import type { VNode } from '../types';
 export type * from '../components/types';
 
 export { Group } from '../components/Group';
+export { Form, FormItem } from '../components/Form';
 export { Grid } from '../components/Grid';
 export { GridItem } from '../components/GridItem';
 export { Rect } from '../components/Rect';
@@ -67,6 +68,8 @@ function compileChild(child: unknown, path: string): VNode[] {
 
     const hasChildren =
         kind === 'group' ||
+        kind === 'form' ||
+        kind === 'formItem' ||
         kind === 'grid' ||
         kind === 'gridItem' ||
         kind === 'dialog' ||

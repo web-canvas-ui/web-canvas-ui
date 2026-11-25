@@ -1,0 +1,304 @@
+import { activateButton } from '../components/Button';
+import {
+    checkboxSelection,
+    choiceOptions,
+    optionLayoutWidth,
+    radioSelection,
+} from '../components/ChoiceGroup';
+import { normalizeDropdownOptions, selectDropdownOption } from '../components/Dropdown';
+import { number } from '../components/draw-utils';
+import { toggleSwitch } from '../components/Switch';
+import type { SceneNode } from '../scene';
+import type { AccessibilitySnapshot, AccessibleControl, InputLayout } from '../types';
+import type { EngineCore } from './state';
+import { activeDialog, controlSize, hasVisibleAncestors, textControlLayout } from './nodes';
+import { multiplyTransform, nodeTransform } from './transform';
+import { chooseUploadFiles, removeUploadFile } from './uploads';
+import { UPLOAD_ROW_HEIGHT } from '../components/Upload';
+
+const ids = new WeakMap<SceneNode, string>();
+let nextId = 0;
+
+export function accessibilityId(node: SceneNode): string {
+    let id = ids.get(node);
+    if (!id) {
+        id = `canvas-control-${++nextId}`;
+        ids.set(node, id);
+    }
+    return id;
+}
+
+function label(node: SceneNode, fallback: string): string {
+    return typeof node.props.ariaLabel === 'string' && node.props.ariaLabel.trim()
+        ? node.props.ariaLabel
+        : fallback;
+}
+
+function error(node: SceneNode): string | undefined {
+    return typeof node.props._formError === 'string' && node.props._formError
+        ? node.props._formError
+        : undefined;
+}
+
+function layout(node: SceneNode, modal: SceneNode | null): InputLayout {
+    return textControlLayout(
+        node,
+        { ...controlSize(node), transform: nodeTransform(node), visible: true },
+        modal,
+    );
+}
+
+export function accessibilitySnapshot(
+    core: EngineCore,
+    changed: () => void,
+): AccessibilitySnapshot {
+    const scene = core.scene;
+    const modal = activeDialog(scene);
+    const controls: AccessibleControl[] = [];
+    const order: string[] = [];
+    const add = (control: AccessibleControl) => {
+        if (!control.layout.visible) return;
+        controls.push(control);
+        order.push(control.id);
+    };
+    const action = (callback: () => void) => () => {
+        callback();
+        changed();
+    };
+
+    scene.traverse((node) => {
+        if (!hasVisibleAncestors(node)) return;
+        const id = accessibilityId(node);
+        if (node.type === 'input' || node.type === 'textarea' || node.type === 'datePicker') {
+            const inputId = node.props._canvasInputId;
+            if (typeof inputId === 'string' && layout(node, modal).visible) order.push(inputId);
+            return;
+        }
+        const disabled = node.props.disabled === true;
+        const blur =
+            typeof node.props._formBlur === 'function'
+                ? () => {
+                      const callback = node.props._formBlur;
+                      if (typeof callback === 'function') callback();
+                  }
+                : undefined;
+        if (node.type === 'button') {
+            add({
+                id,
+                kind: 'button',
+                label: label(node, String(node.props.text || 'Button')),
+                layout: layout(node, modal),
+                disabled,
+                activate: action(() => activateButton(node)),
+            });
+        } else if (node.type === 'upload') {
+            const width = number(node.props.width, 120);
+            const height = number(node.props.height, 40);
+            const transform = nodeTransform(node);
+            add({
+                id,
+                kind: 'button',
+                label: label(node, String(node.props.text || 'Choose File')),
+                layout: textControlLayout(node, { width, height, transform, visible: true }, modal),
+                disabled,
+                error:
+                    error(node) ??
+                    (typeof node.props._uploadError === 'string'
+                        ? node.props._uploadError
+                        : undefined),
+                blur,
+                activate: action(() => chooseUploadFiles(node, core)),
+            });
+            const files = Array.isArray(node.props.value) ? node.props.value : [];
+            files.forEach((file: File, index: number) =>
+                add({
+                    id: `${id}:remove:${index}`,
+                    kind: 'button',
+                    label: `Remove ${file.name}`,
+                    layout: textControlLayout(
+                        node,
+                        {
+                            width: 24,
+                            height: UPLOAD_ROW_HEIGHT,
+                            transform: multiplyTransform(transform, {
+                                x: width - 24,
+                                y: height + index * UPLOAD_ROW_HEIGHT,
+                            }),
+                            visible: true,
+                        },
+                        modal,
+                    ),
+                    disabled,
+                    activate: action(() => removeUploadFile(node, core, index)),
+                }),
+            );
+        } else if (node.type === 'switch') {
+            add({
+                id,
+                kind: 'switch',
+                label: label(node, 'Switch'),
+                layout: layout(node, modal),
+                disabled,
+                checked: Boolean(node.props.checked),
+                error: error(node),
+                blur,
+                activate: action(() => {
+                    if (!node.props.disabled) toggleSwitch(node);
+                }),
+            });
+        } else if (node.type === 'radio' || node.type === 'checkbox') {
+            const options = choiceOptions(node.props.options);
+            const horizontal = node.props.direction !== 'vertical';
+            const gap = number(node.props.gap, 12);
+            const fontSize = number(node.props.fontSize, 14);
+            const optionHeight = number(node.props.optionHeight, 28);
+            const size = controlSize(node);
+            let offset = 0;
+            const occurrences = new Map<string, number>();
+            options.forEach((option) => {
+                const occurrence = occurrences.get(option.value) ?? 0;
+                occurrences.set(option.value, occurrence + 1);
+                const width = horizontal ? optionLayoutWidth(option.label, fontSize) : size.width;
+                const height = horizontal ? size.height : optionHeight;
+                const itemLayout = textControlLayout(
+                    node,
+                    {
+                        width,
+                        height,
+                        transform: multiplyTransform(
+                            nodeTransform(node),
+                            horizontal ? { x: offset } : { y: offset },
+                        ),
+                        visible: true,
+                    },
+                    modal,
+                );
+                const selected = node.props.value;
+                add({
+                    id: `${id}:${JSON.stringify(option.value)}:${occurrence}`,
+                    kind: node.type === 'radio' ? 'radio' : 'checkbox',
+                    label: label(node, '') ? `${label(node, '')}: ${option.label}` : option.label,
+                    layout: itemLayout,
+                    disabled: disabled || option.disabled === true,
+                    checked: Array.isArray(selected)
+                        ? selected.includes(option.value)
+                        : selected === option.value,
+                    group: id,
+                    error: error(node),
+                    blur,
+                    activate: action(() => {
+                        if (node.props.disabled || option.disabled) return;
+                        const value =
+                            node.type === 'radio'
+                                ? radioSelection(node.props.value, option)
+                                : checkboxSelection(node.props.value, option);
+                        if (value === undefined) return;
+                        if (node.props._controlledValue !== true) node.setProps({ value });
+                        const callback = node.props.onChange;
+                        if (typeof callback === 'function') callback(value);
+                    }),
+                });
+                offset += (horizontal ? width : optionHeight) + gap;
+            });
+        } else if (node.type === 'slider') {
+            const min = number(node.props.min, 0);
+            const max = number(node.props.max, 100);
+            add({
+                id,
+                kind: 'slider',
+                label: label(node, 'Slider'),
+                layout: layout(node, modal),
+                disabled: disabled || max <= min,
+                min,
+                max,
+                step: Math.max(Number.EPSILON, number(node.props.step, 1)),
+                value: number(node.props.value, min),
+                error: error(node),
+                blur,
+                change: (raw) => {
+                    const value = Number(raw);
+                    if (
+                        !Number.isFinite(value) ||
+                        node.props.disabled ||
+                        node.props.value === value
+                    )
+                        return;
+                    node.setProps({ value });
+                    const callback = node.props.onChange;
+                    if (typeof callback === 'function') callback(value);
+                    changed();
+                },
+            });
+        } else if (node.type === 'dropdown') {
+            add({
+                id,
+                kind: 'select',
+                label: label(node, String(node.props.placeholder || 'Select')),
+                layout: layout(node, modal),
+                disabled,
+                value: String(node.props.value ?? ''),
+                options: normalizeDropdownOptions(node.props.options),
+                error: error(node),
+                blur,
+                change: (value) => {
+                    if (node.props.disabled) return;
+                    const option = normalizeDropdownOptions(node.props.options).find(
+                        (item) => item.value === value,
+                    );
+                    if (!option || option.disabled) return;
+                    selectDropdownOption(node, option);
+                    changed();
+                },
+            });
+        }
+    });
+
+    if (modal) {
+        const width = number(modal.props.width, 420);
+        const height = number(modal.props.height, 240);
+        const x = number(modal.props._dialogPanelX, 0);
+        const y = number(modal.props._dialogPanelY, 0);
+        const transform = nodeTransform(modal);
+        for (const [kind, offset, fallback] of [
+            ['cancel', 196, 'Cancel'],
+            ['confirm', 104, 'OK'],
+        ] as const) {
+            add({
+                id: `${accessibilityId(modal)}-${kind}`,
+                kind: 'button',
+                label: String(
+                    modal.props[kind === 'cancel' ? 'cancelText' : 'confirmText'] ?? fallback,
+                ),
+                layout: {
+                    width: 80,
+                    height: 32,
+                    visible: true,
+                    transform: multiplyTransform(transform, {
+                        x: x + width - offset,
+                        y: y + height - 44,
+                    }),
+                },
+                disabled: modal.props.disabled === true,
+                activate: action(() => {
+                    const callback = modal.props[kind === 'cancel' ? 'onCancel' : 'onConfirm'];
+                    if (typeof callback === 'function') callback();
+                }),
+            });
+        }
+    }
+    return {
+        controls,
+        order,
+        dialog: modal
+            ? {
+                  id: accessibilityId(modal),
+                  label: label(modal, String(modal.props.title ?? 'Dialog')),
+                  cancel: () => {
+                      const callback = modal.props.onCancel;
+                      if (typeof callback === 'function') callback();
+                      changed();
+                  },
+              }
+            : undefined,
+    };
+}

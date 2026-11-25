@@ -1,27 +1,22 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
     Button,
     Canvas,
     Checkbox,
+    Form,
+    FormItem,
     Input,
     Radio,
     Rect,
     Switch,
     Text,
     Textarea,
+    Upload,
+    createFormController,
 } from '../canvas-ui/react';
+import type { FormValues } from '../canvas-ui/react';
 import '../canvas-ui/theme.css';
-
-interface FormValues {
-    name: string;
-    email: string;
-    role: string;
-    interests: string[];
-    message: string;
-    notifications: boolean;
-    agreement: string[];
-}
 
 const initialValues: FormValues = {
     name: '',
@@ -31,53 +26,29 @@ const initialValues: FormValues = {
     message: '',
     notifications: false,
     agreement: [],
+    attachment: [],
 };
 
-function validate(values: FormValues) {
-    return {
-        name: values.name.trim() ? '' : 'Please enter your name',
-        email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())
-            ? ''
-            : 'Please enter a valid email address',
-        agreement: values.agreement.includes('agree') ? '' : 'Please agree to the terms',
-    };
-}
-
 function FormDemo() {
-    const [values, setValues] = useState(initialValues);
-    const [attempted, setAttempted] = useState(false);
     const [submitted, setSubmitted] = useState<FormValues | null>(null);
-    const errors = validate(values);
-
-    function update<K extends keyof FormValues>(field: K, value: FormValues[K]) {
-        setValues((current) => ({ ...current, [field]: value }));
-        setSubmitted(null);
-    }
-
-    function submit() {
-        setAttempted(true);
-        if (Object.values(errors).some(Boolean)) return;
-        setSubmitted({ ...values, name: values.name.trim(), email: values.email.trim() });
-    }
-
-    function reset() {
-        setValues(initialValues);
-        setAttempted(false);
-        setSubmitted(null);
-    }
+    const [uploadError, setUploadError] = useState('');
+    const controller = useMemo(() => createFormController(), []);
 
     return (
         <main style={{ fontFamily: 'sans-serif', padding: 24 }}>
             <h1>Canvas UI · React Form Demo</h1>
             <p>Fill in the form and submit it. The result is displayed locally and is not sent.</p>
+            <button type="button" onClick={() => controller.setFieldValue('name', 'Alice')}>
+                Set example name
+            </button>
             <div style={{ overflowX: 'auto' }}>
                 <Canvas
                     width={680}
-                    height={694}
+                    height={830}
                     ariaLabel="User information form"
                     style={{ border: '1px solid #ddd', borderRadius: 12 }}
                 >
-                    <Rect x={0} y={0} width={680} height={694} color="#fff" radius={12} />
+                    <Rect x={0} y={0} width={680} height={830} color="#fff" radius={12} />
                     <Text x={32} y={26} text="User information" fontSize={22} color="#222" />
                     <Text
                         x={32}
@@ -87,109 +58,148 @@ function FormDemo() {
                         color="#666"
                     />
 
-                    <Text x={32} y={102} text="Name *" fontSize={14} />
-                    <Input
-                        x={32}
-                        y={126}
-                        width={300}
-                        value={values.name}
-                        placeholder="Enter your name"
-                        onChange={(value) => update('name', value)}
-                    />
-                    <Text
-                        x={32}
-                        y={165}
-                        text={attempted ? errors.name : ''}
-                        fontSize={12}
-                        color="#d93025"
-                    />
+                    <Form
+                        initialValues={initialValues}
+                        controller={controller}
+                        onValuesChange={() => setSubmitted(null)}
+                        onReset={() => {
+                            setSubmitted(null);
+                            setUploadError('');
+                        }}
+                        onSubmit={(values) =>
+                            setSubmitted({
+                                ...values,
+                                name: String(values.name).trim(),
+                                email: String(values.email).trim(),
+                            })
+                        }
+                    >
+                        <Text x={32} y={102} text="Name *" fontSize={14} />
+                        <FormItem
+                            x={32}
+                            y={126}
+                            name="name"
+                            rules={[
+                                { required: true, message: 'Please enter your name' },
+                                {
+                                    validator: async (value) =>
+                                        String(value).trim().toLowerCase() === 'admin'
+                                            ? 'This demo reserves the name admin'
+                                            : undefined,
+                                },
+                            ]}
+                        >
+                            <Input width={300} placeholder="Enter your name" ariaLabel="Name" />
+                        </FormItem>
 
-                    <Text x={352} y={102} text="Email *" fontSize={14} />
-                    <Input
-                        x={352}
-                        y={126}
-                        width={296}
-                        value={values.email}
-                        placeholder="name@example.com"
-                        onChange={(value) => update('email', value)}
-                    />
-                    <Text
-                        x={352}
-                        y={165}
-                        text={attempted ? errors.email : ''}
-                        fontSize={12}
-                        color="#d93025"
-                    />
+                        <Text x={352} y={102} text="Email *" fontSize={14} />
+                        <FormItem
+                            x={352}
+                            y={126}
+                            name="email"
+                            rules={[
+                                { required: true, message: 'Please enter a valid email address' },
+                                {
+                                    pattern: /^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/,
+                                    message: 'Please enter a valid email address',
+                                },
+                            ]}
+                        >
+                            <Input width={296} placeholder="name@example.com" ariaLabel="Email" />
+                        </FormItem>
 
-                    <Text x={32} y={200} text="Role" fontSize={14} />
-                    <Radio
-                        x={32}
-                        y={225}
-                        options={['Individual', 'Team', 'Company']}
-                        value={values.role}
-                        onChange={(value) => update('role', value)}
-                    />
+                        <Text x={32} y={200} text="Role" fontSize={14} />
+                        <FormItem x={32} y={225} name="role">
+                            <Radio options={['Individual', 'Team', 'Company']} />
+                        </FormItem>
 
-                    <Text x={32} y={279} text="Interests" fontSize={14} />
-                    <Checkbox
-                        x={32}
-                        y={304}
-                        options={['Components', 'Design', 'Performance']}
-                        value={values.interests}
-                        onChange={(value) => update('interests', value)}
-                    />
+                        <Text x={32} y={279} text="Interests" fontSize={14} />
+                        <FormItem x={32} y={304} name="interests">
+                            <Checkbox options={['Components', 'Design', 'Performance']} />
+                        </FormItem>
 
-                    <Text x={32} y={358} text="Notes" fontSize={14} />
-                    <Textarea
-                        x={32}
-                        y={382}
-                        width={616}
-                        height={90}
-                        value={values.message}
-                        placeholder="Enter any additional information"
-                        onChange={(value) => update('message', value)}
-                    />
+                        <Text x={32} y={358} text="Notes" fontSize={14} />
+                        <FormItem x={32} y={382} name="message" errorY={94}>
+                            <Textarea
+                                width={616}
+                                height={90}
+                                placeholder="Enter any additional information"
+                                ariaLabel="Notes"
+                            />
+                        </FormItem>
 
-                    <Switch
-                        x={32}
-                        y={494}
-                        checked={values.notifications}
-                        onChange={(value) => update('notifications', value)}
-                    />
-                    <Text x={88} y={498} text="Receive update notifications" fontSize={14} />
+                        <FormItem x={32} y={494} name="notifications">
+                            <Switch ariaLabel="Receive update notifications" />
+                        </FormItem>
+                        <Text x={88} y={498} text="Receive update notifications" fontSize={14} />
 
-                    <Checkbox
-                        x={32}
-                        y={540}
-                        options={[{ label: 'I agree to the terms *', value: 'agree' }]}
-                        value={values.agreement}
-                        onChange={(value) => update('agreement', value)}
-                    />
-                    <Text
-                        x={32}
-                        y={572}
-                        text={attempted ? errors.agreement : ''}
-                        fontSize={12}
-                        color="#d93025"
-                    />
+                        <FormItem
+                            x={32}
+                            y={540}
+                            name="agreement"
+                            errorY={32}
+                            rules={[{ required: true, message: 'Please agree to the terms' }]}
+                        >
+                            <Checkbox
+                                options={[{ label: 'I agree to the terms *', value: 'agree' }]}
+                            />
+                        </FormItem>
 
-                    <Button x={32} y={614} text="Submit" onClick={submit} />
-                    <Button
-                        x={168}
-                        y={614}
-                        text="Reset"
-                        backgroundColor="#fff"
-                        borderColor="#d9d9d9"
-                        fontColor="#333"
-                        onClick={reset}
-                    />
+                        <Text
+                            x={32}
+                            y={604}
+                            text="Attachment (optional, .txt, up to 1 MB)"
+                            fontSize={14}
+                        />
+                        <FormItem x={32} y={630} name="attachment">
+                            <Upload
+                                width={300}
+                                accept=".txt"
+                                maxSize={1024 * 1024}
+                                ariaLabel="Select attachment"
+                                onChange={() => setUploadError('')}
+                                onReject={(files) =>
+                                    setUploadError(
+                                        files
+                                            .map(({ file, reason }) => `${file.name}: ${reason}`)
+                                            .join(', '),
+                                    )
+                                }
+                            />
+                        </FormItem>
+
+                        <Button x={32} y={746} text="Submit" formAction="submit" />
+                        <Button
+                            x={168}
+                            y={746}
+                            text="Reset"
+                            backgroundColor="#fff"
+                            borderColor="#d9d9d9"
+                            fontColor="#333"
+                            formAction="reset"
+                        />
+                    </Form>
                 </Canvas>
             </div>
             <div aria-live="polite">
+                {uploadError && <p role="alert">{uploadError}</p>}
                 {submitted && (
                     <>
                         <h2>Submission result</h2>
-                        <pre>{JSON.stringify(submitted, null, 2)}</pre>
+                        <pre>
+                            {JSON.stringify(
+                                {
+                                    ...submitted,
+                                    attachment: Array.isArray(submitted.attachment)
+                                        ? submitted.attachment.map((file) =>
+                                              file instanceof File ? file.name : file,
+                                          )
+                                        : submitted.attachment,
+                                },
+                                null,
+                                2,
+                            )}
+                        </pre>
                     </>
                 )}
             </div>

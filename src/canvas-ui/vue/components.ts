@@ -11,6 +11,8 @@ import type {
     CarouselProps,
     CarouselItemProps,
     GroupProps,
+    FormProps,
+    FormItemProps,
     GridProps,
     GridItemProps,
     IconProps,
@@ -56,6 +58,8 @@ function createComponent<Props>(kind: ComponentKind): VueUiComponent<Props> {
 }
 
 export const Group = createComponent<Omit<GroupProps, 'children'>>('group');
+export const Form = createComponent<Omit<FormProps, 'children'>>('form');
+export const FormItem = createComponent<Omit<FormItemProps, 'children'>>('formItem');
 export const Grid = createComponent<Omit<GridProps, 'children'>>('grid');
 export const GridItem = createComponent<Omit<GridItemProps, 'children'>>('gridItem');
 export const Rect = createComponent<RectProps>('rect');

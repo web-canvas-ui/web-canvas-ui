@@ -1,6 +1,6 @@
 import { descriptorKey } from '../scene';
 import type { SceneNode } from '../scene';
-import type { TextControlProps, Transform, VNode } from '../types';
+import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode } from '../types';
 import { number } from '../components/draw-utils';
 import { measureTextBox } from '../components/Text';
 import type { TextBox, TextDrawProps } from '../components/Text';
@@ -16,6 +16,7 @@ import {
 } from './vnodes';
 import { transitionProgress } from './carousel';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
+import { prepareForm } from './forms';
 
 /**
  * The declarative-tree normalization pass. {@link prepare} walks the incoming VNode
@@ -140,7 +141,13 @@ export function prepare(
     return vnodes.map((vnode, index) => {
         const path = descriptorKey(vnode, index, parentPath);
         const props = vnode.props;
-        const transform = multiplyTransform(parentTransform, props);
+        if (vnode.type === 'formItem' && props._formItemManaged !== true) {
+            throw new Error('<FormItem> must be used inside <Form>.');
+        }
+        const transform = multiplyTransform(
+            vnode.type === 'dialog' ? IDENTITY_TRANSFORM : parentTransform,
+            props,
+        );
         const visible =
             parentVisible &&
             props.visible !== false &&
@@ -174,6 +181,7 @@ export function prepare(
         }
 
         let children = vnode.children;
+        if (vnode.type === 'form') children = prepareForm(core, state, vnode, path);
         if (vnode.type === 'grid') {
             const stateKey = path;
             if (props.virtual === true && typeof props.height !== 'number') {

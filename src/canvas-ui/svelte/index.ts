@@ -1,5 +1,8 @@
 export { default as Canvas } from './Canvas.svelte';
+export { createFormController } from '../components/Form';
 export { default as Group } from './Group.svelte';
+export { default as Form } from './Form.svelte';
+export { default as FormItem } from './FormItem.svelte';
 export { default as Grid } from './Grid.svelte';
 export { default as GridItem } from './GridItem.svelte';
 export { default as Rect } from './Rect.svelte';
@@ -31,6 +34,13 @@ export { default as Video } from './Video.svelte';
 export type { CanvasHandle, CanvasExportOptions } from '../canvas-handle';
 export type {
     GroupProps,
+    FormProps,
+    FormItemProps,
+    FormRule,
+    FormValue,
+    FormValues,
+    FormErrors,
+    FormController,
     GridProps,
     GridItemProps,
     ImageProps,
@@ -60,6 +70,7 @@ export type {
     RadioProps,
     CheckboxProps,
     UploadProps,
+    UploadRejection,
     CarouselProps,
     CarouselItemProps,
     ChoiceOption,

@@ -11,6 +11,9 @@ import type {
     CanvasNodePropValue,
     ComponentKind,
     CustomDrawClickEvent,
+    FormValues,
+    FormErrors,
+    UploadRejection,
 } from '../types';
 
 const NODE_REF = Symbol('canvas-ui-angular-node');
@@ -24,6 +27,18 @@ const PROP_KEYS = [
     'scaleX',
     'scaleY',
     'visible',
+    'ariaLabel',
+    'initialValues',
+    'controller',
+    'rules',
+    'errorY',
+    'errorColor',
+    'errorFontSize',
+    'formAction',
+    'onSubmit',
+    'onInvalid',
+    'onValuesChange',
+    'onReset',
     'size',
     'width',
     'height',
@@ -99,6 +114,8 @@ const PROP_KEYS = [
     'onScroll',
     'accept',
     'multiple',
+    'maxSize',
+    'onReject',
     'icon',
     'iconSize',
     'activeIndex',
@@ -122,7 +139,14 @@ const PROP_KEYS = [
     'muted',
     'paused',
     'currentTime',
+    'controls',
+    'controlsOnHover',
+    'controlsBarColor',
+    'controlsColor',
+    'controlsTrackColor',
     'onTimeUpdate',
+    'onPausedChange',
+    'onSeek',
 ] as const satisfies readonly CanvasNodePropKey[];
 
 // type AssertNever<T extends never> = T;
@@ -140,6 +164,18 @@ export abstract class CanvasNodeDirective {
     @AngularInput() scaleX?: CanvasNodePropValue<'scaleX'>;
     @AngularInput() scaleY?: CanvasNodePropValue<'scaleY'>;
     @AngularInput() visible?: CanvasNodePropValue<'visible'>;
+    @AngularInput() ariaLabel?: CanvasNodePropValue<'ariaLabel'>;
+    @AngularInput() initialValues?: CanvasNodePropValue<'initialValues'>;
+    @AngularInput() controller?: CanvasNodePropValue<'controller'>;
+    @AngularInput() rules?: CanvasNodePropValue<'rules'>;
+    @AngularInput() errorY?: CanvasNodePropValue<'errorY'>;
+    @AngularInput() errorColor?: CanvasNodePropValue<'errorColor'>;
+    @AngularInput() errorFontSize?: CanvasNodePropValue<'errorFontSize'>;
+    @AngularInput() formAction?: CanvasNodePropValue<'formAction'>;
+    @AngularInput() onSubmit?: CanvasNodePropValue<'onSubmit'>;
+    @AngularInput() onInvalid?: CanvasNodePropValue<'onInvalid'>;
+    @AngularInput() onValuesChange?: CanvasNodePropValue<'onValuesChange'>;
+    @AngularInput() onReset?: CanvasNodePropValue<'onReset'>;
     @AngularInput() key?: string | number;
 
     @AngularInput() size?: CanvasNodePropValue<'size'>;
@@ -214,6 +250,8 @@ export abstract class CanvasNodeDirective {
     @AngularInput() onScroll?: CanvasNodePropValue<'onScroll'>;
     @AngularInput() accept?: CanvasNodePropValue<'accept'>;
     @AngularInput() multiple?: CanvasNodePropValue<'multiple'>;
+    @AngularInput() maxSize?: CanvasNodePropValue<'maxSize'>;
+    @AngularInput() onReject?: CanvasNodePropValue<'onReject'>;
     @AngularInput() icon?: CanvasNodePropValue<'icon'>;
     @AngularInput() iconSize?: CanvasNodePropValue<'iconSize'>;
     @AngularInput() activeIndex?: CanvasNodePropValue<'activeIndex'>;
@@ -237,7 +275,14 @@ export abstract class CanvasNodeDirective {
     @AngularInput() muted?: CanvasNodePropValue<'muted'>;
     @AngularInput() paused?: CanvasNodePropValue<'paused'>;
     @AngularInput() currentTime?: CanvasNodePropValue<'currentTime'>;
+    @AngularInput() controls?: CanvasNodePropValue<'controls'>;
+    @AngularInput() controlsOnHover?: CanvasNodePropValue<'controlsOnHover'>;
+    @AngularInput() controlsBarColor?: CanvasNodePropValue<'controlsBarColor'>;
+    @AngularInput() controlsColor?: CanvasNodePropValue<'controlsColor'>;
+    @AngularInput() controlsTrackColor?: CanvasNodePropValue<'controlsTrackColor'>;
     @AngularInput() onTimeUpdate?: CanvasNodePropValue<'onTimeUpdate'>;
+    @AngularInput() onPausedChange?: CanvasNodePropValue<'onPausedChange'>;
+    @AngularInput() onSeek?: CanvasNodePropValue<'onSeek'>;
 
     @AngularInput() onChange?: CanvasNodePropValue<'onChange'>;
     @AngularInput() onClick?: CanvasNodePropValue<'onClick'>;
@@ -245,6 +290,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() onBlur?: () => void;
 
     @Output() readonly change = new EventEmitter<string | number | boolean | string[] | File[]>();
+    @Output() readonly reject = new EventEmitter<UploadRejection[]>();
     @Output() readonly valueChange = new EventEmitter<string | number>();
     @Output() readonly checkedChange = new EventEmitter<boolean>();
     @Output() readonly activeKeyChange = new EventEmitter<string>();
@@ -255,9 +301,15 @@ export abstract class CanvasNodeDirective {
     @Output() readonly imageError = new EventEmitter<Error>();
     @Output() readonly videoError = new EventEmitter<Error>();
     @Output() readonly timeUpdate = new EventEmitter<{ currentTime: number; duration: number }>();
+    @Output() readonly pausedChange = new EventEmitter<boolean>();
+    @Output() readonly seek = new EventEmitter<number>();
     @Output() readonly click = new EventEmitter<void | CustomDrawClickEvent>();
     @Output() readonly focus = new EventEmitter<void>();
     @Output() readonly blur = new EventEmitter<void>();
+    @Output() readonly formSubmit = new EventEmitter<FormValues>();
+    @Output() readonly formInvalid = new EventEmitter<{ errors: FormErrors; values: FormValues }>();
+    @Output() readonly valuesChange = new EventEmitter<FormValues>();
+    @Output() readonly formReset = new EventEmitter<void>();
 
     protected constructor(elementRef: ElementRef<HTMLElement>) {
         (elementRef.nativeElement as NodeElement)[NODE_REF] = this;
@@ -282,10 +334,19 @@ export abstract class CanvasNodeDirective {
         }
         props.onFocus = this.dispatchFocus;
         props.onBlur = this.dispatchBlur;
+        if (this.kind === 'upload') props.onReject = this.dispatchReject;
         props.onConfirm = this.dispatchConfirm;
         props.onCancel = this.dispatchCancel;
         props.onError = this.dispatchMediaError;
         props.onTimeUpdate = this.dispatchTimeUpdate;
+        props.onPausedChange = this.dispatchPausedChange;
+        props.onSeek = this.dispatchSeek;
+        if (this.kind === 'form') {
+            props.onSubmit = this.dispatchFormSubmit;
+            props.onInvalid = this.dispatchFormInvalid;
+            props.onValuesChange = this.dispatchValuesChange;
+            props.onReset = this.dispatchFormReset;
+        }
         return props;
     }
 
@@ -335,6 +396,11 @@ export abstract class CanvasNodeDirective {
         this.blur.emit();
     };
 
+    readonly dispatchReject = (rejections: UploadRejection[]): void => {
+        this.onReject?.(rejections);
+        this.reject.emit(rejections);
+    };
+
     readonly dispatchConfirm = (): void => {
         this.onConfirm?.();
         this.confirm.emit();
@@ -356,6 +422,52 @@ export abstract class CanvasNodeDirective {
         this.onTimeUpdate?.(currentTime, duration);
         this.timeUpdate.emit({ currentTime, duration });
     };
+
+    readonly dispatchPausedChange = (paused: boolean): void => {
+        this.onPausedChange?.(paused);
+        this.pausedChange.emit(paused);
+    };
+
+    readonly dispatchSeek = (currentTime: number): void => {
+        this.onSeek?.(currentTime);
+        this.seek.emit(currentTime);
+    };
+
+    readonly dispatchFormSubmit = (values: FormValues): void => {
+        this.onSubmit?.(values);
+        this.formSubmit.emit(values);
+    };
+
+    readonly dispatchFormInvalid = (errors: FormErrors, values: FormValues): void => {
+        this.onInvalid?.(errors, values);
+        this.formInvalid.emit({ errors, values });
+    };
+
+    readonly dispatchValuesChange = (values: FormValues): void => {
+        this.onValuesChange?.(values);
+        this.valuesChange.emit(values);
+    };
+
+    readonly dispatchFormReset = (): void => {
+        this.onReset?.();
+        this.formReset.emit();
+    };
+}
+
+@Directive({ selector: 'canvas-form', standalone: true })
+export class Form extends CanvasNodeDirective {
+    readonly kind = 'form';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-form-item', standalone: true })
+export class FormItem extends CanvasNodeDirective {
+    readonly kind = 'formItem';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
 }
 
 @Directive({ selector: 'canvas-group', standalone: true })

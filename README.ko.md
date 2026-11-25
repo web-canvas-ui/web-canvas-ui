@@ -25,7 +25,9 @@ npm run dev
 
 또는:
 
-[▶️ 라이브 데모 체험](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
+[▶️ ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
+
+[▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
 
 ## 전역 테마 색상
 
@@ -94,12 +96,12 @@ npm install @web-canvas-ui/svelte
 npm install @web-canvas-ui/angular
 ```
 
-| 프레임워크  | Entry                                            |
-| ----------- | ------------------------------------------------ |
-| React       | `@web-canvas-ui/react`                           |
-| Vue 3       | `@web-canvas-ui/vue`                             |
-| Svelte 5+   | `@web-canvas-ui/svelte`                          |
-| Angular 17+ | `@web-canvas-ui/angular`                         |
+| 프레임워크  | Entry                    |
+| ----------- | ------------------------ |
+| React       | `@web-canvas-ui/react`   |
+| Vue 3       | `@web-canvas-ui/vue`     |
+| Svelte 5+   | `@web-canvas-ui/svelte`  |
+| Angular 17+ | `@web-canvas-ui/angular` |
 
 컴포넌트는 반드시 대응 어댑터의 Canvas 컨테이너 내부에 배치하고, 해당 프레임워크 entry가 export하는 scene 컴포넌트를 사용해야 합니다. Canvas scene 안에 일반 DOM 요소를 넣지 마세요.
 
@@ -143,7 +145,13 @@ export function ProfileCanvas() {
                         placeholder="Your name"
                         onChange={setName}
                     />
-                    <Text x={16} y={108} width={280} fontSize={16} text={name ? `Hello, ${name}` : 'Type your name'} />
+                    <Text
+                        x={16}
+                        y={108}
+                        width={280}
+                        fontSize={16}
+                        text={name ? `Hello, ${name}` : 'Type your name'}
+                    />
                     <Button
                         x={16}
                         y={136}
@@ -206,7 +214,12 @@ function exportPng() {
                 placeholder="Your name"
                 @change="name = $event"
             />
-            <Text :x="16" :y="104" :width="280" :text="name ? `Hello, ${name}` : 'Type your name'" />
+            <Text
+                :x="16"
+                :y="104"
+                :width="280"
+                :text="name ? `Hello, ${name}` : 'Type your name'"
+            />
             <Button :x="16" :y="142" :width="120" :height="36" @click="exportPng">
                 Export Image
             </Button>
@@ -476,16 +489,16 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 자식을 순서대로 고정 크기 cell에 배치하며, 지정 열 수를 채우면 다음 행으로 넘어갑니다. `Grid`는 background를 그리지 않는 레이아웃 컨테이너로 `Group`처럼 transform 속성을 사용할 수 있습니다.
 
-| 속성         | 타입                          |   필수 | 기본값 | 설명                                                                                                                                             |
-| ------------ | ----------------------------- | -----: | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `columns`    | `number`                      |     예 |      — | 한 행의 열 수. 양의 정수.                                                                                                                        |
-| `width`      | `number`                      | 아니오 |      — | Grid 전체 너비. `cellWidth` 미지정 시 필수. column 사이 gap을 제외한 나머지를 균등 분배합니다. `cellWidth` 지정 시 열 수로 계산되므로 생략 가능. |
-| `height`     | `number`                      | 아니오 |      — | 고정 표시 높이. 넘치는 영역은 clip되고 scrollbar가 표시됩니다. Grid 안에서 wheel scroll 가능.                                                    |
-| `cellWidth`  | `number`                      | 아니오 |      — | cell logical 너비 고정. 지정 시 `width` 균등 분배보다 우선. 양수.                                                                                |
-| `cellHeight` | `number`                      |     예 |      — | cell logical 높이. 양수.                                                                                                                         |
-| `gap`        | `number`                      | 아니오 |    `0` | 행·열 공통 gap. 음수 불가.                                                                                                                       |
-| `virtual`    | `boolean`                     | 아니오 | `false` | 가상화를 활성화합니다. `height`가 필요합니다. |
-| `onScroll`   | `(scrollTop: number) => void` | 아니오 |      — | scroll 위치 변경 callback. 단위: logical pixel.                                                                                                  |
+| 속성         | 타입                          |   필수 |  기본값 | 설명                                                                                                                                             |
+| ------------ | ----------------------------- | -----: | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `columns`    | `number`                      |     예 |       — | 한 행의 열 수. 양의 정수.                                                                                                                        |
+| `width`      | `number`                      | 아니오 |       — | Grid 전체 너비. `cellWidth` 미지정 시 필수. column 사이 gap을 제외한 나머지를 균등 분배합니다. `cellWidth` 지정 시 열 수로 계산되므로 생략 가능. |
+| `height`     | `number`                      | 아니오 |       — | 고정 표시 높이. 넘치는 영역은 clip되고 scrollbar가 표시됩니다. Grid 안에서 wheel scroll 가능.                                                    |
+| `cellWidth`  | `number`                      | 아니오 |       — | cell logical 너비 고정. 지정 시 `width` 균등 분배보다 우선. 양수.                                                                                |
+| `cellHeight` | `number`                      |     예 |       — | cell logical 높이. 양수.                                                                                                                         |
+| `gap`        | `number`                      | 아니오 |     `0` | 행·열 공통 gap. 음수 불가.                                                                                                                       |
+| `virtual`    | `boolean`                     | 아니오 | `false` | 가상화를 활성화합니다. `height`가 필요합니다.                                                                                                    |
+| `onScroll`   | `(scrollTop: number) => void` | 아니오 |       — | scroll 위치 변경 callback. 단위: logical pixel.                                                                                                  |
 
 직접 자식은 자신의 `x`, `y`를 유지하고 배치된 cell의 offset이 더해집니다. `cellWidth` 미지정 시 `(width - gap * (columns - 1)) / columns`로 균등 폭을 계산합니다. 자식의 크기는 자동으로 늘어나지 않습니다.
 
@@ -528,13 +541,18 @@ Vue, Svelte는 동일한 prop 이름을 사용하며, Angular는 `<canvas-grid [
 조건이 맞으면 정적인 가상 Grid는 다른 컴포넌트가 다시 그려질 때 캐시를 재사용하며, 스크롤·내용·테마가 바뀌면 다시 그립니다. 동적 콘텐츠 갱신을 위해 Video, Image, `CustomDraw`, `CanvasView`가 포함된 Grid는 이 그리기 캐시를 사용하지 않습니다. React에서는 전체 Grid 요소를 `useMemo`로 캐시해 다른 상태 변화 때 대량 자식을 다시 생성하고 컴파일하지 않도록 할 수도 있습니다. 의존성에는 데이터와 목록 내용에 영향을 주는 모든 값을 포함하세요:
 
 ```tsx
-const grid = useMemo(() => (
-    <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
-        {items.map((item) => (
-            <GridItem key={item.id}><Text text={item.label} /></GridItem>
-        ))}
-    </Grid>
-), [items]);
+const grid = useMemo(
+    () => (
+        <Grid columns={1} width={280} height={180} cellHeight={44} virtual>
+            {items.map((item) => (
+                <GridItem key={item.id}>
+                    <Text text={item.label} />
+                </GridItem>
+            ))}
+        </Grid>
+    ),
+    [items],
+);
 ```
 
 ### `<GridItem>`
@@ -575,7 +593,7 @@ Vue, Svelte는 같은 `<GridItem>`을 사용하며, Angular는 `<canvas-grid-ite
 | `width` / `height` | `number`                                                   |     예 | —           | Canvas logical 크기.       |
 | `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` | 아니오 | `"contain"` | 이미지 scale/crop 방식.    |
 | `onError`          | `(error: Error) => void`                                   | 아니오 | —           | 이미지 로드 실패 callback. |
-| `onClick` | `() => void` | 아니오 | — | 클릭 콜백. |
+| `onClick`          | `() => void`                                               | 아니오 | —           | 클릭 콜백.                 |
 
 ```tsx
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
@@ -585,20 +603,29 @@ remote 이미지는 정상 렌더링되지만, Canvas export에는 브라우저 
 
 ### `<Video>`
 
-`src`에서 동영상을 로드해 엔진의 통합 렌더링 루프로 동영상 프레임을 Canvas에 그립니다. 별도의 애니메이션 루프는 만들지 않습니다. 같은 `src`를 사용하는 여러 노드는 하나의 풀링된 `<video>` 요소(단일 디코드 파이프라인)를 공유하며, 참조하는 노드가 없으면 자동으로 해제됩니다. `objectFit`은 `<Image>`와 동일한 모드를 지원합니다.
+전체 화면 버튼은 현재 영상을 브라우저의 기본 플레이어로 표시합니다. 기본 재생·일시 정지 및 탐색 동작에서도 `onPausedChange`와 `onSeek`가 호출됩니다.
 
-| 속성               | 타입                                                       |   필수 | 기본값           | 설명                                                                                  |
-| ------------------ | ---------------------------------------------------------- | -----: | ---------------- | ------------------------------------------------------------------------------------- |
-| `src`              | `string`                                                   |     예 | —                | 동영상 URL.                                                                           |
-| `width` / `height` | `number`                                                   | 아니오 | 동영상 원본 크기 | Canvas logical 크기. 미지정 시 동영상 고유 크기를 사용.                               |
-| `objectFit`        | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` | 아니오 | `"contain"`      | 동영상 scale/crop 방식. `<Image>`와 동일.                                             |
-| `autoplay`         | `boolean`                                                  | 아니오 | `false`          | 자동 재생. 브라우저 정책에 따라 `muted`나 사용자 제스처가 필요할 수 있습니다. |
-| `loop`             | `boolean`                                                  | 아니오 | `false`          | 재생 종료 후 처음부터 반복 재생.                                                      |
-| `muted`            | `boolean`                                                  | 아니오 | `false`          | 오디오 트랙 음소거.                                                                   |
-| `paused`           | `boolean`                                                  | 아니오 | —                | 선언적 재생/일시정지. `false`면 재생, `true`면 일시정지. 미지정 시 `autoplay`가 제어. |
-| `currentTime`      | `number`                                                   | 아니오 | —                | 이동할 초 단위 위치. 점프 시 한 번만 설정하고 매 프레임 되쓰지 마세요.                |
-| `onError`          | `(error: Error) => void`                                   | 아니오 | —                | 동영상 로드 실패 callback.                                                            |
-| `onTimeUpdate`     | `(currentTime: number, duration: number) => void`          | 아니오 | —                | 재생 진행 callback. 동영상 네이티브 `timeupdate` 이벤트로 구동됩니다.                 |
+`src`에서 동영상을 로드해 엔진의 통합 렌더링 루프로 동영상 프레임을 Canvas에 그립니다. 별도의 애니메이션 루프는 만들지 않습니다. 각 `<Video>` 노드는 전용 `<video>` 요소를 가지므로, 같은 `src`를 사용하는 여러 노드도 독립적으로 재생·일시정지·탐색할 수 있으며 노드가 제거되면 요소가 자동으로 해제됩니다. `objectFit`은 `<Image>`와 동일한 모드를 지원합니다. `controls`를 설정하면 내장 컨트롤 바(재생/일시정지 버튼, 드래그 가능한 탐색 바, 시간 텍스트)를 그리고 컨트롤 영역이 포인터 조작에 반응합니다.
+
+| 속성                 | 타입                                                       |   필수 | 기본값                     | 설명                                                                                  |
+| -------------------- | ---------------------------------------------------------- | -----: | -------------------------- | ------------------------------------------------------------------------------------- |
+| `src`                | `string`                                                   |     예 | —                          | 동영상 URL.                                                                           |
+| `width` / `height`   | `number`                                                   | 아니오 | 동영상 원본 크기           | Canvas logical 크기. 미지정 시 동영상 고유 크기를 사용.                               |
+| `objectFit`          | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` | 아니오 | `"contain"`                | 동영상 scale/crop 방식. `<Image>`와 동일.                                             |
+| `autoplay`           | `boolean`                                                  | 아니오 | `false`                    | 자동 재생. 브라우저 정책에 따라 `muted`나 사용자 제스처가 필요할 수 있습니다.         |
+| `loop`               | `boolean`                                                  | 아니오 | `false`                    | 재생 종료 후 처음부터 반복 재생.                                                      |
+| `muted`              | `boolean`                                                  | 아니오 | `false`                    | 오디오 트랙 음소거.                                                                   |
+| `paused`             | `boolean`                                                  | 아니오 | —                          | 선언적 재생/일시정지. `false`면 재생, `true`면 일시정지. 미지정 시 `autoplay`가 제어. |
+| `currentTime`        | `number`                                                   | 아니오 | —                          | 이동할 초 단위 위치. 점프 시 한 번만 설정하고 매 프레임 되쓰지 마세요.                |
+| `controls`           | `boolean`                                                  | 아니오 | `false`                    | 내장 컨트롤 바를 표시하고 재생 버튼과 탐색 바의 포인터 조작을 받아들입니다.           |
+| `controlsOnHover`    | `boolean`                                                  | 아니오 | `false`                    | 마우스를 올리면 컨트롤을 표시합니다. 터치 화면에서는 영상을 눌러 표시를 전환합니다.   |
+| `controlsBarColor`   | `string`                                                   | 아니오 | `"rgba(0,0,0,0.55)"`       | 컨트롤 바 배경색.                                                                     |
+| `controlsColor`      | `string`                                                   | 아니오 | `"#fff"`                   | 재생/일시정지 아이콘, 재생된 track, 썸, 시간 텍스트 색상.                             |
+| `controlsTrackColor` | `string`                                                   | 아니오 | `"rgba(255,255,255,0.35)"` | 탐색 바의 재생되지 않은 부분 색상.                                                    |
+| `onError`            | `(error: Error) => void`                                   | 아니오 | —                          | 동영상 로드 실패 callback.                                                            |
+| `onTimeUpdate`       | `(currentTime: number, duration: number) => void`          | 아니오 | —                          | 재생 진행 callback. 동영상 네이티브 `timeupdate` 이벤트로 구동됩니다.                 |
+| `onPausedChange`     | `(paused: boolean) => void`                                | 아니오 | —                          | 사용자가 컨트롤 바에서 재생/일시정지를 전환할 때의 callback.                          |
+| `onSeek`             | `(currentTime: number) => void`                            | 아니오 | —                          | 사용자가 컨트롤 바의 탐색 바에서 이동(클릭 또는 드래그)할 때의 callback.              |
 
 ```tsx
 <Video
@@ -611,10 +638,12 @@ remote 이미지는 정상 렌더링되지만, Canvas export에는 브라우저 
     muted
     autoplay
     loop
+    controls
+    onSeek={(currentTime) => console.log(currentTime)}
 />
 ```
 
-브라우저 자동 재생 정책이 적용되며, 음소거하지 않은 재생에는 사용자 제스처가 필요할 수 있습니다. 동영상은 먼저 CORS 모드로 로드하고 실패하면 일반 모드로 재시도합니다. 이때 브라우저 콘솔에 첫 번째 CORS 오류가 표시될 수 있습니다. 일반 모드의 cross-origin 동영상은 재생될 수 있지만 Canvas에 그리면 오염되어 픽셀 읽기와 PNG export가 실패합니다. 내보내려면 동일 출처 동영상을 사용하거나 서버가 현재 사이트를 허용하는 `Access-Control-Allow-Origin` 응답 헤더를 반환해야 합니다. Angular는 `<canvas-video>`를 사용하며, 오류와 진행 callback은 각각 `(videoError)`와 `(timeUpdate)` event binding을 사용합니다.
+브라우저 자동 재생 정책이 적용되며, 음소거하지 않은 재생에는 사용자 제스처가 필요할 수 있습니다. 동영상은 먼저 CORS 모드로 로드하고 실패하면 일반 모드로 재시도합니다. 이때 브라우저 콘솔에 첫 번째 CORS 오류가 표시될 수 있습니다. 일반 모드의 cross-origin 동영상은 재생될 수 있지만 Canvas에 그리면 오염되어 픽셀 읽기와 PNG export가 실패합니다. 내보내려면 동일 출처 동영상을 사용하거나 서버가 현재 사이트를 허용하는 `Access-Control-Allow-Origin` 응답 헤더를 반환해야 합니다. Angular는 `<canvas-video>`를 사용하며, event binding에는 `(videoError)`, `(timeUpdate)`, `(pausedChange)`, `(seek)`를 사용합니다.
 
 ### `<Progress>`
 
@@ -633,22 +662,22 @@ remote 이미지는 정상 렌더링되지만, Canvas export에는 브라우저 
 
 `Carousel`은 자식 순서대로 하나의 `CarouselItem`을 보여주며, 자동 재생·순환·좌우 화살표·하단 indicator dot으로 전환할 수 있습니다. 자식 내용은 임의의 Canvas UI 컴포넌트 가능합니다. `activeIndex`를 명시하지 않으면 uncontrolled 모드로, 기본 0번부터 시작합니다.
 
-| 컴포넌트       | 속성                      | 타입                      | 기본값 | 설명                                                        |
-| -------------- | ------------------------- | ------------------------- | ------ | ----------------------------------------------------------- |
-| `Carousel`     | `width` / `height`        | `number`                  | 필수   | Carousel viewport 크기. 범위를 넘는 내용은 clip됩니다.      |
-| `Carousel`     | `activeIndex`             | `number`                  | —      | controlled 현재 index. `onChange`와 조합해 갱신합니다.      |
-| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`    | uncontrolled 초기 index.                                    |
-| `Carousel`     | `autoplay`                | `boolean`                 | `true` | 자동 재생 여부. 항목이 2개 미만이면 자동 전환되지 않습니다. |
-| `Carousel`     | `interval`                | `number`                  | `3000` | 자동 전환 주기(ms). 최소 `250`ms로 처리됩니다.              |
-| `Carousel`     | `transitionDuration`      | `number`                  | `450`  | 가로 slide 전환 시간(ms). `0`이면 즉시 전환.                |
-| `Carousel`     | `loop`                    | `boolean`                 | `true` | 마지막에서 처음으로 순환 여부.                              |
-| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true` | 좌우 화살표·하단 indicator 표시 여부.                       |
-| `Carousel` | `backgroundColor` | `string` | `"transparent"` | 배경색. |
-| `Carousel` | `arrowColor` | `string` | 테마 / `"#fff"` | 화살표 색상. |
-| `Carousel` | `dotColor` | `string` | 테마 / `"rgba(255,255,255,0.65)"` | 선택되지 않은 표시점의 색상. |
-| `Carousel` | `activeDotColor` | `string` | 테마 / `"#1677ff"` | 선택된 표시점의 색상. |
-| `Carousel`     | `onChange`                | `(index: number) => void` | —      | 현재 index 변경 callback.                                   |
-| `CarouselItem` | Children                  | Canvas UI 컴포넌트        | —      | 현재 slide에 표시할 내용.                                   |
+| 컴포넌트       | 속성                      | 타입                      | 기본값                            | 설명                                                        |
+| -------------- | ------------------------- | ------------------------- | --------------------------------- | ----------------------------------------------------------- |
+| `Carousel`     | `width` / `height`        | `number`                  | 필수                              | Carousel viewport 크기. 범위를 넘는 내용은 clip됩니다.      |
+| `Carousel`     | `activeIndex`             | `number`                  | —                                 | controlled 현재 index. `onChange`와 조합해 갱신합니다.      |
+| `Carousel`     | `defaultActiveIndex`      | `number`                  | `0`                               | uncontrolled 초기 index.                                    |
+| `Carousel`     | `autoplay`                | `boolean`                 | `true`                            | 자동 재생 여부. 항목이 2개 미만이면 자동 전환되지 않습니다. |
+| `Carousel`     | `interval`                | `number`                  | `3000`                            | 자동 전환 주기(ms). 최소 `250`ms로 처리됩니다.              |
+| `Carousel`     | `transitionDuration`      | `number`                  | `450`                             | 가로 slide 전환 시간(ms). `0`이면 즉시 전환.                |
+| `Carousel`     | `loop`                    | `boolean`                 | `true`                            | 마지막에서 처음으로 순환 여부.                              |
+| `Carousel`     | `showArrows` / `showDots` | `boolean`                 | `true`                            | 좌우 화살표·하단 indicator 표시 여부.                       |
+| `Carousel`     | `backgroundColor`         | `string`                  | `"transparent"`                   | 배경색.                                                     |
+| `Carousel`     | `arrowColor`              | `string`                  | 테마 / `"#fff"`                   | 화살표 색상.                                                |
+| `Carousel`     | `dotColor`                | `string`                  | 테마 / `"rgba(255,255,255,0.65)"` | 선택되지 않은 표시점의 색상.                                |
+| `Carousel`     | `activeDotColor`          | `string`                  | 테마 / `"#1677ff"`                | 선택된 표시점의 색상.                                       |
+| `Carousel`     | `onChange`                | `(index: number) => void` | —                                 | 현재 index 변경 callback.                                   |
+| `CarouselItem` | Children                  | Canvas UI 컴포넌트        | —                                 | 현재 slide에 표시할 내용.                                   |
 
 ```tsx
 <Carousel width={320} height={180} interval={4000} onChange={setActiveIndex}>
@@ -667,17 +696,17 @@ Angular는 `<canvas-carousel>`과 `<canvas-carousel-item>`을 사용하며, cont
 
 `Tabs`는 `TabItem`으로 탭과 대응 Canvas subtree를 선언합니다. 기본적으로 첫 번째 TabItem이 선택됩니다.
 
-| 컴포넌트  | 속성                                                               | 타입                    | 설명                                                                                 |
-| --------- | ------------------------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------ |
-| `Tabs`    | `width` / `height`                                                 | `number`                | 탭 컨테이너 크기. 필수. 콘텐츠는 헤더 아래에 렌더링되며 content 영역으로 clip됩니다. |
-| `Tabs`    | `activeKey` / `defaultActiveKey`                                   | `string`                | Controlled 선택 key / uncontrolled 초기 key.                                         |
-| `Tabs`    | `headerHeight`                                                     | `number`                | 헤더 바 높이. 기본 `40`.                                                             |
-| `Tabs`    | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                | 탭 바·텍스트·선택 상태·indicator 색상.                                               |
-| `Tabs`    | `onChange`                                                         | `(key: string) => void` | 탭 전환 callback.                                                                    |
-| `TabItem` | `id` / `title`                                                     | `string`                | 탭 고유 식별자와 제목. 필수.                                                         |
-| `TabItem` | `disabled`                                                         | `boolean`               | 탭 클릭 비활성화.                                                                    |
-| `TabItem` | `size` | `{ width?: number; height?: number }` | 공개 속성이지만 현재 탭이나 콘텐츠 배치에 사용되지 않습니다. |
-| `TabItem` | Children                                                           | Canvas UI 컴포넌트      | 해당 탭의 Canvas 콘텐츠.                                                             |
+| 컴포넌트  | 속성                                                               | 타입                                  | 설명                                                                                 |
+| --------- | ------------------------------------------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Tabs`    | `width` / `height`                                                 | `number`                              | 탭 컨테이너 크기. 필수. 콘텐츠는 헤더 아래에 렌더링되며 content 영역으로 clip됩니다. |
+| `Tabs`    | `activeKey` / `defaultActiveKey`                                   | `string`                              | Controlled 선택 key / uncontrolled 초기 key.                                         |
+| `Tabs`    | `headerHeight`                                                     | `number`                              | 헤더 바 높이. 기본 `40`.                                                             |
+| `Tabs`    | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                              | 탭 바·텍스트·선택 상태·indicator 색상.                                               |
+| `Tabs`    | `onChange`                                                         | `(key: string) => void`               | 탭 전환 callback.                                                                    |
+| `TabItem` | `id` / `title`                                                     | `string`                              | 탭 고유 식별자와 제목. 필수.                                                         |
+| `TabItem` | `disabled`                                                         | `boolean`                             | 탭 클릭 비활성화.                                                                    |
+| `TabItem` | `size`                                                             | `{ width?: number; height?: number }` | 공개 속성이지만 현재 탭이나 콘텐츠 배치에 사용되지 않습니다.                         |
+| `TabItem` | Children                                                           | Canvas UI 컴포넌트                    | 해당 탭의 Canvas 콘텐츠.                                                             |
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
@@ -724,7 +753,7 @@ Angular는 `<canvas-collapse>`와 `<canvas-collapse-item>`을 사용하며, 펼�
 
 ### `<Dialog>`
 
-확인 dialog는 기본으로 Canvas 중앙을 overlay하며 mask, 제목, content 영역, 내장 cancel/confirm 버튼을 그립니다. content 영역에는 임의의 Canvas UI 컴포넌트를 넣을 수 있습니다. dialog가 열려 있는 동안 mask click-through를 방지하기 위해 내부의 Input/Textarea는 입력할 수 없습니다.
+확인 dialog는 기본으로 Canvas 중앙을 overlay하며 mask, 제목, content 영역, 내장 cancel/confirm 버튼을 그립니다. 가장 위 dialog의 입력은 사용할 수 있고 배경 입력은 차단됩니다. 입력 영역은 content 영역으로 잘립니다.
 
 | 속성                         | 타입               |              기본값 | 설명                                                                 |
 | ---------------------------- | ------------------ | ------------------: | -------------------------------------------------------------------- |
@@ -756,25 +785,25 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 사각형을 그립니다. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성          | 타입     |          기본값 | 설명                                    |
-| ------------- | -------- | --------------: | --------------------------------------- |
-| `width`       | `number` |           `100` | 너비.                                   |
-| `height`      | `number` |            `40` | 높이.                                   |
+| 속성          | 타입     |                 기본값 | 설명                                    |
+| ------------- | -------- | ---------------------: | --------------------------------------- |
+| `width`       | `number` |                  `100` | 너비.                                   |
+| `height`      | `number` |                   `40` | 높이.                                   |
 | `color`       | `string` | 테마 / `"transparent"` | 채우기 색상.                            |
-| `radius`      | `number` |             `0` | 모서리 radius.                          |
-| `stroke`      | `string` |               — | stroke 색상. 미지정 시 그리지 않습니다. |
-| `strokeWidth` | `number` |             `1` | stroke 굵기.                            |
+| `radius`      | `number` |                    `0` | 모서리 radius.                          |
+| `stroke`      | `string` |                      — | stroke 색상. 미지정 시 그리지 않습니다. |
+| `strokeWidth` | `number` |                    `1` | stroke 굵기.                            |
 
 ### `<Circle>`
 
 원을 그립니다. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성          | 타입     |      기본값 | 설명                                    |
-| ------------- | -------- | ----------: | --------------------------------------- |
-| `radius`      | `number` |        `10` | 반지름.                                 |
+| 속성          | 타입     |             기본값 | 설명                                    |
+| ------------- | -------- | -----------------: | --------------------------------------- |
+| `radius`      | `number` |               `10` | 반지름.                                 |
 | `color`       | `string` | 테마 / `"#e74c3c"` | 채우기 색상.                            |
-| `stroke`      | `string` |           — | stroke 색상. 미지정 시 그리지 않습니다. |
-| `strokeWidth` | `number` |         `1` | stroke 굵기.                            |
+| `stroke`      | `string` |                  — | stroke 색상. 미지정 시 그리지 않습니다. |
+| `strokeWidth` | `number` |                `1` | stroke 굵기.                            |
 
 ### `<Text>`
 
@@ -782,30 +811,30 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 한 줄 또는 자동 줄바꿈 텍스트를 그립니다. 노드는 줄바꿈 결과 실제로 필요한 크기를 보고하므로 `<CollapseItem>` 같은 컨테이너가 높이를 자동 조정할 수 있습니다. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성         | 타입                            |         기본값 | 설명                                                                                                                                                   |
-| ------------ | ------------------------------- | -------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `text`       | `string`                        |              — | 텍스트 내용.                                                                                                                                           |
-| `fontSize`   | `number`                        |           `16` | 글자 크기(logical pixel 단위).                                                                                                                         |
-| `width`      | `number`                        |              — | 최대 줄 폭. 초과 시 자동 줄바꿈. 중국어 등 고정 폭 문자도 측정 폭에 따라 줄바꿈됩니다. `<Grid>` 안에서 지정하지 않으면 cell 폭을 사용합니다.           |
-| `maxLines`   | `number`                        |              — | 표시할 최대 줄 수. 마지막 줄의 초과분은 줄임표로 잘라냅니다. `<Grid>` 안에서 지정하지 않으면 cell에 들어가는 줄 수를 사용하며, 둘 다 없으면 제한 없음. |
-| `fontFamily` | `string`                        | `"sans-serif"` | 폰트 family.                                                                                                                                           |
-| `color`      | `string`                        | 테마 / `"#333"` | 글자색.                                                                                                                                                |
-| `baseline`   | `CanvasTextBaseline`            |        `"top"` | Canvas text baseline.                                                                                                                                  |
-| `textAlign` | `CanvasTextAlign` | `"left"` | 수평 정렬. `center`와 `right`는 별도로 처리하고 나머지 값은 `left`로 처리합니다. `width` 지정 시 텍스트 영역을 기준으로 정렬합니다. |
-| `onClick` | `() => void` | — | 클릭 콜백. |
+| 속성         | 타입                 |          기본값 | 설명                                                                                                                                                   |
+| ------------ | -------------------- | --------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `text`       | `string`             |               — | 텍스트 내용.                                                                                                                                           |
+| `fontSize`   | `number`             |            `16` | 글자 크기(logical pixel 단위).                                                                                                                         |
+| `width`      | `number`             |               — | 최대 줄 폭. 초과 시 자동 줄바꿈. 중국어 등 고정 폭 문자도 측정 폭에 따라 줄바꿈됩니다. `<Grid>` 안에서 지정하지 않으면 cell 폭을 사용합니다.           |
+| `maxLines`   | `number`             |               — | 표시할 최대 줄 수. 마지막 줄의 초과분은 줄임표로 잘라냅니다. `<Grid>` 안에서 지정하지 않으면 cell에 들어가는 줄 수를 사용하며, 둘 다 없으면 제한 없음. |
+| `fontFamily` | `string`             |  `"sans-serif"` | 폰트 family.                                                                                                                                           |
+| `color`      | `string`             | 테마 / `"#333"` | 글자색.                                                                                                                                                |
+| `baseline`   | `CanvasTextBaseline` |         `"top"` | Canvas text baseline.                                                                                                                                  |
+| `textAlign`  | `CanvasTextAlign`    |        `"left"` | 수평 정렬. `center`와 `right`는 별도로 처리하고 나머지 값은 `left`로 처리합니다. `width` 지정 시 텍스트 영역을 기준으로 정렬합니다.                    |
+| `onClick`    | `() => void`         |               — | 클릭 콜백.                                                                                                                                             |
 
 ### `<Icon>`
 
 아이콘 폰트나 external image에 의존하지 않는 자체 vector icon. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성          | 타입                   |      기본값 | 설명                                                                    |
-| ------------- | ---------------------- | ----------: | ----------------------------------------------------------------------- |
-| `name`        | `IconName`             |        필수 | icon name. 아래 목록 참고.                                              |
-| `size`        | `number`               |        `24` | icon 너비·높이.                                                         |
+| 속성          | 타입                   |          기본값 | 설명                                                                    |
+| ------------- | ---------------------- | --------------: | ----------------------------------------------------------------------- |
+| `name`        | `IconName`             |            필수 | icon name. 아래 목록 참고.                                              |
+| `size`        | `number`               |            `24` | icon 너비·높이.                                                         |
 | `color`       | `string`               | 테마 / `"#333"` | icon 색상. `--canvas-ui-icon-color`로 테마 기본값을 지정할 수 있습니다. |
-| `variant`     | `"outline" \| "solid"` | `"outline"` | `outline`은 선, `solid`은 굵은 선과 주요 도형의 fill.                   |
-| `strokeWidth` | `number`               |         `2` | outline 선 굵기. solid는 최소 `4`.                                      |
-| `onClick` | `() => void` | — | 클릭 콜백. |
+| `variant`     | `"outline" \| "solid"` |     `"outline"` | `outline`은 선, `solid`은 굵은 선과 주요 도형의 fill.                   |
+| `strokeWidth` | `number`               |             `2` | outline 선 굵기. solid는 최소 `4`.                                      |
+| `onClick`     | `() => void`           |               — | 클릭 콜백.                                                              |
 
 지원 이름: `home`, `house`, `building`, `apartment`, `store`, `mapPin`, `map`, `globe`, `compass`, `navigation`, `flag`, `mountain`, `tree`, `leaf`, `flower`, `sun`, `moon`, `cloud`, `rain`, `snow`, `fire`, `water`, `wind`, `car`, `bus`, `train`, `plane`, `bicycle`, `ship`, `rocket`, `truck`, `walk`, `phone`, `message`, `mail`, `bell`, `calendar`, `clock`, `alarm`, `camera`, `image`, `video`, `music`, `microphone`, `headphones`, `play`, `pause`, `stop`, `record`, `volume`, `wifi`, `bluetooth`, `battery`, `signal`, `power`, `monitor`, `laptop`, `tablet`, `keyboard`, `mouse`, `printer`, `folder`, `file`, `document`, `download`, `upload`, `share`, `link`, `search`, `settings`, `sliders`, `menu`, `close`, `check`, `plus`, `minus`, `edit`, `trash`, `copy`, `save`, `lock`, `unlock`, `key`, `user`, `users`, `heart`, `star`, `bookmark`, `cart`, `bag`, `gift`, `creditCard`, `wallet`, `chart`, `pieChart`, `barChart`, `analytics`, `shield`, `warning`, `info`, `help`, `question`, `tag`, `puzzle`, `code`, `database`, `cloudDownload`.
 
@@ -818,26 +847,26 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 한 줄 입력란. 컨트롤의 외형은 Canvas에 그리고, 투명한 HTML input이 키보드·IME·selection을 담당합니다.
 
-| 속성               | 타입                               |         기본값 | 설명                                              |
-| ------------------ | ---------------------------------- | -------------: | ------------------------------------------------- |
-| `width` / `height` | `number`                           |   `200` / `36` | 컨트롤 크기.                                      |
-| `value`            | `string`                           |              — | Controlled 값. `onChange`와 조합해 갱신하세요.    |
-| `defaultValue`     | `string`                           |           `""` | Uncontrolled 초기값.                              |
-| `placeholder`      | `string`                           |           `""` | Placeholder 텍스트.                               |
-| `type`             | `"text" \| "password" \| "number"` |       `"text"` | 입력 타입. password는 Canvas에 점으로 표시됩니다. |
-| `fontSize`         | `number`                           |           `14` | 글자 크기.                                        |
-| `fontFamily`       | `string`                           | `"sans-serif"` | 폰트 family.                                      |
-| `color` | `string` | 테마 / `"#333"` | 입력 텍스트 색상. |
-| `bgColor` | `string` | 테마 / `"#fff"` | 배경색. |
-| `borderColor` | `string` | 테마 / `"#d9d9d9"` | 일반 테두리 색상. |
-| `focusBorderColor` | `string` | 테마 / `"#1677ff"` | 포커스 시 테두리 색상. |
-| `borderRadius`     | `number`                           |            `4` | 모서리 radius.                                    |
-| `padding`          | `number`                           |            `8` | 텍스트 안쪽 여백.                                 |
-| `disabled`         | `boolean`                          |        `false` | 입력 비활성화.                                    |
-| `maxLength`        | `number`                           |              — | 최대 문자 수. 음이 아닌 정수.                     |
-| `onChange`         | `(value: string) => void`          |              — | 입력 변경 callback.                               |
-| `onFocus`          | `() => void`                       |              — | focus gained callback.                            |
-| `onBlur`           | `() => void`                       |              — | focus lost callback.                              |
+| 속성               | 타입                               |             기본값 | 설명                                              |
+| ------------------ | ---------------------------------- | -----------------: | ------------------------------------------------- |
+| `width` / `height` | `number`                           |       `200` / `36` | 컨트롤 크기.                                      |
+| `value`            | `string`                           |                  — | Controlled 값. `onChange`와 조합해 갱신하세요.    |
+| `defaultValue`     | `string`                           |               `""` | Uncontrolled 초기값.                              |
+| `placeholder`      | `string`                           |               `""` | Placeholder 텍스트.                               |
+| `type`             | `"text" \| "password" \| "number"` |           `"text"` | 입력 타입. password는 Canvas에 점으로 표시됩니다. |
+| `fontSize`         | `number`                           |               `14` | 글자 크기.                                        |
+| `fontFamily`       | `string`                           |     `"sans-serif"` | 폰트 family.                                      |
+| `color`            | `string`                           |    테마 / `"#333"` | 입력 텍스트 색상.                                 |
+| `bgColor`          | `string`                           |    테마 / `"#fff"` | 배경색.                                           |
+| `borderColor`      | `string`                           | 테마 / `"#d9d9d9"` | 일반 테두리 색상.                                 |
+| `focusBorderColor` | `string`                           | 테마 / `"#1677ff"` | 포커스 시 테두리 색상.                            |
+| `borderRadius`     | `number`                           |                `4` | 모서리 radius.                                    |
+| `padding`          | `number`                           |                `8` | 텍스트 안쪽 여백.                                 |
+| `disabled`         | `boolean`                          |            `false` | 입력 비활성화.                                    |
+| `maxLength`        | `number`                           |                  — | 최대 문자 수. 음이 아닌 정수.                     |
+| `onChange`         | `(value: string) => void`          |                  — | 입력 변경 callback.                               |
+| `onFocus`          | `() => void`                       |                  — | focus gained callback.                            |
+| `onBlur`           | `() => void`                       |                  — | focus lost callback.                              |
 
 ### `<Textarea>`
 
@@ -861,21 +890,21 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 파일 선택 버튼을 그립니다. 내장 벡터 아이콘과 라벨이 하나의 그룹으로 수평 중앙 정렬됩니다. 클릭 시 브라우저의 로컬 파일 선택 dialog를 엽니다. 서버 upload는 담당하지 않습니다. [공통 변환 속성](#공통-속성)을 지원합니다.
 
-| 속성               | 타입                      |           기본값 | 설명                                                                                |
-| ------------------ | ------------------------- | ---------------: | ----------------------------------------------------------------------------------- |
-| `width` / `height` | `number`                  |     `120` / `40` | 버튼 크기.                                                                          |
-| `text`             | `string`                  |  `"Choose File"` | 버튼 텍스트.                                                                        |
-| `icon`             | `IconName`                |       `"upload"` | 라벨 앞에 그려지는 내장 아이콘. [`<Icon>`](#icon)의 아무 아이콘 이름이나 지정 가능. |
-| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | 아이콘 크기.                                                  |
-| `accept`           | `string`                  |                — | 파일 타입 필터. 예: `"image/*,.pdf"`.                                               |
-| `multiple`         | `boolean`                 |          `false` | 복수 선택 허용 여부.                                                                |
-| `disabled`         | `boolean`                 |          `false` | 파일 선택 비활성화.                                                                 |
-| `backgroundColor`  | `string`                  | 테마 / `"#1677ff"` | 버튼 배경색.                                                                      |
-| `textColor`        | `string`                  | 테마 / `"#fff"` | 라벨 및 아이콘 색상.                                                                 |
-| `borderColor`      | `string`                  | — | 테두리 색상. 지정하지 않으면 테두리를 그리지 않습니다.                                              |
-| `borderRadius`     | `number`                  | `6` | 모서리 반경.                                                                                       |
-| `fontSize`         | `number`                  | `15` | 라벨 글자 크기.                                                                                   |
-| `onChange`         | `(files: File[]) => void` |                — | 파일 선택 후 callback. 선택을 취소하면 발생하지 않습니다.                           |
+| 속성               | 타입                      |                  기본값 | 설명                                                                                |
+| ------------------ | ------------------------- | ----------------------: | ----------------------------------------------------------------------------------- |
+| `width` / `height` | `number`                  |            `120` / `40` | 버튼 크기.                                                                          |
+| `text`             | `string`                  |         `"Choose File"` | 버튼 텍스트.                                                                        |
+| `icon`             | `IconName`                |              `"upload"` | 라벨 앞에 그려지는 내장 아이콘. [`<Icon>`](#icon)의 아무 아이콘 이름이나 지정 가능. |
+| `iconSize`         | `number`                  | `round(fontSize × 1.1)` | 아이콘 크기.                                                                        |
+| `accept`           | `string`                  |                       — | 파일 타입 필터. 예: `"image/*,.pdf"`.                                               |
+| `multiple`         | `boolean`                 |                 `false` | 복수 선택 허용 여부.                                                                |
+| `disabled`         | `boolean`                 |                 `false` | 파일 선택 비활성화.                                                                 |
+| `backgroundColor`  | `string`                  |      테마 / `"#1677ff"` | 버튼 배경색.                                                                        |
+| `textColor`        | `string`                  |         테마 / `"#fff"` | 라벨 및 아이콘 색상.                                                                |
+| `borderColor`      | `string`                  |                       — | 테두리 색상. 지정하지 않으면 테두리를 그리지 않습니다.                              |
+| `borderRadius`     | `number`                  |                     `6` | 모서리 반경.                                                                        |
+| `fontSize`         | `number`                  |                    `15` | 라벨 글자 크기.                                                                     |
+| `onChange`         | `(files: File[]) => void` |                       — | 파일 선택 후 callback. 선택을 취소하면 발생하지 않습니다.                           |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
@@ -888,21 +917,21 @@ Angular는 `<canvas-upload>`를 사용하고 `(change)`로 `File[]`를 받습니
 
 Canvas로 그리는 드롭다운 선택. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성               | 타입                              |        기본값 | 설명                                               |
-| ------------------ | --------------------------------- | ------------: | -------------------------------------------------- |
-| `width` / `height` | `number`                          |  `200` / `36` | 컨트롤 크기.                                       |
-| `options`          | `Array<string \| DropdownOption>` |          필수 | option 목록. string option은 label과 value가 동일. |
-| `value`            | `string`                          |             — | Controlled 선택 값.                                |
-| `defaultValue`     | `string`                          |             — | Uncontrolled 초기값.                               |
-| `placeholder`      | `string`                          | `"Select..."` | 미선택 시 표시 텍스트.                             |
-| `disabled`         | `boolean`                         |       `false` | 인터랙션 비활성화.                                 |
-| `fontSize`         | `number`                          |          `14` | 글자 크기.                                         |
-| `color` | `string` | 테마 / `"#333"` | 텍스트 색상. 화살표의 대체 색상은 `"#555"`. |
-| `bgColor` | `string` | 테마 / `"#fff"` | 배경색. |
-| `borderColor` | `string` | 테마 / `"#d9d9d9"` | 일반 테두리 색상. |
-| `focusBorderColor` | `string` | 테마 / `"#1677ff"` | 펼쳤을 때 테두리 색상. |
-| `borderRadius`     | `number`                          |           `4` | 모서리 radius.                                     |
-| `onChange`         | `(value: string) => void`         |             — | 선택 변경 callback.                                |
+| 속성               | 타입                              |             기본값 | 설명                                               |
+| ------------------ | --------------------------------- | -----------------: | -------------------------------------------------- |
+| `width` / `height` | `number`                          |       `200` / `36` | 컨트롤 크기.                                       |
+| `options`          | `Array<string \| DropdownOption>` |               필수 | option 목록. string option은 label과 value가 동일. |
+| `value`            | `string`                          |                  — | Controlled 선택 값.                                |
+| `defaultValue`     | `string`                          |                  — | Uncontrolled 초기값.                               |
+| `placeholder`      | `string`                          |      `"Select..."` | 미선택 시 표시 텍스트.                             |
+| `disabled`         | `boolean`                         |            `false` | 인터랙션 비활성화.                                 |
+| `fontSize`         | `number`                          |               `14` | 글자 크기.                                         |
+| `color`            | `string`                          |    테마 / `"#333"` | 텍스트 색상. 화살표의 대체 색상은 `"#555"`.        |
+| `bgColor`          | `string`                          |    테마 / `"#fff"` | 배경색.                                            |
+| `borderColor`      | `string`                          | 테마 / `"#d9d9d9"` | 일반 테두리 색상.                                  |
+| `focusBorderColor` | `string`                          | 테마 / `"#1677ff"` | 펼쳤을 때 테두리 색상.                             |
+| `borderRadius`     | `number`                          |                `4` | 모서리 radius.                                     |
+| `onChange`         | `(value: string) => void`         |                  — | 선택 변경 callback.                                |
 
 `DropdownOption` 타입:
 
@@ -924,43 +953,43 @@ Canvas로 그리는 드롭다운 선택. [공통 속성](#공통-속성)을 지�
 
 Canvas로 그리는 날짜 입력. 클릭하면 브라우저의 native picker를 사용합니다.
 
-| 속성               | 타입                      |          기본값 | 설명                               |
-| ------------------ | ------------------------- | --------------: | ---------------------------------- |
-| `width` / `height` | `number`                  |    `200` / `36` | 컨트롤 크기.                       |
-| `value`            | `string`                  |               — | Controlled 값. 포맷: `YYYY-MM-DD`. |
-| `defaultValue`     | `string`                  |            `""` | Uncontrolled 초기값.               |
-| `placeholder`      | `string`                  | `"Select date"` | 미선택 시 표시 텍스트.             |
-| `disabled`         | `boolean`                 |         `false` | 날짜 선택 비활성화.                |
-| `fontSize` | `number` | `14` | 글자 크기. |
-| `color` | `string` | 테마 / `"#333"` | 날짜 글자색. 아이콘의 대체 색상은 `"#666"`. |
-| `bgColor` | `string` | 테마 / `"#fff"` | 배경색. |
-| `borderColor` | `string` | 테마 / `"#d9d9d9"` | 테두리 색상. |
-| `focusBorderColor` | `string` | 테마 / `"#1677ff"` | 포커스 시 테두리 색상. |
-| `borderRadius` | `number` | `4` | 모서리 반경. |
-| `onFocus` / `onBlur` | `() => void` | — | 포커스를 얻거나 잃을 때 호출됩니다. |
-| `onChange`         | `(value: string) => void` |               — | 날짜 변경 callback.                |
+| 속성                 | 타입                      |             기본값 | 설명                                        |
+| -------------------- | ------------------------- | -----------------: | ------------------------------------------- |
+| `width` / `height`   | `number`                  |       `200` / `36` | 컨트롤 크기.                                |
+| `value`              | `string`                  |                  — | Controlled 값. 포맷: `YYYY-MM-DD`.          |
+| `defaultValue`       | `string`                  |               `""` | Uncontrolled 초기값.                        |
+| `placeholder`        | `string`                  |    `"Select date"` | 미선택 시 표시 텍스트.                      |
+| `disabled`           | `boolean`                 |            `false` | 날짜 선택 비활성화.                         |
+| `fontSize`           | `number`                  |               `14` | 글자 크기.                                  |
+| `color`              | `string`                  |    테마 / `"#333"` | 날짜 글자색. 아이콘의 대체 색상은 `"#666"`. |
+| `bgColor`            | `string`                  |    테마 / `"#fff"` | 배경색.                                     |
+| `borderColor`        | `string`                  | 테마 / `"#d9d9d9"` | 테두리 색상.                                |
+| `focusBorderColor`   | `string`                  | 테마 / `"#1677ff"` | 포커스 시 테두리 색상.                      |
+| `borderRadius`       | `number`                  |                `4` | 모서리 반경.                                |
+| `onFocus` / `onBlur` | `() => void`              |                  — | 포커스를 얻거나 잃을 때 호출됩니다.         |
+| `onChange`           | `(value: string) => void` |                  — | 날짜 변경 callback.                         |
 
 ### `<Radio>` 와 `<Checkbox>`
 
 둘 다 `options` 배열을 받습니다. Radio는 단일 선택, Checkbox는 다중 선택입니다. string option은 label과 value가 동일하며, `{ label, value, disabled }` object도 전달할 수 있습니다.
 
-| 속성               | 타입                                                                    |         기본값 | 설명                 |
-| ------------------ | ----------------------------------------------------------------------- | -------------: | -------------------- |
-| `options`          | `Array<string \| ChoiceOption>`                                         |           필수 | option 목록.         |
-| `value`            | Radio: `string`; Checkbox: `string[]`                                   |              — | Controlled 값.       |
-| `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |              — | Uncontrolled 초기값. |
-| `direction`        | `"horizontal" \| "vertical"`                                            | `"horizontal"` | option 배치 방향.    |
-| `width` / `height` | `number`                                                                |      자동 계산 | 컨트롤 크기.         |
-| `size` | `{ width?: number; height?: number }` | — | 각 치수는 `width` / `height`보다 우선합니다. |
-| `disabled` | `boolean` | `false` | 전체 선택 그룹을 비활성화합니다. |
-| `gap` | `number` | `12` | 선택 항목 사이 간격. |
-| `optionHeight` | `number` | `28` | 선택 항목 높이. |
-| `fontSize` | `number` | `14` | 글자 크기. |
-| `color` | `string` | 테마 / `"#333"` | 글자색. |
-| `activeColor` | `string` | 테마 / `"#1677ff"` | 선택 상태의 색상. |
-| `disabledColor` | `string` | 테마 / `"#bfbfbf"` | 비활성화된 글자와 테두리 색상. |
-| `borderColor` | `string` | 테마 / `"#d9d9d9"` | 일반 테두리 색상. |
-| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |              — | 선택 변경 callback.  |
+| 속성               | 타입                                                                    |             기본값 | 설명                                         |
+| ------------------ | ----------------------------------------------------------------------- | -----------------: | -------------------------------------------- |
+| `options`          | `Array<string \| ChoiceOption>`                                         |               필수 | option 목록.                                 |
+| `value`            | Radio: `string`; Checkbox: `string[]`                                   |                  — | Controlled 값.                               |
+| `defaultValue`     | Radio: `string`; Checkbox: `string[]`                                   |                  — | Uncontrolled 초기값.                         |
+| `direction`        | `"horizontal" \| "vertical"`                                            |     `"horizontal"` | option 배치 방향.                            |
+| `width` / `height` | `number`                                                                |          자동 계산 | 컨트롤 크기.                                 |
+| `size`             | `{ width?: number; height?: number }`                                   |                  — | 각 치수는 `width` / `height`보다 우선합니다. |
+| `disabled`         | `boolean`                                                               |            `false` | 전체 선택 그룹을 비활성화합니다.             |
+| `gap`              | `number`                                                                |               `12` | 선택 항목 사이 간격.                         |
+| `optionHeight`     | `number`                                                                |               `28` | 선택 항목 높이.                              |
+| `fontSize`         | `number`                                                                |               `14` | 글자 크기.                                   |
+| `color`            | `string`                                                                |    테마 / `"#333"` | 글자색.                                      |
+| `activeColor`      | `string`                                                                | 테마 / `"#1677ff"` | 선택 상태의 색상.                            |
+| `disabledColor`    | `string`                                                                | 테마 / `"#bfbfbf"` | 비활성화된 글자와 테두리 색상.               |
+| `borderColor`      | `string`                                                                | 테마 / `"#d9d9d9"` | 일반 테두리 색상.                            |
+| `onChange`         | Radio: `(value: string) => void`; Checkbox: `(value: string[]) => void` |                  — | 선택 변경 callback.                          |
 
 ```tsx
 <Radio options={['Small', 'Medium', 'Large']} value={size} onChange={setSize} />
@@ -973,50 +1002,50 @@ Angular는 `<canvas-date-picker>`, `<canvas-radio>`, `<canvas-checkbox>`를 사�
 
 슬라이더 조작. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성               | 타입                      |       기본값 | 설명                        |
-| ------------------ | ------------------------- | -----------: | --------------------------- |
-| `width` / `height` | `number`                  | `160` / `32` | 슬라이더 크기.              |
-| `min` / `max`      | `number`                  |  `0` / `100` | 최소·최대 값.               |
-| `step`             | `number`                  |          `1` | step 크기.                  |
-| `value`            | `number`                  |            — | Controlled 값.              |
-| `defaultValue`     | `number`                  |        `min` | Uncontrolled 초기값.        |
-| `disabled`         | `boolean`                 |      `false` | 드래그 비활성화.            |
-| `trackColor` | `string` | 테마 / `"#f0f0f0"` | 트랙 색상. |
-| `activeColor` | `string` | 테마 / `"#1677ff"` | 채워진 트랙과 테두리 색상. |
-| `thumbColor` | `string` | 테마 / `"#fff"` | 손잡이 색상. |
-| `onChange`         | `(value: number) => void` |            — | 값 변경 callback.           |
+| 속성               | 타입                      |             기본값 | 설명                       |
+| ------------------ | ------------------------- | -----------------: | -------------------------- |
+| `width` / `height` | `number`                  |       `160` / `32` | 슬라이더 크기.             |
+| `min` / `max`      | `number`                  |        `0` / `100` | 최소·최대 값.              |
+| `step`             | `number`                  |                `1` | step 크기.                 |
+| `value`            | `number`                  |                  — | Controlled 값.             |
+| `defaultValue`     | `number`                  |              `min` | Uncontrolled 초기값.       |
+| `disabled`         | `boolean`                 |            `false` | 드래그 비활성화.           |
+| `trackColor`       | `string`                  | 테마 / `"#f0f0f0"` | 트랙 색상.                 |
+| `activeColor`      | `string`                  | 테마 / `"#1677ff"` | 채워진 트랙과 테두리 색상. |
+| `thumbColor`       | `string`                  |    테마 / `"#fff"` | 손잡이 색상.               |
+| `onChange`         | `(value: number) => void` |                  — | 값 변경 callback.          |
 
 ### `<Switch>`
 
 스위치 컨트롤. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성               | 타입                         |      기본값 | 설명                     |
-| ------------------ | ---------------------------- | ----------: | ------------------------ |
-| `width` / `height` | `number`                     | `44` / `24` | 스위치 크기.             |
-| `checked`          | `boolean`                    |           — | Controlled checked 상태. |
-| `defaultChecked`   | `boolean`                    |     `false` | Uncontrolled 초기값.     |
-| `disabled`         | `boolean`                    |     `false` | 전환 비활성화.           |
-| `onColor` | `string` | 테마 / `"#1677ff"` | 켜졌을 때 트랙 색상. |
-| `offColor` | `string` | 테마 / `"#d9d9d9"` | 꺼졌을 때 트랙 색상. |
-| `thumbColor` | `string` | 테마 / `"#fff"` | 손잡이 색상. |
-| `onChange`         | `(checked: boolean) => void` |           — | 상태 변경 callback.      |
+| 속성               | 타입                         |             기본값 | 설명                     |
+| ------------------ | ---------------------------- | -----------------: | ------------------------ |
+| `width` / `height` | `number`                     |        `44` / `24` | 스위치 크기.             |
+| `checked`          | `boolean`                    |                  — | Controlled checked 상태. |
+| `defaultChecked`   | `boolean`                    |            `false` | Uncontrolled 초기값.     |
+| `disabled`         | `boolean`                    |            `false` | 전환 비활성화.           |
+| `onColor`          | `string`                     | 테마 / `"#1677ff"` | 켜졌을 때 트랙 색상.     |
+| `offColor`         | `string`                     | 테마 / `"#d9d9d9"` | 꺼졌을 때 트랙 색상.     |
+| `thumbColor`       | `string`                     |    테마 / `"#fff"` | 손잡이 색상.             |
+| `onChange`         | `(checked: boolean) => void` |                  — | 상태 변경 callback.      |
 
 ### `<Button>`
 
 Canvas로 그리는 버튼. [공통 속성](#공통-속성)을 지원합니다.
 
-| 속성               | 타입               |       기본값 | 설명                                       |
-| ------------------ | ------------------ | -----------: | ------------------------------------------ |
-| `width` / `height` | `number`           | `120` / `40` | 버튼 크기.                                 |
-| Children           | `string \| number` |            — | 버튼 텍스트. `text`로도 대체 가능.         |
-| `text`             | `string`           |            — | 버튼 텍스트. 둘 다 주어지면 `text`가 우선. |
-| `fontSize`         | `number`           |         `15` | 글자 크기.                                 |
-| `fontColor` | `string` | 테마 / `"#fff"` | 텍스트 색상. |
-| `backgroundColor` | `string` | 테마 / `"#1677ff"` | 배경색. 눌렀을 때는 눌림 상태 테마색(대체값 `"#0958d9"`)을 사용합니다. |
-| `borderColor` | `string` | — | 테두리 색상. 지정하지 않으면 테두리를 그리지 않습니다. |
-| `borderRadius`     | `number`           |          `6` | 모서리 radius.                             |
-| `disabled`         | `boolean`          |      `false` | 버튼 비활성화.                             |
-| `onClick`          | `() => void`       |            — | 클릭 callback.                             |
+| 속성               | 타입               |             기본값 | 설명                                                                   |
+| ------------------ | ------------------ | -----------------: | ---------------------------------------------------------------------- |
+| `width` / `height` | `number`           |       `120` / `40` | 버튼 크기.                                                             |
+| Children           | `string \| number` |                  — | 버튼 텍스트. `text`로도 대체 가능.                                     |
+| `text`             | `string`           |                  — | 버튼 텍스트. 둘 다 주어지면 `text`가 우선.                             |
+| `fontSize`         | `number`           |               `15` | 글자 크기.                                                             |
+| `fontColor`        | `string`           |    테마 / `"#fff"` | 텍스트 색상.                                                           |
+| `backgroundColor`  | `string`           | 테마 / `"#1677ff"` | 배경색. 눌렀을 때는 눌림 상태 테마색(대체값 `"#0958d9"`)을 사용합니다. |
+| `borderColor`      | `string`           |                  — | 테두리 색상. 지정하지 않으면 테두리를 그리지 않습니다.                 |
+| `borderRadius`     | `number`           |                `6` | 모서리 radius.                                                         |
+| `disabled`         | `boolean`          |            `false` | 버튼 비활성화.                                                         |
+| `onClick`          | `() => void`       |                  — | 클릭 callback.                                                         |
 
 ## 이미지 내보내기
 
@@ -1065,30 +1094,30 @@ export 크기와 pixel ratio는 반드시 양수여야 합니다. scene에 사�
 
 ## 파일 구조
 
-| 파일                  | 용도                                                                                                                             |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `react/`              | React 컴포넌트와 Canvas 컨테이너 어댑터.                                                                                         |
-| `vue/`                | Vue 3 컴포넌트와 Canvas 컨테이너 어댑터.                                                                                         |
-| `svelte/`             | Svelte 5+ 컴포넌트 어댑터와 template 컴포넌트.                                                                                   |
-| `angular/`            | Angular standalone Canvas 컴포넌트와 scene 디렉터리.                                                                             |
-| `components/`         | 공용 컴포넌트 구현. 각 컴포넌트는 독립 디렉터리·entry·Props/렌더 파일을 가지며, 필요 시 인터랙션 로직을 `logic.ts`에 분리합니다. |
-| `components/types.ts` | 모든 public Props 타입 모음.                                                                                                     |
-| `theme.css`           | Canvas 컴포넌트의 light/dark CSS theme 변수.                                                                                     |
-| `types.ts`            | 컴포넌트 Props 모음, scene node, input bridge 타입.                                                                              |
-| `engine.ts`           | scene 동기화, input bridge, hit test, 컨트롤 인터랙션.                                                                           |
-| `renderer.ts`         | 컴포넌트 렌더 함수 등록, scene 순회와 Canvas 렌더 dispatch. |
-| `scene.ts`            | scene 노드와 자식 노드 조정. |
-| `input-bridge.ts`     | Input/Textarea용 투명한 HTML input bridge.                                                                                       |
-| `engine/transform.ts` | 순수 행렬 연산. |
-| `engine/interaction.ts` | pointer/wheel에서 컴포넌트 상태 변경으로의 처리. |
-| `engine/layout.ts` | 선언적 트리의 준비 및 정규화. |
-| `engine/carousel.ts` | 캐러셀 상태 머신과 시간 기반 애니메이션. |
-| `engine/images.ts` | 이미지 구독 수명 주기. |
-| `engine/text-controls.ts` | DOM 입력 bridge 동기화. |
-| `engine/events.ts` | 공통 이벤트와 CanvasView 이벤트 발생. |
-| `engine/hit-test.ts` | 좌표 해석과 hit test. |
-| `engine/vnodes.ts` | VNode 트리 기본 함수(`layoutGridChildren` 등). |
-| `engine/nodes.ts` | SceneNode 순수 판별 및 파생 함수(`controlSize` 등). |
-| `engine/state.ts` | 내부 타입, EngineCore 인터페이스, EngineState 컨테이너. |
+| 파일                      | 용도                                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `react/`                  | React 컴포넌트와 Canvas 컨테이너 어댑터.                                                                                         |
+| `vue/`                    | Vue 3 컴포넌트와 Canvas 컨테이너 어댑터.                                                                                         |
+| `svelte/`                 | Svelte 5+ 컴포넌트 어댑터와 template 컴포넌트.                                                                                   |
+| `angular/`                | Angular standalone Canvas 컴포넌트와 scene 디렉터리.                                                                             |
+| `components/`             | 공용 컴포넌트 구현. 각 컴포넌트는 독립 디렉터리·entry·Props/렌더 파일을 가지며, 필요 시 인터랙션 로직을 `logic.ts`에 분리합니다. |
+| `components/types.ts`     | 모든 public Props 타입 모음.                                                                                                     |
+| `theme.css`               | Canvas 컴포넌트의 light/dark CSS theme 변수.                                                                                     |
+| `types.ts`                | 컴포넌트 Props 모음, scene node, input bridge 타입.                                                                              |
+| `engine.ts`               | scene 동기화, input bridge, hit test, 컨트롤 인터랙션.                                                                           |
+| `renderer.ts`             | 컴포넌트 렌더 함수 등록, scene 순회와 Canvas 렌더 dispatch.                                                                      |
+| `scene.ts`                | scene 노드와 자식 노드 조정.                                                                                                     |
+| `input-bridge.ts`         | Input/Textarea용 투명한 HTML input bridge.                                                                                       |
+| `engine/transform.ts`     | 순수 행렬 연산.                                                                                                                  |
+| `engine/interaction.ts`   | pointer/wheel에서 컴포넌트 상태 변경으로의 처리.                                                                                 |
+| `engine/layout.ts`        | 선언적 트리의 준비 및 정규화.                                                                                                    |
+| `engine/carousel.ts`      | 캐러셀 상태 머신과 시간 기반 애니메이션.                                                                                         |
+| `engine/images.ts`        | 이미지 구독 수명 주기.                                                                                                           |
+| `engine/text-controls.ts` | DOM 입력 bridge 동기화.                                                                                                          |
+| `engine/events.ts`        | 공통 이벤트와 CanvasView 이벤트 발생.                                                                                            |
+| `engine/hit-test.ts`      | 좌표 해석과 hit test.                                                                                                            |
+| `engine/vnodes.ts`        | VNode 트리 기본 함수(`layoutGridChildren` 등).                                                                                   |
+| `engine/nodes.ts`         | SceneNode 순수 판별 및 파생 함수(`controlSize` 등).                                                                              |
+| `engine/state.ts`         | 내부 타입, EngineCore 인터페이스, EngineState 컨테이너.                                                                          |
 
 모양만 수정할 때는 우선 대응하는 `components/<Component>/<component>.ts` 렌더 함수를 수정하세요. 컴포넌트별 인터랙션 로직은 같은 디렉터리의 `logic.ts`에 둡니다. 공통 layout, event, export 동작을 수정할 때만 대응 어댑터, `engine.ts`, `renderer.ts`를 수정하세요.
