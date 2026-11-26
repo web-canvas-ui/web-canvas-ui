@@ -3,6 +3,7 @@ import type { SceneNode } from '../scene';
 import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode } from '../types';
 import { number } from '../components/draw-utils';
 import { measureTextBox } from '../components/Text';
+import { textInputHeight } from '../components/Input';
 import type { TextBox, TextDrawProps } from '../components/Text';
 import { multiplyTransform } from './transform';
 import { setTreeVisibility } from './nodes';
@@ -50,7 +51,9 @@ function resolveCollapseBody(item: VNode): number {
         const height =
             child.type === 'text'
                 ? measureTextNode(child.props).height
-                : number(child.props.height, 0);
+                : child.type === 'input' || child.type === 'textarea'
+                  ? textInputHeight(child.props, child.type === 'textarea')
+                  : number(child.props.height, 0);
         bottom = Math.max(bottom, number(child.props.y, 0) + height);
     }
     return bottom;
@@ -173,7 +176,10 @@ export function prepare(
                 props: props as unknown as TextControlProps,
                 layout: {
                     width: number(props.width, 200),
-                    height: number(props.height, 36),
+                    height:
+                        vnode.type === 'datePicker'
+                            ? number(props.height, 36)
+                            : textInputHeight(props, vnode.type === 'textarea'),
                     transform,
                     visible,
                 },

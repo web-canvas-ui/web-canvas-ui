@@ -2,6 +2,7 @@ import type { SceneNode } from '../scene';
 import type { CanvasUIEventTarget, InputLayout } from '../types';
 import { number } from '../components/draw-utils';
 import { choiceGroupSize } from '../components/ChoiceGroup';
+import { textInputHeight } from '../components/Input';
 import { componentHeight, componentWidth } from '../components/size';
 import { uploadHeight } from '../components/Upload';
 import { invertPoint, nodeTransform } from './transform';
@@ -92,6 +93,12 @@ export function setTreeVisibility(node: SceneNode, visible: boolean): void {
 
 export function controlSize(node: SceneNode): { width: number; height: number } {
     if (node.type === 'radio' || node.type === 'checkbox') return choiceGroupSize(node.props);
+    if (node.type === 'input' || node.type === 'textarea') {
+        return {
+            width: number(node.props.width, 200),
+            height: textInputHeight(node.props, node.type === 'textarea'),
+        };
+    }
     if (node.type === 'icon') {
         const size = number(node.props.size, 24);
         return { width: size, height: size };

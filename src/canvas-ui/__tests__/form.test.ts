@@ -1,8 +1,9 @@
 import React from 'react';
 import { h } from 'vue';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
 import { createFormController } from '../components/Form';
+import { drawText } from '../components/Text';
 import { validateFormField } from '../engine/forms';
 import { Button, Form, FormItem, Input, compileChildren } from '../react/components';
 import { compileVueChildren } from '../vue/compile';
@@ -14,6 +15,8 @@ import type {
     VNode,
     WebInputBridge,
 } from '../types';
+
+afterEach(() => vi.unstubAllGlobals());
 
 function node(
     type: VNode['type'],
@@ -127,6 +130,34 @@ function setup() {
 }
 
 describe('form validation', () => {
+    it('uses the form error theme while honoring explicit errorColor', () => {
+        const form = setup();
+        form.click(10, 230);
+        const item = form.engine.scene.children[0].children.find(
+            (child) => child.props.name === 'email',
+        );
+        const errorProps = item?.children.at(-1)?.props;
+        expect(errorProps).toMatchObject({ text: 'Required', _formErrorText: true });
+
+        vi.stubGlobal('getComputedStyle', () => ({
+            getPropertyValue: (token: string) =>
+                token === '--canvas-ui-form-error-color' ? '#aa1122' : '#123456',
+        }));
+        const context = {
+            canvas: {},
+            fillText: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        drawText(context, { text: 'Required', _formErrorText: true });
+        expect(context.fillStyle).toBe('#aa1122');
+        drawText(context, { text: 'Required', _formErrorText: true, color: '#abcdef' });
+        expect(context.fillStyle).toBe('#abcdef');
+        drawText(context, { text: 'Normal text' });
+        expect(context.fillStyle).toBe('#123456');
+        form.tree[0].children[0].props.errorColor = '#abcdef';
+        form.engine.update(form.tree);
+        expect(item?.children.at(-1)?.props.color).toBe('#abcdef');
+    });
+
     it('handles required, length, regex and custom rules without modifying stateful regexes', () => {
         const regex = /ab/g;
         regex.lastIndex = 1;
@@ -257,14 +288,14 @@ describe('form validation', () => {
         form.engine.update([
             node('form', {}, [
                 node('formItem', { name: 'notes', rules: [{ required: true }] }, [
-                    node('textarea', { height: 90 }),
+                    node('textarea', { rows: 4, padding: 6, fontSize: 10 }),
                 ]),
             ]),
         ]);
         const events = [...form.mounted.values()][0];
         events.blur();
         const item = form.engine.scene.children[0].children[0];
-        expect(item.children[1].props.y).toBe(94);
+        expect(item.children[1].props.y).toBe(70);
         expect(item.children[1].props.text).toBe('This field is required.');
     });
 

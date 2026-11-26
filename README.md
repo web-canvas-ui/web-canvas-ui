@@ -63,6 +63,8 @@ Five built-in primary palettes are provided: blue, green, purple, orange, and re
 
 For example, adding both `dark` and `theme-purple` — or `data-theme="dark"` and `theme-purple` — enables the purple dark theme. In every palette, the light / pressed / dark accent variants are derived from the corresponding primary color by Sass.
 
+The class or `data-theme` belongs on the Canvas or an ancestor, not individual Canvas components. Form fields use their own control themes; FormItem error messages use a semantic error color. Video controls retain contrasting neutral colors over video frames in every palette.
+
 | Component                     | CSS custom properties                                                                                                                                                                                                                                                                                |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Button / Upload               | `--canvas-ui-button-background`, `--canvas-ui-button-color`, `--canvas-ui-button-border`, `--canvas-ui-button-pressed-background`                                                                                                                                                                    |
@@ -71,14 +73,16 @@ For example, adding both `dark` and `theme-purple` — or `data-theme="dark"` an
 | Collapse                      | `--canvas-ui-collapse-header-background`, `--canvas-ui-collapse-border`, `--canvas-ui-collapse-color`, `--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
 | Dialog                        | `--canvas-ui-dialog-mask`, `--canvas-ui-dialog-background`, `--canvas-ui-dialog-title-color`, `--canvas-ui-dialog-border`, `--canvas-ui-dialog-confirm-background`, `--canvas-ui-dialog-cancel-background`, `--canvas-ui-dialog-confirm-color`, `--canvas-ui-dialog-cancel-color`                    |
 | Dropdown                      | `--canvas-ui-dropdown-background`, `--canvas-ui-dropdown-color`, `--canvas-ui-dropdown-placeholder-color`, `--canvas-ui-dropdown-border`, `--canvas-ui-dropdown-focus-border`, `--canvas-ui-dropdown-option-background`, `--canvas-ui-dropdown-option-border`, `--canvas-ui-dropdown-disabled-color` |
+| FormItem                      | `--canvas-ui-form-error-color`                                                                                                                                                                                                                                                                       |
 | Input / Textarea / DatePicker | `--canvas-ui-input-background`, `--canvas-ui-input-color`, `--canvas-ui-input-placeholder-color`, `--canvas-ui-input-border`, `--canvas-ui-input-focus-border`                                                                                                                                       |
 | Progress                      | `--canvas-ui-progress-track`, `--canvas-ui-progress-active`, `--canvas-ui-progress-text`                                                                                                                                                                                                             |
 | Rect / Circle / Text / Icon   | `--canvas-ui-rect-background`, `--canvas-ui-rect-border`, `--canvas-ui-circle-background`, `--canvas-ui-circle-border`, `--canvas-ui-text-color`, `--canvas-ui-icon-color`                                                                                                                           |
 | Slider                        | `--canvas-ui-slider-track`, `--canvas-ui-slider-active`, `--canvas-ui-slider-thumb`                                                                                                                                                                                                                  |
 | Switch                        | `--canvas-ui-switch-on`, `--canvas-ui-switch-off`, `--canvas-ui-switch-thumb`                                                                                                                                                                                                                        |
 | Tabs                          | `--canvas-ui-tabs-background`, `--canvas-ui-tabs-color`, `--canvas-ui-tabs-active-color`, `--canvas-ui-tabs-indicator`, `--canvas-ui-tabs-disabled-color`                                                                                                                                            |
+| Video                         | `--canvas-ui-video-controls-bar`, `--canvas-ui-video-controls-color`, `--canvas-ui-video-controls-track`                                                                                                                                                                                            |
 
-To customize the theme for a specific application, override only the variables you need in your own CSS, e.g. `.brand { --canvas-ui-button-background: #6d4aff; }`. The table above lists every theme variable each component actually reads.
+To customize the theme for a specific application, override only the variables you need in your own CSS, e.g. `.brand { --canvas-ui-button-background: #6d4aff; }`. Upload uses the button background and color variables and `--canvas-ui-input-color` for file names and removal icons. Its border is drawn only when `borderColor` is supplied.
 
 ## Environment and Imports
 
@@ -138,7 +142,7 @@ export function ProfileCanvas() {
                         x={16}
                         y={54}
                         width={280}
-                        height={38}
+                        padding={10}
                         value={name}
                         placeholder="Your name"
                         onChange={setName}
@@ -207,7 +211,7 @@ function exportPng() {
                 :x="16"
                 :y="54"
                 :width="280"
-                :height="38"
+                :padding="10"
                 :value="name"
                 placeholder="Your name"
                 @change="name = $event"
@@ -352,15 +356,14 @@ Every visible component except `<Canvas>` supports the following transform props
 
 ### Keyboard and accessibility
 
-`Input`, `Textarea`, `DatePicker`, `Button`, `Upload`, `Switch`, `Radio`, `Checkbox`, `Slider`, and `Dropdown` support keyboard focus and native accessibility semantics. Use Tab to move between controls, Enter/Space for buttons and switches, and the browser's native keys for choices and sliders. Keyboard operation of Dropdown uses a native selection list. Set `ariaLabel` on interactive components for a meaningful name, for example `<Switch ariaLabel="Notifications" />`; text inputs fall back to their placeholder. Form errors are associated with their fields for assistive technology.
+`Input`, `Textarea`, `DatePicker`, `Button`, `Upload`, `Switch`, `Radio`, `Checkbox`, `Slider`, and `Dropdown` support keyboard focus and native accessibility semantics. Set `ariaLabel` on interactive components for a meaningful name, for example `<Switch ariaLabel="Notifications" />`; text inputs fall back to their placeholder. Form errors are associated with their fields for assistive technology.
 
 Keyboard support for Tabs, Collapse, Carousel, Video, and custom-drawn controls is not yet included. Test keyboard and screen-reader behavior in your application.
 
 ### Sizing Rules
 
-- `Rect`, `Input`, `Textarea`, `Upload`, `Dropdown`, `DatePicker`, `Slider`, `Switch`, and `Button` use `width` and `height` to set their size.
+- `Rect`, `Upload`, `Dropdown`, `DatePicker`, `Slider`, `Switch`, and `Button` use `width` and `height` to set their size.
 - `Circle` uses `radius` (default `10`); the diameter is twice the radius.
-- `Text` uses `fontSize` for the type size and `width` for the wrap width.
 - When `width`/`height` are omitted, each component falls back to the default listed in its documentation. `Group` is a container and has no intrinsic width or height; `Grid` lays out based on column count and cell props.
 - `Grid` arranges children in order; specify `columns`, `cellHeight`, and an optional `gap`. Cell width can be fixed via `cellWidth` or distributed evenly via `width`. Direct children occupy one cell by default; `GridItem` groups multiple controls and sets col/row spans — sizes of children inside a group remain governed by their own props.
 
@@ -398,7 +401,7 @@ Creates a Canvas scene. Sizes are in logical pixels; the underlying bitmap is mu
 </Canvas>
 ```
 
-Screenshot APIs are available through React ref, Vue template ref, Svelte `bind:this`, or Angular template references — see [Image Export](#image-export). `CanvasHandle` also exposes `requestRender()`, used to schedule a redraw of the host Canvas after a source Canvas updates.
+`CanvasHandle` also exposes `requestRender()`, used to schedule a redraw of the host Canvas after a source Canvas updates.
 
 ### `<CanvasView>`
 
@@ -485,7 +488,7 @@ Used to group, position, and transform children. Supports [Common Props](#common
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>
-    <Text x={10} y={10} text="Text inside a group" />
+    <Text text="Text inside a group" />
 </Group>
 ```
 
@@ -518,7 +521,7 @@ Used to group, position, and transform children. Supports [Common Props](#common
 </Form>
 ```
 
-`Form` and `FormItem` also support [Common Props](#common-props). Field value types depend on the control: `Checkbox` uses `string[]`, `Upload` uses `File[]`, `Switch` uses `boolean`, `Slider` uses `number`, and the other supported controls use `string`. The exported types include `FormValue`, `FormValues` (field names to values), and `FormErrors` (field names to error messages).
+`Form` and `FormItem` also support [Common Props](#common-props).
 
 **Form props**
 
@@ -556,9 +559,8 @@ Used to group, position, and transform children. Supports [Common Props](#common
 
 - `initialValues` supplies initial field values; otherwise the control's `value` / `defaultValue` (or `checked` / `defaultChecked` for Switch) or its default is used. Form owns these values, but the control's original `onChange` still fires.
 - Rules run in order; validators may return a Promise, and rejections appear as `Validation failed: ...`. Required treats whitespace-only strings, empty arrays and `false` as empty. Length applies to strings and arrays; patterns apply to strings.
-- Text inputs validate on blur, other controls when their keyboard focus leaves, and all fields on submit. After the first submit, edits revalidate the form. Submission waits for async validation; stale results after edits, reset or unmount are ignored. Errors default to 4 pixels below the control; reserve room for errors and upload lists or override `errorY`.
-- `onValuesChange(values)` fires for field edits. A reset button restores the current `initialValues` / control defaults, clears errors and calls `onReset()`. Removed fields are omitted from submission.
-- All four adapters export `Form`, `FormItem`, and their types. Angular uses `<canvas-form>` and `<canvas-form-item>` with `(formSubmit)`, `(formInvalid)`, `(valuesChange)`, and `(formReset)` events.
+- `onValuesChange(values)` fires for field edits. A reset button restores the current `initialValues` / control defaults, clears errors and calls `onReset()`. Removed fields are omitted from submission. If a callback has an error, use the button's `formAction` instead of submitting manually.
+- Angular uses `<canvas-form>` and `<canvas-form-item>` with `(formSubmit)`, `(formInvalid)`, `(valuesChange)`, and `(formReset)` events.
 
 Create a controller with `createFormController()` from the framework entry point and pass it as `controller`. Once mounted, use `controller.getValues()`, `controller.getFieldValue('email')`, or `controller.setFieldValue('email', 'a@example.com')`. Setting a field fires `onValuesChange` and revalidates after a submit, but does not fire the control's `onChange`; arrays returned by the getters are copies. Unknown fields, invalid types, use while unmounted, and sharing a controller between mounted forms throw errors. Angular uses `[controller]`.
 
@@ -579,15 +581,7 @@ Places children in order into fixed-size cells, wrapping to the next row once a 
 
 Direct children keep their own `x` and `y`, plus the offset of the cell they fall into. When `cellWidth` is not passed, columns are equal-width: `(width - gap * (columns - 1)) / columns`. A child's own size is not automatically stretched.
 
-Every child is also handed the box of the cell it occupies: a `<Text>` that declares neither `width` nor `maxLines` wraps to the cell width and stops with an ellipsis once the lines no longer fit `cellHeight`. A `<GridItem>` passes its span-expanded area down to the controls it groups. Declaring either prop overrides the cell box, so a node can stay deliberately narrower than its cell.
-
-```tsx
-<Grid columns={3} cellWidth={100} cellHeight={50} gap={8}>
-    <Rect width={80} height={40} color="#f5f8fc" />
-    <Rect width={80} height={40} color="#e5efff" />
-    <Rect width={80} height={40} color="#d5e5ff" />
-</Grid>
-```
+A `<GridItem>` passes its span-expanded area down to the controls it groups. Explicitly declaring either of these props takes precedence, so a node can be narrower than its cell.
 
 To split the total width evenly across columns, omit `cellWidth`:
 
@@ -599,7 +593,7 @@ To split the total width evenly across columns, omit `cellWidth`:
 </Grid>
 ```
 
-Vue and Svelte use the same prop names; Angular uses `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">` and imports `Grid` from the corresponding module.
+Angular uses `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">` and imports `Grid` from the corresponding module.
 
 Once a Grid has a `height`, content beyond the visible area is scrollable via the mouse wheel and children are clipped inside the fixed height:
 
@@ -656,11 +650,9 @@ Grid places items row by row, skipping cells already occupied by spanning items:
 </Grid>
 ```
 
-Vue and Svelte use the same `<GridItem>`; Angular uses `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>` and imports `GridItem` from the corresponding module.
+Angular uses `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>` and imports `GridItem` from the corresponding module.
 
 ### `<Image>`
-
-`Image`, `Text`, and `Icon` accept an optional `onClick: () => void`. Only nodes with a click listener participate in hit testing; the clickable area is the component's bounding box. Angular uses `(click)`; Vue uses `@click`; React and Svelte use `onClick`.
 
 Loads an image from `src` and draws it into the Canvas at the specified size. `objectFit` supports `contain` (default), `cover`, `fill`, `none`, and `scale-down`; `onError(error)` fires on load failure. Angular uses the `(imageError)` event binding for the error callback.
 
@@ -680,7 +672,7 @@ Remote images draw correctly, but browser CORS rules still apply to Canvas expor
 
 ### `<Video>`
 
-Loads a video from `src` and paints its frames into the Canvas through the engine's render loop — no extra animation loop is created. Every `<Video>` node owns a dedicated `<video>` element: nodes sharing the same `src` can still be played, paused and seeked independently, and the element is released automatically when the node leaves the scene. `objectFit` supports the same modes as `<Image>`. Set `controls` to draw the built-in controls bar — a play/pause toggle, a seekable progress track and the time text — and to make the bar's regions pointer-interactive.
+Loads a video from `src` and paints its frames into the Canvas through the engine's render loop — no extra animation loop is created.
 
 | Prop                 | Type                                                       | Required | Default                    | Description                                                                                 |
 | -------------------- | ---------------------------------------------------------- | -------: | -------------------------- | ------------------------------------------------------------------------------------------- |
@@ -719,9 +711,9 @@ Loads a video from `src` and paints its frames into the Canvas through the engin
 />
 ```
 
-During a seek, the previous frame stays visible until the target frame can be drawn. Seeking to unbuffered content may still require the browser to load data. When controlling `paused`, update its state in `onPausedChange` so the next update does not undo a controls-bar action.
+When controlling `paused`, update its state in `onPausedChange` so the next update does not undo a controls-bar action.
 
-The fullscreen button opens the current video in the browser's native fullscreen player. Native play, pause, and seek actions also trigger `onPausedChange` and `onSeek`. Native controls take precedence while fullscreen is active: `paused`, `autoplay`, and `currentTime` are not applied to the player until fullscreen exits. Fullscreen errors are reported through `onError`, or logged if no handler is provided.
+The fullscreen button opens the current video in the browser's native fullscreen player. Fullscreen errors are reported through `onError`, or logged if no handler is provided.
 
 Browser autoplay policies apply: without `muted`, playback only starts after a user gesture. Videos are first loaded with CORS; on failure, loading is retried without CORS, although the browser may still report the initial error in its console. A cross-origin video loaded without CORS can play, but drawing it taints the Canvas and prevents pixel reads and PNG export. For export, use a same-origin video or configure the video server to return an `Access-Control-Allow-Origin` header permitting the current site. Angular uses `<canvas-video>`, with `(videoError)`, `(timeUpdate)`, `(pausedChange)` and `(seek)` event bindings.
 
@@ -831,7 +823,7 @@ Angular counterparts are `<canvas-collapse>` and `<canvas-collapse-item>`; expan
 
 ### `<Dialog>`
 
-The confirmation dialog overlays the Canvas centered by default, painting a mask, title, content area, and built-in Cancel/Confirm buttons. Only inputs in the topmost dialog are editable while it is open; background inputs are blocked and dialog inputs are clipped to the content area. Focus cycles within the dialog, Escape invokes `onCancel`, and closing restores the previous focus. The mask and focus restriction apply to this Canvas; applications must manage page content outside it.
+The confirmation dialog overlays the Canvas centered by default, painting a mask, title, content area, and built-in Cancel/Confirm buttons. The mask and focus restriction apply to this Canvas; applications must manage page content outside it.
 
 | Prop                         | Type                 |             Default | Description                                              |
 | ---------------------------- | -------------------- | ------------------: | -------------------------------------------------------- |
@@ -885,14 +877,14 @@ Draws a circle. Supports [Common Props](#common-props).
 
 ### `<Text>`
 
-Draws single-line or auto-wrapped text. Pass content through `text`; `<Text>` does not accept children. Other non-container components also reject child components; `<Button>` accepts plain text children only. The node reports the box its rendered lines actually need, so containers such as `<CollapseItem>` can size themselves to it. Supports [Common Props](#common-props).
+Draws single-line or auto-wrapped text. The node reports the box its rendered lines actually need, so containers such as `<CollapseItem>` can size themselves to it. Supports [Common Props](#common-props).
 
 | Prop         | Type                 |          Default | Description                                                                                                                                                      |
 | ------------ | -------------------- | ---------------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `text`       | `string`             |                — | Text content.                                                                                                                                                    |
 | `fontSize`   | `number`             |             `16` | Font size, in logical pixels.                                                                                                                                    |
-| `width`      | `number`             |                — | Max line width; content wraps beyond it. Monospaced CJK characters also wrap based on measured width. Inside a `<Grid>`, defaults to the cell's width.           |
-| `maxLines`   | `number`             |                — | Maximum lines to show; the last visible line is cut with an ellipsis. Inside a `<Grid>`, defaults to the lines that fit the cell; unlimited when neither is set. |
+| `width`      | `number`             |                — | Max line width; content wraps beyond it. Monospaced CJK characters also wrap based on measured width. |
+| `maxLines`   | `number`             |                — | Maximum lines to show; the last visible line is cut with an ellipsis. |
 | `fontFamily` | `string`             |   `"sans-serif"` | Font family.                                                                                                                                                     |
 | `color`      | `string`             | theme / `"#333"` | Font color.                                                                                                                                                      |
 | `baseline`   | `CanvasTextBaseline` |          `"top"` | Canvas text baseline.                                                                                                                                            |
@@ -921,15 +913,15 @@ Supported: `home`, `house`, `building`, `apartment`, `store`, `mapPin`, `map`, `
 
 ### `<Input>`
 
-Single-line input. The control's appearance is painted onto the Canvas; a transparent HTML input handles keyboard, IME, and selection.
+Single-line input. The control's appearance is painted onto the Canvas.
 
 | Prop               | Type                               |             Default | Description                                                  |
 | ------------------ | ---------------------------------- | ------------------: | ------------------------------------------------------------ |
-| `width` / `height` | `number`                           |        `200` / `36` | Control size.                                                |
+| `width`            | `number`                           |               `200` | Control width. Height is `fontSize * 1.35 + padding * 2`.    |
 | `value`            | `string`                           |                   — | Controlled input value; pair with `onChange` to update.      |
 | `defaultValue`     | `string`                           |                `""` | Uncontrolled initial value.                                  |
 | `placeholder`      | `string`                           |                `""` | Placeholder text.                                            |
-| `type`             | `"text" \| "password" \| "number"` |            `"text"` | Input type. Password content is shown as dots on the Canvas. |
+| `type`             | `"text" \| "password" \| "number" \| "email" \| "tel" \| "url" \| "search"` | `"text"` | Native input type. Password content is shown as dots on the Canvas. |
 | `fontSize`         | `number`                           |                `14` | Font size.                                                   |
 | `fontFamily`       | `string`                           |      `"sans-serif"` | Font family.                                                 |
 | `color`            | `string`                           |    theme / `"#333"` | Input text color.                                            |
@@ -937,25 +929,29 @@ Single-line input. The control's appearance is painted onto the Canvas; a transp
 | `borderColor`      | `string`                           | theme / `"#d9d9d9"` | Normal border color.                                         |
 | `focusBorderColor` | `string`                           | theme / `"#1677ff"` | Focused border color.                                        |
 | `borderRadius`     | `number`                           |                 `4` | Corner radius.                                               |
-| `padding`          | `number`                           |                 `8` | Text padding.                                                |
+| `padding`          | `number`                           |                 `8` | Padding on all sides, in logical pixels.                     |
 | `disabled`         | `boolean`                          |             `false` | Disables input.                                              |
+| `readOnly`         | `boolean`                          |             `false` | Allows focus and selection without editing.                  |
+| `clearable`        | `boolean`                          |             `false` | Shows a keyboard-accessible clear button for editable non-empty values. |
 | `maxLength`        | `number`                           |                   — | Max character count; a non-negative integer takes effect.    |
 | `onChange`         | `(value: string) => void`          |                   — | Fires when the input changes.                                |
 | `onFocus`          | `() => void`                       |                   — | Fires when focused.                                          |
 | `onBlur`           | `() => void`                       |                   — | Fires when blurred.                                          |
 
+Clearing calls `onChange('')` and is unavailable when disabled or read-only. Input types provide native browser behavior; use Form rules when validation is required.
+
 ### `<Textarea>`
 
-Multi-line text input; inherits value, size, style, and callback props from `<Input>`. Content scrolls inside the box with a visible scrollbar when overflowing; `type` is not supported. Additional prop:
+Multi-line text input; inherits value, size, style, and callback props from `<Input>`. Content scrolls inside the box with a visible scrollbar when overflowing; `type`, `readOnly` and `clearable` are not supported. Additional prop:
 
 | Prop   | Type     | Description                                                                                           |
 | ------ | -------- | ----------------------------------------------------------------------------------------------------- |
-| `rows` | `number` | Can express the expected number of lines; the actual rendered height is still controlled by `height`. |
+| `rows` | `number` | Positive integer; defaults to `1`. Height is `rows * fontSize * 1.35 + padding * 2`. |
 
 ```tsx
 <Textarea
     width={300}
-    height={120}
+    rows={5}
     value={notes}
     placeholder="Enter multi-line content"
     onChange={setNotes}
@@ -964,7 +960,7 @@ Multi-line text input; inherits value, size, style, and callback props from `<In
 
 ### `<Upload>`
 
-Draws a file-picker button. A built-in vector icon and the label are drawn together as one horizontally centered group. Clicking opens the browser's native file picker; this component does not upload to a server. Supports [Common Props](#common-props).
+Draws a file-picker button. A built-in vector icon and the label are drawn together as one horizontally centered group. Clicking opens the browser's native file picker. Supports [Common Props](#common-props).
 
 | Prop               | Type                      |                 Default | Description                                                                |
 | ------------------ | ------------------------- | ----------------------: | -------------------------------------------------------------------------- |
@@ -1003,6 +999,9 @@ Canvas-drawn dropdown select. Supports [Common Props](#common-props).
 | `value`            | `string`                          |                   — | Controlled selected value.                                          |
 | `defaultValue`     | `string`                          |                   — | Uncontrolled initial value.                                         |
 | `placeholder`      | `string`                          |       `"Select..."` | Text shown when nothing is selected.                                |
+| `searchable`       | `boolean`                         |             `false` | Show a search input with case-insensitive substring matching on labels. |
+| `clearable`        | `boolean`                         |             `false` | Show a clear button that calls `onChange('')`. |
+| `maxVisibleOptions` | `number`                         |                   — | Maximum visible option rows; a positive integer. Omit for no limit. |
 | `disabled`         | `boolean`                         |             `false` | Disables interaction.                                               |
 | `fontSize`         | `number`                          |                `14` | Font size.                                                          |
 | `color`            | `string`                          |    theme / `"#333"` | Text color; the arrow fallback is `"#555"`.                         |
@@ -1019,6 +1018,12 @@ Canvas-drawn dropdown select. Supports [Common Props](#common-props).
 | `label`    | `string`  | Display text.                   |
 | `value`    | `string`  | Option value.                   |
 | `disabled` | `boolean` | Whether the option is disabled. |
+
+Select search results with a mouse or touch, or use the arrow keys and Enter in the search input; Escape closes it. The native select remains available for keyboard selection. A limited list can be scrolled with the wheel or touch gestures. Clearing uses `''`, so do not use an empty string as an option value when clearing is enabled. Controlled values must be updated in `onChange`. Search and clear accessible names currently use English prefixes.
+
+```tsx
+<Dropdown options={['Apple', 'Banana', 'Cherry']} searchable clearable maxVisibleOptions={4} />
+```
 
 ```tsx
 <Dropdown
@@ -1038,6 +1043,7 @@ Canvas-drawn date input; clicking opens the browser's native date picker.
 | `value`                            | `string`                  |                                 — | Controlled date value, format `YYYY-MM-DD`.                    |
 | `defaultValue`                     | `string`                  |                              `""` | Uncontrolled initial date value.                               |
 | `placeholder`                      | `string`                  |                   `"Select date"` | Text shown when nothing is selected.                           |
+| `minDate` / `maxDate`              | `string`                  |                                 — | Inclusive date bounds, in `YYYY-MM-DD` format.                |
 | `disabled`                         | `boolean`                 |                           `false` | Disables date selection.                                       |
 | `fontSize`                         | `number`                  |                              `14` | Text font size.                                                |
 | `color`                            | `string`                  |                  theme / `"#333"` | Date text color; icon fallback is `"#666"`.                    |
@@ -1046,6 +1052,8 @@ Canvas-drawn date input; clicking opens the browser's native date picker.
 | `borderRadius`                     | `number`                  |                               `4` | Corner radius.                                                 |
 | `onChange`                         | `(value: string) => void` |                                 — | Fires when the date changes.                                   |
 | `onFocus` / `onBlur`               | `() => void`              |                                 — | Called when focus is gained / lost.                            |
+
+Bounds must be valid dates and `minDate` must not exceed `maxDate`. Out-of-range edits do not call `onChange`; on blur the browser reports the error and the last accepted value is restored. Existing or externally supplied values are not automatically changed when bounds change.
 
 ### `<Radio>` and `<Checkbox>`
 

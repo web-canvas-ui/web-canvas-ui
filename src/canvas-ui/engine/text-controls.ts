@@ -2,6 +2,7 @@ import type { SceneNode } from '../scene';
 import type { InputEvents, TextControlProps } from '../types';
 import { activeDialog, textControlLayout } from './nodes';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
+import { validateDateBounds } from '../components/DatePicker/logic';
 
 /**
  * Keeps the off-canvas DOM input overlay (text inputs / textareas / date pickers)
@@ -13,6 +14,7 @@ export function syncTextControls(
     core: EngineCore,
     state: EngineState,
     descriptions: TextControlDescription[],
+    changed: () => void,
 ): void {
     const nodes = new Map<string, SceneNode>();
     core.scene.traverse((node) => {
@@ -33,6 +35,9 @@ export function syncTextControls(
     for (const description of descriptions) {
         const node = nodes.get(description.id);
         if (!node) continue;
+        if (node.type === 'datePicker') {
+            validateDateBounds(node.props.minDate, node.props.maxDate);
+        }
         const layout = textControlLayout(node, description.layout, modal);
         const value =
             description.props.value ??
@@ -45,6 +50,7 @@ export function syncTextControls(
             value,
             _canvasInputId: description.id,
             _controlledValue: description.props.value !== undefined,
+            _nativeEmailCaret: node.type === 'input' && core.inputBridge.nativeEmailCaret === true,
         });
 
         const mounted = state.textControls.get(description.id);
@@ -56,13 +62,19 @@ export function syncTextControls(
 
         const events: InputEvents = {
             input: (nextValue, cursor) => {
+                if (node.props.disabled || (node.type === 'input' && node.props.readOnly)) return;
                 if (node.props._controlledValue !== true)
                     state.inputValues.set(description.id, nextValue);
-                node.setProps({ value: nextValue, cursorPos: cursor });
+                node.setProps({ value: nextValue, cursorPos: cursor, _selectionActive: false });
                 const callback = node.props.onChange;
                 if (typeof callback === 'function') callback(nextValue);
+                if (node.type === 'input' && node.props.clearable) changed();
             },
-            selection: (cursor) => node.setProps({ cursorPos: cursor }),
+            selection: (cursor, selectionEnd) =>
+                node.setProps({
+                    cursorPos: cursor,
+                    _selectionActive: selectionEnd !== undefined && selectionEnd > cursor,
+                }),
             focus: () => {
                 node.setProps({ focused: true });
                 const callback = node.props.onFocus;
@@ -72,6 +84,17 @@ export function syncTextControls(
                 node.setProps({ focused: false });
                 const callback = node.props.onBlur;
                 if (typeof callback === 'function') callback();
+            },
+            nativeCaret: (enabled) => {
+                if (
+                    (node.type === 'input' || node.type === 'textarea') &&
+                    node.props._nativeCaret !== enabled
+                )
+                    node.setProps({ _nativeCaret: enabled });
+            },
+            horizontalScroll: (scrollLeft) => {
+                if (node.props._scrollLeft !== scrollLeft)
+                    node.setProps({ _scrollLeft: scrollLeft });
             },
             scroll: (scrollTop, scrollHeight, clientHeight, clientWidth) => {
                 if (
@@ -95,7 +118,24 @@ export function syncTextControls(
             layout,
             events,
         );
-        state.textControls.set(description.id, { node, dispose, layout });
+        state.textControls.set(description.id, {
+            node,
+            dispose,
+            layout,
+            clear: () => {
+                if (node.props.disabled || node.props.readOnly || !node.props.value) return;
+                events.input('', 0);
+                const current = state.textControls.get(description.id);
+                if (current) {
+                    core.inputBridge.update(
+                        description.id,
+                        node.props as unknown as TextControlProps,
+                        current.layout,
+                    );
+                    core.inputBridge.focus?.(description.id);
+                }
+            },
+        });
     }
 }
 

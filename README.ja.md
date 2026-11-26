@@ -61,6 +61,8 @@ npm run dev
 
 たとえば `dark` と `theme-purple` を同時に付与するか、`data-theme="dark"` と `theme-purple` を組み合わせると、紫のダークテーマになります。どのパレットでも、淡色／押下／ダーク系のアクセントは Sass により対応するプリマリから導出されます。
 
+テーマの class または `data-theme` は個々の Canvas コンポーネントではなく、Canvas またはその祖先に設定します。フォームの各フィールドは自身のテーマを使い、FormItem のエラーには意味に応じた色を使います。Video のコントロールはどのテーマでも動画上で見やすい中性色を保ちます。
+
 | コンポーネント                | CSS カスタムプロパティ                                                                                                                                                                                                                                                                               |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Button / Upload               | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`、`--canvas-ui-button-pressed-background`                                                                                                                                                                    |
@@ -69,14 +71,16 @@ npm run dev
 | Collapse                      | `--canvas-ui-collapse-header-background`、`--canvas-ui-collapse-border`、`--canvas-ui-collapse-color`、`--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
 | Dialog                        | `--canvas-ui-dialog-mask`、`--canvas-ui-dialog-background`、`--canvas-ui-dialog-title-color`、`--canvas-ui-dialog-border`、`--canvas-ui-dialog-confirm-background`、`--canvas-ui-dialog-cancel-background`、`--canvas-ui-dialog-confirm-color`、`--canvas-ui-dialog-cancel-color`                    |
 | Dropdown                      | `--canvas-ui-dropdown-background`、`--canvas-ui-dropdown-color`、`--canvas-ui-dropdown-placeholder-color`、`--canvas-ui-dropdown-border`、`--canvas-ui-dropdown-focus-border`、`--canvas-ui-dropdown-option-background`、`--canvas-ui-dropdown-option-border`、`--canvas-ui-dropdown-disabled-color` |
+| FormItem                      | `--canvas-ui-form-error-color` |
 | Input / Textarea / DatePicker | `--canvas-ui-input-background`、`--canvas-ui-input-color`、`--canvas-ui-input-placeholder-color`、`--canvas-ui-input-border`、`--canvas-ui-input-focus-border`                                                                                                                                       |
 | Progress                      | `--canvas-ui-progress-track`、`--canvas-ui-progress-active`、`--canvas-ui-progress-text`                                                                                                                                                                                                             |
 | Rect / Circle / Text / Icon   | `--canvas-ui-rect-background`、`--canvas-ui-rect-border`、`--canvas-ui-circle-background`、`--canvas-ui-circle-border`、`--canvas-ui-text-color`、`--canvas-ui-icon-color`                                                                                                                           |
 | Slider                        | `--canvas-ui-slider-track`、`--canvas-ui-slider-active`、`--canvas-ui-slider-thumb`                                                                                                                                                                                                                  |
 | Switch                        | `--canvas-ui-switch-on`、`--canvas-ui-switch-off`、`--canvas-ui-switch-thumb`                                                                                                                                                                                                                        |
 | Tabs                          | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                            |
+| Video                         | `--canvas-ui-video-controls-bar`、`--canvas-ui-video-controls-color`、`--canvas-ui-video-controls-track` |
 
-アプリ独自のカスタムテーマを作るには、自分の CSS で必要な変数のみを上書きします。例：`.brand { --canvas-ui-button-background: #6d4aff; }`。上の表は各コンポーネントが実際に読み取るテーマ変数を一覧化したものです。
+アプリ独自のテーマには CSS で必要な変数を上書きします。例：`.brand { --canvas-ui-button-background: #6d4aff; }`。Upload はボタンの背景と文字の変数を共有し、ファイル名と削除アイコンに `--canvas-ui-input-color` を使います。枠線は `borderColor` を指定した場合のみ描画します。
 
 以下のプロップ表の「テーマ / 値」は、プロップ未指定時に対応するテーマ変数を使用し、変数が未設定または空の場合に記載の値へフォールバックすることを表します。
 
@@ -138,7 +142,7 @@ export function ProfileCanvas() {
                         x={16}
                         y={54}
                         width={280}
-                        height={38}
+                        padding={10}
                         value={name}
                         placeholder="Your name"
                         onChange={setName}
@@ -207,7 +211,7 @@ function exportPng() {
                 :x="16"
                 :y="54"
                 :width="280"
-                :height="38"
+                :padding="10"
                 :value="name"
                 placeholder="Your name"
                 @change="name = $event"
@@ -351,11 +355,16 @@ Angular では `<canvas-...>` ディレクティブセレクタで Canvas シー
 | `scaleY`   | `number`  |        `1` | 垂直方向の変換スケール。                                                                   |
 | `visible`  | `boolean` |     `true` | 描画するかどうか。`false` の場合、子コンポーネントも非表示になりクリックにも反応しません。 |
 
+### キーボードとアクセシビリティ
+
+`Input`、`Textarea`、`DatePicker`、`Button`、`Upload`、`Switch`、`Radio`、`Checkbox`、`Slider`、`Dropdown` はキーボードフォーカスとネイティブのアクセシビリティに対応します。操作可能なコンポーネントに `ariaLabel` を指定してください（例：`<Switch ariaLabel="通知を受け取る" />`）。入力欄では未指定時に placeholder を使います。フォームのエラーはフィールドのアクセシビリティ説明に関連付けられます。
+
+現在 Tabs、Collapse、Carousel、Video、カスタム描画コントロールのキーボード操作には対応していません。実際のアプリでキーボードとスクリーンリーダーをテストしてください。
+
 ### サイズ規則
 
-- `Rect`、`Input`、`Textarea`、`Upload`、`Dropdown`、`DatePicker`、`Slider`、`Switch`、`Button` は `width` と `height` でサイズを指定します。
+- `Rect`、`Upload`、`Dropdown`、`DatePicker`、`Slider`、`Switch`、`Button` は `width` と `height` でサイズを指定します。
 - `Circle` は `radius`（デフォルト `10`）で半径を指定し、直径は半径の 2 倍です。
-- `Text` は `fontSize` でフォントサイズ、`width` で折返し幅を指定します。
 - `width`/`height` 未指定時は、各コンポーネントのドキュメントに記載されたデフォルト値が使われます。`Group` はコンテナで固有の幅・高さを持ちません。`Grid` は列数とセルプロップに基づいてレイアウトします。
 - `Grid` は子コンポーネントを順序通りに自動配置し、`columns`、`cellHeight`、任意で `gap` を指定します。セル幅は `cellWidth` で固定するか、`width` で等分できます。直接の子はデフォルトで 1 セルを占有し、`GridItem` を使うと複数のコントロールを 1 つのグリッド項目としてまとめ、列／行スパンを指定できます。グループ内の子のサイズは引き続き各自のプロップで決まります。
 
@@ -393,7 +402,7 @@ Canvas シーンを作成します。サイズは論理ピクセル指定で、�
 </Canvas>
 ```
 
-React の ref、Vue のテンプレート ref、Svelte の `bind:this`、Angular のテンプレート参照を通じてスクリーンショット API にアクセスできます。詳細は[画像エクスポート](#画像エクスポート)を参照してください。`CanvasHandle` は `requestRender()` も提供し、ソース Canvas の更新後に宿主 Canvas の再描画を要求できます。
+`CanvasHandle` は `requestRender()` も提供し、ソース Canvas の更新後に宿主 Canvas の再描画を要求できます。
 
 ### `<CanvasView>`
 
@@ -480,9 +489,81 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>
-    <Text x={10} y={10} text="グループ内のテキスト" />
+    <Text text="グループ内のテキスト" />
 </Group>
 ```
+
+### `<Form>` と `<FormItem>`
+
+`Form` はフィールド値、検証、送信を管理します。各 `FormItem` の `name` は一意で、`Input`、`Textarea`、`DatePicker`、`Radio`、`Checkbox`、`Dropdown`、`Slider`、`Switch`、`Upload` のいずれかを直接一つ含めます。座標は `FormItem` 相対です。`Form` を入れ子にしないでください。
+
+```tsx
+<Form
+    initialValues={{ email: '', role: '個人' }}
+    onSubmit={(values) => console.log(values)}
+    onInvalid={(errors) => console.log(errors)}
+>
+    <FormItem
+        x={20}
+        y={20}
+        name="email"
+        rules={[
+            { required: true, message: 'メールアドレスを入力してください' },
+            { pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'メールアドレスの形式が正しくありません' },
+        ]}
+    >
+        <Input placeholder="メールアドレス" />
+    </FormItem>
+    <FormItem x={20} y={90} name="role">
+        <Radio options={['個人', 'チーム']} />
+    </FormItem>
+    <Button x={20} y={140} text="送信" formAction="submit" />
+    <Button x={160} y={140} text="リセット" formAction="reset" />
+</Form>
+```
+
+`Form` と `FormItem` は[共通プロップ](#共通プロップ)にも対応します。
+
+**Form のプロップ**
+
+| プロップ | 型 | 必須 | 説明 |
+| -------- | -- | ---- | ---- |
+| `children` | 子コンポーネント | いいえ | フォーム項目、ボタン、レイアウトコンポーネント。 |
+| `initialValues` | `FormValues` | いいえ | フィールド名ごとの初期値。コントロールの初期値より優先。 |
+| `controller` | `FormController` | いいえ | `createFormController()` で作成し、フィールドの読み書きに使用。 |
+| `onSubmit` | `(values: FormValues) => void` | いいえ | 送信時に全フィールドの検証が成功すると呼び出されます。 |
+| `onInvalid` | `(errors: FormErrors, values: FormValues) => void` | いいえ | 送信時の検証失敗時に呼び出されます。 |
+| `onValuesChange` | `(values: FormValues) => void` | いいえ | 値の変更時に現在の全フィールド値を渡します。 |
+| `onReset` | `() => void` | いいえ | フォームのリセット後に呼び出されます。 |
+
+**FormItem のプロップ**
+
+| プロップ | 型 | 必須 | デフォルト | 説明 |
+| -------- | -- | ---- | ---------- | ---- |
+| `children` | 子コンポーネント | はい | — | 対応するフォームコントロールを直接一つだけ含めます。 |
+| `name` | `string` | はい | — | 空でないフィールド名。同じフォーム内で一意。 |
+| `rules` | `FormRule[]` | いいえ | `[]` | 順に実行される検証ルール。 |
+| `errorY` | `number` | いいえ | コントロールの高さ + 4 | FormItem 相対のエラー文字の Y 座標。X 座標は `0`。 |
+| `errorColor` | `string` | いいえ | `'#d93025'` | エラー文字の色。 |
+| `errorFontSize` | `number` | いいえ | `12` | エラー文字のサイズ。 |
+
+**FormRule のプロパティ**
+
+| プロパティ | 型 | 説明 |
+| ---------- | -- | ---- |
+| `required` | `boolean` | `true` の場合、空白文字列、空配列、`false` は検証失敗。数値 `0` は空ではありません。 |
+| `minLength` | `number` | 空でない文字列または配列の最小長。 |
+| `maxLength` | `number` | 空でない文字列または配列の最大長。 |
+| `pattern` | `RegExp` | 空でない文字列が一致すべき正規表現。 |
+| `validator` | `(value: FormValue, values: Readonly<FormValues>) => string \| undefined \| Promise<string \| undefined>` | 同期または非同期検証。エラー文字列は失敗、`undefined` または空文字列は成功。 |
+| `message` | `string` | 検証失敗時の既定またはカスタムエラーメッセージを上書きします。 |
+
+- `initialValues` にフィールドの初期値を設定します。未指定時はコントロールの `value` / `defaultValue`（Switch は `checked` / `defaultChecked`）または既定値を使用します。値は Form が管理し、元の `onChange` も発火します。
+- `rules` は順に実行され、カスタム検証は Promise を返せます。拒否時は `Validation failed: ...` を表示します。必須では空白文字列、空配列、`false` を空とみなします。長さは文字列と配列、正規表現は文字列に適用します。
+- フィールド変更時に `onValuesChange(values)` が発火します。リセットボタンは現在の `initialValues` / コントロール初期値に戻し、エラーを消して `onReset()` を呼びます。削除されたフィールドは送信値に含まれません。コールバックにエラーがある場合、自分で送信せずボタンの `formAction` を使用してください。
+- Angular は `<canvas-form>`、`<canvas-form-item>` と `(formSubmit)`、`(formInvalid)`、`(valuesChange)`、`(formReset)` を使用します。
+
+各フレームワークから `createFormController()` を使ってコントローラーを作成し、`Form` の `controller` に渡します。マウント後は `controller.getValues()`、`controller.getFieldValue('email')`、`controller.setFieldValue('email', 'a@example.com')` を呼び出せます。設定時は `onValuesChange` と送信後の再検証が発生しますが、コントロールの `onChange` は発火しません。取得した配列はコピーです。未知のフィールド、型不一致、未マウント、同一コントローラーの複数フォームへのバインドはエラーになります。Angular は `[controller]` を使用します。
 
 ### `<Grid>`
 
@@ -501,15 +582,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 直接の子は自身の `x`、`y` を保持し、配置セルのオフセットが加算されます。`cellWidth` 未指定時は `(width - gap * (columns - 1)) / columns` で等幅列を算出します。子自身のサイズは自動的に引き伸ばされません。
 
-各子ノードには占有するセルのボックスも渡されます。`width` と `maxLines` を未指定の `<Text>` はセル幅で改行し、`cellHeight` に収まらない分を省略記号で打ち切ります。`<GridItem>` はスパン後の領域を内部のコントロールに引き渡します。いずれかを明示すればセルのボックスより常に優先されるため、セルより意図的に狭くできます。
-
-```tsx
-<Grid columns={3} cellWidth={100} cellHeight={50} gap={8}>
-    <Rect width={80} height={40} color="#f5f8fc" />
-    <Rect width={80} height={40} color="#e5efff" />
-    <Rect width={80} height={40} color="#d5e5ff" />
-</Grid>
-```
+`<GridItem>` はスパン後の領域を内部のコントロールに引き渡します。これらのプロップを明示すれば優先されるため、セルより意図的に狭くできます。
 
 総幅を等分する場合は `cellWidth` を省略します：
 
@@ -521,7 +594,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 </Grid>
 ```
 
-Vue・Svelte は同じプロップ名を使用。Angular は `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">` のように書き、対応するモジュールで `Grid` をインポートします。
+Angular は `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">` のように書き、対応するモジュールで `Grid` をインポートします。
 
 `Grid` に `height` を設定すると、内容がビューポートを超える場合にホイールでスクロールでき、子は固定高さ内にトリミングされます：
 
@@ -580,11 +653,9 @@ Grid は行優先で項目を配置し、スパン済みのセルはスキップ
 </Grid>
 ```
 
-Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>` のように書き、対応するモジュールで `GridItem` をインポートします。
+Angular は `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>` のように書き、対応するモジュールで `GridItem` をインポートします。
 
 ### `<Image>`
-
-`Image`、`Text`、`Icon` は任意の `onClick: () => void` に対応します。クリックを設定したノードのみがヒットテストの対象となり、クリック領域はコンポーネントの境界ボックスです。Angular は `(click)`、Vue は `@click`、React と Svelte は `onClick` を使用します。
 
 `src` から画像を読み込み、Canvas の指定サイズに描画します。`objectFit` は `contain`（デフォルト）、`cover`、`fill`、`none`、`scale-down` に対応。読み込み失敗時は `onError(error)` を呼び出します。Angular ではエラーコールバックに `(imageError)` イベントバインディングを使います。
 
@@ -604,9 +675,7 @@ Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [
 
 ### `<Video>`
 
-全画面ボタンは現在の動画をブラウザーのネイティブプレーヤーで表示します。ネイティブ操作でも `onPausedChange` と `onSeek` が呼び出されます。
-
-`src` から動画を読み込み、エンジン統一のレンダリングループで動画フレームを Canvas に描画します。追加のアニメーションループは作成されません。各 `<Video>` ノードは専用の `<video>` 要素を持ち、同じ `src` の複数ノードも独立して再生・一時停止・シークできます。ノードがシーンから離れると要素は自動的に解放されます。`objectFit` は `<Image>` と同じモードに対応します。`controls` を設定すると内蔵コントロールバー（再生/一時停止ボタン、ドラッグ可能なシークバー、時間テキスト）を描画し、コントロール領域がポインター操作に応答します。
+`src` から動画を読み込み、エンジン統一のレンダリングループで動画フレームを Canvas に描画します。追加のアニメーションループは作成されません。
 
 | プロップ             | 型                                                         |   必須 | デフォルト                 | 説明                                                                                             |
 | -------------------- | ---------------------------------------------------------- | -----: | -------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -640,9 +709,14 @@ Vue・Svelte は同じ `<GridItem>` を使用。Angular は `<canvas-grid-item [
     autoplay
     loop
     controls
+    controlsOnHover
     onSeek={(currentTime) => console.log(currentTime)}
 />
 ```
+
+`paused` を制御する場合、次の更新でコントロール操作が上書きされないよう `onPausedChange` で状態を同期してください。
+
+全画面ボタンはブラウザーのネイティブプレーヤーで現在の動画を全画面表示します。失敗時は `onError` で報告し、コールバックがなければコンソールに出力します。
 
 ブラウザの自動再生ポリシーが適用されます。`muted` を指定しない場合、再生はユーザー操作後にのみ開始されます。動画はまず CORS モードで読み込まれ、失敗すると通常モードで再試行します。ブラウザは最初のクロスオリジンエラーをコンソールに表示することがあります。通常モードのクロスオリジン動画は再生できますが、描画後は Canvas が汚染され、ピクセル読み取りと PNG エクスポートが失敗します。エクスポートするには同一オリジンの動画を使用するか、動画サーバーが現在のサイトを許可する `Access-Control-Allow-Origin` レスポンスヘッダーを返すようにしてください。Angular では `<canvas-video>` を使用し、イベントバインディングには `(videoError)`、`(timeUpdate)`、`(pausedChange)`、`(seek)` を使います。
 
@@ -754,7 +828,7 @@ Angular では `<canvas-collapse>` と `<canvas-collapse-item>` を使用し、�
 
 ### `<Dialog>`
 
-確認ダイアログはデフォルトで Canvas 中央にオーバーレイし、マスク、タイトル、コンテンツ領域、組み込みのキャンセル／確認ボタンを描画します。最前面のダイアログ内では入力でき、背後の入力は無効になります。入力領域はコンテンツ領域にクリップされます。
+確認ダイアログはデフォルトで Canvas 中央にオーバーレイし、マスク、タイトル、コンテンツ領域、組み込みのキャンセル／確認ボタンを描画します。マスクとフォーカス制限はこの Canvas に適用され、Canvas 外のページ内容はアプリ側で管理する必要があります。
 
 | プロップ                     | 型                       |          デフォルト | 説明                                                                  |
 | ---------------------------- | ------------------------ | ------------------: | --------------------------------------------------------------------- |
@@ -808,16 +882,14 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 ### `<Text>`
 
-テキストは `text` プロパティで指定し、子要素は使用できません。他の非コンテナーコンポーネントも子コンポーネントを受け付けず、`Button` の子にはプレーンテキストのみ使用できます。
-
 1 行または自動改行テキストを描画します。ノードは折り返し後の各行が実際に必要とする領域のサイズを報告するため、`<CollapseItem>` などのコンテナは高さを自動調整できます。[共通プロップ](#共通プロップ)に対応。
 
 | プロップ     | 型                   |        デフォルト | 説明                                                                                                                                |
 | ------------ | -------------------- | ----------------: | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `text`       | `string`             |                 — | テキスト内容。                                                                                                                      |
 | `fontSize`   | `number`             |              `16` | 文字サイズ（論理ピクセル単位）。                                                                                                    |
-| `width`      | `number`             |                 — | 最大行幅。超過後は自動改行。中文など等幅文字も計測幅に基づき改行。`<Grid>` 内で未指定時はセル幅を使用。                             |
-| `maxLines`   | `number`             |                 — | 表示する最大行数。最終行の超過分は省略記号で切り詰めます。`<Grid>` 内で未指定時はセルに収まる行数を使用し、どちらも不明なら無制限。 |
+| `width`      | `number`             |                 — | 最大行幅。超過後は自動改行。中国語など等幅文字も計測幅に基づき改行。 |
+| `maxLines`   | `number`             |                 — | 表示する最大行数。最終行の超過分は省略記号で切り詰めます。 |
 | `fontFamily` | `string`             |    `"sans-serif"` | フォントファミリ。                                                                                                                  |
 | `color`      | `string`             | テーマ / `"#333"` | 文字色。                                                                                                                            |
 | `baseline`   | `CanvasTextBaseline` |           `"top"` | Canvas のテキストベースライン。                                                                                                     |
@@ -846,15 +918,15 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 ### `<Input>`
 
-1 行入力欄。コントロールの見た目は Canvas 上に描画し、透明な HTML input がキーボード・IME・選択範囲を担当します。
+1 行入力欄。コントロールの見た目は Canvas 上に描画します。
 
 | プロップ           | 型                                 |           デフォルト | 説明                                                    |
 | ------------------ | ---------------------------------- | -------------------: | ------------------------------------------------------- |
-| `width` / `height` | `number`                           |         `200` / `36` | コントロールサイズ。                                    |
+| `width`            | `number`                           |                `200` | 幅。高さは `fontSize * 1.35 + padding * 2`。 |
 | `value`            | `string`                           |                    — | 制御された入力値。`onChange` と組み合わせて更新します。 |
 | `defaultValue`     | `string`                           |                 `""` | 非制御時の初期値。                                      |
 | `placeholder`      | `string`                           |                 `""` | プレースホルダーテキスト。                              |
-| `type`             | `"text" \| "password" \| "number"` |             `"text"` | 入力タイプ。パスワードの内容は Canvas 上にドット表示。  |
+| `type`             | `"text" \| "password" \| "number" \| "email" \| "tel" \| "url" \| "search"` | `"text"` | ネイティブ入力タイプ。パスワードは Canvas 上にドットで表示します。 |
 | `fontSize`         | `number`                           |                 `14` | 文字サイズ。                                            |
 | `fontFamily`       | `string`                           |       `"sans-serif"` | フォントファミリ。                                      |
 | `color`            | `string`                           |    テーマ / `"#333"` | 入力テキストの色。                                      |
@@ -862,25 +934,29 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 | `borderColor`      | `string`                           | テーマ / `"#d9d9d9"` | 通常時の枠線色。                                        |
 | `focusBorderColor` | `string`                           | テーマ / `"#1677ff"` | フォーカス時の枠線色。                                  |
 | `borderRadius`     | `number`                           |                  `4` | 角丸半径。                                              |
-| `padding`          | `number`                           |                  `8` | テキスト内側の余白。                                    |
+| `padding`          | `number`                           |                  `8` | 四辺の余白（論理ピクセル）。 |
 | `disabled`         | `boolean`                          |              `false` | 入力不可。                                              |
+| `readOnly`         | `boolean`                          |              `false` | フォーカスと選択は可能ですが編集できません。 |
+| `clearable`        | `boolean`                          |              `false` | 編集可能で値が空でない場合、キーボード操作可能なクリアボタンを表示します。 |
 | `maxLength`        | `number`                           |                    — | 最大文字数。非負整数が有効。                            |
 | `onChange`         | `(value: string) => void`          |                    — | 入力変化コールバック。                                  |
 | `onFocus`          | `() => void`                       |                    — | フォーカス取得時コールバック。                          |
 | `onBlur`           | `() => void`                       |                    — | フォーカス解除時コールバック。                          |
 
+クリア時は `onChange('')` を呼びます。無効または読み取り専用の場合はクリアできません。入力タイプはブラウザーのネイティブ動作を提供します。検証には Form ルールを使用してください。
+
 ### `<Textarea>`
 
-複数行テキスト欄。`<Input>` の値・サイズ・スタイル・コールバックプロップを継承し、固定高さを超えると欄内でスクロールでき、スクロールバーも表示されます。`type` には対応しません。追加プロップ：
+複数行テキスト欄。`<Input>` の値・サイズ・スタイル・コールバックプロップを継承し、固定高さを超えると欄内でスクロールでき、スクロールバーも表示されます。`type`、`readOnly`、`clearable` には対応しません。追加プロップ：
 
 | プロップ | 型       | 説明                                                                         |
 | -------- | -------- | ---------------------------------------------------------------------------- |
-| `rows`   | `number` | 期待する行数を表現するために使用可。実際の描画高さは `height` で決まります。 |
+| `rows`   | `number` | 正の整数。既定値は `1`。高さは `rows * fontSize * 1.35 + padding * 2`。 |
 
 ```tsx
 <Textarea
     width={300}
-    height={120}
+    rows={5}
     value={notes}
     placeholder="複数行の内容を入力"
     onChange={setNotes}
@@ -889,7 +965,7 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 
 ### `<Upload>`
 
-ファイル選択ボタンを描画します。組み込みのベクターアイコンとラベルがひとまとまりになり、水平中央に配置されます。クリックするとブラウザのローカルファイル選択ダイアログが開きますが、このコンポーネントはサーバーへのアップロードは行いません。[共通の変換プロップ](#共通プロップ)に対応します。
+ファイル選択ボタンを描画します。組み込みのベクターアイコンとラベルがひとまとまりになり、水平中央に配置されます。クリックするとブラウザのローカルファイル選択ダイアログが開きます。[共通の変換プロップ](#共通プロップ)に対応します。
 
 | プロップ           | 型                        |              デフォルト | 説明                                                                                         |
 | ------------------ | ------------------------- | ----------------------: | -------------------------------------------------------------------------------------------- |
@@ -899,20 +975,23 @@ Angular では `<canvas-dialog>` を使い、`open` 入力と `(confirm)` / `(ca
 | `iconSize`         | `number`                  | `round(fontSize × 1.1)` | アイコンサイズ。                                                                             |
 | `accept`           | `string`                  |                       — | ファイルタイプ絞り込み。例：`"image/*,.pdf"`。                                               |
 | `multiple`         | `boolean`                 |                 `false` | 複数選択を許可するか。                                                                       |
+| `value` / `defaultValue` | `File[]` | `[]` | 制御されたファイル一覧 / 非制御の初期一覧。 |
+| `maxSize` | `number` | — | ファイルごとの最大サイズ（バイト）。 |
 | `disabled`         | `boolean`                 |                 `false` | ファイル選択を無効化。                                                                       |
 | `backgroundColor`  | `string`                  |    テーマ / `"#1677ff"` | ボタンの背景色。                                                                             |
 | `textColor`        | `string`                  |       テーマ / `"#fff"` | ラベルとアイコンの色。                                                                       |
 | `borderColor`      | `string`                  |                       — | 枠線の色。未指定時は枠線を描画しません。                                                     |
 | `borderRadius`     | `number`                  |                     `6` | 角の半径。                                                                                   |
 | `fontSize`         | `number`                  |                    `15` | ラベルのフォントサイズ。                                                                     |
-| `onChange`         | `(files: File[]) => void` |                       — | ファイル選択後のコールバック。選択キャンセル時は発火しません。                               |
+| `onChange` | `(files: File[]) => void` | — | 選択・削除後の全一覧。キャンセル時は発火しません。 |
+| `onReject` | `(files: UploadRejection[]) => void` | — | 拒否されたファイルと理由（`type` または `size`）。 |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
 <Upload icon="cloud" text="Upload Photos" />
 ```
 
-Angular では `<canvas-upload>` を使い、`(change)` で `File[]` を受け取ります。
+ファイル名と削除ボタンはアップロードボタンの下に表示されます。単一選択は置換、複数選択は追加します。`accept` と `maxSize` はクライアント検証にも使います。サーバー側でも検証してください。Angular は `<canvas-upload>`、`(change)`、`(reject)` を使います。
 
 ### `<Dropdown>`
 
@@ -925,6 +1004,9 @@ Canvas で描画されるドロップダウン選択欄。[共通プロップ](#
 | `value`            | `string`                          |                    — | 制御された選択値。                                         |
 | `defaultValue`     | `string`                          |                    — | 非制御時の初期値。                                         |
 | `placeholder`      | `string`                          |        `"Select..."` | 未選択時に表示するテキスト。                               |
+| `searchable` | `boolean` | `false` | 展開時に検索欄を表示し、ラベルを大文字小文字を区別せず部分一致で検索します。 |
+| `clearable` | `boolean` | `false` | クリアボタンを表示し、`onChange('')` を呼びます。 |
+| `maxVisibleOptions` | `number` | — | 表示する選択肢の最大行数。正の整数。省略時は無制限。 |
 | `disabled`         | `boolean`                         |              `false` | インタラクション無効化。                                   |
 | `fontSize`         | `number`                          |                 `14` | 文字サイズ。                                               |
 | `color`            | `string`                          |    テーマ / `"#333"` | テキスト色。矢印のフォールバックは `"#555"`。              |
@@ -950,6 +1032,12 @@ Canvas で描画されるドロップダウン選択欄。[共通プロップ](#
 />
 ```
 
+検索結果はマウス、タッチ、検索欄の矢印キーと Enter で選択でき、Escape で検索欄を閉じます。ネイティブの選択欄もキーボード操作に対応します。行数を制限した一覧はホイールまたはタッチでスクロールできます。クリア後の値は `''` のため、クリアを使う場合は空文字を選択肢の値にしないでください。制御値は `onChange` で更新します。検索・クリアボタンのアクセシブル名には英語の接頭辞を使用します。
+
+```tsx
+<Dropdown options={['Apple', 'Banana', 'Cherry']} searchable clearable maxVisibleOptions={4} />
+```
+
 ### `<DatePicker>`
 
 Canvas で描画する日付入力欄。クリックするとブラウザのネイティブピッカーを使用します。
@@ -960,6 +1048,7 @@ Canvas で描画する日付入力欄。クリックするとブラウザのネ�
 | `value`              | `string`                  |                    — | 制御された日付値。フォーマットは `YYYY-MM-DD`。     |
 | `defaultValue`       | `string`                  |                 `""` | 非制御時の初期日付値。                              |
 | `placeholder`        | `string`                  |      `"Select date"` | 未選択時の表示テキスト。                            |
+| `minDate` / `maxDate` | `string` | — | 日付の下限・上限（境界を含む）。形式は `YYYY-MM-DD`。 |
 | `disabled`           | `boolean`                 |              `false` | 日付選択を無効化。                                  |
 | `fontSize`           | `number`                  |                 `14` | 文字サイズ。                                        |
 | `color`              | `string`                  |    テーマ / `"#333"` | 日付の文字色。アイコンのフォールバックは `"#666"`。 |
@@ -969,6 +1058,8 @@ Canvas で描画する日付入力欄。クリックするとブラウザのネ�
 | `borderRadius`       | `number`                  |                  `4` | 角丸半径。                                          |
 | `onFocus` / `onBlur` | `() => void`              |                    — | フォーカス取得時 / 喪失時のコールバック。           |
 | `onChange`           | `(value: string) => void` |                    — | 日付変化コールバック。                              |
+
+上下限は有効な日付で、`minDate` は `maxDate` 以下でなければなりません。範囲外の編集では `onChange` は呼ばれず、フォーカスが外れるとブラウザーがエラーを表示し、直前の有効な値に戻します。範囲の変更によって既存値や外部からの値は自動変更されません。
 
 ### `<Radio>` と `<Checkbox>`
 

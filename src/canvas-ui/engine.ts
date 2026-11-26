@@ -102,7 +102,7 @@ export class CanvasEngine {
         this.scene.syncChildren(normalized, (node) => removeTextControls(this.state, node));
         const dialog = activeDialog(this.scene);
         this.core.inputBridge.prepareAccessibility?.(dialog ? accessibilityId(dialog) : undefined);
-        syncTextControls(this.core, this.state, descriptions);
+        syncTextControls(this.core, this.state, descriptions, () => this.syncAccessibility());
         syncImages(this.core, this.state, normalized);
         syncVideos(this.core, this.state);
         this.syncAccessibility();
@@ -114,7 +114,7 @@ export class CanvasEngine {
 
     private syncAccessibility(): void {
         this.core.inputBridge.syncAccessibility?.(
-            accessibilitySnapshot(this.core, () => this.syncAccessibility()),
+            accessibilitySnapshot(this.core, this.state, () => this.syncAccessibility()),
         );
     }
 
@@ -146,7 +146,7 @@ export class CanvasEngine {
             while (element) {
                 this.themeObserver.observe(element, {
                     attributes: true,
-                    attributeFilter: ['class', 'style'],
+                    attributeFilter: ['class', 'style', 'data-theme'],
                 });
                 element = element.parentElement;
             }
@@ -169,7 +169,12 @@ export class CanvasEngine {
 
     pointerMove(event: CanvasPointerEvent): void {
         pointerMove(this.core, this.state, event);
-        if (this.state.activeSlider || this.state.activeGridScroll) this.syncAccessibility();
+        if (
+            this.state.activeSlider ||
+            this.state.activeGridScroll ||
+            this.state.activeDropdownScroll
+        )
+            this.syncAccessibility();
     }
 
     pointerLeave(pointerType: string): void {
@@ -217,6 +222,7 @@ export class CanvasEngine {
         this.state.activeSlider = null;
         this.state.activeButton = null;
         this.state.activeGridScroll = null;
+        this.state.activeDropdownScroll = null;
         this.state.activeVideo = null;
         this.state.hoveredVideo = null;
         this.core.inputBridge.destroy();

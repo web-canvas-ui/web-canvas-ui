@@ -8,6 +8,8 @@ export interface DatePickerProps extends TransformProps {
     value?: string;
     defaultValue?: string;
     placeholder?: string;
+    minDate?: string;
+    maxDate?: string;
     fontSize?: number;
     color?: string;
     bgColor?: string;

@@ -38,6 +38,7 @@ export interface TextBox {
 export type TextDrawProps = TextProps & {
     _availableWidth?: number;
     _availableHeight?: number;
+    _formErrorText?: boolean;
 };
 
 const DEFAULT_FONT_SIZE = 16;
@@ -86,7 +87,12 @@ export function drawText(context: CanvasRenderingContext2D, props: TextDrawProps
     const textAlign =
         props.textAlign === 'center' || props.textAlign === 'right' ? props.textAlign : 'left';
     context.textAlign = textAlign;
-    context.fillStyle = string(props.color, themeColor(context, '--canvas-ui-text-color', '#333'));
+    context.fillStyle = string(
+        props.color,
+        props._formErrorText
+            ? themeColor(context, '--canvas-ui-form-error-color', '#d93025')
+            : themeColor(context, '--canvas-ui-text-color', '#333'),
+    );
     const box = measureTextBox(props);
     const anchorX = textAlign === 'center' ? box.width / 2 : textAlign === 'right' ? box.width : 0;
     box.lines.forEach((line, index) => {

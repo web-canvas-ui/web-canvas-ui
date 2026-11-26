@@ -1,14 +1,14 @@
 import { StrictMode, useState,useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../canvas-ui/theme.css';
 import {
     Canvas, Group,
     Input, Rect, Text, Slider, Textarea, Switch,
     Button, Grid, GridItem, Collapse, CollapseItem,
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
-    Video,Dialog
+    Video,Dialog,Dropdown
 } from '../canvas-ui/react';
+import './index.css';
 
 function DemoApp() {
     const [count, setCount] = useState(0);
@@ -18,6 +18,7 @@ function DemoApp() {
     const [data, setData] = useState<{ id: number; name: string; value: number }[]>([]);
     const [paused, setPaused] = useState(true);
     const [open, setOpen] = useState(false);
+    const [dropdownData, setDropdownData] = useState<string[]>(['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini']);
 
 
     const bg = dark ? '#1f1f1f' : '#fafafa';
@@ -104,7 +105,7 @@ function DemoApp() {
                 height={height}
                 ariaLabel="React canvas demo"
                 style={{ border: '1px solid #ddd', borderRadius: 12 }}
-                className={theme}
+                className={`${theme}`}
             >
                 <Group x={16} y={16}>
                     <Rect
@@ -130,6 +131,7 @@ function DemoApp() {
                         placeholder="Type a name…"
                         value={name}
                         onChange={setName}
+                        color={'#333'}
                     />
                     <Button x={360} y={128} text="Click me" onClick={() => setCount((c) => c + 1)} />
 
@@ -172,7 +174,8 @@ function DemoApp() {
                             <Text x={12} y={12} text="Settings content" />
                         </TabItem>
                     </Tabs>
-                    <Textarea x={16} y={524} width={280} height={96} value={name} onChange={setName} />
+                    <Textarea x={16} y={524} fontSize={24} width={280} rows={2} value={name} onChange={setName} />
+                    <Dropdown x={16} y={624} options={dropdownData} searchable clearable maxVisibleOptions={4} />
                 </Group>
                 <Progress x={425} y={50} value={56} borderRadius={6} showText/>
                 <Image x={425} y={130} src={'https://image.taixg.cn/202603/1772683098734.jpg'} width={320} height={100} />
@@ -188,7 +191,7 @@ function DemoApp() {
                 <Radio x={425} y={440} options={['Small', 'Medium', 'Large']} value={radioValue} onChange={setRadioValue} />
                 <Checkbox x={425} y={480} options={['Email', 'SMS']} value={checkboxValues} onChange={setCheckboxValues} />
                 <Upload x={425} y={510} height={60} accept="image/*" icon={'search'} text={'上传'} multiple onChange={files => handleFiles(files)} />
-                <Carousel x={425} y={580} width={320} height={180} onChange={setActiveIndex} autoplay={false}>
+                <Carousel x={425} y={650} width={320} height={180} onChange={setActiveIndex} autoplay={false}>
                     <CarouselItem>
                         <Image width={320} height={180} src='https://picsum.photos/id/1/200/300' objectFit="cover" />
                     </CarouselItem>

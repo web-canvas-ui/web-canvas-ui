@@ -4,6 +4,7 @@ import type { VNode } from '../../types';
 import { TEXT_LINE_HEIGHT, measureTextWidth } from '../../components/draw-utils';
 import { prepare, activeCollapseKeys, layoutCollapseNodes } from '../layout';
 import { EngineState } from '../state';
+import { controlSize } from '../nodes';
 import type { EngineCore, TextControlDescription } from '../state';
 
 // --- fixtures ---------------------------------------------------------------
@@ -74,7 +75,47 @@ describe('prepare · text controls', () => {
         // group translate(50,0) ∘ input translate(10,10) → [.., 60, 10].
         expect(descriptions[0].layout.transform).toEqual([1, 0, 0, 1, 60, 10]);
         expect(descriptions[0].layout.width).toBe(200);
-        expect(descriptions[0].layout.height).toBe(36);
+        expect(descriptions[0].layout.height).toBeCloseTo(34.9);
+    });
+
+    it('uses padding and rows consistently for overlays and hit testing', () => {
+        const descriptions: TextControlDescription[] = [];
+        const input = vnode('input', { fontSize: 20, padding: 5, height: 300 });
+        const textarea = vnode('textarea', { fontSize: 20, padding: 5, rows: 3, height: 300 });
+        prepare(
+            makeCore(),
+            new EngineState(),
+            [input, textarea],
+            [1, 0, 0, 1, 0, 0],
+            true,
+            'root',
+            descriptions,
+        );
+        expect(descriptions.map((item) => item.layout.height)).toEqual([37, 91]);
+        expect(controlSize(new SceneNode('input', input.props)).height).toBe(37);
+        expect(controlSize(new SceneNode('textarea', textarea.props)).height).toBe(91);
+        expect(() =>
+            prepare(
+                makeCore(),
+                new EngineState(),
+                [vnode('textarea', { rows: 0 })],
+                [1, 0, 0, 1, 0, 0],
+                true,
+                'root',
+                [],
+            ),
+        ).toThrow('Textarea rows must be a positive integer.');
+        expect(() =>
+            prepare(
+                makeCore(),
+                new EngineState(),
+                [vnode('input', { padding: -1 })],
+                [1, 0, 0, 1, 0, 0],
+                true,
+                'root',
+                [],
+            ),
+        ).toThrow('Input padding must be a non-negative finite number.');
     });
 
     it('flags controlled vs uncontrolled inputs', () => {

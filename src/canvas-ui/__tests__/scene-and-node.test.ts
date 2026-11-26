@@ -60,6 +60,15 @@ describe('SceneNode', () => {
         expect(input.props.focused).toBe(false);
         expect(input.props.cursorPos).toBe(0);
     });
+
+    it('retains the input scroll position when the scene is reconciled', () => {
+        const root = new SceneNode('root');
+        const input = { type: 'input' as const, key: null, props: { type: 'email' }, children: [] };
+        root.syncChildren([input], () => {});
+        root.children[0].setProps({ _scrollLeft: 35 });
+        root.syncChildren([input], () => {});
+        expect(root.children[0].props._scrollLeft).toBe(35);
+    });
 });
 
 describe('node-driven interaction logic', () => {

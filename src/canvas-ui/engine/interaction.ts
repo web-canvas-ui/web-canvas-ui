@@ -6,7 +6,7 @@ import { toggleSwitch } from '../components/Switch';
 import { activateButton, setButtonPressed } from '../components/Button';
 import { choiceAt, checkboxSelection, radioSelection } from '../components/ChoiceGroup';
 import { tabKeyAt } from '../components/Tabs';
-import { dropdownOptionAt, selectDropdownOption } from '../components/Dropdown';
+import { clearDropdown, dropdownMetrics, selectDropdownOption } from '../components/Dropdown';
 import { sliderValueAt } from '../components/Slider';
 import { chooseUploadFiles, removeUploadFile, uploadRowAt } from './uploads';
 import { toggleCollapseKeys } from '../components/Collapse';
@@ -174,16 +174,40 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     } else if (node.type === 'dropdown') {
         const height = number(node.props.height, 36);
-        if (node.props.open) {
-            const row = Math.floor(y / height) - 1;
-            const option = dropdownOptionAt(node.props.options, row);
-            if (y >= height && option && !option.disabled) {
+        const width = number(node.props.width, 200);
+        if (
+            node.props.clearable &&
+            node.props.value &&
+            y < height &&
+            x >= width - 48 &&
+            x < width - 24
+        ) {
+            clearDropdown(node);
+        } else if (node.props.open) {
+            const metrics = dropdownMetrics(node.props);
+            const offset = y - height - metrics.search;
+            const row = Math.floor((offset + metrics.scroll) / metrics.rowHeight);
+            const option = metrics.options[row];
+            if (
+                event.pointerType === 'touch' &&
+                metrics.maxScroll > 0 &&
+                offset >= 0 &&
+                offset < metrics.listHeight
+            ) {
+                state.activeDropdownScroll = {
+                    node,
+                    pointerId: event.pointerId,
+                    pointerY: y,
+                    scrollTop: metrics.scroll,
+                    moved: false,
+                };
+            } else if (offset >= 0 && offset < metrics.listHeight && option && !option.disabled) {
                 selectDropdownOption(node, option);
-            } else {
-                node.setProps({ open: false });
+            } else if (y < height) {
+                node.setProps({ open: false, _search: '', _optionScroll: 0, _activeOption: -1 });
             }
         } else {
-            node.setProps({ open: true });
+            node.setProps({ open: true, _search: '', _optionScroll: 0, _activeOption: -1 });
         }
     } else if (
         node.type !== 'customDraw' &&
@@ -220,6 +244,30 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         if (local) {
             emitCanvasViewPointerEvent('pointermove', canvasView, local.x, local.y, event);
         }
+    }
+    if (state.activeDropdownScroll && state.activeDropdownScroll.pointerId === event.pointerId) {
+        const active = state.activeDropdownScroll;
+        const position = localPoint(
+            core,
+            event.currentTarget,
+            event.clientX,
+            event.clientY,
+            active.node,
+        );
+        if (position) {
+            const delta = position.y - active.pointerY;
+            if (Math.abs(delta) > 5) active.moved = true;
+            if (active.moved) {
+                const metrics = dropdownMetrics(active.node.props);
+                active.node.setProps({
+                    _optionScroll: Math.max(
+                        0,
+                        Math.min(metrics.maxScroll, active.scrollTop - delta),
+                    ),
+                });
+            }
+        }
+        return;
     }
     if (state.activeGridScroll) {
         const active = state.activeGridScroll;
@@ -278,6 +326,18 @@ export function pointerUp(
     const point = canvasPoint(core, event.currentTarget, event.clientX, event.clientY);
     const sequence = state.pointerSequences.get(event.pointerId);
     state.pointerSequences.delete(event.pointerId);
+    const dropdownScroll = state.activeDropdownScroll;
+    if (dropdownScroll && dropdownScroll.pointerId === event.pointerId) {
+        state.activeDropdownScroll = null;
+        if (!cancelled && !dropdownScroll.moved && hit?.node === dropdownScroll.node) {
+            const metrics = dropdownMetrics(dropdownScroll.node.props);
+            const offset = hit.y - metrics.rowHeight - metrics.search;
+            const option =
+                metrics.options[Math.floor((offset + metrics.scroll) / metrics.rowHeight)];
+            if (offset >= 0 && offset < metrics.listHeight && option && !option.disabled)
+                selectDropdownOption(dropdownScroll.node, option);
+        }
+    }
     if (point) {
         emitPointerEvent(core, cancelled ? 'pointercancel' : 'pointerup', event, hit, point);
         const canvasView =
@@ -414,6 +474,32 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
             localY: hit?.y,
             deltaY: event.deltaY,
         });
+    }
+    if (hit?.node.type === 'dropdown' && hit.node.props.open) {
+        const point = localPoint(core, event.currentTarget, event.clientX, event.clientY, hit.node);
+        const metrics = dropdownMetrics(hit.node.props);
+        if (
+            point &&
+            point.y >= metrics.rowHeight + metrics.search &&
+            point.y < metrics.rowHeight + metrics.popupHeight &&
+            metrics.maxScroll > 0
+        ) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const [a, b, c, d] = nodeTransform(hit.node);
+            const determinant = a * d - b * c;
+            if (rect.height && determinant) {
+                const delta =
+                    (event.deltaY * event.currentTarget.height) / rect.height / core.pixelRatio;
+                hit.node.setProps({
+                    _optionScroll: Math.max(
+                        0,
+                        Math.min(metrics.maxScroll, metrics.scroll + (delta * a) / determinant),
+                    ),
+                });
+                event.preventDefault();
+                return;
+            }
+        }
     }
     let grid = hit?.node ?? null;
     while (grid && grid.type !== 'grid') grid = grid.parent;

@@ -320,6 +320,50 @@ function mockContext(): CanvasRenderingContext2D & Record<string, ReturnType<typ
 }
 
 describe('drawVideo controls bar', () => {
+    it('uses video theme colors and lets explicit control colors override them', () => {
+        const colors: Record<string, string> = {
+            '--canvas-ui-video-controls-bar': '#112233',
+            '--canvas-ui-video-controls-color': '#445566',
+            '--canvas-ui-video-controls-track': '#778899',
+        };
+        vi.stubGlobal('getComputedStyle', () => ({
+            getPropertyValue: (token: string) => colors[token] ?? '',
+        }));
+        const context = mockContext();
+        Object.assign(context, { canvas: {} });
+        const barColors: string[] = [];
+        const fillColors: string[] = [];
+        vi.mocked(context.fillRect).mockImplementation(() =>
+            barColors.push(context.fillStyle as string),
+        );
+        vi.mocked(context.fill).mockImplementation(() =>
+            fillColors.push(context.fillStyle as string),
+        );
+        const props = {
+            src: 'themed.mp4',
+            width: 320,
+            height: 180,
+            controls: true,
+            _videoElement: new FakeVideo() as unknown as HTMLVideoElement,
+        };
+        drawVideo(context, props);
+        expect(barColors).toEqual(['#112233']);
+        expect(fillColors).toContain('#445566');
+        expect(fillColors).toContain('#778899');
+
+        barColors.length = 0;
+        fillColors.length = 0;
+        drawVideo(context, {
+            ...props,
+            controlsBarColor: '#010203',
+            controlsColor: '#040506',
+            controlsTrackColor: '#070809',
+        });
+        expect(barColors).toEqual(['#010203']);
+        expect(fillColors).toContain('#040506');
+        expect(fillColors).toContain('#070809');
+    });
+
     it('paints the bar, the played track and the time text over the frames', () => {
         const video = new FakeVideo();
         video.readyState = 4;

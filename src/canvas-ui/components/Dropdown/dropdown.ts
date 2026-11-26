@@ -1,6 +1,7 @@
 import type { TransformProps } from '../../types';
 import { fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
+import { dropdownMetrics, normalizeDropdownOptions } from './logic';
 
 export interface DropdownOption {
     label: string;
@@ -15,6 +16,9 @@ export interface DropdownProps extends TransformProps {
     defaultValue?: string;
     options: Array<string | DropdownOption>;
     placeholder?: string;
+    searchable?: boolean;
+    clearable?: boolean;
+    maxVisibleOptions?: number;
     disabled?: boolean;
     fontSize?: number;
     color?: string;
@@ -28,12 +32,16 @@ export interface DropdownProps extends TransformProps {
 export const Dropdown = createComponent<DropdownProps>('dropdown');
 
 /** Public props plus the engine-injected focus/open state consumed by the draw layer. */
-export type DropdownDrawProps = DropdownProps & { focused?: boolean; open?: boolean };
+export type DropdownDrawProps = DropdownProps & {
+    focused?: boolean;
+    open?: boolean;
+    _activeOption?: number;
+};
 
 export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownDrawProps): void {
     const width = number(props.width, 200);
     const height = number(props.height, 36);
-    const options = optionsList(props.options);
+    const options = normalizeDropdownOptions(props.options);
     const selected = options.find((option) => option.value === String(props.value ?? ''));
     drawControlBox(
         context,
@@ -52,7 +60,7 @@ export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownD
         fitText(
             context,
             selected?.label ?? string(props.placeholder, 'Select...'),
-            Math.max(0, width - 34),
+            Math.max(0, width - (props.clearable && props.value ? 56 : 34)),
         ),
         8,
         height / 2,
@@ -66,6 +74,9 @@ export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownD
     context.lineTo(width - 12, height / 2 + 3);
     context.lineTo(width - 6, height / 2 - 3);
     context.stroke();
+    if (props.clearable && props.value) {
+        context.fillText('×', width - 38, height / 2);
+    }
 }
 
 export function drawDropdownOptions(
@@ -76,12 +87,32 @@ export function drawDropdownOptions(
     const height = number(props.height, 36);
     context.font = `${number(props.fontSize, 14)}px sans-serif`;
     context.textBaseline = 'middle';
-    optionsList(props.options).forEach((option, index) => {
-        const y = height * (index + 1);
+    const metrics = dropdownMetrics(props);
+    const top = height + metrics.search;
+    context.save();
+    context.beginPath();
+    context.rect(0, top, width, metrics.listHeight);
+    context.clip();
+    if (!metrics.options.length && props.searchable) {
+        context.fillStyle = themeColor(context, '--canvas-ui-dropdown-option-background', '#fff');
+        context.fillRect(0, top, width, metrics.listHeight);
+        context.fillStyle = themeColor(context, '--canvas-ui-dropdown-placeholder-color', '#999');
+        context.fillText('No results', 8, top + height / 2);
+    }
+    const start = Math.floor(metrics.scroll / height);
+    const end = Math.min(
+        metrics.options.length,
+        Math.ceil((metrics.scroll + metrics.listHeight) / height),
+    );
+    metrics.options.slice(start, end).forEach((option, offset) => {
+        const index = start + offset;
+        const y = top + height * index - metrics.scroll;
         context.fillStyle = themeColor(context, '--canvas-ui-dropdown-option-background', '#fff');
         context.fillRect(0, y, width, height);
-        context.strokeStyle = themeColor(context, '--canvas-ui-dropdown-option-border', '#e3e7ed');
-        context.strokeRect(0, y, width, height);
+        if (index === props._activeOption) {
+            context.fillStyle = 'rgba(22, 119, 255, 0.1)';
+            context.fillRect(0, y, width, height);
+        }
         context.fillStyle = option.disabled
             ? themeColor(context, '--canvas-ui-dropdown-disabled-color', '#aaa')
             : string(props.color, themeColor(context, '--canvas-ui-dropdown-color', '#333'));
@@ -91,6 +122,27 @@ export function drawDropdownOptions(
             y + height / 2,
         );
     });
+    if (metrics.maxScroll > 0) {
+        const thumbHeight = Math.min(
+            metrics.listHeight,
+            Math.max(
+                16,
+                (metrics.listHeight * metrics.listHeight) / (metrics.options.length * height),
+            ),
+        );
+        context.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        context.fillRect(
+            width - 5,
+            top + ((metrics.listHeight - thumbHeight) * metrics.scroll) / metrics.maxScroll,
+            4,
+            thumbHeight,
+        );
+    }
+    context.restore();
+    if (metrics.popupHeight > 0) {
+        context.strokeStyle = themeColor(context, '--canvas-ui-dropdown-option-border', '#e3e7ed');
+        context.strokeRect(0.5, height + 0.5, width - 1, metrics.popupHeight - 1);
+    }
 }
 
 function drawControlBox(
@@ -115,11 +167,4 @@ function drawControlBox(
           )
         : string(props.borderColor, themeColor(context, '--canvas-ui-dropdown-border', '#d9d9d9'));
     context.stroke();
-}
-
-function optionsList(value: unknown): DropdownOption[] {
-    if (!Array.isArray(value)) return [];
-    return value.map((option) =>
-        typeof option === 'string' ? { label: option, value: option } : (option as DropdownOption),
-    );
 }

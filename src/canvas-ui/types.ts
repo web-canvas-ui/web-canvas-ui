@@ -202,9 +202,11 @@ export type TextControlProps = InputProps | DatePickerProps | TextareaProps;
 
 export interface InputEvents {
     input: (value: string, cursor: number) => void;
-    selection: (cursor: number) => void;
+    selection: (cursor: number, selectionEnd?: number) => void;
     focus: () => void;
     blur: () => void;
+    nativeCaret?: (enabled: boolean) => void;
+    horizontalScroll?: (scrollLeft: number) => void;
     scroll: (
         scrollTop: number,
         scrollHeight: number,
@@ -215,7 +217,7 @@ export interface InputEvents {
 
 export interface AccessibleControl {
     id: string;
-    kind: 'button' | 'switch' | 'checkbox' | 'radio' | 'slider' | 'select';
+    kind: 'button' | 'switch' | 'checkbox' | 'radio' | 'slider' | 'select' | 'search';
     label: string;
     layout: InputLayout;
     disabled: boolean;
@@ -227,9 +229,12 @@ export interface AccessibleControl {
     step?: number;
     options?: Array<{ label: string; value: string; disabled?: boolean }>;
     error?: string;
+    pointerInteractive?: boolean;
     activate?: () => void;
     change?: (value: string) => void;
     blur?: () => void;
+    close?: () => void;
+    keyDown?: (key: 'ArrowDown' | 'ArrowUp' | 'Enter') => void;
 }
 
 export interface AccessibilitySnapshot {
@@ -239,6 +244,7 @@ export interface AccessibilitySnapshot {
 }
 
 export interface WebInputBridge {
+    readonly nativeEmailCaret?: boolean;
     mount(
         id: string,
         props: TextControlProps,
@@ -246,6 +252,7 @@ export interface WebInputBridge {
         events: InputEvents,
     ): () => void;
     update(id: string, props: TextControlProps, layout: InputLayout): void;
+    focus?(id: string): void;
     pickFiles(
         accept: string | undefined,
         multiple: boolean,

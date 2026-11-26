@@ -10,6 +10,7 @@ export interface MountedTextControl {
     node: SceneNode;
     dispose: () => void;
     layout: InputLayout;
+    clear: () => void;
 }
 
 /** A text control discovered during the `prepare` pass, awaiting sync. */
@@ -92,6 +93,13 @@ export class EngineState {
     activeSlider: SceneNode | null = null;
     activeButton: SceneNode | null = null;
     activeGridScroll: GridScrollGesture | null = null;
+    activeDropdownScroll: {
+        node: SceneNode;
+        pointerId: number;
+        pointerY: number;
+        scrollTop: number;
+        moved: boolean;
+    } | null = null;
     /** The video node whose seek track is being scrubbed, mirroring the slider drag gesture. */
     activeVideo: SceneNode | null = null;
     hoveredVideo: SceneNode | null = null;

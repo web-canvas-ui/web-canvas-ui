@@ -1,10 +1,11 @@
 import type { TransformProps } from '../../types';
 import { number, string, themeColor, verticalScrollbarWidth, wrapText } from '../draw-utils';
 import { createComponent } from '../shared';
+import { measureTextareaLayout } from './textarea-layout';
+import { textInputHeight } from './size';
 
 export interface InputProps extends TransformProps {
     width?: number;
-    height?: number;
     value?: string;
     defaultValue?: string;
     placeholder?: string;
@@ -17,8 +18,10 @@ export interface InputProps extends TransformProps {
     borderRadius?: number;
     padding?: number;
     disabled?: boolean;
+    readOnly?: boolean;
+    clearable?: boolean;
     maxLength?: number;
-    type?: 'text' | 'password' | 'number';
+    type?: 'text' | 'password' | 'number' | 'email' | 'tel' | 'url' | 'search';
     onChange?: (value: string) => void;
     onFocus?: () => void;
     onBlur?: () => void;
@@ -30,9 +33,14 @@ export const Input = createComponent<InputProps>('input');
 export type InputDrawProps = InputProps & {
     focused?: boolean;
     cursorPos?: number;
+    _scrollLeft?: number;
+    _nativeEmailCaret?: boolean;
+    _nativeCaret?: boolean;
+    _selectionActive?: boolean;
     _scrollTop?: number;
     _scrollHeight?: number;
     _scrollClientWidth?: number;
+    rows?: number;
 };
 
 export function drawInput(
@@ -41,12 +49,14 @@ export function drawInput(
     multiline = false,
 ): void {
     const width = number(props.width, 200);
-    const height = number(props.height, 36);
+    const height = textInputHeight(props, multiline);
     const radius = Math.max(0, Math.min(number(props.borderRadius, 4), width / 2, height / 2));
     const padding = number(props.padding, 8);
     const value = String(props.value ?? '');
     const placeholder = String(props.placeholder ?? '');
     const text = props.type === 'password' ? '•'.repeat(value.length) : value;
+    const nativeCaret =
+        props._nativeCaret ?? (!multiline && props.type === 'email' && props._nativeEmailCaret);
 
     context.beginPath();
     context.roundRect(0, 0, width, height, radius);
@@ -66,7 +76,14 @@ export function drawInput(
 
     context.save();
     context.beginPath();
-    context.rect(0, 0, width, height);
+    const showClear = !multiline && props.clearable && value && !props.disabled && !props.readOnly;
+    const rightInset = showClear ? 24 : padding;
+    context.rect(
+        multiline ? 0 : padding,
+        0,
+        multiline ? width : Math.max(0, width - padding - rightInset),
+        height,
+    );
     context.clip();
     const fontSize = number(props.fontSize, 14);
     context.font = `${fontSize}px ${string(props.fontFamily, 'sans-serif')}`;
@@ -90,31 +107,64 @@ export function drawInput(
               ? verticalScrollbarWidth()
               : 0;
     const contentWidth = Math.max(1, width - padding * 2 - gutter);
-    const lines = multiline ? wrapText(context, text || placeholder, contentWidth) : [];
+    const cursorPosition = Math.max(
+        0,
+        Math.min(number(props.cursorPos, value.length), text.length),
+    );
+    const textareaLayout = multiline
+        ? measureTextareaLayout(text || placeholder, context.font, contentWidth, cursorPosition)
+        : null;
+    const lines =
+        multiline && !textareaLayout ? wrapText(context, text || placeholder, contentWidth) : [];
+    const lineCount = textareaLayout?.lines.length ?? lines.length;
     const contentHeight = multiline
-        ? Math.max(number(props._scrollHeight, 0), lines.length * lineHeight + padding * 2)
+        ? Math.max(number(props._scrollHeight, 0), lineCount * lineHeight + padding * 2)
         : 0;
     const scrollTop = multiline
         ? Math.max(0, Math.min(contentHeight - height, number(props._scrollTop, 0)))
         : 0;
     if (multiline) {
-        lines.forEach((line, index) => {
-            context.fillText(line, padding, padding + index * lineHeight - scrollTop);
-        });
+        if (textareaLayout) {
+            textareaLayout.lines.forEach((line) => {
+                line.segments.forEach((segment) => {
+                    context.fillText(
+                        segment.text,
+                        padding + segment.x,
+                        padding + line.y - scrollTop,
+                    );
+                });
+            });
+        } else {
+            lines.forEach((line, index) => {
+                context.fillText(line, padding, padding + index * lineHeight - scrollTop);
+            });
+        }
         if (contentHeight > height)
             drawTextareaScrollbar(context, width, height, contentHeight, scrollTop);
     } else {
-        context.fillText(text || placeholder, padding, height / 2);
+        context.fillText(
+            text || placeholder,
+            padding - Math.max(0, number(props._scrollLeft, 0)),
+            height / 2,
+        );
     }
 
-    if (props.focused && !props.disabled) {
-        const cursorPosition = Math.max(
-            0,
-            Math.min(number(props.cursorPos, value.length), text.length),
-        );
+    if (
+        props.focused &&
+        !props.disabled &&
+        !props.readOnly &&
+        !nativeCaret &&
+        !props._selectionActive
+    ) {
         let cursorWidth: number;
         let cursorY: number;
-        if (multiline) {
+        if (multiline && textareaLayout) {
+            cursorWidth = value ? textareaLayout.caret.x : 0;
+            cursorY =
+                padding +
+                (value ? textareaLayout.lines[textareaLayout.caret.row].y : 0) -
+                scrollTop;
+        } else if (multiline) {
             // Resolve the caret against the very lines that were painted above. Re-wrapping the
             // prefix instead diverges at soft breaks: a word the full wrapping moved to the next
             // line still fits the previous one while only half typed, so the prefix wraps a line
@@ -146,10 +196,24 @@ export function drawInput(
             themeColor(context, '--canvas-ui-input-color', '#333'),
         );
         if (!multiline || (cursorY + fontSize >= 0 && cursorY <= height)) {
-            context.fillRect(padding + cursorWidth, cursorY, 1, fontSize);
+            context.fillRect(
+                padding + cursorWidth - (multiline ? 0 : Math.max(0, number(props._scrollLeft, 0))),
+                cursorY,
+                1,
+                fontSize,
+            );
         }
     }
     context.restore();
+    if (showClear) {
+        context.fillStyle = string(
+            props.color,
+            themeColor(context, '--canvas-ui-input-color', '#333'),
+        );
+        context.textBaseline = 'middle';
+        context.textAlign = 'center';
+        context.fillText('×', width - 12, height / 2);
+    }
 }
 
 function drawTextareaScrollbar(

@@ -16,6 +16,7 @@ import type { EngineCore, EngineState } from './state';
 import { choiceGroupSize } from '../components/ChoiceGroup';
 import { componentHeight } from '../components/size';
 import { uploadHeight } from '../components/Upload';
+import { textInputHeight } from '../components/Input';
 
 interface Field {
     name: string;
@@ -345,18 +346,21 @@ export function prepareForm(
                             ? node.props.errorY
                             : (control.type === 'upload'
                                   ? uploadHeight({ ...control.props, value: current.values[name] })
-                                  : control.type === 'radio' || control.type === 'checkbox'
-                                    ? choiceGroupSize(control.props).height
-                                    : componentHeight(
-                                          control.props,
-                                          control.type === 'switch'
-                                              ? 24
-                                              : control.type === 'slider'
-                                                ? 32
-                                                : 36,
-                                      )) + 4,
+                                  : control.type === 'input' || control.type === 'textarea'
+                                    ? textInputHeight(control.props, control.type === 'textarea')
+                                    : control.type === 'radio' || control.type === 'checkbox'
+                                      ? choiceGroupSize(control.props).height
+                                      : componentHeight(
+                                            control.props,
+                                            control.type === 'switch'
+                                                ? 24
+                                                : control.type === 'slider'
+                                                  ? 32
+                                                  : 36,
+                                        )) + 4,
                     text: Object.hasOwn(current.errors, name) ? current.errors[name] : '',
-                    color: node.props.errorColor ?? '#d93025',
+                    color: node.props.errorColor,
+                    _formErrorText: true,
                     fontSize: node.props.errorFontSize ?? 12,
                 },
                 children: [],

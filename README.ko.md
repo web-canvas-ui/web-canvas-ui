@@ -63,6 +63,8 @@ npm run dev
 
 예를 들어 `dark`와 `theme-purple`을 함께 추가하거나, `data-theme="dark"`와 `theme-purple`을 조합하면 보라 다크 테마가 적용됩니다. 모든 팔레트에서 밝은/눌림/어두운 강조색은 대응 primary로부터 Sass로 파생됩니다.
 
+테마 class 또는 `data-theme`은 개별 Canvas 컴포넌트가 아닌 Canvas나 그 상위 요소에 설정합니다. 폼 필드는 각 컨트롤의 테마를 사용하고 FormItem 오류는 의미에 맞는 색상을 사용합니다. Video 컨트롤은 모든 테마에서 영상 위에 잘 보이는 중립 색상을 유지합니다.
+
 | 컴포넌트                      | CSS 커스텀 프로퍼티                                                                                                                                                                                                                                                                                  |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Button / Upload               | `--canvas-ui-button-background`, `--canvas-ui-button-color`, `--canvas-ui-button-border`, `--canvas-ui-button-pressed-background`                                                                                                                                                                    |
@@ -71,14 +73,16 @@ npm run dev
 | Collapse                      | `--canvas-ui-collapse-header-background`, `--canvas-ui-collapse-border`, `--canvas-ui-collapse-color`, `--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
 | Dialog                        | `--canvas-ui-dialog-mask`, `--canvas-ui-dialog-background`, `--canvas-ui-dialog-title-color`, `--canvas-ui-dialog-border`, `--canvas-ui-dialog-confirm-background`, `--canvas-ui-dialog-cancel-background`, `--canvas-ui-dialog-confirm-color`, `--canvas-ui-dialog-cancel-color`                    |
 | Dropdown                      | `--canvas-ui-dropdown-background`, `--canvas-ui-dropdown-color`, `--canvas-ui-dropdown-placeholder-color`, `--canvas-ui-dropdown-border`, `--canvas-ui-dropdown-focus-border`, `--canvas-ui-dropdown-option-background`, `--canvas-ui-dropdown-option-border`, `--canvas-ui-dropdown-disabled-color` |
+| FormItem                      | `--canvas-ui-form-error-color` |
 | Input / Textarea / DatePicker | `--canvas-ui-input-background`, `--canvas-ui-input-color`, `--canvas-ui-input-placeholder-color`, `--canvas-ui-input-border`, `--canvas-ui-input-focus-border`                                                                                                                                       |
 | Progress                      | `--canvas-ui-progress-track`, `--canvas-ui-progress-active`, `--canvas-ui-progress-text`                                                                                                                                                                                                             |
 | Rect / Circle / Text / Icon   | `--canvas-ui-rect-background`, `--canvas-ui-rect-border`, `--canvas-ui-circle-background`, `--canvas-ui-circle-border`, `--canvas-ui-text-color`, `--canvas-ui-icon-color`                                                                                                                           |
 | Slider                        | `--canvas-ui-slider-track`, `--canvas-ui-slider-active`, `--canvas-ui-slider-thumb`                                                                                                                                                                                                                  |
 | Switch                        | `--canvas-ui-switch-on`, `--canvas-ui-switch-off`, `--canvas-ui-switch-thumb`                                                                                                                                                                                                                        |
 | Tabs                          | `--canvas-ui-tabs-background`, `--canvas-ui-tabs-color`, `--canvas-ui-tabs-active-color`, `--canvas-ui-tabs-indicator`, `--canvas-ui-tabs-disabled-color`                                                                                                                                            |
+| Video                         | `--canvas-ui-video-controls-bar`, `--canvas-ui-video-controls-color`, `--canvas-ui-video-controls-track` |
 
-앱별 테마를 커스터마이즈하려면 자체 CSS에서 필요한 변수만 덮어쓰면 됩니다. 예: `.brand { --canvas-ui-button-background: #6d4aff; }`. 위 표는 각 컴포넌트가 실제로 읽는 테마 변수를 정리한 것입니다.
+앱별 테마는 자체 CSS에서 필요한 변수를 덮어씁니다. 예: `.brand { --canvas-ui-button-background: #6d4aff; }`. Upload는 버튼 배경과 글자 변수를 공유하며 파일 이름과 삭제 아이콘에는 `--canvas-ui-input-color`를 사용합니다. `borderColor`를 지정한 경우에만 테두리를 그립니다.
 
 아래 속성 표의 `테마 / 값`은 속성을 지정하지 않으면 해당 테마 변수를 사용하고, 변수가 없거나 비어 있으면 표시된 대체값을 사용한다는 뜻입니다.
 
@@ -140,7 +144,7 @@ export function ProfileCanvas() {
                         x={16}
                         y={54}
                         width={280}
-                        height={38}
+                        padding={10}
                         value={name}
                         placeholder="Your name"
                         onChange={setName}
@@ -209,7 +213,7 @@ function exportPng() {
                 :x="16"
                 :y="54"
                 :width="280"
-                :height="38"
+                :padding="10"
                 :value="name"
                 placeholder="Your name"
                 @change="name = $event"
@@ -352,11 +356,16 @@ Angular는 `<canvas-...>` 디렉터리 셀렉터로 Canvas scene 노드를 선�
 | `scaleY`   | `number`  |    `1` | 수직 transform scale.                                                                 |
 | `visible`  | `boolean` | `true` | 렌더 여부. `false`로 설정하면 자식 컴포넌트도 함께 숨겨지고 클릭에 반응하지 않습니다. |
 
+### 키보드와 접근성
+
+`Input`, `Textarea`, `DatePicker`, `Button`, `Upload`, `Switch`, `Radio`, `Checkbox`, `Slider`, `Dropdown`은 키보드 포커스와 네이티브 접근성을 지원합니다. 인터랙티브 컴포넌트에 `ariaLabel`을 지정하세요(예: `<Switch ariaLabel="알림 받기" />`). 입력란은 미지정 시 placeholder를 사용합니다. 폼 오류는 해당 필드의 접근성 설명과 연결됩니다.
+
+현재 Tabs, Collapse, Carousel, Video 및 사용자 정의 그리기 컨트롤의 키보드 조작은 지원하지 않습니다. 실제 앱에서 키보드와 스크린 리더를 테스트하세요.
+
 ### 크기 규칙
 
-- `Rect`, `Input`, `Textarea`, `Upload`, `Dropdown`, `DatePicker`, `Slider`, `Switch`, `Button`은 `width`와 `height`로 크기를 지정합니다.
+- `Rect`, `Upload`, `Dropdown`, `DatePicker`, `Slider`, `Switch`, `Button`은 `width`와 `height`로 크기를 지정합니다.
 - `Circle`은 `radius`(기본 `10`)로 반지름을 지정하며, 지름은 반지름의 두 배입니다.
-- `Text`는 `fontSize`로 폰트 크기, `width`로 줄바꿈 폭을 지정합니다.
 - `width`/`height` 미지정 시 각 컴포넌트 문서에 명시된 기본값을 사용합니다. `Group`은 컨테이너라 자체 너비·높이가 없으며, `Grid`는 열 수와 cell prop에 따라 레이아웃됩니다.
 - `Grid`는 자식을 순서대로 자동 배치하며, `columns`, `cellHeight`, 선택적으로 `gap`을 지정합니다. cell 폭은 `cellWidth`로 고정하거나 `width`로 균등 분배할 수 있습니다. 직접 자식은 기본적으로 1개 cell을 차지하며, `GridItem`을 사용하면 여러 컨트롤을 하나의 grid 항목으로 묶어 열/행 span을 지정할 수 있습니다. 그룹 내부 자식의 크기는 여전히 각자의 prop으로 결정됩니다.
 
@@ -394,7 +403,7 @@ Canvas scene을 생성합니다. 크기는 logical pixel 기준이며, 실제 bi
 </Canvas>
 ```
 
-React ref, Vue template ref, Svelte `bind:this`, Angular template reference로 스크린샷 API에 접근할 수 있습니다. 자세한 내용은 [이미지 내보내기](#이미지-내보내기)를 참고하세요. `CanvasHandle`은 `requestRender()`도 제공하여, source Canvas가 갱신된 뒤 호스트 Canvas의 재생성을 요청할 수 있습니다.
+`CanvasHandle`은 `requestRender()`도 제공하여, source Canvas가 갱신된 뒤 호스트 Canvas의 재생성을 요청할 수 있습니다.
 
 ### `<CanvasView>`
 
@@ -481,9 +490,81 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>
-    <Text x={10} y={10} text="Group 안 텍스트" />
+    <Text text="Group 안 텍스트" />
 </Group>
 ```
+
+### `<Form>`과 `<FormItem>`
+
+`Form`은 필드 값, 검증, 제출을 관리합니다. 각 `FormItem`의 `name`은 고유해야 하며 `Input`, `Textarea`, `DatePicker`, `Radio`, `Checkbox`, `Dropdown`, `Slider`, `Switch`, `Upload` 중 하나를 직접 포함해야 합니다. 컴포넌트 위치는 `FormItem` 기준입니다. `Form`을 중첩하지 마세요.
+
+```tsx
+<Form
+    initialValues={{ email: '', role: '개인' }}
+    onSubmit={(values) => console.log(values)}
+    onInvalid={(errors) => console.log(errors)}
+>
+    <FormItem
+        x={20}
+        y={20}
+        name="email"
+        rules={[
+            { required: true, message: '이메일을 입력하세요' },
+            { pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: '이메일 형식이 올바르지 않습니다' },
+        ]}
+    >
+        <Input placeholder="이메일" />
+    </FormItem>
+    <FormItem x={20} y={90} name="role">
+        <Radio options={['개인', '팀']} />
+    </FormItem>
+    <Button x={20} y={140} text="제출" formAction="submit" />
+    <Button x={160} y={140} text="초기화" formAction="reset" />
+</Form>
+```
+
+`Form`과 `FormItem`은 [공통 속성](#공통-속성)도 지원합니다.
+
+**Form 속성**
+
+| 속성 | 타입 | 필수 | 설명 |
+| ---- | ---- | ---- | ---- |
+| `children` | 자식 컴포넌트 | 아니요 | 폼 항목, 버튼 및 레이아웃 컴포넌트. |
+| `initialValues` | `FormValues` | 아니요 | 필드 이름별 초기값. 컨트롤 초기값보다 우선합니다. |
+| `controller` | `FormController` | 아니요 | `createFormController()`로 생성하며 필드를 읽거나 설정합니다. |
+| `onSubmit` | `(values: FormValues) => void` | 아니요 | 제출 시 모든 필드 검증에 성공하면 호출됩니다. |
+| `onInvalid` | `(errors: FormErrors, values: FormValues) => void` | 아니요 | 제출 검증 실패 시 호출됩니다. |
+| `onValuesChange` | `(values: FormValues) => void` | 아니요 | 필드 값 변경 시 현재 모든 필드 값을 전달합니다. |
+| `onReset` | `() => void` | 아니요 | 폼 초기화 후 호출됩니다. |
+
+**FormItem 속성**
+
+| 속성 | 타입 | 필수 | 기본값 | 설명 |
+| ---- | ---- | ---- | ------ | ---- |
+| `children` | 자식 컴포넌트 | 예 | — | 지원하는 폼 컨트롤을 직접 하나만 포함해야 합니다. |
+| `name` | `string` | 예 | — | 비어 있지 않고 같은 폼에서 고유한 필드 이름. |
+| `rules` | `FormRule[]` | 아니요 | `[]` | 순서대로 실행되는 검증 규칙. |
+| `errorY` | `number` | 아니요 | 컨트롤 높이 + 4 | FormItem 기준 오류 텍스트의 Y 좌표. X 좌표는 `0`. |
+| `errorColor` | `string` | 아니요 | `'#d93025'` | 오류 텍스트 색상. |
+| `errorFontSize` | `number` | 아니요 | `12` | 오류 텍스트 크기. |
+
+**FormRule 속성**
+
+| 속성 | 타입 | 설명 |
+| ---- | ---- | ---- |
+| `required` | `boolean` | `true`이면 공백 문자열, 빈 배열, `false`는 검증에 실패합니다. 숫자 `0`은 비어 있지 않습니다. |
+| `minLength` | `number` | 비어 있지 않은 문자열 또는 배열의 최소 길이. |
+| `maxLength` | `number` | 비어 있지 않은 문자열 또는 배열의 최대 길이. |
+| `pattern` | `RegExp` | 비어 있지 않은 문자열이 일치해야 하는 정규식. |
+| `validator` | `(value: FormValue, values: Readonly<FormValues>) => string \| undefined \| Promise<string \| undefined>` | 동기 또는 비동기 검증. 오류 문자열은 실패, `undefined` 또는 빈 문자열은 성공을 의미합니다. |
+| `message` | `string` | 규칙 실패 시 기본 또는 사용자 정의 오류 메시지를 대체합니다. |
+
+- `initialValues`로 필드 초기값을 지정합니다. 생략하면 컨트롤의 `value` / `defaultValue`(Switch는 `checked` / `defaultChecked`) 또는 기본값을 사용합니다. Form이 값을 관리하지만 기존 `onChange`도 호출됩니다.
+- `rules`는 순서대로 실행됩니다. 사용자 정의 검증은 Promise를 반환할 수 있으며 거부되면 `Validation failed: ...`를 표시합니다. 필수 항목에서 공백 문자열, 빈 배열, `false`는 비어 있는 값입니다. 길이는 문자열과 배열, 정규식은 문자열에 적용됩니다.
+- 필드 변경 시 `onValuesChange(values)`가 발생합니다. 초기화 버튼은 현재 `initialValues` / 컨트롤 초기값으로 복원하고 오류를 지운 뒤 `onReset()`을 호출합니다. 제거된 필드는 제출 값에 포함되지 않습니다. 콜백에 오류가 있으면 직접 제출하지 말고 버튼의 `formAction`을 사용하세요.
+- Angular는 `<canvas-form>`, `<canvas-form-item>`과 `(formSubmit)`, `(formInvalid)`, `(valuesChange)`, `(formReset)` 이벤트를 사용합니다.
+
+각 프레임워크에서 내보내는 `createFormController()`로 컨트롤러를 만들어 `Form`의 `controller`에 전달합니다. 마운트 후 `controller.getValues()`, `controller.getFieldValue('email')`, `controller.setFieldValue('email', 'a@example.com')`을 호출할 수 있습니다. 설정 시 `onValuesChange`와 제출 후 재검증이 발생하지만 컨트롤의 `onChange`는 발생하지 않습니다. 읽은 배열은 복사본입니다. 알 수 없는 필드, 타입 불일치, 마운트되지 않은 상태 또는 여러 폼에 같은 컨트롤러를 연결하면 오류가 발생합니다. Angular는 `[controller]`를 사용합니다.
 
 ### `<Grid>`
 
@@ -502,15 +583,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 직접 자식은 자신의 `x`, `y`를 유지하고 배치된 cell의 offset이 더해집니다. `cellWidth` 미지정 시 `(width - gap * (columns - 1)) / columns`로 균등 폭을 계산합니다. 자식의 크기는 자동으로 늘어나지 않습니다.
 
-각 자식에는 점유하는 cell의 박스도 전달됩니다. `width`와 `maxLines`를 지정하지 않은 `<Text>`는 cell 폭으로 줄바꿈하고 `cellHeight`에 넘치는 마지막 줄을 줄임표로 잘라냅니다. `<GridItem>`은 span 후의 영역을 내부 컨트롤에 전달합니다. 값을 직접 지정하면 cell 박스보다 항상 우선하므로 cell보다 의도적으로 좁게 둘 수 있습니다.
-
-```tsx
-<Grid columns={3} cellWidth={100} cellHeight={50} gap={8}>
-    <Rect width={80} height={40} color="#f5f8fc" />
-    <Rect width={80} height={40} color="#e5efff" />
-    <Rect width={80} height={40} color="#d5e5ff" />
-</Grid>
-```
+`<GridItem>`은 span 후의 영역을 내부 컨트롤에 전달합니다. 이 두 속성을 직접 지정하면 우선 적용되므로 cell보다 의도적으로 좁게 둘 수 있습니다.
 
 전체 너비를 균등 분배하려면 `cellWidth`를 생략하세요:
 
@@ -522,7 +595,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 </Grid>
 ```
 
-Vue, Svelte는 동일한 prop 이름을 사용하며, Angular는 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">`를 사용하고 대응 module에서 `Grid`를 import합니다.
+Angular는 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">`를 사용하고 대응 module에서 `Grid`를 import합니다.
 
 `Grid`에 `height`를 지정하면 내용이 viewport를 넘칠 때 wheel로 스크롤할 수 있고, 자식은 고정 높이 내부로 clip됩니다:
 
@@ -579,11 +652,9 @@ Grid는 행 우선으로 항목을 배치하며 span으로 점유된 cell은 건
 </Grid>
 ```
 
-Vue, Svelte는 같은 `<GridItem>`을 사용하며, Angular는 `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>`를 사용하고 대응 module에서 `GridItem`을 import합니다.
+Angular는 `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>`를 사용하고 대응 module에서 `GridItem`을 import합니다.
 
 ### `<Image>`
-
-`Image`, `Text`, `Icon`은 선택적 `onClick: () => void`를 지원합니다. 클릭 핸들러가 있는 노드만 적중 검사에 참여하며 클릭 영역은 컴포넌트의 경계 상자입니다. Angular는 `(click)`, Vue는 `@click`, React와 Svelte는 `onClick`을 사용합니다.
 
 `src`에서 이미지를 로드해 Canvas 지정 크기로 렌더링합니다. `objectFit`은 `contain`(기본), `cover`, `fill`, `none`, `scale-down`을 지원합니다. 로드 실패 시 `onError(error)`를 호출합니다. Angular는 error callback에 `(imageError)` event binding을 사용합니다.
 
@@ -603,9 +674,7 @@ remote 이미지는 정상 렌더링되지만, Canvas export에는 브라우저 
 
 ### `<Video>`
 
-전체 화면 버튼은 현재 영상을 브라우저의 기본 플레이어로 표시합니다. 기본 재생·일시 정지 및 탐색 동작에서도 `onPausedChange`와 `onSeek`가 호출됩니다.
-
-`src`에서 동영상을 로드해 엔진의 통합 렌더링 루프로 동영상 프레임을 Canvas에 그립니다. 별도의 애니메이션 루프는 만들지 않습니다. 각 `<Video>` 노드는 전용 `<video>` 요소를 가지므로, 같은 `src`를 사용하는 여러 노드도 독립적으로 재생·일시정지·탐색할 수 있으며 노드가 제거되면 요소가 자동으로 해제됩니다. `objectFit`은 `<Image>`와 동일한 모드를 지원합니다. `controls`를 설정하면 내장 컨트롤 바(재생/일시정지 버튼, 드래그 가능한 탐색 바, 시간 텍스트)를 그리고 컨트롤 영역이 포인터 조작에 반응합니다.
+`src`에서 동영상을 로드해 엔진의 통합 렌더링 루프로 동영상 프레임을 Canvas에 그립니다. 별도의 애니메이션 루프는 만들지 않습니다.
 
 | 속성                 | 타입                                                       |   필수 | 기본값                     | 설명                                                                                  |
 | -------------------- | ---------------------------------------------------------- | -----: | -------------------------- | ------------------------------------------------------------------------------------- |
@@ -639,9 +708,14 @@ remote 이미지는 정상 렌더링되지만, Canvas export에는 브라우저 
     autoplay
     loop
     controls
+    controlsOnHover
     onSeek={(currentTime) => console.log(currentTime)}
 />
 ```
+
+`paused`를 제어할 때는 다음 업데이트가 컨트롤 조작을 덮어쓰지 않도록 `onPausedChange`에서 상태를 동기화하세요.
+
+전체 화면 버튼은 브라우저의 기본 플레이어로 현재 영상을 전체 화면에 표시합니다. 실패 시 `onError`로 보고하며 콜백이 없으면 콘솔에 출력합니다.
 
 브라우저 자동 재생 정책이 적용되며, 음소거하지 않은 재생에는 사용자 제스처가 필요할 수 있습니다. 동영상은 먼저 CORS 모드로 로드하고 실패하면 일반 모드로 재시도합니다. 이때 브라우저 콘솔에 첫 번째 CORS 오류가 표시될 수 있습니다. 일반 모드의 cross-origin 동영상은 재생될 수 있지만 Canvas에 그리면 오염되어 픽셀 읽기와 PNG export가 실패합니다. 내보내려면 동일 출처 동영상을 사용하거나 서버가 현재 사이트를 허용하는 `Access-Control-Allow-Origin` 응답 헤더를 반환해야 합니다. Angular는 `<canvas-video>`를 사용하며, event binding에는 `(videoError)`, `(timeUpdate)`, `(pausedChange)`, `(seek)`를 사용합니다.
 
@@ -753,7 +827,7 @@ Angular는 `<canvas-collapse>`와 `<canvas-collapse-item>`을 사용하며, 펼�
 
 ### `<Dialog>`
 
-확인 dialog는 기본으로 Canvas 중앙을 overlay하며 mask, 제목, content 영역, 내장 cancel/confirm 버튼을 그립니다. 가장 위 dialog의 입력은 사용할 수 있고 배경 입력은 차단됩니다. 입력 영역은 content 영역으로 잘립니다.
+확인 dialog는 기본으로 Canvas 중앙을 overlay하며 mask, 제목, content 영역, 내장 cancel/confirm 버튼을 그립니다. mask와 포커스 제한은 현재 Canvas에 적용되며 Canvas 바깥의 페이지 콘텐츠는 앱에서 처리해야 합니다.
 
 | 속성                         | 타입               |              기본값 | 설명                                                                 |
 | ---------------------------- | ------------------ | ------------------: | -------------------------------------------------------------------- |
@@ -807,16 +881,14 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 ### `<Text>`
 
-텍스트는 `text` 속성으로만 전달하며 자식 콘텐츠는 허용되지 않습니다. 다른 비컨테이너 컴포넌트도 자식 컴포넌트를 허용하지 않으며, `Button`은 일반 텍스트 자식만 지원합니다.
-
 한 줄 또는 자동 줄바꿈 텍스트를 그립니다. 노드는 줄바꿈 결과 실제로 필요한 크기를 보고하므로 `<CollapseItem>` 같은 컨테이너가 높이를 자동 조정할 수 있습니다. [공통 속성](#공통-속성)을 지원합니다.
 
 | 속성         | 타입                 |          기본값 | 설명                                                                                                                                                   |
 | ------------ | -------------------- | --------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `text`       | `string`             |               — | 텍스트 내용.                                                                                                                                           |
 | `fontSize`   | `number`             |            `16` | 글자 크기(logical pixel 단위).                                                                                                                         |
-| `width`      | `number`             |               — | 최대 줄 폭. 초과 시 자동 줄바꿈. 중국어 등 고정 폭 문자도 측정 폭에 따라 줄바꿈됩니다. `<Grid>` 안에서 지정하지 않으면 cell 폭을 사용합니다.           |
-| `maxLines`   | `number`             |               — | 표시할 최대 줄 수. 마지막 줄의 초과분은 줄임표로 잘라냅니다. `<Grid>` 안에서 지정하지 않으면 cell에 들어가는 줄 수를 사용하며, 둘 다 없으면 제한 없음. |
+| `width`      | `number`             |               — | 최대 줄 폭. 초과 시 자동 줄바꿈. 중국어 등 고정 폭 문자도 측정 폭에 따라 줄바꿈됩니다. |
+| `maxLines`   | `number`             |               — | 표시할 최대 줄 수. 마지막 줄의 초과분은 줄임표로 잘라냅니다. |
 | `fontFamily` | `string`             |  `"sans-serif"` | 폰트 family.                                                                                                                                           |
 | `color`      | `string`             | 테마 / `"#333"` | 글자색.                                                                                                                                                |
 | `baseline`   | `CanvasTextBaseline` |         `"top"` | Canvas text baseline.                                                                                                                                  |
@@ -845,15 +917,15 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 ### `<Input>`
 
-한 줄 입력란. 컨트롤의 외형은 Canvas에 그리고, 투명한 HTML input이 키보드·IME·selection을 담당합니다.
+한 줄 입력란. 컨트롤의 외형은 Canvas에 그립니다.
 
 | 속성               | 타입                               |             기본값 | 설명                                              |
 | ------------------ | ---------------------------------- | -----------------: | ------------------------------------------------- |
-| `width` / `height` | `number`                           |       `200` / `36` | 컨트롤 크기.                                      |
+| `width`            | `number`                           |              `200` | 너비. 높이는 `fontSize * 1.35 + padding * 2`. |
 | `value`            | `string`                           |                  — | Controlled 값. `onChange`와 조합해 갱신하세요.    |
 | `defaultValue`     | `string`                           |               `""` | Uncontrolled 초기값.                              |
 | `placeholder`      | `string`                           |               `""` | Placeholder 텍스트.                               |
-| `type`             | `"text" \| "password" \| "number"` |           `"text"` | 입력 타입. password는 Canvas에 점으로 표시됩니다. |
+| `type`             | `"text" \| "password" \| "number" \| "email" \| "tel" \| "url" \| "search"` | `"text"` | 네이티브 입력 타입. 비밀번호는 Canvas에 점으로 표시됩니다. |
 | `fontSize`         | `number`                           |               `14` | 글자 크기.                                        |
 | `fontFamily`       | `string`                           |     `"sans-serif"` | 폰트 family.                                      |
 | `color`            | `string`                           |    테마 / `"#333"` | 입력 텍스트 색상.                                 |
@@ -861,25 +933,29 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 | `borderColor`      | `string`                           | 테마 / `"#d9d9d9"` | 일반 테두리 색상.                                 |
 | `focusBorderColor` | `string`                           | 테마 / `"#1677ff"` | 포커스 시 테두리 색상.                            |
 | `borderRadius`     | `number`                           |                `4` | 모서리 radius.                                    |
-| `padding`          | `number`                           |                `8` | 텍스트 안쪽 여백.                                 |
+| `padding`          | `number`                           |                `8` | 네 방향 안쪽 여백, 논리 픽셀 단위. |
 | `disabled`         | `boolean`                          |            `false` | 입력 비활성화.                                    |
+| `readOnly`         | `boolean`                          |            `false` | 포커스와 선택은 가능하지만 편집할 수 없습니다. |
+| `clearable`        | `boolean`                          |            `false` | 편집 가능하고 값이 있으면 키보드로 조작 가능한 지우기 버튼을 표시합니다. |
 | `maxLength`        | `number`                           |                  — | 최대 문자 수. 음이 아닌 정수.                     |
 | `onChange`         | `(value: string) => void`          |                  — | 입력 변경 callback.                               |
 | `onFocus`          | `() => void`                       |                  — | focus gained callback.                            |
 | `onBlur`           | `() => void`                       |                  — | focus lost callback.                              |
 
+지우면 `onChange('')`가 호출되며 비활성화 또는 읽기 전용일 때는 지울 수 없습니다. 입력 타입은 브라우저의 네이티브 동작을 제공하며 검증에는 Form 규칙을 사용하세요.
+
 ### `<Textarea>`
 
-여러 줄 입력란. `<Input>`의 값·크기·스타일·callback props를 상속하며, 고정 높이를 넘으면 내부 scroll과 scrollbar가 표시됩니다. `type`은 지원하지 않습니다. 추가 속성:
+여러 줄 입력란. `<Input>`의 값·크기·스타일·callback props를 상속하며, 고정 높이를 넘으면 내부 scroll과 scrollbar가 표시됩니다. `type`, `readOnly`, `clearable`은 지원하지 않습니다. 추가 속성:
 
 | 속성   | 타입     | 설명                                                                   |
 | ------ | -------- | ---------------------------------------------------------------------- |
-| `rows` | `number` | 기대 줄 수를 표현하는 데 사용. 실제 렌더 높이는 `height`로 결정됩니다. |
+| `rows` | `number` | 양의 정수, 기본값 `1`. 높이는 `rows * fontSize * 1.35 + padding * 2`. |
 
 ```tsx
 <Textarea
     width={300}
-    height={120}
+    rows={5}
     value={notes}
     placeholder="여러 줄 내용 입력"
     onChange={setNotes}
@@ -888,7 +964,7 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 
 ### `<Upload>`
 
-파일 선택 버튼을 그립니다. 내장 벡터 아이콘과 라벨이 하나의 그룹으로 수평 중앙 정렬됩니다. 클릭 시 브라우저의 로컬 파일 선택 dialog를 엽니다. 서버 upload는 담당하지 않습니다. [공통 변환 속성](#공통-속성)을 지원합니다.
+파일 선택 버튼을 그립니다. 내장 벡터 아이콘과 라벨이 하나의 그룹으로 수평 중앙 정렬됩니다. 클릭 시 브라우저의 로컬 파일 선택 dialog를 엽니다. [공통 변환 속성](#공통-속성)을 지원합니다.
 
 | 속성               | 타입                      |                  기본값 | 설명                                                                                |
 | ------------------ | ------------------------- | ----------------------: | ----------------------------------------------------------------------------------- |
@@ -898,20 +974,23 @@ Angular는 `<canvas-dialog>`와 `open` input, `(confirm)` / `(cancel)` output을
 | `iconSize`         | `number`                  | `round(fontSize × 1.1)` | 아이콘 크기.                                                                        |
 | `accept`           | `string`                  |                       — | 파일 타입 필터. 예: `"image/*,.pdf"`.                                               |
 | `multiple`         | `boolean`                 |                 `false` | 복수 선택 허용 여부.                                                                |
+| `value` / `defaultValue` | `File[]` | `[]` | 제어 파일 목록 / 비제어 초기 목록. |
+| `maxSize` | `number` | — | 파일당 최대 크기(바이트). |
 | `disabled`         | `boolean`                 |                 `false` | 파일 선택 비활성화.                                                                 |
 | `backgroundColor`  | `string`                  |      테마 / `"#1677ff"` | 버튼 배경색.                                                                        |
 | `textColor`        | `string`                  |         테마 / `"#fff"` | 라벨 및 아이콘 색상.                                                                |
 | `borderColor`      | `string`                  |                       — | 테두리 색상. 지정하지 않으면 테두리를 그리지 않습니다.                              |
 | `borderRadius`     | `number`                  |                     `6` | 모서리 반경.                                                                        |
 | `fontSize`         | `number`                  |                    `15` | 라벨 글자 크기.                                                                     |
-| `onChange`         | `(files: File[]) => void` |                       — | 파일 선택 후 callback. 선택을 취소하면 발생하지 않습니다.                           |
+| `onChange` | `(files: File[]) => void` | — | 선택 또는 삭제 후 전체 목록. 취소 시 호출되지 않습니다. |
+| `onReject` | `(files: UploadRejection[]) => void` | — | 거부된 파일과 이유(`type` 또는 `size`). |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
 <Upload icon="cloud" text="Upload Photos" />
 ```
 
-Angular는 `<canvas-upload>`를 사용하고 `(change)`로 `File[]`를 받습니다.
+파일 이름과 삭제 버튼은 업로드 버튼 아래에 표시됩니다. 단일 선택은 기존 파일을 교체하고 다중 선택은 추가합니다. `accept`와 `maxSize`는 클라이언트 검증에도 사용하며 서버에서도 검증해야 합니다. Angular는 `<canvas-upload>`, `(change)`, `(reject)`를 사용합니다.
 
 ### `<Dropdown>`
 
@@ -924,6 +1003,9 @@ Canvas로 그리는 드롭다운 선택. [공통 속성](#공통-속성)을 지�
 | `value`            | `string`                          |                  — | Controlled 선택 값.                                |
 | `defaultValue`     | `string`                          |                  — | Uncontrolled 초기값.                               |
 | `placeholder`      | `string`                          |      `"Select..."` | 미선택 시 표시 텍스트.                             |
+| `searchable` | `boolean` | `false` | 펼치면 검색 입력란을 표시하고 대소문자를 구분하지 않고 라벨 부분 일치를 검색합니다. |
+| `clearable` | `boolean` | `false` | 지우기 버튼을 표시하고 `onChange('')`를 호출합니다. |
+| `maxVisibleOptions` | `number` | — | 표시할 최대 옵션 행 수. 양의 정수이며 생략하면 제한이 없습니다. |
 | `disabled`         | `boolean`                         |            `false` | 인터랙션 비활성화.                                 |
 | `fontSize`         | `number`                          |               `14` | 글자 크기.                                         |
 | `color`            | `string`                          |    테마 / `"#333"` | 텍스트 색상. 화살표의 대체 색상은 `"#555"`.        |
@@ -949,6 +1031,12 @@ Canvas로 그리는 드롭다운 선택. [공통 속성](#공통-속성)을 지�
 />
 ```
 
+검색 결과는 마우스, 터치 또는 검색란의 방향키와 Enter로 선택하며 Escape로 검색란을 닫습니다. 네이티브 선택란도 키보드를 지원합니다. 행 수가 제한된 목록은 휠이나 터치로 스크롤합니다. 지운 값은 `''`이므로 지우기를 사용할 때 빈 문자열을 옵션 값으로 쓰지 마세요. 제어 값은 `onChange`에서 동기화해야 합니다. 검색 및 지우기 버튼의 접근성 이름은 영어 접두사를 사용합니다.
+
+```tsx
+<Dropdown options={['Apple', 'Banana', 'Cherry']} searchable clearable maxVisibleOptions={4} />
+```
+
 ### `<DatePicker>`
 
 Canvas로 그리는 날짜 입력. 클릭하면 브라우저의 native picker를 사용합니다.
@@ -959,6 +1047,7 @@ Canvas로 그리는 날짜 입력. 클릭하면 브라우저의 native picker를
 | `value`              | `string`                  |                  — | Controlled 값. 포맷: `YYYY-MM-DD`.          |
 | `defaultValue`       | `string`                  |               `""` | Uncontrolled 초기값.                        |
 | `placeholder`        | `string`                  |    `"Select date"` | 미선택 시 표시 텍스트.                      |
+| `minDate` / `maxDate` | `string` | — | 날짜의 하한과 상한(경계 포함), `YYYY-MM-DD` 형식. |
 | `disabled`           | `boolean`                 |            `false` | 날짜 선택 비활성화.                         |
 | `fontSize`           | `number`                  |               `14` | 글자 크기.                                  |
 | `color`              | `string`                  |    테마 / `"#333"` | 날짜 글자색. 아이콘의 대체 색상은 `"#666"`. |
@@ -968,6 +1057,8 @@ Canvas로 그리는 날짜 입력. 클릭하면 브라우저의 native picker를
 | `borderRadius`       | `number`                  |                `4` | 모서리 반경.                                |
 | `onFocus` / `onBlur` | `() => void`              |                  — | 포커스를 얻거나 잃을 때 호출됩니다.         |
 | `onChange`           | `(value: string) => void` |                  — | 날짜 변경 callback.                         |
+
+상하한은 유효한 날짜여야 하며 `minDate`는 `maxDate`보다 늦을 수 없습니다. 범위 밖 편집은 `onChange`를 호출하지 않으며 포커스를 잃으면 브라우저가 오류를 알리고 마지막으로 허용된 값을 복원합니다. 범위 변경 시 기존 값이나 외부 값은 자동 변경되지 않습니다.
 
 ### `<Radio>` 와 `<Checkbox>`
 

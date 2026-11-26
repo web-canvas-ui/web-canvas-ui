@@ -5,12 +5,17 @@ import {
     optionLayoutWidth,
     radioSelection,
 } from '../components/ChoiceGroup';
-import { normalizeDropdownOptions, selectDropdownOption } from '../components/Dropdown';
+import {
+    clearDropdown,
+    dropdownMetrics,
+    normalizeDropdownOptions,
+    selectDropdownOption,
+} from '../components/Dropdown';
 import { number } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
 import type { SceneNode } from '../scene';
 import type { AccessibilitySnapshot, AccessibleControl, InputLayout } from '../types';
-import type { EngineCore } from './state';
+import type { EngineCore, EngineState } from './state';
 import { activeDialog, controlSize, hasVisibleAncestors, textControlLayout } from './nodes';
 import { multiplyTransform, nodeTransform } from './transform';
 import { chooseUploadFiles, removeUploadFile } from './uploads';
@@ -50,6 +55,7 @@ function layout(node: SceneNode, modal: SceneNode | null): InputLayout {
 
 export function accessibilitySnapshot(
     core: EngineCore,
+    state: EngineState,
     changed: () => void,
 ): AccessibilitySnapshot {
     const scene = core.scene;
@@ -72,6 +78,36 @@ export function accessibilitySnapshot(
         if (node.type === 'input' || node.type === 'textarea' || node.type === 'datePicker') {
             const inputId = node.props._canvasInputId;
             if (typeof inputId === 'string' && layout(node, modal).visible) order.push(inputId);
+            if (
+                node.type === 'input' &&
+                typeof inputId === 'string' &&
+                node.props.clearable &&
+                node.props.value &&
+                !node.props.disabled &&
+                !node.props.readOnly
+            ) {
+                const { width, height } = controlSize(node);
+                add({
+                    id: `${id}:clear`,
+                    kind: 'button',
+                    label: `Clear ${label(node, String(node.props.placeholder || 'input'))}`,
+                    disabled: false,
+                    pointerInteractive: true,
+                    layout: textControlLayout(
+                        node,
+                        {
+                            width: Math.min(24, width),
+                            height,
+                            transform: multiplyTransform(nodeTransform(node), {
+                                x: Math.max(0, width - 24),
+                            }),
+                            visible: true,
+                        },
+                        modal,
+                    ),
+                    activate: action(() => state.textControls.get(inputId)?.clear()),
+                });
+            }
             return;
         }
         const disabled = node.props.disabled === true;
@@ -230,10 +266,14 @@ export function accessibilitySnapshot(
                 },
             });
         } else if (node.type === 'dropdown') {
+            const name = label(node, String(node.props.placeholder || 'Select'));
+            const width = number(node.props.width, 200);
+            const height = number(node.props.height, 36);
+            const transform = nodeTransform(node);
             add({
                 id,
                 kind: 'select',
-                label: label(node, String(node.props.placeholder || 'Select')),
+                label: name,
                 layout: layout(node, modal),
                 disabled,
                 value: String(node.props.value ?? ''),
@@ -250,6 +290,110 @@ export function accessibilitySnapshot(
                     changed();
                 },
             });
+            if (node.props.clearable && node.props.value)
+                add({
+                    id: `${id}:clear`,
+                    kind: 'button',
+                    label: `Clear ${name}`,
+                    disabled,
+                    layout: textControlLayout(
+                        node,
+                        {
+                            width: 24,
+                            height,
+                            transform: multiplyTransform(transform, { x: width - 48 }),
+                            visible: true,
+                        },
+                        modal,
+                    ),
+                    activate: action(() => clearDropdown(node)),
+                });
+            if (node.props.searchable) {
+                if (!node.props.open)
+                    add({
+                        id: `${id}:open-search`,
+                        kind: 'button',
+                        label: `Search ${name}`,
+                        disabled,
+                        layout: layout(node, modal),
+                        activate: action(() =>
+                            node.setProps({
+                                open: true,
+                                _search: '',
+                                _optionScroll: 0,
+                                _activeOption: -1,
+                            }),
+                        ),
+                    });
+                else {
+                    add({
+                        id: `${id}:search`,
+                        kind: 'search',
+                        label: `Search ${name}`,
+                        disabled,
+                        value: String(node.props._search ?? ''),
+                        layout: textControlLayout(
+                            node,
+                            {
+                                width: Math.max(0, width - 2),
+                                height: Math.max(0, height - 1),
+                                transform: multiplyTransform(transform, { x: 1, y: height + 1 }),
+                                visible: true,
+                            },
+                            modal,
+                        ),
+                        change: (value) => {
+                            node.setProps({ _search: value, _optionScroll: 0, _activeOption: -1 });
+                            changed();
+                        },
+                        keyDown: (key) => {
+                            if (node.props.disabled) return;
+                            const metrics = dropdownMetrics(node.props);
+                            const active = number(node.props._activeOption, -1);
+                            if (key === 'Enter') {
+                                const option = metrics.options[active];
+                                if (option && !option.disabled) {
+                                    selectDropdownOption(node, option);
+                                    changed();
+                                }
+                                return;
+                            }
+                            const direction = key === 'ArrowDown' ? 1 : -1;
+                            let next =
+                                active < 0 && direction < 0 ? metrics.options.length : active;
+                            do {
+                                next += direction;
+                            } while (
+                                next >= 0 &&
+                                next < metrics.options.length &&
+                                metrics.options[next].disabled
+                            );
+                            if (next < 0 || next >= metrics.options.length) return;
+                            const top = next * metrics.rowHeight;
+                            const scroll = Math.max(
+                                0,
+                                Math.min(
+                                    metrics.maxScroll,
+                                    Math.max(
+                                        top + metrics.rowHeight - metrics.listHeight,
+                                        Math.min(metrics.scroll, top),
+                                    ),
+                                ),
+                            );
+                            node.setProps({ _activeOption: next, _optionScroll: scroll });
+                            changed();
+                        },
+                        close: action(() =>
+                            node.setProps({
+                                open: false,
+                                _search: '',
+                                _optionScroll: 0,
+                                _activeOption: -1,
+                            }),
+                        ),
+                    });
+                }
+            }
         }
     });
 

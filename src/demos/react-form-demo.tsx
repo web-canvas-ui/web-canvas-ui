@@ -122,7 +122,7 @@ function FormDemo() {
                         <FormItem x={32} y={382} name="message" errorY={94}>
                             <Textarea
                                 width={616}
-                                height={90}
+                                rows={4}
                                 placeholder="Enter any additional information"
                                 ariaLabel="Notes"
                             />

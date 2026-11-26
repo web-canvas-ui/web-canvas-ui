@@ -62,6 +62,8 @@ npm run dev
 
 例如同時加入 `dark` 和 `theme-purple`，或加入 `data-theme="dark"` 與 `theme-purple`，即可使用紫色深色主題。所有主題的淺色/按壓/深色強調色都根據對應主色由 Sass 統一派生。
 
+主題 class 或 `data-theme` 應設定在 Canvas 或其祖先元素上，而非個別 Canvas 元件上。表單欄位使用各控制項自身的主題，FormItem 錯誤提示使用語意化錯誤顏色。影片控制項在所有主題中保持中性色，以便在畫面上清楚顯示。
+
 | 元件                          | CSS 自訂屬性                                                                                                                                                                                                                                                                                         |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Button / Upload               | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`、`--canvas-ui-button-pressed-background`                                                                                                                                                                    |
@@ -70,14 +72,16 @@ npm run dev
 | Collapse                      | `--canvas-ui-collapse-header-background`、`--canvas-ui-collapse-border`、`--canvas-ui-collapse-color`、`--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
 | Dialog                        | `--canvas-ui-dialog-mask`、`--canvas-ui-dialog-background`、`--canvas-ui-dialog-title-color`、`--canvas-ui-dialog-border`、`--canvas-ui-dialog-confirm-background`、`--canvas-ui-dialog-cancel-background`、`--canvas-ui-dialog-confirm-color`、`--canvas-ui-dialog-cancel-color`                    |
 | Dropdown                      | `--canvas-ui-dropdown-background`、`--canvas-ui-dropdown-color`、`--canvas-ui-dropdown-placeholder-color`、`--canvas-ui-dropdown-border`、`--canvas-ui-dropdown-focus-border`、`--canvas-ui-dropdown-option-background`、`--canvas-ui-dropdown-option-border`、`--canvas-ui-dropdown-disabled-color` |
+| FormItem                      | `--canvas-ui-form-error-color` |
 | Input / Textarea / DatePicker | `--canvas-ui-input-background`、`--canvas-ui-input-color`、`--canvas-ui-input-placeholder-color`、`--canvas-ui-input-border`、`--canvas-ui-input-focus-border`                                                                                                                                       |
 | Progress                      | `--canvas-ui-progress-track`、`--canvas-ui-progress-active`、`--canvas-ui-progress-text`                                                                                                                                                                                                             |
 | Rect / Circle / Text / Icon   | `--canvas-ui-rect-background`、`--canvas-ui-rect-border`、`--canvas-ui-circle-background`、`--canvas-ui-circle-border`、`--canvas-ui-text-color`、`--canvas-ui-icon-color`                                                                                                                           |
 | Slider                        | `--canvas-ui-slider-track`、`--canvas-ui-slider-active`、`--canvas-ui-slider-thumb`                                                                                                                                                                                                                  |
 | Switch                        | `--canvas-ui-switch-on`、`--canvas-ui-switch-off`、`--canvas-ui-switch-thumb`                                                                                                                                                                                                                        |
 | Tabs                          | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                            |
+| Video                         | `--canvas-ui-video-controls-bar`、`--canvas-ui-video-controls-color`、`--canvas-ui-video-controls-track` |
 
-要自訂某個應用程式主題時，可在自己的 CSS 覆寫所需變數，例如 `.brand { --canvas-ui-button-background: #6d4aff; }`。表中列出了所有元件實際讀取的主題變數。
+要自訂某個應用程式主題時，可在自己的 CSS 覆寫所需變數，例如 `.brand { --canvas-ui-button-background: #6d4aff; }`。Upload 的按鈕共用按鈕背景和文字變數，檔案名稱及刪除圖示使用 `--canvas-ui-input-color`；只有傳入 `borderColor` 時才繪製邊框。
 
 下方屬性表中的「主題 / 值」表示未指定屬性時使用對應主題變數，變數不存在或為空時使用所列後備值。
 
@@ -139,7 +143,7 @@ export function ProfileCanvas() {
                         x={16}
                         y={54}
                         width={280}
-                        height={38}
+                        padding={10}
                         value={name}
                         placeholder="Your name"
                         onChange={setName}
@@ -208,7 +212,7 @@ function exportPng() {
                 :x="16"
                 :y="54"
                 :width="280"
-                :height="38"
+                :padding="10"
                 :value="name"
                 placeholder="Your name"
                 @change="name = $event"
@@ -351,11 +355,16 @@ Angular 使用 `<canvas-...>` 指令選擇器宣告 Canvas 場景節點。輸入
 | `scaleY`   | `number`  |    `1` | 垂直變換縮放。                                            |
 | `visible`  | `boolean` | `true` | 是否繪製；設為 `false` 時，其子元件也隱藏且不會回應點擊。 |
 
+### 鍵盤與無障礙
+
+`Input`、`Textarea`、`DatePicker`、`Button`、`Upload`、`Switch`、`Radio`、`Checkbox`、`Slider` 和 `Dropdown` 支援鍵盤焦點和原生無障礙語意。透過互動元件的 `ariaLabel` 設定易於理解的名稱，例如 `<Switch ariaLabel="接收通知" />`；輸入框未指定時使用 placeholder。表單錯誤會關聯到欄位的無障礙描述。
+
+目前尚未涵蓋 Tabs、Collapse、Carousel、Video 和自訂繪製控制項的鍵盤操作。請針對實際應用繼續進行鍵盤與螢幕閱讀器測試。
+
 ### 尺寸規則
 
-- `Rect`、`Input`、`Textarea`、`Upload`、`Dropdown`、`DatePicker`、`Slider`、`Switch`、`Button` 用 `width` 和 `height` 設定尺寸。
+- `Rect`、`Upload`、`Dropdown`、`DatePicker`、`Slider`、`Switch`、`Button` 用 `width` 和 `height` 設定尺寸。
 - `Circle` 使用 `radius`（預設 `10`）設定半徑，直徑為半徑的兩倍。
-- `Text` 用 `fontSize` 設定字級、用 `width` 設定換行寬度。
 - `width`/`height` 未設定時使用各元件文件所列預設值。`Group` 是容器，沒有獨立寬高；`Grid` 依欄數和儲存格屬性佈局。
 - `Grid` 依子元件順序自動排列，填滿指定欄數後換到下一行；可指定 `columns`、`cellHeight` 和可選的 `gap`；儲存格寬度可用 `cellWidth` 固定，也可透過 `width` 平均分配。直接子元件預設佔一個儲存格；用 `GridItem` 可以把多個控制項作為一組並設定跨欄/跨行，組內子元件尺寸仍由各自屬性決定。
 
@@ -393,7 +402,7 @@ Angular 使用 `<canvas-...>` 指令選擇器宣告 Canvas 場景節點。輸入
 </Canvas>
 ```
 
-透過 React ref、Vue 範本 ref、Svelte `bind:this` 或 Angular 範本引用可以使用截圖介面，詳情見[圖片匯出](#圖片匯出)；`CanvasHandle` 還提供 `requestRender()`，用於在來源 Canvas 更新後請求主 Canvas 重繪。
+`CanvasHandle` 還提供 `requestRender()`，用於在來源 Canvas 更新後請求主 Canvas 重繪。
 
 ### `<CanvasView>`
 
@@ -480,9 +489,81 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>
-    <Text x={10} y={10} text="群組內文字" />
+    <Text text="群組內文字" />
 </Group>
 ```
+
+### `<Form>` 和 `<FormItem>`
+
+`Form` 管理欄位值、驗證和提交。每個 `FormItem` 的 `name` 必須唯一，並直接包含一個 `Input`、`Textarea`、`DatePicker`、`Radio`、`Checkbox`、`Dropdown`、`Slider`、`Switch` 或 `Upload`。元件位置相對於 `FormItem`；不要巢狀放置 `Form`。
+
+```tsx
+<Form
+    initialValues={{ email: '', role: '個人' }}
+    onSubmit={(values) => console.log(values)}
+    onInvalid={(errors) => console.log(errors)}
+>
+    <FormItem
+        x={20}
+        y={20}
+        name="email"
+        rules={[
+            { required: true, message: '請輸入電子郵件' },
+            { pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: '電子郵件格式不正確' },
+        ]}
+    >
+        <Input placeholder="電子郵件" />
+    </FormItem>
+    <FormItem x={20} y={90} name="role">
+        <Radio options={['個人', '團隊']} />
+    </FormItem>
+    <Button x={20} y={140} text="提交" formAction="submit" />
+    <Button x={160} y={140} text="重設" formAction="reset" />
+</Form>
+```
+
+`Form` 和 `FormItem` 均支援[通用屬性](#通用屬性)。
+
+**Form 屬性**
+
+| 屬性 | 型別 | 必需 | 說明 |
+| ---- | ---- | ---- | ---- |
+| `children` | 子元件 | 否 | 表單項目、按鈕及佈局元件。 |
+| `initialValues` | `FormValues` | 否 | 依欄位名稱設定初值，優先於控制項初值。 |
+| `controller` | `FormController` | 否 | 由 `createFormController()` 建立，用於讀取或設定欄位。 |
+| `onSubmit` | `(values: FormValues) => void` | 否 | 提交且所有欄位驗證通過時呼叫。 |
+| `onInvalid` | `(errors: FormErrors, values: FormValues) => void` | 否 | 提交驗證失敗時呼叫。 |
+| `onValuesChange` | `(values: FormValues) => void` | 否 | 欄位值變更時呼叫，傳入所有目前欄位值。 |
+| `onReset` | `() => void` | 否 | 重設表單後呼叫。 |
+
+**FormItem 屬性**
+
+| 屬性 | 型別 | 必需 | 預設值 | 說明 |
+| ---- | ---- | ---- | ------ | ---- |
+| `children` | 子元件 | 是 | — | 必須且只能直接包含一個支援的表單控制項。 |
+| `name` | `string` | 是 | — | 非空欄位名稱，同一表單內必須唯一。 |
+| `rules` | `FormRule[]` | 否 | `[]` | 依序執行的驗證規則。 |
+| `errorY` | `number` | 否 | 控制項高度 + 4 | 錯誤文字相對 FormItem 的縱座標，橫座標為 `0`。 |
+| `errorColor` | `string` | 否 | `'#d93025'` | 錯誤文字顏色。 |
+| `errorFontSize` | `number` | 否 | `12` | 錯誤文字字級。 |
+
+**FormRule 屬性**
+
+| 屬性 | 型別 | 說明 |
+| ---- | ---- | ---- |
+| `required` | `boolean` | 為 `true` 時，空白字串、空陣列和 `false` 不通過驗證；數字 `0` 不視為空。 |
+| `minLength` | `number` | 非空字串或陣列的最小長度。 |
+| `maxLength` | `number` | 非空字串或陣列的最大長度。 |
+| `pattern` | `RegExp` | 非空字串必須符合的正規表示式。 |
+| `validator` | `(value: FormValue, values: Readonly<FormValues>) => string \| undefined \| Promise<string \| undefined>` | 支援同步或非同步驗證；回傳錯誤字串表示失敗，`undefined` 或空字串表示通過。 |
+| `message` | `string` | 覆蓋規則失敗時的預設或自訂驗證訊息。 |
+
+- `initialValues` 設定欄位初值；未指定時使用控制項的 `value` / `defaultValue`（Switch 為 `checked` / `defaultChecked`）或預設值。`Form` 接管欄位值，原有 `onChange` 仍會觸發。
+- `rules` 依序執行；自訂驗證可回傳 Promise，拒絕時顯示 `Validation failed: ...`。必填時空白字串、空陣列和 `false` 視為空；長度規則適用字串和陣列，正規表示式適用字串。
+- 欄位變更時觸發 `onValuesChange(values)`；重設按鈕恢復目前的 `initialValues` / 控制項初值、清除錯誤並呼叫 `onReset()`。移除的欄位不出現在提交值中。若回呼中有錯誤，請使用按鈕的 `formAction` 而非自行提交。
+- Angular 使用 `<canvas-form>`、`<canvas-form-item>`，事件為 `(formSubmit)`、`(formInvalid)`、`(valuesChange)` 和 `(formReset)`。
+
+透過各框架入口匯出的 `createFormController()` 建立控制器並傳給 `Form` 的 `controller`。表單掛載後可呼叫 `controller.getValues()`、`controller.getFieldValue('email')` 和 `controller.setFieldValue('email', 'a@example.com')`。設定會觸發 `onValuesChange` 和提交後的重新驗證，但不觸發控制項的 `onChange`；讀取的陣列為副本。未知欄位、型別不符、未掛載或同一控制器綁定多個表單都會報錯。Angular 使用 `[controller]`。
 
 ### `<Grid>`
 
@@ -501,15 +582,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 
 直接子元件保留自己的 `x`、`y`，並疊加所在儲存格偏移。未傳 `cellWidth` 時按 `(width - gap * (columns - 1)) / columns` 計算等寬列；子元件自己的尺寸不會自動拉伸。
 
-每個子元件還會取得所在儲存格的可用盒子：沒有宣告 `width` 和 `maxLines` 的 `<Text>` 會依儲存格寬度換行，並在高度放不下時以省略符號截斷最後一行。`<GridItem>` 會把跨格後的區域下發給它分組的控制元件。顯式宣告這兩個屬性時永遠以宣告值為準，因此節點可以刻意比儲存格更窄。
-
-```tsx
-<Grid columns={3} cellWidth={100} cellHeight={50} gap={8}>
-    <Rect width={80} height={40} color="#f5f8fc" />
-    <Rect width={80} height={40} color="#e5efff" />
-    <Rect width={80} height={40} color="#d5e5ff" />
-</Grid>
-```
+`<GridItem>` 會把跨格後的區域下發給它分組的控制項。明確宣告這兩個屬性時始終以宣告值為準，因此節點可以刻意比儲存格更窄。
 
 需要依總寬度平均分欄時省略 `cellWidth`：
 
@@ -521,7 +594,7 @@ import { Canvas, CustomDraw } from '@web-canvas-ui/react';
 </Grid>
 ```
 
-Vue、Svelte 使用相同屬性；Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">`，並在對應元件中匯入 `Grid`。
+Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">`，並在對應元件中匯入 `Grid`。
 
 給 Grid 設定 `height` 後，內容超出視窗時可以滾輪捲動，子項會被裁剪在固定高度內：
 
@@ -580,11 +653,9 @@ Grid 會依行優先放置項目，並跳過已被跨行/跨列項目佔用的�
 </Grid>
 ```
 
-Vue、Svelte 可使用同名 `<GridItem>`；Angular 使用 `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>`，並在對應元件中匯入 `GridItem`。
+Angular 使用 `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>`，並在對應元件中匯入 `GridItem`。
 
 ### `<Image>`
-
-`Image`、`Text` 和 `Icon` 支援選用的 `onClick: () => void`。只有綁定點擊回呼的節點才參與命中測試，點擊區域為元件的邊界框。Angular 使用 `(click)`、Vue 使用 `@click`、React 和 Svelte 使用 `onClick`。
 
 從 `src` 載入圖片並繪製到 Canvas 指定尺寸。`objectFit` 支援 `contain`（預設）、`cover`、`fill`、`none` 和 `scale-down`；載入失敗時呼叫 `onError(error)`。Angular 使用 `(imageError)` 事件綁定錯誤回呼。
 
@@ -604,9 +675,7 @@ Vue、Svelte 可使用同名 `<GridItem>`；Angular 使用 `<canvas-grid-item [c
 
 ### `<Video>`
 
-全螢幕按鈕使用瀏覽器原生播放器顯示目前影片；原生播放、暫停和跳轉也會觸發 `onPausedChange` 和 `onSeek`。
-
-從 `src` 載入影片，並透過引擎統一的渲染迴圈把影片幀繪製到 Canvas——不會額外建立動畫迴圈。每個 `<Video>` 節點持有獨立的 `<video>` 元素：`src` 相同的多個節點也可以獨立播放、暫停與跳轉，節點移除時自動釋放該元素。`objectFit` 支援與 `<Image>` 相同的模式。設定 `controls` 後繪製內建控件列——播放/暫停按鈕、可拖動進度條和時間文字，並使控件區域可回應指標操作。
+從 `src` 載入影片，並透過引擎統一的渲染迴圈把影片幀繪製到 Canvas——不會額外建立動畫迴圈。
 
 | 屬性                 | 型別                                                       | 必需 | 預設值                     | 說明                                                                   |
 | -------------------- | ---------------------------------------------------------- | ---: | -------------------------- | ---------------------------------------------------------------------- |
@@ -640,9 +709,14 @@ Vue、Svelte 可使用同名 `<GridItem>`；Angular 使用 `<canvas-grid-item [c
     autoplay
     loop
     controls
+    controlsOnHover
     onSeek={(currentTime) => console.log(currentTime)}
 />
 ```
+
+受控使用 `paused` 時，應透過 `onPausedChange` 同步狀態，避免下次更新覆蓋控制項操作。
+
+全螢幕按鈕使用瀏覽器原生播放器全螢幕顯示目前影片；全螢幕失敗透過 `onError` 報告，未設定回呼時輸出至主控台。
 
 瀏覽器自動播放策略仍然適用：未設定 `muted` 時，需使用者手勢後才能開始播放。影片先以 CORS 模式載入；失敗時會嘗試一般模式，瀏覽器仍可能在主控台報告第一次跨域錯誤。一般模式的跨域影片可以播放，但繪製後會污染 Canvas，使像素讀取及 PNG 匯出失敗。如需匯出，請使用同源影片，或讓影片伺服器回傳允許目前網站的 `Access-Control-Allow-Origin` 回應標頭。Angular 使用 `<canvas-video>`，事件綁定包括 `(videoError)`、`(timeUpdate)`、`(pausedChange)` 和 `(seek)`。
 
@@ -754,7 +828,7 @@ Angular 對應 `<canvas-collapse>` 和 `<canvas-collapse-item>`，展開項變�
 
 ### `<Dialog>`
 
-確認對話框預設置中覆蓋 Canvas，並繪製遮罩、標題、內容區及內建取消/確認按鈕。最上層對話框內的輸入可使用，背景輸入會被阻擋；輸入覆蓋層會裁剪至內容區。
+確認對話框預設置中覆蓋 Canvas，並繪製遮罩、標題、內容區及內建取消/確認按鈕。遮罩和焦點限制作用於目前 Canvas，應用程式仍需處理 Canvas 以外的頁面內容。
 
 | 屬性                         | 型別           |              預設值 | 說明                                      |
 | ---------------------------- | -------------- | ------------------: | ----------------------------------------- |
@@ -808,16 +882,14 @@ Angular 使用 `<canvas-dialog>`，對應 `open` 輸入及 `(confirm)` / `(cance
 
 ### `<Text>`
 
-文字只能透過 `text` 屬性傳入，不接受子內容。其他非容器元件也不接受子元件；`Button` 僅支援純文字子內容。
-
 繪製單行或自動換行文字。節點會報告排版後各行的實際佔用尺寸，`<CollapseItem>` 等容器可據此自適應高度。支援[通用屬性](#通用屬性)。
 
 | 屬性         | 型別                 |          預設值 | 說明                                                                                                                 |
 | ------------ | -------------------- | --------------: | -------------------------------------------------------------------------------------------------------------------- |
 | `text`       | `string`             |               — | 文字內容。                                                                                                           |
 | `fontSize`   | `number`             |            `16` | 字級，單位為邏輯像素。                                                                                               |
-| `width`      | `number`             |               — | 最大行寬；超出後自動換行。中文等寬字元也會依測量寬度換行。在 `<Grid>` 內未宣告時取儲存格寬度。                       |
-| `maxLines`   | `number`             |               — | 最大顯示行數；最後一行超出部分以省略符號截斷。在 `<Grid>` 內未宣告時依儲存格能容納的行數取值；兩者都未給出時不限制。 |
+| `width`      | `number`             |               — | 最大行寬；超出後自動換行。中文等寬字元也會依測量寬度換行。 |
+| `maxLines`   | `number`             |               — | 最大顯示行數；最後一行超出部分以省略符號截斷。 |
 | `fontFamily` | `string`             |  `"sans-serif"` | 字體族。                                                                                                             |
 | `color`      | `string`             | 主題 / `"#333"` | 字型顏色。                                                                                                           |
 | `baseline`   | `CanvasTextBaseline` |         `"top"` | Canvas 文字基線。                                                                                                    |
@@ -846,15 +918,15 @@ Angular 使用 `<canvas-dialog>`，對應 `open` 輸入及 `(confirm)` / `(cance
 
 ### `<Input>`
 
-單行輸入框。控制項外觀繪製在 Canvas 上，透明 HTML input 負責鍵盤、輸入法和選取範圍。
+單行輸入框。控制項外觀繪製在 Canvas 上。
 
 | 屬性               | 型別                               |             預設值 | 說明                                       |
 | ------------------ | ---------------------------------- | -----------------: | ------------------------------------------ |
-| `width` / `height` | `number`                           |       `200` / `36` | 控制項寬高。                               |
+| `width`            | `number`                           |              `200` | 寬度；高度為 `fontSize * 1.35 + padding * 2`。 |
 | `value`            | `string`                           |                  — | 受控輸入值；使用時應搭配 `onChange` 更新。 |
 | `defaultValue`     | `string`                           |               `""` | 非受控初始值。                             |
 | `placeholder`      | `string`                           |               `""` | 佔位文字。                                 |
-| `type`             | `"text" \| "password" \| "number"` |           `"text"` | 輸入類型。密碼內容在 Canvas 上以圓點顯示。 |
+| `type`             | `"text" \| "password" \| "number" \| "email" \| "tel" \| "url" \| "search"` | `"text"` | 原生輸入類型；密碼在 Canvas 上顯示為圓點。 |
 | `fontSize`         | `number`                           |               `14` | 字級。                                     |
 | `fontFamily`       | `string`                           |     `"sans-serif"` | 字體族。                                   |
 | `color`            | `string`                           |    主題 / `"#333"` | 輸入文字顏色。                             |
@@ -862,28 +934,32 @@ Angular 使用 `<canvas-dialog>`，對應 `open` 輸入及 `(confirm)` / `(cance
 | `borderColor`      | `string`                           | 主題 / `"#d9d9d9"` | 一般邊框顏色。                             |
 | `focusBorderColor` | `string`                           | 主題 / `"#1677ff"` | 聚焦時邊框顏色。                           |
 | `borderRadius`     | `number`                           |                `4` | 圓角半徑。                                 |
-| `padding`          | `number`                           |                `8` | 文字內邊距。                               |
+| `padding`          | `number`                           |                `8` | 四邊內距，單位為邏輯像素。 |
 | `disabled`         | `boolean`                          |            `false` | 停用輸入。                                 |
+| `readOnly`         | `boolean`                          |            `false` | 可聚焦和選取，但不能編輯。 |
+| `clearable`        | `boolean`                          |            `false` | 可編輯且非空時顯示支援鍵盤操作的清除按鈕。 |
 | `maxLength`        | `number`                           |                  — | 最大字元數；非負整數有效。                 |
 | `onChange`         | `(value: string) => void`          |                  — | 輸入變化回呼。                             |
 | `onFocus`          | `() => void`                       |                  — | 獲得焦點回呼。                             |
 | `onBlur`           | `() => void`                       |                  — | 失去焦點回呼。                             |
 
+清除會呼叫 `onChange('')`；停用或唯讀時不可清除。輸入類型提供瀏覽器原生行為，需要驗證時請設定 Form 規則。
+
 ### `<Textarea>`
 
-多行文字框，繼承 `<Input>` 的值、尺寸、樣式和回呼屬性；超出固定高度時可在文字框內捲動並顯示捲軸；不支援 `type`。額外屬性：
+多行文字框，繼承 `<Input>` 的值、尺寸、樣式和回呼屬性；超出固定高度時可在文字框內捲動並顯示捲軸；不支援 `type`、`readOnly` 和 `clearable`。額外屬性：
 
 | 屬性   | 型別     | 說明                                               |
 | ------ | -------- | -------------------------------------------------- |
-| `rows` | `number` | 可用於表達期望行數；當前繪製高度由 `height` 控制。 |
+| `rows` | `number` | 正整數，預設 `1`；高度為 `rows * fontSize * 1.35 + padding * 2`。 |
 
 ```tsx
-<Textarea width={300} height={120} value={notes} placeholder="輸入多行內容" onChange={setNotes} />
+<Textarea width={300} rows={5} value={notes} placeholder="輸入多行內容" onChange={setNotes} />
 ```
 
 ### `<Upload>`
 
-繪製檔案選擇按鈕，內建向量圖示與文字會作為一個群組水平置中。點擊後開啟瀏覽器本地檔案選擇器；此元件不負責上傳到伺服器。支援[通用變換屬性](#通用屬性)。
+繪製檔案選擇按鈕，內建向量圖示與文字會作為一個群組水平置中。點擊後開啟瀏覽器本地檔案選擇器；支援[通用變換屬性](#通用屬性)。
 
 | 屬性               | 型別                      |                  預設值 | 說明                                                              |
 | ------------------ | ------------------------- | ----------------------: | ----------------------------------------------------------------- |
@@ -893,20 +969,23 @@ Angular 使用 `<canvas-dialog>`，對應 `open` 輸入及 `(confirm)` / `(cance
 | `iconSize`         | `number`                  | `round(fontSize × 1.1)` | 圖示尺寸。                                                        |
 | `accept`           | `string`                  |                       — | 檔案類型篩選，例如 `"image/*,.pdf"`。                             |
 | `multiple`         | `boolean`                 |                 `false` | 是否允許選擇多個檔案。                                            |
+| `value` / `defaultValue` | `File[]` | `[]` | 受控檔案清單 / 非受控初始檔案清單。 |
+| `maxSize` | `number` | — | 單一檔案大小上限，單位為位元組。 |
 | `disabled`         | `boolean`                 |                 `false` | 停用檔案選擇。                                                    |
 | `backgroundColor`  | `string`                  |      主題 / `"#1677ff"` | 按鈕背景色。                                                      |
 | `textColor`        | `string`                  |         主題 / `"#fff"` | 文字與圖示顏色。                                                  |
 | `borderColor`      | `string`                  |                       — | 邊框顏色；未指定時不繪製邊框。                                    |
 | `borderRadius`     | `number`                  |                     `6` | 圓角半徑。                                                        |
 | `fontSize`         | `number`                  |                    `15` | 文字字級。                                                        |
-| `onChange`         | `(files: File[]) => void` |                       — | 選擇檔案後回呼；取消選擇時不觸發。                                |
+| `onChange` | `(files: File[]) => void` | — | 選擇或刪除檔案時回傳完整清單；取消時不觸發。 |
+| `onReject` | `(files: UploadRejection[]) => void` | — | 被拒檔案及原因（`type` 或 `size`）。 |
 
 ```tsx
 <Upload accept="image/*" multiple onChange={(files) => console.log(files)} />
 <Upload icon="cloud" text="Upload Photos" />
 ```
 
-Angular 使用 `<canvas-upload>` 並透過 `(change)` 取得 `File[]`。
+檔案名稱和刪除按鈕顯示在上傳按鈕下方。單選取代原檔案，多選附加檔案；`accept` 和 `maxSize` 同時用於用戶端驗證，應用程式仍需在伺服器端驗證。Angular 使用 `<canvas-upload>`、`(change)` 和 `(reject)`。
 
 ### `<Dropdown>`
 
@@ -919,6 +998,9 @@ Canvas 繪製的下拉選單。支援[通用屬性](#通用屬性)。
 | `value`            | `string`                          |                  — | 受控選取值。                               |
 | `defaultValue`     | `string`                          |                  — | 非受控初始值。                             |
 | `placeholder`      | `string`                          |      `"Select..."` | 未選擇時顯示的文字。                       |
+| `searchable` | `boolean` | `false` | 展開後顯示搜尋輸入框，按標籤不區分大小寫地包含比對。 |
+| `clearable` | `boolean` | `false` | 顯示清除按鈕；清除時呼叫 `onChange('')`。 |
+| `maxVisibleOptions` | `number` | — | 最多顯示的選項列數，須為正整數；省略時不限制。 |
 | `disabled`         | `boolean`                         |            `false` | 停用互動。                                 |
 | `fontSize`         | `number`                          |               `14` | 字級。                                     |
 | `color`            | `string`                          |    主題 / `"#333"` | 文字顏色；箭頭後備色為 `"#555"`。          |
@@ -944,6 +1026,12 @@ Canvas 繪製的下拉選單。支援[通用屬性](#通用屬性)。
 />
 ```
 
+搜尋結果可透過滑鼠、觸控或搜尋框中的方向鍵和 Enter 選擇，Escape 關閉搜尋框；原生選擇框仍支援鍵盤選擇。限定列數後可用滾輪或觸控拖動捲動清單。清除值為 `''`，因此使用清除功能時不要將空字串作為有效選項值。受控用法須在 `onChange` 中同步值；搜尋和清除按鈕的無障礙名稱使用英文前綴。
+
+```tsx
+<Dropdown options={['Apple', 'Banana', 'Cherry']} searchable clearable maxVisibleOptions={4} />
+```
+
 ### `<DatePicker>`
 
 Canvas 繪製日期輸入框，點擊後使用瀏覽器原生日期選擇器。
@@ -954,6 +1042,7 @@ Canvas 繪製日期輸入框，點擊後使用瀏覽器原生日期選擇器。
 | `value`              | `string`                  |                  — | 受控日期值，格式為 `YYYY-MM-DD`。     |
 | `defaultValue`       | `string`                  |               `""` | 非受控初始日期值。                    |
 | `placeholder`        | `string`                  |    `"Select date"` | 未選擇時顯示的文字。                  |
+| `minDate` / `maxDate` | `string` | — | 日期上下限（包含邊界），格式為 `YYYY-MM-DD`。 |
 | `disabled`           | `boolean`                 |            `false` | 停用日期選擇。                        |
 | `fontSize`           | `number`                  |               `14` | 字級。                                |
 | `color`              | `string`                  |    主題 / `"#333"` | 日期文字顏色；圖示後備色為 `"#666"`。 |
@@ -963,6 +1052,8 @@ Canvas 繪製日期輸入框，點擊後使用瀏覽器原生日期選擇器。
 | `borderRadius`       | `number`                  |                `4` | 圓角半徑。                            |
 | `onFocus` / `onBlur` | `() => void`              |                  — | 獲得 / 失去焦點的回呼。               |
 | `onChange`           | `(value: string) => void` |                  — | 日期變化回呼。                        |
+
+上下限須為有效日期，且 `minDate` 不能晚於 `maxDate`。超出範圍的編輯不會觸發 `onChange`；失焦時瀏覽器提示錯誤並恢復上一次接受的值。變更範圍不會自動修改既有值或外部傳入的值。
 
 ### `<Radio>` 和 `<Checkbox>`
 

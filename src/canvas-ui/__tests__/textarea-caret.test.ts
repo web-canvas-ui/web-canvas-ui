@@ -1,16 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { drawInput } from '../components/Input';
 import type { InputDrawProps } from '../components/Input';
+import * as textareaLayout from '../components/Input/textarea-layout';
 
 // 5px per glyph keeps the wrapping arithmetic readable, and the recorded fillRect calls expose where
 // the caret was actually painted: the caret is the only 1px-wide rectangle in the drawing.
 function makeContext(): {
     context: CanvasRenderingContext2D;
     rects: number[][];
-    lines: { text: string; y: number }[];
+    lines: { text: string; x: number; y: number }[];
 } {
     const rects: number[][] = [];
-    const lines: { text: string; y: number }[] = [];
+    const lines: { text: string; x: number; y: number }[] = [];
     const context = {
         font: '',
         fillStyle: '',
@@ -28,7 +29,7 @@ function makeContext(): {
         fill: () => {},
         stroke: () => {},
         fillRect: (x: number, y: number, w: number, h: number) => rects.push([x, y, w, h]),
-        fillText: (text: string, _x: number, y: number) => lines.push({ text, y }),
+        fillText: (text: string, x: number, y: number) => lines.push({ text, x, y }),
         measureText: (text: string) => ({ width: text.length * 5 }),
     };
     return { context: context as unknown as CanvasRenderingContext2D, rects, lines };
@@ -44,11 +45,108 @@ function caretOf(props: InputDrawProps): {
     return { caret: rects.filter((rect) => rect[2] === 1).at(-1), lines };
 }
 
-const BASE: InputDrawProps = { width: 68, height: 100, padding: 8, fontSize: 10 };
+const BASE: InputDrawProps = { width: 68, rows: 7, padding: 8, fontSize: 10 };
 // 68 - 2 * 8 = 52 of usable width, 5px per glyph -> ten characters per line.
 const LINE_HEIGHT = 10 * 1.35;
 
+describe('single-line input caret', () => {
+    it('sizes input and textarea drawing from padding and rows', () => {
+        const { context } = makeContext();
+        const roundRect = vi.spyOn(context, 'roundRect');
+        drawInput(context, { width: 120, fontSize: 20, padding: 5 });
+        expect(roundRect).toHaveBeenLastCalledWith(0, 0, 120, 37, 4);
+        drawInput(context, { width: 120, fontSize: 20, padding: 5, rows: 3 }, true);
+        expect(roundRect).toHaveBeenLastCalledWith(0, 0, 120, 91, 4);
+    });
+
+    it('hides the canvas caret only while text is selected', () => {
+        const selected = makeContext();
+        drawInput(selected.context, {
+            focused: true,
+            value: 'hello',
+            cursorPos: 1,
+            _selectionActive: true,
+        });
+        expect(selected.rects.some((rect) => rect[2] === 1)).toBe(false);
+        const collapsed = makeContext();
+        drawInput(collapsed.context, { focused: true, value: 'hello', cursorPos: 1 });
+        expect(collapsed.rects.some((rect) => rect[2] === 1)).toBe(true);
+    });
+
+    it('draws scrolled text without a second canvas caret', () => {
+        const { context, rects, lines } = makeContext();
+        drawInput(context, {
+            type: 'email',
+            focused: true,
+            value: 'long@example.com',
+            cursorPos: 3,
+            _scrollLeft: 20,
+            _nativeEmailCaret: true,
+        });
+        expect(lines[0]).toMatchObject({ text: 'long@example.com', x: -12 });
+        expect(rects.some((rect) => rect[2] === 1)).toBe(false);
+    });
+
+    it('keeps canvas caret rendering when the input bridge does not supply a native caret', () => {
+        const { context, rects } = makeContext();
+        drawInput(context, { type: 'email', focused: true, value: 'abc', cursorPos: 1 });
+        const caret = rects.find((rect) => rect[2] === 1);
+        expect(caret?.[0]).toBe(13);
+        expect(caret?.[1]).toBeCloseTo(10.45);
+    });
+
+    it('keeps the text and canvas caret aligned during horizontal scrolling', () => {
+        const { context, rects, lines } = makeContext();
+        drawInput(context, {
+            type: 'text',
+            focused: true,
+            value: 'abcdefgh',
+            cursorPos: 5,
+            _scrollLeft: 10,
+        });
+        expect(lines[0]).toMatchObject({ text: 'abcdefgh', x: -2 });
+        const caret = rects.find((rect) => rect[2] === 1);
+        expect(caret?.[0]).toBe(23);
+        expect(caret?.[1]).toBeCloseTo(10.45);
+    });
+
+    it('uses the detected native caret for number inputs', () => {
+        const { context, rects } = makeContext();
+        drawInput(context, { type: 'number', focused: true, value: '123', _nativeCaret: true });
+        expect(rects.some((rect) => rect[2] === 1)).toBe(false);
+    });
+});
+
 describe('textarea caret', () => {
+    it('does not draw a second caret when the bridge supplies a native one', () => {
+        const result = caretOf({ ...BASE, value: 'first\nsecond', _nativeCaret: true });
+        expect(result.caret).toBeUndefined();
+        expect(result.lines.map((line) => line.text)).toEqual(['first', 'second']);
+    });
+
+    it('draws text and caret using the browser layout for mixed-language text', () => {
+        const layout = vi.spyOn(textareaLayout, 'measureTextareaLayout').mockReturnValue({
+            lines: [
+                { segments: [{ text: '中文', x: 0 }], y: 0 },
+                { segments: [{ text: 'english', x: 0 }], y: 13.5 },
+                { segments: [{ text: '中文', x: 0 }], y: 27 },
+                { segments: [{ text: 'english', x: 0 }], y: 40.25 },
+            ],
+            caret: { row: 3, x: 10 },
+        });
+        try {
+            const { caret, lines } = caretOf({
+                ...BASE,
+                value: '中文english中文english',
+                cursorPos: 12,
+            });
+            expect(lines.map((line) => line.text)).toEqual(['中文', 'english', '中文', 'english']);
+            expect(caret).toEqual([18, 48.25, 1, 10]);
+        } finally {
+            layout.mockRestore();
+        }
+    });
+
     it('follows hard line breaks down the box', () => {
         const props = { ...BASE, value: 'aa\nbb\ncc' };
         expect(caretOf({ ...props, cursorPos: 0 }).caret?.[1]).toBe(8);
@@ -87,7 +185,7 @@ describe('textarea caret', () => {
     it('keeps the caret off the box once it is scrolled out of view', () => {
         const { caret } = caretOf({
             ...BASE,
-            height: 30,
+            rows: 1,
             value: 'aa\nbb\ncc\ndd',
             cursorPos: 12,
         });

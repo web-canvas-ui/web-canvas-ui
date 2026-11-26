@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../../engine';
 import type {
     AccessibilitySnapshot,
+    InputEvents,
     InputLayout,
     TextControlProps,
     VNode,
@@ -19,11 +20,16 @@ function node(
 function setup() {
     let snapshot: AccessibilitySnapshot = { controls: [], order: [] };
     const text = new Map<string, TextControlProps>();
-    const save = (_id: string, props: TextControlProps, _layout: InputLayout) =>
+    const layouts = new Map<string, InputLayout>();
+    const textEvents = new Map<string, InputEvents>();
+    const save = (_id: string, props: TextControlProps, layout: InputLayout) => {
         text.set(props.placeholder ?? '', props);
+        layouts.set(props.placeholder ?? '', layout);
+    };
     const bridge: WebInputBridge = {
-        mount: (id, props, layout) => {
+        mount: (id, props, layout, events) => {
             save(id, props, layout);
+            textEvents.set(props.placeholder ?? '', events);
             return () => {};
         },
         update: save,
@@ -38,10 +44,124 @@ function setup() {
         { canvas: { width: 600, height: 400 } } as CanvasRenderingContext2D,
         bridge,
     );
-    return { engine, bridge, text, snapshot: () => snapshot };
+    return { engine, bridge, text, layouts, textEvents, snapshot: () => snapshot };
 }
 
 describe('accessible control descriptors', () => {
+    it('updates text overlay and clear-button sizes when padding or rows change', () => {
+        const { engine, layouts, snapshot } = setup();
+        const tree = (padding: number, rows: number) => [
+            node('input', {
+                placeholder: 'Name',
+                value: 'Ada',
+                clearable: true,
+                fontSize: 20,
+                padding,
+            }),
+            node('textarea', { placeholder: 'Notes', fontSize: 20, padding, rows }),
+        ];
+        engine.update(tree(5, 2));
+        expect(layouts.get('Name')?.height).toBe(37);
+        expect(layouts.get('Notes')?.height).toBe(64);
+        expect(
+            snapshot().controls.find((control) => control.label === 'Clear Name')?.layout.height,
+        ).toBe(37);
+        engine.update(tree(10, 3));
+        expect(layouts.get('Name')?.height).toBe(47);
+        expect(layouts.get('Notes')?.height).toBe(101);
+        expect(
+            snapshot().controls.find((control) => control.label === 'Clear Name')?.layout.height,
+        ).toBe(47);
+    });
+
+    it('preserves selection through updates and clears it on editing', () => {
+        const { engine, textEvents } = setup();
+        const input = () => node('input', { placeholder: 'Name', value: 'hello' });
+        engine.update([input()]);
+        textEvents.get('Name')?.selection(1, 4);
+        expect(engine.scene.children[0].props._selectionActive).toBe(true);
+        engine.update([input()]);
+        expect(engine.scene.children[0].props._selectionActive).toBe(true);
+        textEvents.get('Name')?.input('ho', 1);
+        expect(engine.scene.children[0].props._selectionActive).toBe(false);
+    });
+
+    it('retains the textarea native caret across scene updates', () => {
+        const { engine, textEvents } = setup();
+        const textarea = () => node('textarea', { placeholder: 'Notes', value: 'hello' });
+        engine.update([textarea()]);
+        textEvents.get('Notes')?.nativeCaret?.(true);
+        expect(engine.scene.children[0].props._nativeCaret).toBe(true);
+        engine.update([textarea()]);
+        expect(engine.scene.children[0].props._nativeCaret).toBe(true);
+        textEvents.get('Notes')?.nativeCaret?.(false);
+        expect(engine.scene.children[0].props._nativeCaret).toBe(false);
+    });
+
+    it('updates and clears an input through its accessible button, respecting read-only state', () => {
+        const { engine, text, textEvents, snapshot } = setup();
+        const change = vi.fn();
+        const input = (readOnly = false) =>
+            node('input', { placeholder: 'Name', clearable: true, readOnly, onChange: change });
+        engine.update([input()]);
+        expect(snapshot().controls).toHaveLength(0);
+        textEvents.get('Name')?.input('Ada', 3);
+        const clear = snapshot().controls.find((control) => control.label === 'Clear Name');
+        expect(clear?.pointerInteractive).toBe(true);
+        clear?.activate?.();
+        expect(change).toHaveBeenLastCalledWith('');
+        expect(text.get('Name')?.value).toBe('');
+        expect(snapshot().controls).toHaveLength(0);
+        textEvents.get('Name')?.input('Grace', 5);
+        engine.update([input(true)]);
+        expect(snapshot().controls).toHaveLength(0);
+        textEvents.get('Name')?.input('changed', 7);
+        expect(change).toHaveBeenLastCalledWith('Grace');
+        engine.update([input()]);
+        expect(text.get('Name')?.value).toBe('Grace');
+    });
+
+    it('checks date bounds and forwards valid bounds to the native bridge', () => {
+        const { engine, text } = setup();
+        engine.update([
+            node('datePicker', {
+                placeholder: 'Date',
+                minDate: '2024-02-29',
+                maxDate: '2024-12-31',
+            }),
+        ]);
+        expect(text.get('Date')).toMatchObject({
+            minDate: '2024-02-29',
+            maxDate: '2024-12-31',
+        });
+        expect(() => engine.update([node('datePicker', { minDate: '2023-02-29' })])).toThrow(
+            'minDate',
+        );
+        expect(() =>
+            engine.update([node('datePicker', { minDate: '2025-01-01', maxDate: '2024-12-31' })]),
+        ).toThrow('minDate');
+    });
+
+    it('clears form-managed input values before submission', () => {
+        const { engine, snapshot } = setup();
+        const submit = vi.fn();
+        engine.update([
+            node('form', { initialValues: { name: 'Ada' }, onSubmit: submit }, [
+                node('formItem', { name: 'name' }, [
+                    node('input', { placeholder: 'Name', clearable: true }),
+                ]),
+                node('button', { text: 'Submit', formAction: 'submit' }),
+            ]),
+        ]);
+        snapshot()
+            .controls.find((control) => control.label === 'Clear Name')
+            ?.activate?.();
+        snapshot()
+            .controls.find((control) => control.label === 'Submit')
+            ?.activate?.();
+        expect(submit).toHaveBeenCalledWith({ name: '' });
+    });
+
     it('exposes controls in scene order and routes actions through existing callbacks', () => {
         const { engine, snapshot } = setup();
         const button = vi.fn();
@@ -159,6 +279,43 @@ describe('accessible control descriptors', () => {
             ?.activate?.();
         expect(text.get('Email')).toMatchObject({ _formError: 'Enter email' });
         expect(snapshot().controls.find((item) => item.label === 'Agree')?.error).toBe('Required');
+    });
+
+    it('updates and validates form dropdown values when selecting and clearing', () => {
+        const { engine, snapshot } = setup();
+        const submit = vi.fn();
+        engine.update([
+            node('form', { onSubmit: submit }, [
+                node('formItem', { name: 'fruit', rules: [{ required: true }] }, [
+                    node('dropdown', {
+                        ariaLabel: 'Fruit',
+                        searchable: true,
+                        clearable: true,
+                        options: ['Apple'],
+                    }),
+                ]),
+                node('button', { text: 'Submit', formAction: 'submit' }),
+            ]),
+        ]);
+        snapshot()
+            .controls.find((item) => item.label === 'Search Fruit')
+            ?.activate?.();
+        snapshot()
+            .controls.find((item) => item.kind === 'search')
+            ?.change?.('app');
+        snapshot()
+            .controls.find((item) => item.kind === 'select')
+            ?.change?.('Apple');
+        snapshot()
+            .controls.find((item) => item.label === 'Submit')
+            ?.activate?.();
+        expect(submit).toHaveBeenCalledWith({ fruit: 'Apple' });
+        snapshot()
+            .controls.find((item) => item.label === 'Clear Fruit')
+            ?.activate?.();
+        expect(snapshot().controls.find((item) => item.kind === 'select')?.error).toBe(
+            'This field is required.',
+        );
     });
 
     it('exposes file removal as a keyboard action', () => {

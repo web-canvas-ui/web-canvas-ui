@@ -1,7 +1,14 @@
 import type { TransformProps } from '../../types';
 import { createComponent } from '../shared';
 import { acquireCanvasVideoElement, peekCanvasVideo } from '../../video-assets';
-import { drawFitMedia, measureTextWidth, number, string, type MediaObjectFit } from '../draw-utils';
+import {
+    drawFitMedia,
+    measureTextWidth,
+    number,
+    string,
+    themeColor,
+    type MediaObjectFit,
+} from '../draw-utils';
 import { formatVideoTime, videoControlsLayout, VIDEO_CONTROLS_FONT } from './logic';
 
 export interface VideoProps extends TransformProps {
@@ -145,9 +152,15 @@ function drawVideoControls(
     const textWidth = measureTextWidth(timeText, VIDEO_CONTROLS_FONT);
     const layout = videoControlsLayout(width, height, textWidth);
     if (width <= 0 || height <= 0 || layout.bar.height <= 0) return;
-    const foreground = string(props.controlsColor, VIDEO_CONTROLS_FOREGROUND);
+    const foreground = string(
+        props.controlsColor,
+        themeColor(context, '--canvas-ui-video-controls-color', VIDEO_CONTROLS_FOREGROUND),
+    );
     const centerY = layout.track.y + layout.track.height / 2;
-    context.fillStyle = string(props.controlsBarColor, VIDEO_CONTROLS_BAR);
+    context.fillStyle = string(
+        props.controlsBarColor,
+        themeColor(context, '--canvas-ui-video-controls-bar', VIDEO_CONTROLS_BAR),
+    );
     context.fillRect(0, layout.bar.y, width, layout.bar.height);
     drawVideoPlayIcon(
         context,
@@ -165,7 +178,10 @@ function drawVideoControls(
         );
     }
     if (layout.track.width <= 0) return;
-    context.fillStyle = string(props.controlsTrackColor, VIDEO_CONTROLS_TRACK);
+    context.fillStyle = string(
+        props.controlsTrackColor,
+        themeColor(context, '--canvas-ui-video-controls-track', VIDEO_CONTROLS_TRACK),
+    );
     context.beginPath();
     context.roundRect(layout.track.x, layout.track.y, layout.track.width, layout.track.height, 2);
     context.fill();

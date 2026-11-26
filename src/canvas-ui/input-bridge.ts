@@ -10,6 +10,7 @@ import type {
 interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
     events: InputEvents;
+    previousValue: string;
 }
 
 interface MountedAccessible {
@@ -52,12 +53,17 @@ export function overlayTextStyle(
                   lineHeight: '1.35',
                   overflowY: 'auto',
                   overflowX: 'hidden',
+                  overflowWrap: 'break-word',
+                  wordBreak: 'normal',
+                  tabSize: '8',
+                  scrollbarColor: 'transparent transparent',
               }
             : {}),
     };
 }
 
 export class WebInputBridge implements WebInputBridgeContract {
+    readonly nativeEmailCaret = true;
     private readonly mounted = new Map<string, MountedInput>();
     private readonly accessible = new Map<string, MountedAccessible>();
     private readonly errors = new Map<string, HTMLSpanElement>();
@@ -66,15 +72,32 @@ export class WebInputBridge implements WebInputBridgeContract {
     private overlayHidden = false;
     private selectionTracked = 0;
     private readonly overlay: HTMLElement;
+    private readonly selectionStyle: HTMLStyleElement;
     private dialogElement: HTMLDivElement | null = null;
     private dialogId: string | undefined;
     private returnFocus: HTMLElement | null = null;
     private returnFocusId: string | undefined;
     private dialogCancel: (() => void) | undefined;
+    private pointerInteraction = false;
+    private suppressSelectRing = false;
 
     constructor(overlay: HTMLElement) {
         this.overlay = overlay;
         this.originalDisplay = overlay.style.display;
+        this.selectionStyle = overlay.ownerDocument.createElement('style');
+        this.selectionStyle.textContent = `
+            [data-canvas-ui-text-overlay]::selection {
+                color: transparent;
+                -webkit-text-fill-color: transparent;
+                background: rgba(22, 119, 255, 0.32);
+            }
+            [data-canvas-ui-text-overlay]::-webkit-search-cancel-button {
+                display: none;
+            }
+        `;
+        overlay.appendChild(this.selectionStyle);
+        overlay.ownerDocument.addEventListener('pointerdown', this.handlePointerModality, true);
+        overlay.ownerDocument.addEventListener('keydown', this.handleKeyboardModality, true);
     }
 
     mount(
@@ -85,6 +108,9 @@ export class WebInputBridge implements WebInputBridgeContract {
     ): () => void {
         this.unmount(id);
         const element = document.createElement(id.startsWith('textarea:') ? 'textarea' : 'input');
+        if (id.startsWith('input:') || id.startsWith('textarea:')) {
+            element.setAttribute('data-canvas-ui-text-overlay', '');
+        }
         if (element instanceof HTMLInputElement) element.autocomplete = 'off';
         Object.assign(element.style, {
             position: 'absolute',
@@ -106,11 +132,12 @@ export class WebInputBridge implements WebInputBridgeContract {
         element.addEventListener('select', this.handleSelection);
         element.addEventListener('focus', this.handleFocus);
         element.addEventListener('blur', this.handleBlur);
+        element.addEventListener('scroll', this.handleInputScroll);
         if (element instanceof HTMLTextAreaElement) {
             element.addEventListener('scroll', this.handleTextareaScroll);
         }
         this.trackSelections();
-        this.mounted.set(id, { element, events });
+        this.mounted.set(id, { element, events, previousValue: '' });
         this.overlay.appendChild(element);
         this.update(id, props, layout);
         return () => this.unmount(id);
@@ -127,7 +154,12 @@ export class WebInputBridge implements WebInputBridgeContract {
                 : 'type' in props
                   ? (props.type ?? 'text')
                   : 'text';
+            if (id.startsWith('datePicker:')) {
+                element.min = 'minDate' in props ? (props.minDate ?? '') : '';
+                element.max = 'maxDate' in props ? (props.maxDate ?? '') : '';
+            }
         }
+        element.readOnly = 'readOnly' in props && props.readOnly === true;
         element.placeholder = props.placeholder ?? '';
         element.setAttribute('aria-label', props.ariaLabel || props.placeholder || 'Canvas input');
         const error =
@@ -145,7 +177,11 @@ export class WebInputBridge implements WebInputBridgeContract {
             element.removeAttribute('maxLength');
         }
         if (element.value !== value) element.value = value;
+        mounted.previousValue = element.value;
         const multiline = element instanceof HTMLTextAreaElement;
+        const singleLine = id.startsWith('input:') && element instanceof HTMLInputElement;
+        const nativeCaret = multiline || (singleLine && element.selectionStart === null);
+        if (multiline || singleLine) mounted.events.nativeCaret?.(nativeCaret);
         if (!layout.visible && element === this.overlay.ownerDocument.activeElement) element.blur();
         Object.assign(element.style, {
             display: layout.visible ? 'block' : 'none',
@@ -156,7 +192,23 @@ export class WebInputBridge implements WebInputBridgeContract {
             resize: 'none',
             whiteSpace: multiline ? 'pre-wrap' : 'normal',
             ...overlayTextStyle(props, multiline),
+            opacity: multiline || singleLine ? '1' : '0',
+            webkitTextFillColor: multiline || singleLine ? 'transparent' : '',
+            caretColor: nativeCaret
+                ? (props.color ?? 'var(--canvas-ui-input-color, #333)')
+                : 'transparent',
+            appearance:
+                element instanceof HTMLInputElement && element.type === 'number' ? 'textfield' : '',
+            ...(!multiline &&
+            'clearable' in props &&
+            props.clearable &&
+            !props.disabled &&
+            !props.readOnly &&
+            value
+                ? { paddingRight: '24px' }
+                : {}),
         });
+        if (singleLine) mounted.events.horizontalScroll?.(element.scrollLeft);
         if (multiline) {
             element.wrap = 'soft';
             mounted.events.scroll(
@@ -255,7 +307,18 @@ export class WebInputBridge implements WebInputBridgeContract {
             this.dialogCancel = snapshot.dialog.cancel;
         }
         const activeIds = new Set(snapshot.controls.map((control) => control.id));
+        const newSearch = snapshot.controls.find(
+            (control) => control.kind === 'search' && !this.accessible.has(control.id),
+        );
         const activeElement = this.overlay.ownerDocument.activeElement;
+        const removedSearch = [...this.accessible]
+            .find(
+                ([id, mounted]) =>
+                    id.endsWith(':search') &&
+                    !activeIds.has(id) &&
+                    mounted.element === activeElement,
+            )?.[0]
+            .slice(0, -':search'.length);
         const removedUploadButton = [...this.accessible]
             .find(
                 ([id, mounted]) =>
@@ -323,6 +386,15 @@ export class WebInputBridge implements WebInputBridgeContract {
             this.returnFocusId = undefined;
         } else if (removedUploadButton) {
             this.accessible.get(removedUploadButton)?.element.focus();
+        } else if (removedSearch) {
+            this.suppressSelectRing = this.pointerInteraction;
+            try {
+                this.accessible.get(removedSearch)?.element.focus();
+            } finally {
+                this.suppressSelectRing = false;
+            }
+        } else if (newSearch) {
+            this.accessible.get(newSearch.id)?.element.focus();
         }
     }
 
@@ -348,9 +420,11 @@ export class WebInputBridge implements WebInputBridgeContract {
                 element.type =
                     control.kind === 'slider'
                         ? 'range'
-                        : control.kind === 'radio'
-                          ? 'radio'
-                          : 'checkbox';
+                        : control.kind === 'search'
+                          ? 'search'
+                          : control.kind === 'radio'
+                            ? 'radio'
+                            : 'checkbox';
             }
             const ring = document.createElement('div');
             ring.setAttribute('aria-hidden', 'true');
@@ -377,10 +451,15 @@ export class WebInputBridge implements WebInputBridgeContract {
             });
             const item: MountedAccessible = { element, ring, control };
             element.addEventListener('focus', () => {
-                item.ring.style.display = 'block';
+                if (item.control.kind === 'search')
+                    item.element.style.boxShadow = 'inset 0 -2px #91baff';
+                else if (item.control.kind !== 'select' || !this.suppressSelectRing)
+                    item.ring.style.display = 'block';
             });
             element.addEventListener('blur', () => {
                 item.ring.style.display = 'none';
+                if (item.control.kind === 'search')
+                    item.element.style.boxShadow = 'inset 0 -1px #e3e7ed';
                 item.control.blur?.();
             });
             element.addEventListener('click', () => {
@@ -393,7 +472,24 @@ export class WebInputBridge implements WebInputBridgeContract {
                 else if (item.control.kind === 'select') item.control.change?.(item.element.value);
             });
             element.addEventListener('input', () => {
-                if (item.control.kind === 'slider') item.control.change?.(item.element.value);
+                if (item.control.kind === 'slider' || item.control.kind === 'search')
+                    item.control.change?.(item.element.value);
+            });
+            element.addEventListener('keydown', (event) => {
+                if (!(event instanceof KeyboardEvent)) return;
+                if (event.isComposing) return;
+                if (event.key === 'Escape' && item.control.close) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    item.control.close();
+                } else if (
+                    item.control.keyDown &&
+                    (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter')
+                ) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    item.control.keyDown(event.key);
+                }
             });
             this.overlay.appendChild(ring);
             this.overlay.appendChild(element);
@@ -404,11 +500,31 @@ export class WebInputBridge implements WebInputBridgeContract {
         const { element, ring } = mounted;
         element.setAttribute('aria-label', control.label);
         element.disabled = control.disabled;
+        element.style.pointerEvents = control.pointerInteractive ? 'auto' : 'none';
         if (control.kind === 'switch') {
             element.setAttribute('role', 'switch');
             element.setAttribute('aria-checked', String(Boolean(control.checked)));
         }
         if (element instanceof HTMLInputElement) {
+            if (control.kind === 'search') {
+                const value = String(control.value ?? '');
+                if (element.value !== value) element.value = value;
+                element.placeholder = control.label;
+                Object.assign(element.style, {
+                    opacity: '1',
+                    pointerEvents: 'auto',
+                    background: '#fff',
+                    color: '#333',
+                    border: '0',
+                    outline: 'none',
+                    boxShadow:
+                        element === this.overlay.ownerDocument.activeElement
+                            ? 'inset 0 -2px #91baff'
+                            : 'inset 0 -1px #e3e7ed',
+                    padding: '0 8px',
+                    font: '14px sans-serif',
+                });
+            }
             if (control.kind === 'radio') element.name = control.group ?? control.id;
             if (control.kind === 'radio' || control.kind === 'checkbox')
                 element.checked = Boolean(control.checked);
@@ -543,6 +659,7 @@ export class WebInputBridge implements WebInputBridgeContract {
         element.removeEventListener('select', this.handleSelection);
         element.removeEventListener('focus', this.handleFocus);
         element.removeEventListener('blur', this.handleBlur);
+        element.removeEventListener('scroll', this.handleInputScroll);
         if (element instanceof HTMLTextAreaElement) {
             element.removeEventListener('scroll', this.handleTextareaScroll);
         }
@@ -554,6 +671,16 @@ export class WebInputBridge implements WebInputBridgeContract {
 
     destroy(): void {
         this.setOverlayVisible(true);
+        this.overlay.ownerDocument.removeEventListener(
+            'pointerdown',
+            this.handlePointerModality,
+            true,
+        );
+        this.overlay.ownerDocument.removeEventListener(
+            'keydown',
+            this.handleKeyboardModality,
+            true,
+        );
         for (const id of this.mounted.keys()) this.unmount(id);
         for (const item of this.accessible.values()) {
             item.element.remove();
@@ -566,7 +693,24 @@ export class WebInputBridge implements WebInputBridgeContract {
         this.dialogElement = null;
         this.fileInputs.forEach((input) => input.remove());
         this.fileInputs.clear();
+        this.selectionStyle.remove();
     }
+
+    private readonly handlePointerModality = () => {
+        this.pointerInteraction = true;
+        for (const item of this.accessible.values()) {
+            if (item.control.kind === 'select') item.ring.style.display = 'none';
+        }
+    };
+
+    private readonly handleKeyboardModality = () => {
+        this.pointerInteraction = false;
+        const active = this.overlay.ownerDocument.activeElement;
+        for (const item of this.accessible.values()) {
+            if (item.control.kind === 'select' && item.element === active)
+                item.ring.style.display = 'block';
+        }
+    };
 
     private find(target: EventTarget | null): MountedInput | undefined {
         for (const mounted of this.mounted.values()) {
@@ -578,6 +722,15 @@ export class WebInputBridge implements WebInputBridgeContract {
     private readonly handleInput = (event: Event) => {
         const mounted = this.find(event.currentTarget);
         if (mounted) {
+            if (
+                mounted.element instanceof HTMLInputElement &&
+                mounted.element.type === 'date' &&
+                (mounted.element.validity.rangeUnderflow ||
+                    mounted.element.validity.rangeOverflow ||
+                    mounted.element.validity.badInput)
+            )
+                return;
+            mounted.previousValue = mounted.element.value;
             mounted.events.input(
                 mounted.element.value,
                 mounted.element.selectionStart ?? mounted.element.value.length,
@@ -588,7 +741,10 @@ export class WebInputBridge implements WebInputBridgeContract {
     private readonly handleSelection = (event: Event) => {
         const mounted = this.find(event.currentTarget);
         if (!mounted) return;
-        mounted.events.selection(mounted.element.selectionStart ?? mounted.element.value.length);
+        mounted.events.selection(
+            mounted.element.selectionStart ?? mounted.element.value.length,
+            mounted.element.selectionEnd ?? undefined,
+        );
     };
 
     /**
@@ -623,11 +779,35 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
         const mounted = this.find(active);
         if (!mounted) return;
-        mounted.events.selection(mounted.element.selectionStart ?? mounted.element.value.length);
+        mounted.events.selection(
+            mounted.element.selectionStart ?? mounted.element.value.length,
+            mounted.element.selectionEnd ?? undefined,
+        );
     };
 
     private readonly handleFocus = (event: Event) => this.find(event.currentTarget)?.events.focus();
-    private readonly handleBlur = (event: Event) => this.find(event.currentTarget)?.events.blur();
+    private readonly handleBlur = (event: Event) => {
+        const mounted = this.find(event.currentTarget);
+        if (!mounted) return;
+        const element = mounted.element;
+        if (
+            element instanceof HTMLInputElement &&
+            element.type === 'date' &&
+            (element.validity.rangeUnderflow ||
+                element.validity.rangeOverflow ||
+                element.validity.badInput)
+        ) {
+            element.reportValidity();
+            element.value = mounted.previousValue;
+            if (element === this.overlay.ownerDocument.activeElement) {
+                const next = event instanceof FocusEvent ? event.relatedTarget : null;
+                if (next instanceof HTMLElement && next.isConnected) next.focus();
+                if (element === this.overlay.ownerDocument.activeElement) element.blur();
+                return;
+            }
+        }
+        mounted.events.blur();
+    };
     private readonly handleTextareaScroll = (event: Event) => {
         const mounted = this.find(event.currentTarget);
         if (mounted?.element instanceof HTMLTextAreaElement) {
@@ -638,5 +818,11 @@ export class WebInputBridge implements WebInputBridgeContract {
                 mounted.element.clientWidth,
             );
         }
+    };
+
+    private readonly handleInputScroll = (event: Event) => {
+        const mounted = this.find(event.currentTarget);
+        if (mounted?.element instanceof HTMLInputElement && mounted.element.type !== 'date')
+            mounted.events.horizontalScroll?.(mounted.element.scrollLeft);
     };
 }

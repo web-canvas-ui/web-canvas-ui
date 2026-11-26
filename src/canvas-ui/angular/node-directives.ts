@@ -55,18 +55,24 @@ const PROP_KEYS = [
     'value',
     'defaultValue',
     'placeholder',
+    'searchable',
+    'clearable',
+    'maxVisibleOptions',
     'bgColor',
     'borderColor',
     'focusBorderColor',
     'borderRadius',
     'padding',
     'disabled',
+    'readOnly',
     'maxLength',
     'type',
     'rows',
     'options',
     'min',
     'max',
+    'minDate',
+    'maxDate',
     'step',
     'defaultChecked',
     'checked',
@@ -195,18 +201,24 @@ export abstract class CanvasNodeDirective {
     @AngularInput() value?: CanvasNodePropValue<'value'>;
     @AngularInput() defaultValue?: CanvasNodePropValue<'defaultValue'>;
     @AngularInput() placeholder?: CanvasNodePropValue<'placeholder'>;
+    @AngularInput() searchable?: CanvasNodePropValue<'searchable'>;
+    @AngularInput() clearable?: CanvasNodePropValue<'clearable'>;
+    @AngularInput() maxVisibleOptions?: CanvasNodePropValue<'maxVisibleOptions'>;
     @AngularInput() bgColor?: CanvasNodePropValue<'bgColor'>;
     @AngularInput() borderColor?: CanvasNodePropValue<'borderColor'>;
     @AngularInput() focusBorderColor?: CanvasNodePropValue<'focusBorderColor'>;
     @AngularInput() borderRadius?: CanvasNodePropValue<'borderRadius'>;
     @AngularInput() padding?: CanvasNodePropValue<'padding'>;
     @AngularInput() disabled?: CanvasNodePropValue<'disabled'>;
+    @AngularInput() readOnly?: CanvasNodePropValue<'readOnly'>;
     @AngularInput() maxLength?: CanvasNodePropValue<'maxLength'>;
     @AngularInput() type?: CanvasNodePropValue<'type'>;
     @AngularInput() rows?: CanvasNodePropValue<'rows'>;
     @AngularInput() options?: CanvasNodePropValue<'options'>;
     @AngularInput() min?: CanvasNodePropValue<'min'>;
     @AngularInput() max?: CanvasNodePropValue<'max'>;
+    @AngularInput() minDate?: CanvasNodePropValue<'minDate'>;
+    @AngularInput() maxDate?: CanvasNodePropValue<'maxDate'>;
     @AngularInput() step?: CanvasNodePropValue<'step'>;
     @AngularInput() defaultChecked?: CanvasNodePropValue<'defaultChecked'>;
     @AngularInput() checked?: CanvasNodePropValue<'checked'>;

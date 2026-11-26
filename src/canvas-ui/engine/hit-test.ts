@@ -2,7 +2,7 @@ import type { SceneNode } from '../scene';
 import type { Transform } from '../types';
 import { IDENTITY_TRANSFORM } from '../types';
 import { number } from '../components/draw-utils';
-import { normalizeDropdownOptions } from '../components/Dropdown';
+import { dropdownMetrics } from '../components/Dropdown';
 import { carouselControlIndex } from '../components/Carousel';
 import {
     controlSize,
@@ -155,7 +155,7 @@ export function findHit(
         const local = invertPoint(pointX, pointY, candidate.transform);
         if (!local) continue;
         const { width, height } = controlSize(candidate.node);
-        const popupHeight = normalizeDropdownOptions(candidate.node.props.options).length * height;
+        const popupHeight = dropdownMetrics(candidate.node.props).popupHeight;
         if (
             local.x >= 0 &&
             local.x <= width &&
@@ -260,7 +260,7 @@ export function findHit(
         const { width, height } = controlSize(candidate.node);
         const popupHeight =
             candidate.node.type === 'dropdown' && candidate.node.props.open
-                ? normalizeDropdownOptions(candidate.node.props.options).length * height
+                ? dropdownMetrics(candidate.node.props).popupHeight
                 : 0;
         if (local.x >= 0 && local.x <= width && local.y >= 0 && local.y <= height + popupHeight) {
             return { node: candidate.node, x: local.x, y: local.y };

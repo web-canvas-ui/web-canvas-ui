@@ -92,8 +92,20 @@ export class SceneNode {
                 ) {
                     props.focused = matched?.props.focused ?? false;
                     props.cursorPos = matched?.props.cursorPos ?? String(props.value).length;
+                    if (vnode.type === 'input') {
+                        props._scrollLeft = matched?.props._scrollLeft ?? 0;
+                    }
+                    if (vnode.type === 'input' || vnode.type === 'textarea') {
+                        props._nativeCaret = matched?.props._nativeCaret;
+                        props._selectionActive = matched?.props._selectionActive ?? false;
+                    }
                 }
-                if (vnode.type === 'dropdown') props.open = matched?.props.open ?? false;
+                if (vnode.type === 'dropdown') {
+                    props.open = matched?.props.open ?? false;
+                    props._search = matched?.props._search ?? '';
+                    props._optionScroll = matched?.props._optionScroll ?? 0;
+                    props._activeOption = matched?.props._activeOption ?? -1;
+                }
             }
             if (vnode.type === 'switch') {
                 props.checked =

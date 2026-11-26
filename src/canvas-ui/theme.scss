@@ -123,6 +123,8 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-dropdown-option-border: #{$gray-200};
   --canvas-ui-dropdown-disabled-color: #{$gray-500};
 
+  --canvas-ui-form-error-color: #d93025;
+
   --canvas-ui-input-background: #{$white};
   --canvas-ui-input-color: #{$text-primary};
   --canvas-ui-input-placeholder-color: #{$gray-500};
@@ -153,6 +155,10 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-tabs-active-color: #{$primary};
   --canvas-ui-tabs-indicator: #{$primary};
   --canvas-ui-tabs-disabled-color: #{$gray-400};
+
+  --canvas-ui-video-controls-bar: rgba(0, 0, 0, 0.55);
+  --canvas-ui-video-controls-color: #{$white};
+  --canvas-ui-video-controls-track: rgba(255, 255, 255, 0.35);
 }
 
 .dark,
@@ -193,6 +199,8 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-dropdown-option-border: #{$gray-700};
   --canvas-ui-dropdown-disabled-color: #{$gray-600};
 
+  --canvas-ui-form-error-color: #ff7875;
+
   --canvas-ui-input-background: #{$gray-900};
   --canvas-ui-input-color: #{$text-dark};
   --canvas-ui-input-placeholder-color: #{$text-placeholder-dark};
@@ -227,6 +235,7 @@ $text-placeholder-dark: #8c8c8c;
   }
 
   .dark .theme-#{$name},
+  [data-theme="dark"] .theme-#{$name},
   .theme-#{$name}.dark,
   .theme-#{$name}[data-theme="dark"] {
     @include dark-primary-theme($color);
