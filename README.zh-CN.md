@@ -6,6 +6,8 @@
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)
 
+📚 [中文文档站](https://web-canvas-ui.github.io/web-canvas-ui/zh-CN/) · [文档源码](./docs/zh-CN/index.md)
+
 基于 Canvas 2D 的声明式组件库，提供 **React**、**Vue 3**、**Svelte 5+** 和 **Angular 17+** 适配器。各框架从独立入口导入并使用原生组件/模板语法；底层 Canvas engine 和控件绘制逻辑共用。控件外观由 Canvas 绘制。
 
 > **适配器说明：** React、Vue、Svelte、Angular 分别从 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 导入。请根据主Canvas框架选择入口，不要混用组件。它们可以复用同一套 engine 和控件绘制实现。
@@ -28,6 +30,8 @@ OR
 [▶️ ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
 
 [▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
+
+[▶️ echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg)
 
 ## 全局主题色
 

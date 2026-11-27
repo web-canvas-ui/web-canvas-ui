@@ -28,6 +28,8 @@ npm run dev
 
 [▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
 
+[▶️ echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg)
+
 ## 全域主題色
 
 主題顏色集中定義在 [`theme.scss`](src/canvas-ui/theme.scss) 的 `$primary: #1668dc`。只需修改這個主色變數，就會統一更新按鈕、選取態、焦點邊框、進度條等強調色。淺色由主色與白色混合派生，按壓深色由主色降低亮度派生；公共色階也會輸出為 `--canvas-ui-primary*` CSS 變數。`theme.css` 是編譯輸出，應用程式的全域 CSS 匯入它，不要直接編輯產生檔案：

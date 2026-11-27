@@ -1,0 +1,35 @@
+---
+layout: default
+title: Components and API
+---
+
+# Components and API
+
+The framework adapters share component concepts and prop types. For framework-specific child and event binding syntax, see the corresponding quick start. Components must be placed inside the matching framework's `Canvas`.
+
+Start with [common props](common.html), then choose a component for its props, defaults, and examples.
+
+## Canvas and custom drawing
+
+- [Canvas](canvas.html) — scene container, events, and redraws.
+- [CanvasView](canvas-view.html) — embed another Canvas's pixels.
+- [CustomDraw](custom-draw.html) — custom Canvas 2D drawing.
+
+## Layout and drawing
+
+- [Group](group.html) · [Grid](grid.html) · [GridItem](grid-item.html)
+- [Rect](rect.html) · [Circle](circle.html) · [Text](text.html) · [Icon](icon.html)
+
+## Forms and input
+
+- [Form and FormItem](form.html) · [Input](input.html) · [Textarea](textarea.html)
+- [DatePicker](date-picker.html) · [Radio and Checkbox](choice.html) · [Dropdown](dropdown.html)
+- [Slider](slider.html) · [Switch](switch.html) · [Button](button.html) · [Upload](upload.html)
+
+## Media, display, and navigation
+
+- [Image](image.html) · [Video](video.html) · [Progress](progress.html)
+- [Carousel and CarouselItem](carousel.html) · [Tabs and TabItem](tabs.html)
+- [Collapse and CollapseItem](collapse.html) · [Dialog](dialog.html)
+
+For more options, see the [theme guide](../guide/theme.html) and [image export](../guide/export.html).

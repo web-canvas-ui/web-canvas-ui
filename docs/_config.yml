@@ -1,0 +1,12 @@
+title: Web Canvas UI
+description: A cross-framework component library built on Canvas 2D
+lang: en
+markdown: kramdown
+highlighter: rouge
+defaults:
+    - scope:
+          path: 'zh-CN'
+      values:
+          lang: zh-CN
+exclude:
+    - README.md

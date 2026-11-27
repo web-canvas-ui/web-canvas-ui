@@ -1,0 +1,53 @@
+---
+layout: default
+title: 'Video'
+---
+
+{% raw %}
+# `<Video>`
+
+从 `src` 加载视频，并通过引擎统一的渲染循环把视频帧绘制到 Canvas——不会额外创建动画循环。
+
+| 属性                 | 类型                                                       | 必需 | 默认值                     | 说明                                                                   |
+| -------------------- | ---------------------------------------------------------- | ---: | -------------------------- | ---------------------------------------------------------------------- |
+| `src`                | `string`                                                   |   是 | —                          | 视频 URL。                                                             |
+| `width` / `height`   | `number`                                                   |   否 | 视频原始尺寸               | Canvas 逻辑尺寸；默认取视频固有尺寸。                                  |
+| `objectFit`          | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |   否 | `"contain"`                | 视频缩放和裁剪方式，与 `<Image>` 一致。                                |
+| `autoplay`           | `boolean`                                                  |   否 | `false`                    | 自动开始播放；浏览器要求配合 `muted` 才能自动播放成功。                |
+| `loop`               | `boolean`                                                  |   否 | `false`                    | 播放结束后从头循环。                                                   |
+| `muted`              | `boolean`                                                  |   否 | `false`                    | 静音。                                                                 |
+| `paused`             | `boolean`                                                  |   否 | —                          | 声明式播放/暂停：`false` 播放，`true` 暂停；不传时由 `autoplay` 控制。 |
+| `currentTime`        | `number`                                                   |   否 | —                          | 跳转目标秒数；设置一次即可跳转，不要每帧回写。                         |
+| `controls`           | `boolean`                                                  |   否 | `false`                    | 显示内置控件条，并接受其播放按钮和进度条的指针交互。                   |
+| `controlsOnHover`    | `boolean`                                                  |   否 | `false`                    | 悬停时显示控件；触屏点击视频显示或隐藏控件。                           |
+| `controlsBarColor`   | `string`                                                   |   否 | `"rgba(0,0,0,0.55)"`       | 控件条背景色。                                                         |
+| `controlsColor`      | `string`                                                   |   否 | `"#fff"`                   | 播放/暂停图标、已播放轨道、拖动块和时间文本颜色。                      |
+| `controlsTrackColor` | `string`                                                   |   否 | `"rgba(255,255,255,0.35)"` | 进度条未播放部分颜色。                                                 |
+| `onError`            | `(error: Error) => void`                                   |   否 | —                          | 视频加载失败回调。                                                     |
+| `onTimeUpdate`       | `(currentTime: number, duration: number) => void`          |   否 | —                          | 播放进度回调，由视频原生 `timeupdate` 事件驱动。                       |
+| `onPausedChange`     | `(paused: boolean) => void`                                |   否 | —                          | 用户通过控件条切换播放/暂停时的回调。                                  |
+| `onSeek`             | `(currentTime: number) => void`                            |   否 | —                          | 用户通过控件条进度条跳转（点击或拖动）时的回调。                       |
+
+```tsx
+<Video
+    x={16}
+    y={16}
+    src="/clip.mp4"
+    width={320}
+    height={180}
+    objectFit="cover"
+    muted
+    autoplay
+    loop
+    controls
+    controlsOnHover
+    onSeek={(currentTime) => console.log(currentTime)}
+/>
+```
+
+受控使用 `paused` 时，应通过 `onPausedChange` 同步状态，避免下次更新覆盖控件操作。
+
+全屏按钮使用浏览器原生播放器全屏显示当前视频；全屏失败通过 `onError` 报告，未设置回调时输出到控制台。
+
+浏览器自动播放策略仍然适用：未设置 `muted` 时，需用户手势后才能开始播放。视频先以 CORS 模式加载；失败时会尝试普通模式，浏览器可能仍在控制台报告首次跨域错误。普通模式的跨域视频可以播放，但绘制后会污染 Canvas，使像素读取和 PNG 导出失败。如需导出，请使用同源视频，或让视频服务器返回允许当前站点的 `Access-Control-Allow-Origin` 响应头。Angular 使用 `<canvas-video>`，事件绑定包括 `(videoError)`、`(timeUpdate)`、`(pausedChange)` 和 `(seek)`。
+{% endraw %}

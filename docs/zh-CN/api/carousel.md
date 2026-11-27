@@ -1,0 +1,38 @@
+---
+layout: default
+title: 'Carousel 和 CarouselItem'
+---
+
+{% raw %}
+# `<Carousel>` 和 `<CarouselItem>`
+
+`Carousel` 按子项顺序展示一个 `CarouselItem`，可自动轮播、循环切换，并使用左右箭头或底部指示点切换。子项内容支持任意 Canvas UI 组件；未显式传入 `activeIndex` 时为非受控模式，默认从第 0 项开始。
+
+| 组件           | 属性                                         | 类型                      | 默认值                                                     | 说明                                                 |
+| -------------- | -------------------------------------------- | ------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
+| `Carousel`     | `width` / `height`                           | `number`                  | 必需                                                       | 轮播视口尺寸，内容超出边界会裁剪。                   |
+| `Carousel`     | `activeIndex`                                | `number`                  | —                                                          | 受控当前项索引；配合 `onChange` 更新。               |
+| `Carousel`     | `defaultActiveIndex`                         | `number`                  | `0`                                                        | 非受控初始项索引。                                   |
+| `Carousel`     | `autoplay`                                   | `boolean`                 | `true`                                                     | 是否自动轮播；少于两项时不自动切换。                 |
+| `Carousel`     | `interval`                                   | `number`                  | `3000`                                                     | 自动切换间隔，单位毫秒，最小按 `250` 毫秒处理。      |
+| `Carousel`     | `transitionDuration`                         | `number`                  | `450`                                                      | 横向滑动过渡时长，单位毫秒；设为 `0` 可立即切换。    |
+| `Carousel`     | `loop`                                       | `boolean`                 | `true`                                                     | 到达末项后是否循环回首项。                           |
+| `Carousel`     | `showArrows` / `showDots`                    | `boolean`                 | `true`                                                     | 是否显示左右切换箭头和底部指示点。                   |
+| `Carousel`     | `backgroundColor`                            | `string`                  | `"transparent"`                                            | 轮播视口背景色。                                     |
+| `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string`                  | 主题 / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | 箭头、普通指示点和当前指示点颜色；所列颜色为后备值。 |
+| `Carousel`     | `onChange`                                   | `(index: number) => void` | —                                                          | 当前项变化回调。                                     |
+| `CarouselItem` | 子组件                                       | Canvas UI 组件            | —                                                          | 当前页要显示的内容。                                 |
+
+```tsx
+<Carousel width={320} height={180} interval={4000} onChange={setActiveIndex}>
+    <CarouselItem>
+        <Image width={320} height={180} src="/banner-one.jpg" objectFit="cover" />
+    </CarouselItem>
+    <CarouselItem>
+        <Image width={320} height={180} src="/banner-two.jpg" objectFit="cover" />
+    </CarouselItem>
+</Carousel>
+```
+
+Angular 使用 `<canvas-carousel>` 和 `<canvas-carousel-item>`，受控索引变化使用 `(activeIndexChange)`。
+{% endraw %}

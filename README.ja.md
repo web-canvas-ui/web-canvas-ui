@@ -27,6 +27,8 @@ npm run dev
 
 [▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
 
+[▶️ echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg)
+
 ## グローバルテーマカラー
 
 テーマカラーは [`theme.scss`](src/canvas-ui/theme.scss) の `$primary: #1668dc` に集約されています。この変数を 1 つ変更するだけで、ボタン、選択状態、フォーカスボーダー、プログレスバーなどのアクセントカラーがまとめて更新されます。淡色はプライマリと白の混合で、押下状態の濃色はプライマリの明度を下げて派生し、共通の色階は `--canvas-ui-primary*` CSS 変数としても出力されます。`theme.css` はビルド成果物なので、アプリのグローバル CSS から読み込み、生成ファイルを直接編集しないでください：

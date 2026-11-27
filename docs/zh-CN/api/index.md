@@ -1,0 +1,35 @@
+---
+layout: default
+title: 组件与 API
+---
+
+# 组件与 API
+
+各框架适配器使用相同的组件概念和共享属性类型，具体的子组件与事件绑定语法请参考各框架的快速开始。组件必须放在对应框架的 `Canvas` 中。
+
+先阅读[通用属性](common.html)，再选择组件查看属性、默认值和示例。
+
+## 画布与自定义绘制
+
+- [Canvas](canvas.html) — 场景容器、事件和重绘。
+- [CanvasView](canvas-view.html) — 嵌入其他 Canvas 的画面。
+- [CustomDraw](custom-draw.html) — 自定义 Canvas 2D 绘制。
+
+## 布局与基础绘制
+
+- [Group](group.html) · [Grid](grid.html) · [GridItem](grid-item.html)
+- [Rect](rect.html) · [Circle](circle.html) · [Text](text.html) · [Icon](icon.html)
+
+## 表单与输入
+
+- [Form 与 FormItem](form.html) · [Input](input.html) · [Textarea](textarea.html)
+- [DatePicker](date-picker.html) · [Radio 与 Checkbox](choice.html) · [Dropdown](dropdown.html)
+- [Slider](slider.html) · [Switch](switch.html) · [Button](button.html) · [Upload](upload.html)
+
+## 媒体、展示与导航
+
+- [Image](image.html) · [Video](video.html) · [Progress](progress.html)
+- [Carousel 与 CarouselItem](carousel.html) · [Tabs 与 TabItem](tabs.html)
+- [Collapse 与 CollapseItem](collapse.html) · [Dialog](dialog.html)
+
+更多主题配置和导出选项请参阅[主题指南](../guide/theme.html)和[图片导出](../guide/export.html)。

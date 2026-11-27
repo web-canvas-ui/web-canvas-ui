@@ -1,0 +1,94 @@
+{% assign lang = page.lang | default: site.lang %} {% assign prefix = '' %} {% if lang == 'zh-CN' %}
+{% assign prefix = '/zh-CN' %} {% assign english_url = page.url | remove_first: '/zh-CN' %} {%
+assign chinese_url = page.url %} {% else %} {% assign english_url = page.url %} {% assign
+chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
+<!doctype html>
+<html lang="{{ lang }}">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{{ page.title }} | {{ site.title }}</title>
+        <meta name="description" content="{{ site.description }}" />
+        <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}" />
+    </head>
+    <body>
+        <header class="site-header">
+            <a class="brand" href="{{ prefix | append: '/' | relative_url }}">Web Canvas UI</a>
+            <nav aria-label="{% if lang == 'zh-CN' %}主导航{% else %}Main navigation{% endif %}">
+                <a href="{{ prefix | append: '/guide/getting-started.html' | relative_url }}"
+                    >{% if lang == 'zh-CN' %}快速开始{% else %}Get started{% endif %}</a
+                >
+                <a href="{{ prefix | append: '/api/index.html' | relative_url }}">API</a>
+                <a href="https://github.com/web-canvas-ui/web-canvas-ui">GitHub</a>
+                <span class="languages" aria-label="Language">
+                    <a
+                        href="{{ english_url | relative_url }}"
+                        hreflang="en"
+                        lang="en"
+                        aria-current="{% if lang == 'en' %}page{% else %}false{% endif %}"
+                        >English</a
+                    >
+                    <span aria-hidden="true">/</span>
+                    <a
+                        href="{{ chinese_url | relative_url }}"
+                        hreflang="zh-CN"
+                        lang="zh-CN"
+                        aria-current="{% if lang == 'zh-CN' %}page{% else %}false{% endif %}"
+                        >简体中文</a
+                    >
+                </span>
+            </nav>
+        </header>
+        <div class="page">
+            <aside class="sidebar">
+                <nav
+                    aria-label="{% if lang == 'zh-CN' %}文档导航{% else %}Documentation navigation{% endif %}"
+                >
+                    <h2>{% if lang == 'zh-CN' %}入门{% else %}Getting started{% endif %}</h2>
+                    <a href="{{ prefix | append: '/' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}首页{% else %}Home{% endif %}</a
+                    >
+                    <a href="{{ prefix | append: '/guide/getting-started.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}安装与导入{% else %}Installation{% endif %}</a
+                    >
+                    <a href="{{ prefix | append: '/guide/react.html' | relative_url }}">React</a>
+                    <a href="{{ prefix | append: '/guide/vue.html' | relative_url }}">Vue</a>
+                    <a href="{{ prefix | append: '/guide/svelte.html' | relative_url }}">Svelte</a>
+                    <a href="{{ prefix | append: '/guide/angular.html' | relative_url }}"
+                        >Angular</a
+                    >
+                    <h2>{% if lang == 'zh-CN' %}指南{% else %}Guides{% endif %}</h2>
+                    <a href="{{ prefix | append: '/guide/theme.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}主题{% else %}Themes{% endif %}</a
+                    >
+                    <a href="{{ prefix | append: '/guide/export.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}图片导出{% else %}Image export{% endif %}</a
+                    >
+                    <a href="{{ prefix | append: '/guide/development.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}组件开发{% else %}Component development{% endif
+                        %}</a
+                    >
+                    <h2>{% if lang == 'zh-CN' %}参考{% else %}Reference{% endif %}</h2>
+                    <a href="{{ prefix | append: '/api/index.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}组件与 API 索引{% else %}Component and API index{%
+                        endif %}</a
+                    >
+                    <a href="{{ prefix | append: '/api/common.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}通用属性{% else %}Common props{% endif %}</a
+                    >
+                    <a href="{{ prefix | append: '/api/canvas.html' | relative_url }}">Canvas</a>
+                    <a href="{{ prefix | append: '/api/canvas-view.html' | relative_url }}"
+                        >CanvasView</a
+                    >
+                    <a href="{{ prefix | append: '/api/form.html' | relative_url }}"
+                        >Form / FormItem</a
+                    >
+                </nav>
+            </aside>
+            <main id="content" class="content">{{ content }}</main>
+        </div>
+        <footer>
+            Web Canvas UI · <a href="https://github.com/web-canvas-ui/web-canvas-ui">GitHub</a>
+        </footer>
+    </body>
+</html>

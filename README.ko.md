@@ -29,6 +29,8 @@ npm run dev
 
 [▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)
 
+[▶️ echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg)
+
 ## 전역 테마 색상
 
 테마 색상은 [`theme.scss`](src/canvas-ui/theme.scss)의 `$primary: #1668dc`에 집중됩니다. 이 변수 하나만 수정해도 버튼, 선택 상태, 포커스 테두리, 진행률 막대 등 강조색이 일괄 갱신됩니다. 밝은 색은 primary와 흰색을 섞어 파생되고, 눌림 상태의 어두운 색은 primary 명도를 낮춰 파생되며, 공용 색상 스케일은 `--canvas-ui-primary*` CSS 변수로도 출력됩니다. `theme.css`는 컴파일 결과물이므로 전역 CSS에서 import하고 생성 파일을 직접 수정하지 마세요:
