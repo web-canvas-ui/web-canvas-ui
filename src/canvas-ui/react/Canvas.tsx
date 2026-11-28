@@ -84,7 +84,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const engine = new CanvasEngine(
             context,
             new WebInputBridge(overlay),
-            (time) => onFrameRef.current?.(time),
+            (time, frameContext) => onFrameRef.current?.(time, frameContext),
             ratio,
             (event) => onEventRef.current?.(event),
         );

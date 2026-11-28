@@ -36,6 +36,10 @@ export {
 } from './components';
 export type {
     CanvasProps,
+    CanvasFrameContext,
+    CanvasFrameHandler,
+    CanvasFrameNode,
+    CanvasFrameNodeTransform,
     GroupProps,
     FormProps,
     FormItemProps,

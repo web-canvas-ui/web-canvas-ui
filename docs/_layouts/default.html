@@ -2,6 +2,10 @@
 {% assign prefix = '/zh-CN' %} {% assign english_url = page.url | remove_first: '/zh-CN' %} {%
 assign chinese_url = page.url %} {% else %} {% assign english_url = page.url %} {% assign
 chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
+{% assign page_name = page.path | split: '/' | last | remove: '.md' %}
+{% assign api_path = prefix | append: '/api/' %}
+{% assign is_api = false %}
+{% if page.url contains api_path %}{% assign is_api = true %}{% endif %}
 <!doctype html>
 <html lang="{{ lang }}">
     <head>
@@ -9,11 +13,24 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{{ page.title }} | {{ site.title }}</title>
         <meta name="description" content="{{ site.description }}" />
+        <link rel="icon" type="image/png" href="{{ '/favicon.png' | relative_url }}" />
+        <link rel="shortcut icon" type="image/png" href="{{ '/favicon.png' | relative_url }}" />
         <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}" />
     </head>
     <body>
         <header class="site-header">
-            <a class="brand" href="{{ prefix | append: '/' | relative_url }}">Web Canvas UI</a>
+            <a
+                class="brand"
+                href="{{ prefix | append: '/' | relative_url }}"
+                aria-label="Web Canvas UI"
+            >
+                <img
+                    src="{{ '/assets/logo.svg' | relative_url }}"
+                    alt=""
+                    width="640"
+                    height="180"
+                />
+            </a>
             <nav aria-label="{% if lang == 'zh-CN' %}主导航{% else %}Main navigation{% endif %}">
                 <a href="{{ prefix | append: '/guide/getting-started.html' | relative_url }}"
                     >{% if lang == 'zh-CN' %}快速开始{% else %}Get started{% endif %}</a
@@ -73,19 +90,29 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
                         >{% if lang == 'zh-CN' %}组件与 API 索引{% else %}Component and API index{%
                         endif %}</a
                     >
+                    <details class="component-menu" {% if is_api and page_name != 'index' and page_name != 'common' %}open{% endif %}>
+                        <summary>{% if lang == 'zh-CN' %}组件{% else %}Components{% endif %}</summary>
+                        {% for group in site.data.components %}
+                        <div class="component-group">
+                            <h3>{% if lang == 'zh-CN' %}{{ group.zh }}{% else %}{{ group.en }}{% endif %}</h3>
+                            {% for item in group.items %}
+                            {% assign component_url = api_path | append: item.page | append: '.html' %}
+                            <a href="{{ component_url | relative_url }}"{% if is_api and item.page == page_name %} class="active"{% endif %}>{{ item.name }}</a>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </details>
                     <a href="{{ prefix | append: '/api/common.html' | relative_url }}"
                         >{% if lang == 'zh-CN' %}通用属性{% else %}Common props{% endif %}</a
                     >
-                    <a href="{{ prefix | append: '/api/canvas.html' | relative_url }}">Canvas</a>
-                    <a href="{{ prefix | append: '/api/canvas-view.html' | relative_url }}"
-                        >CanvasView</a
-                    >
-                    <a href="{{ prefix | append: '/api/form.html' | relative_url }}"
-                        >Form / FormItem</a
-                    >
                 </nav>
             </aside>
-            <main id="content" class="content">{{ content }}</main>
+            <main id="content" class="content">
+                {% if is_api and page_name != 'index' and page_name != 'common' %}
+                {% include component-demo.html component=page_name lang=lang %}
+                {% endif %}
+                {{ content }}
+            </main>
         </div>
         <footer>
             Web Canvas UI · <a href="https://github.com/web-canvas-ui/web-canvas-ui">GitHub</a>

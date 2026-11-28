@@ -16,7 +16,7 @@ import {
 } from '../canvas-handle';
 import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 import { WebInputBridge } from '../input-bridge';
-import type { CanvasPointerEvent, CanvasUIEvent, VNode } from '../types';
+import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent, VNode } from '../types';
 import { readCanvasNode } from './node-directives';
 
 @Component({
@@ -63,7 +63,7 @@ export class Canvas
     @Input() className?: string;
     @Input() style?: Record<string, string | number | null | undefined>;
     @Input() ariaLabel = 'Canvas';
-    @Input() onFrame?: (time: number) => void;
+    @Input() onFrame?: CanvasFrameHandler;
     @Input() onEvent?: (event: CanvasUIEvent) => void;
 
     @ViewChild('canvas') private canvasRef?: ElementRef<HTMLCanvasElement>;
@@ -183,7 +183,7 @@ export class Canvas
         this.engine = new CanvasEngine(
             context,
             new WebInputBridge(overlay),
-            (time) => this.onFrame?.(time),
+            (time, frameContext) => this.onFrame?.(time, frameContext),
             this.ratio,
             (event) => this.onEvent?.(event),
         );

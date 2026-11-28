@@ -6,7 +6,7 @@ title: 'Dropdown'
 {% raw %}
 # `<Dropdown>`
 
-Canvas-drawn dropdown select. Supports [Common Props](#common-props).
+Canvas-drawn dropdown select. Supports [Common Props](common.html).
 
 | Prop                | Type                              |             Default | Description                                                             |
 | ------------------- | --------------------------------- | ------------------: | ----------------------------------------------------------------------- |

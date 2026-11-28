@@ -6,7 +6,7 @@ title: 'Switch'
 {% raw %}
 # `<Switch>`
 
-Toggle switch. Supports [Common Props](#common-props).
+Toggle switch. Supports [Common Props](common.html).
 
 | Prop               | Type                         |             Default | Description                   |
 | ------------------ | ---------------------------- | ------------------: | ----------------------------- |

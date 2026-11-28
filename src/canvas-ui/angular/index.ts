@@ -35,6 +35,10 @@ export {
 } from './node-directives';
 export type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 export type {
+    CanvasFrameContext,
+    CanvasFrameHandler,
+    CanvasFrameNode,
+    CanvasFrameNodeTransform,
     ButtonProps,
     CircleProps,
     DropdownOption,

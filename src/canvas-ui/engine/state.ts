@@ -1,6 +1,13 @@
 import type { SceneNode } from '../scene';
 import type { CanvasRenderer } from '../renderer';
-import type { CanvasUIEvent, InputLayout, TextControlProps, WebInputBridge } from '../types';
+import type {
+    CanvasFrameHandler,
+    CanvasFrameNodeTransform,
+    CanvasUIEvent,
+    InputLayout,
+    TextControlProps,
+    WebInputBridge,
+} from '../types';
 import type { ManagedVideo } from '../video-assets';
 import type { VirtualGridLayout } from './vnodes';
 import type { FormState } from './forms';
@@ -59,7 +66,7 @@ export interface EngineCore {
     readonly context: CanvasRenderingContext2D;
     readonly inputBridge: WebInputBridge;
     readonly pixelRatio: number;
-    readonly onFrame?: (time: number) => void;
+    readonly onFrame?: CanvasFrameHandler;
     readonly onEvent?: (event: CanvasUIEvent) => void;
     readonly refreshVirtualGrids: () => void;
 }
@@ -89,6 +96,8 @@ export class EngineState {
     readonly activeVirtualGridKeys = new Set<string>();
     readonly forms = new Map<string, FormState>();
     readonly activeFormKeys = new Set<string>();
+    readonly keyedNodes = new Map<string, SceneNode>();
+    readonly nodeTransformOverrides = new Map<SceneNode, CanvasFrameNodeTransform>();
     readonly pointerSequences = new Map<number, PointerSequence>();
     activeSlider: SceneNode | null = null;
     activeButton: SceneNode | null = null;

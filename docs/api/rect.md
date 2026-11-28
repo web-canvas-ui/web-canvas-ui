@@ -6,7 +6,7 @@ title: 'Rect'
 {% raw %}
 # `<Rect>`
 
-Draws a rectangle. Supports [Common Props](#common-props).
+Draws a rectangle. Supports [Common Props](common.html).
 
 | Prop          | Type     |                 Default | Description                            |
 | ------------- | -------- | ----------------------: | -------------------------------------- |

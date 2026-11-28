@@ -1,0 +1,27 @@
+{% assign zh = false %} {% if include.lang == 'zh-CN' %}{% assign zh = true %}{% endif %}
+<section class="component-demo" aria-labelledby="demo-heading">
+    <h2 id="demo-heading">{% if zh %}效果演示{% else %}Interactive preview{% endif %}</h2>
+    <p class="demo-note">
+        {% if zh %}Canvas 2D 绘制的交互示意，并非组件库本身；数据型示例包含 10 条数据。{% else
+        %}Interactive Canvas 2D illustrations, not the library components. Data-driven examples
+        include 10 sample items.{% endif %}
+    </p>
+    <div class="demo-stage">
+        <canvas
+            class="demo-canvas"
+            data-component="{{ include.component }}"
+            data-lang="{{ include.lang }}"
+            tabindex="0"
+            role="img"
+            aria-label="{% if zh %}{{ include.component }} 组件 Canvas 交互演示{% else %}Interactive Canvas demo for {{ include.component }}{% endif %}"
+        >
+            {% if zh %}请使用支持 Canvas 的浏览器查看组件演示。{% else %}Please use a browser with
+            Canvas support to view this component demo.{% endif %}
+        </canvas>
+    </div>
+    <p class="demo-status" aria-live="polite">
+        {% if zh %}点击画布中的组件进行交互。{% else %}Click a component in the canvas to
+        interact.{% endif %}
+    </p>
+</section>
+<script defer src="{{ '/assets/component-demo.js' | relative_url }}"></script>

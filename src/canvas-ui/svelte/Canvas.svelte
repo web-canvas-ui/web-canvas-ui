@@ -4,7 +4,7 @@
     import type { CanvasExportOptions } from '../canvas-handle';
     import { CanvasEngine } from '../engine';
     import { WebInputBridge } from '../input-bridge';
-    import type { CanvasPointerEvent, CanvasUIEvent } from '../types';
+    import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent } from '../types';
     import { buildTree, canvasScopeKey, createRootScope } from './registry';
 
     interface Props {
@@ -14,7 +14,7 @@
         className?: string;
         style?: string | Record<string, string | number | undefined>;
         ariaLabel?: string;
-        onFrame?: (time: number) => void;
+        onFrame?: CanvasFrameHandler;
         onEvent?: (event: CanvasUIEvent) => void;
         children?: Snippet;
     }
@@ -102,7 +102,7 @@
         engine = new CanvasEngine(
             context,
             new WebInputBridge(overlayElement),
-            time => onFrame?.(time),
+            (time, frameContext) => onFrame?.(time, frameContext),
             actualPixelRatio,
             event => onEvent?.(event),
         );

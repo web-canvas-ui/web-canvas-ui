@@ -264,13 +264,46 @@ export interface WebInputBridge {
     destroy(): void;
 }
 
+export interface CanvasFrameNodeTransform {
+    [index: string]: unknown;
+    x?: number;
+    y?: number;
+    rotation?: number;
+    scaleX?: number;
+    scaleY?: number;
+    visible?: boolean;
+}
+
+export interface CanvasFrameNode {
+    readonly type: ComponentKind | 'root';
+    readonly props: Readonly<Record<string, unknown>>;
+    readonly children: readonly CanvasFrameNode[];
+}
+
+export interface CanvasFrameContext {
+    /** Milliseconds elapsed since the previous frame (0 on the first frame, clamped to 100ms). */
+    readonly deltaTime: number;
+    /** Look up a mounted keyed node by its declared key (O(1) via engine index). */
+    getNode(key: string): CanvasFrameNode | undefined;
+    /** Update transform props on a keyed node and preserve them across reconciliations until cleared or removed. */
+    setNodeTransform(key: string, transform: Partial<CanvasFrameNodeTransform>): boolean;
+    /** Batch-update transform props on multiple keyed nodes in one pass. */
+    setNodeTransforms(updates: Readonly<Record<string, Partial<CanvasFrameNodeTransform>>>): void;
+    /** Release any runtime transform override on a keyed node so declarative props take effect again. */
+    clearNodeTransform(key: string): boolean;
+    /** Mark the scene dirty so it renders on this frame. */
+    requestRender(): void;
+}
+
+export type CanvasFrameHandler = (time: number, context: CanvasFrameContext) => void;
+
 export interface CanvasProps {
     width: number;
     height: number;
     style?: object;
     className?: string;
     ariaLabel?: string;
-    onFrame?: (time: number) => void;
+    onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
     children?: unknown;
 }

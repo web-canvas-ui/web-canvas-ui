@@ -33,6 +33,10 @@ export { default as CanvasView } from './CanvasView.svelte';
 export { default as Video } from './Video.svelte';
 export type { CanvasHandle, CanvasExportOptions } from '../canvas-handle';
 export type {
+    CanvasFrameContext,
+    CanvasFrameHandler,
+    CanvasFrameNode,
+    CanvasFrameNodeTransform,
     GroupProps,
     FormProps,
     FormItemProps,

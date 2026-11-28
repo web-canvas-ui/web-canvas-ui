@@ -27,3 +27,7 @@ tools/angular-build/.stage
 # Local debug / export artifacts
 strict-errors.txt
 html[0-9]*.html
+
+# Jekyll local output and dependency locks
+_site/
+docs/Gemfile.lock

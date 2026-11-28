@@ -6,7 +6,7 @@ title: 'Icon'
 {% raw %}
 # `<Icon>`
 
-Original vector icons with no dependency on icon fonts or external images. Supports [Common Props](#common-props).
+Original vector icons with no dependency on icon fonts or external images. Supports [Common Props](common.html).
 
 | Prop          | Type                   |          Default | Description                                                                              |
 | ------------- | ---------------------- | ---------------: | ---------------------------------------------------------------------------------------- |

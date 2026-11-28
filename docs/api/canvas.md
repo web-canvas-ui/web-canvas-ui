@@ -16,9 +16,31 @@ Creates a Canvas scene. Sizes are in logical pixels; the underlying bitmap is mu
 | `className` (React/Angular) / `class` (Vue/Svelte) | `string`                                                                         |       No |                                                                       — | CSS class for the outer container.                                                                                                    |
 | `style`                                            | Framework-specific style object or string                                        |       No |                                                                       — | Style for the outer container; `position`, `width`, and `height` are managed by the component.                                        |
 | `ariaLabel`                                        | `string`                                                                         |       No |                                                              `"Canvas"` | Accessibility label for the Canvas element.                                                                                           |
-| `onFrame`                                          | `(time: number) => void`                                                         |       No |                                                                       — | Per-frame callback; `time` is the browser animation-frame timestamp.                                                                  |
+| `onFrame`                                          | `(time: number, context: CanvasFrameContext) => void`                            |       No |                                                                       — | Per-frame callback executed before rendering; `time` is the animation-frame timestamp and `context` provides `deltaTime` and keyed node helpers. |
 | `onEvent`                                          | `(event: CanvasUIEvent) => void`                                                 |       No |                                                                       — | Unified event entry point for the Canvas, receiving `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, and `wheel`. |
 | Children                                           | React children / Vue default slot / Svelte children / Angular content projection |       No |                                                                       — | Canvas UI component tree.                                                                                                             |
+
+`onFrame` runs before the scene renders each frame and receives `(time, context)`. `context` (`CanvasFrameContext`) exposes:
+
+- `deltaTime`: Milliseconds elapsed since the previous frame (`0` on the first frame, clamped to `100` ms).
+- `getNode(key)`: Looks up a mounted node by its declared `key` in $O(1)$ time via the engine index.
+- `setNodeTransform(key, transform)` / `setNodeTransforms(updates)`: Updates transform props (`x`, `y`, `rotation`, `scaleX`, `scaleY`, `visible`) on keyed nodes without triggering framework re-renders; runtime overrides are preserved across reconciliations until cleared or unmounted.
+- `clearNodeTransform(key)`: Releases a node's runtime transform override so its declarative props take effect again.
+- `requestRender()`: Marks the scene dirty for the current frame.
+
+```tsx
+<Canvas
+    width={420}
+    height={220}
+    onFrame={(_time, frame) => {
+        const box = frame.getNode('box');
+        const nextX = Number(box?.props.x ?? 0) + frame.deltaTime * 0.05;
+        frame.setNodeTransform('box', { x: nextX });
+    }}
+>
+    <Rect key="box" x={0} y={80} width={40} height={40} color="#3b82f6" />
+</Canvas>
+```
 
 `onEvent` payloads include the Canvas logical coordinates `x`/`y`, the hit `target` (the component's `type` and user `key`; `null` on empty space), and the hit component's local coordinates `localX`/`localY`. `wheel` events additionally expose `deltaY`, and pointer events expose `pointerId`. The unified `click` fires only when the same target is pressed and released with movement no greater than 8 logical pixels; drags or cancellations do not emit `click`. Existing per-component callbacks such as `onClick` and `onChange` still run as usual; `onEvent` is best suited for cross-component logic or unified analytics.
 

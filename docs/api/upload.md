@@ -6,7 +6,7 @@ title: 'Upload'
 {% raw %}
 # `<Upload>`
 
-Draws a file-picker button. A built-in vector icon and the label are drawn together as one horizontally centered group. Clicking opens the browser's native file picker. Supports [Common Props](#common-props).
+Draws a file-picker button. A built-in vector icon and the label are drawn together as one horizontally centered group. Clicking opens the browser's native file picker. Supports [Common Props](common.html).
 
 | Prop                     | Type                                 |                 Default | Description                                                                        |
 | ------------------------ | ------------------------------------ | ----------------------: | ---------------------------------------------------------------------------------- |
