@@ -1,0 +1,39 @@
+- en: Canvas and drawing
+  zh: 画布与自定义绘制
+  items:
+      - { name: Canvas, page: canvas }
+      - { name: CanvasView, page: canvas-view }
+      - { name: CustomDraw, page: custom-draw }
+- en: Layout and basics
+  zh: 布局与基础绘制
+  items:
+      - { name: Group, page: group }
+      - { name: Grid, page: grid }
+      - { name: GridItem, page: grid-item }
+      - { name: Rect, page: rect }
+      - { name: Circle, page: circle }
+      - { name: Text, page: text }
+      - { name: Icon, page: icon }
+- en: Forms and input
+  zh: 表单与输入
+  items:
+      - { name: Form, page: form }
+      - { name: Input, page: input }
+      - { name: Textarea, page: textarea }
+      - { name: DatePicker, page: date-picker }
+      - { name: Radio / Checkbox, page: choice }
+      - { name: Dropdown, page: dropdown }
+      - { name: Slider, page: slider }
+      - { name: Switch, page: switch }
+      - { name: Button, page: button }
+      - { name: Upload, page: upload }
+- en: Media and navigation
+  zh: 媒体、展示与导航
+  items:
+      - { name: Image, page: image }
+      - { name: Video, page: video }
+      - { name: Progress, page: progress }
+      - { name: Carousel, page: carousel }
+      - { name: Tabs, page: tabs }
+      - { name: Collapse, page: collapse }
+      - { name: Dialog, page: dialog }

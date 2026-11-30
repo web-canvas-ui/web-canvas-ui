@@ -1,6 +1,9 @@
 import { SceneNode } from './scene';
 import { CanvasRenderer } from './renderer';
 import type {
+    CanvasFrameContext,
+    CanvasFrameHandler,
+    CanvasFrameNodeTransform,
     CanvasPointerEvent,
     CanvasUIEvent,
     CanvasWheelEvent,
@@ -21,6 +24,17 @@ import type { TextControlDescription } from './engine/state';
 import { EngineState } from './engine/state';
 import { attachForm, disposeForm } from './engine/forms';
 import type { EngineCore } from './engine/state';
+
+function pickDefinedTransform(transform: CanvasFrameNodeTransform): CanvasFrameNodeTransform {
+    const result: CanvasFrameNodeTransform = {};
+    if (transform.x !== undefined) result.x = transform.x;
+    if (transform.y !== undefined) result.y = transform.y;
+    if (transform.rotation !== undefined) result.rotation = transform.rotation;
+    if (transform.scaleX !== undefined) result.scaleX = transform.scaleX;
+    if (transform.scaleY !== undefined) result.scaleY = transform.scaleY;
+    if (transform.visible !== undefined) result.visible = transform.visible;
+    return result;
+}
 
 /**
  * Public entry point of the canvas rendering engine.
@@ -46,7 +60,7 @@ export class CanvasEngine {
     constructor(
         context: CanvasRenderingContext2D,
         inputBridge: WebInputBridge,
-        onFrame?: (time: number) => void,
+        onFrame?: CanvasFrameHandler,
         pixelRatio = 1,
         onEvent?: (event: CanvasUIEvent) => void,
     ) {
@@ -99,13 +113,71 @@ export class CanvasEngine {
             if (form.attachedController !== form.controller) disposeForm(form);
         }
         this.state.forms.forEach(attachForm);
-        this.scene.syncChildren(normalized, (node) => removeTextControls(this.state, node));
+        this.scene.syncChildren(normalized, (node) => {
+            node.traverse((removed) => {
+                removeTextControls(this.state, removed);
+                this.state.nodeTransformOverrides.delete(removed);
+            });
+        });
+        this.rebuildKeyIndex();
         const dialog = activeDialog(this.scene);
         this.core.inputBridge.prepareAccessibility?.(dialog ? accessibilityId(dialog) : undefined);
         syncTextControls(this.core, this.state, descriptions, () => this.syncAccessibility());
         syncImages(this.core, this.state, normalized);
         syncVideos(this.core, this.state);
         this.syncAccessibility();
+    }
+
+    getNode(key: string): SceneNode | undefined {
+        return this.state.keyedNodes.get(key);
+    }
+
+    setNodeTransform(key: string, transform: Partial<CanvasFrameNodeTransform>): boolean {
+        const node = this.state.keyedNodes.get(key);
+        if (!node) return false;
+        const patch = pickDefinedTransform(transform);
+        if (Object.keys(patch).length === 0) return true;
+        const nextOverride = { ...this.state.nodeTransformOverrides.get(node), ...patch };
+        this.state.nodeTransformOverrides.set(node, nextOverride);
+        node.setProps(patch);
+        return true;
+    }
+
+    setNodeTransforms(updates: Readonly<Record<string, Partial<CanvasFrameNodeTransform>>>): void {
+        for (const [key, transform] of Object.entries(updates)) {
+            this.setNodeTransform(key, transform);
+        }
+    }
+
+    clearNodeTransform(key: string): boolean {
+        const node = this.state.keyedNodes.get(key);
+        if (!node) return false;
+        if (!this.state.nodeTransformOverrides.delete(node)) return true;
+        this.reconcile();
+        return true;
+    }
+
+    private rebuildKeyIndex(): void {
+        this.state.keyedNodes.clear();
+        this.scene.traverse((node) => {
+            const rawKey = node.props._rawKey;
+            if (typeof rawKey === 'string' && rawKey.length > 0) {
+                this.state.keyedNodes.set(rawKey, node);
+            }
+            const override = this.state.nodeTransformOverrides.get(node);
+            if (override) node.setProps(override);
+        });
+    }
+
+    createFrameContext(deltaTime: number): CanvasFrameContext {
+        return {
+            deltaTime,
+            getNode: (key) => this.getNode(key),
+            setNodeTransform: (key, transform) => this.setNodeTransform(key, transform),
+            setNodeTransforms: (updates) => this.setNodeTransforms(updates),
+            clearNodeTransform: (key) => this.clearNodeTransform(key),
+            requestRender: () => this.requestRender(),
+        };
     }
 
     render(): void {
@@ -151,12 +223,16 @@ export class CanvasEngine {
                 element = element.parentElement;
             }
         }
+        let lastFrameTime: number | undefined;
         const frame = (time: number) => {
             if (!this.running) return;
+            const rawDelta = lastFrameTime === undefined ? 0 : Math.max(0, time - lastFrameTime);
+            const deltaTime = Math.min(rawDelta, 100);
+            lastFrameTime = time;
             if (advanceCarousels(this.core, this.state, time)) this.syncAccessibility();
             advanceVideos(this.core, this.state);
+            this.core.onFrame?.(time, this.createFrameContext(deltaTime));
             if (this.scene.dirty) this.render();
-            this.core.onFrame?.(time);
             if (this.running) this.animationFrame = requestAnimationFrame(frame);
         };
         this.animationFrame = requestAnimationFrame(frame);
@@ -217,6 +293,8 @@ export class CanvasEngine {
         this.state.activeVirtualGridKeys.clear();
         this.state.forms.forEach(disposeForm);
         this.state.forms.clear();
+        this.state.keyedNodes.clear();
+        this.state.nodeTransformOverrides.clear();
         this.tree = [];
         this.state.pointerSequences.clear();
         this.state.activeSlider = null;

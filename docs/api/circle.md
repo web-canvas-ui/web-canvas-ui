@@ -6,7 +6,7 @@ title: 'Circle'
 {% raw %}
 # `<Circle>`
 
-Draws a circle. Supports [Common Props](#common-props).
+Draws a circle. Supports [Common Props](common.html).
 
 | Prop          | Type     |             Default | Description                            |
 | ------------- | -------- | ------------------: | -------------------------------------- |

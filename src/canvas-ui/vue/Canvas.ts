@@ -20,7 +20,7 @@ import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 import { CanvasEngine } from '../engine';
 import { WebInputBridge } from '../input-bridge';
 import { compileVueChildren } from './compile';
-import type { CanvasUIEvent } from '../types';
+import type { CanvasFrameHandler, CanvasUIEvent } from '../types';
 
 export interface VueCanvasProps {
     width: number;
@@ -28,7 +28,7 @@ export interface VueCanvasProps {
     class?: string;
     style?: object | string;
     ariaLabel?: string;
-    onFrame?: (time: number) => void;
+    onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
 }
 
@@ -40,7 +40,7 @@ export const Canvas = defineComponent({
         class: { type: String, default: undefined },
         style: { type: [Object, String] as PropType<object | string>, default: undefined },
         ariaLabel: { type: String, default: 'Canvas' },
-        onFrame: { type: Function as PropType<(time: number) => void>, default: undefined },
+        onFrame: { type: Function as PropType<CanvasFrameHandler>, default: undefined },
         onEvent: { type: Function as PropType<(event: CanvasUIEvent) => void>, default: undefined },
     },
     setup(props, { slots, expose }) {
@@ -72,7 +72,7 @@ export const Canvas = defineComponent({
             engine = new CanvasEngine(
                 context,
                 new WebInputBridge(overlay),
-                (time) => props.onFrame?.(time),
+                (time, frameContext) => props.onFrame?.(time, frameContext),
                 pixelRatio,
                 (event) => props.onEvent?.(event),
             );

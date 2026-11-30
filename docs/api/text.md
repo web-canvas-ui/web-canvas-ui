@@ -6,7 +6,7 @@ title: 'Text'
 {% raw %}
 # `<Text>`
 
-Draws single-line or auto-wrapped text. The node reports the box its rendered lines actually need, so containers such as `<CollapseItem>` can size themselves to it. Supports [Common Props](#common-props).
+Draws single-line or auto-wrapped text. The node reports the box its rendered lines actually need, so containers such as `<CollapseItem>` can size themselves to it. Supports [Common Props](common.html).
 
 | Prop         | Type                 |          Default | Description                                                                                                     |
 | ------------ | -------------------- | ---------------: | --------------------------------------------------------------------------------------------------------------- |

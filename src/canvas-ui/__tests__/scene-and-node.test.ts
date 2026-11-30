@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CanvasEngine } from '../engine';
 import { SceneNode } from '../scene';
 import { toggleSwitch } from '../components/Switch/logic';
 import { activateButton, setButtonPressed } from '../components/Button/logic';
 import { selectDropdownOption } from '../components/Dropdown/logic';
 import { tabKeyAt } from '../components/Tabs/logic';
+import type { CanvasFrameContext, WebInputBridge } from '../types';
 
 describe('SceneNode', () => {
     it('initialises with sensible defaults', () => {
@@ -136,5 +138,115 @@ describe('node-driven interaction logic', () => {
         expect(
             tabKeyAt([new SceneNode('tabItem', { id: 't1', disabled: true })], 10, 0, 200, 40),
         ).toBeUndefined();
+    });
+});
+
+function createMockEngine(onFrame?: (time: number, context: CanvasFrameContext) => void) {
+    const bridge: WebInputBridge = {
+        mount: () => () => {},
+        update: vi.fn(),
+        pickFiles: vi.fn(),
+        setOverlayVisible: vi.fn(),
+        destroy: vi.fn(),
+    };
+    const canvas = {
+        width: 400,
+        height: 300,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+        setPointerCapture: vi.fn(),
+        releasePointerCapture: vi.fn(),
+        hasPointerCapture: () => false,
+    } as unknown as HTMLCanvasElement;
+    const context = {
+        canvas,
+        save: vi.fn(),
+        restore: vi.fn(),
+        clearRect: vi.fn(),
+        translate: vi.fn(),
+        rotate: vi.fn(),
+        scale: vi.fn(),
+        fillRect: vi.fn(),
+        beginPath: vi.fn(),
+        rect: vi.fn(),
+        fill: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    return new CanvasEngine(context, bridge, onFrame);
+}
+
+describe('CanvasEngine frame context and keyed node transforms', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('looks up keyed nodes in O(1) and preserves transform overrides across updates', () => {
+        const engine = createMockEngine();
+        engine.update([
+            { type: 'rect', key: 'box1', props: { x: 10, y: 20, width: 50, height: 50 }, children: [] },
+            { type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] },
+        ]);
+
+        expect(engine.getNode('missing')).toBeUndefined();
+        expect(engine.getNode('box1')?.props.x).toBe(10);
+
+        engine.setNodeTransforms({
+            box1: { x: 120, y: 240, rotation: 0.5 },
+            ball: { x: 300 },
+        });
+        expect(engine.getNode('box1')?.props.x).toBe(120);
+        expect(engine.getNode('box1')?.props.y).toBe(240);
+        expect(engine.getNode('box1')?.props.rotation).toBe(0.5);
+        expect(engine.getNode('ball')?.props.x).toBe(300);
+
+        // Reconciling a declarative update with initial coordinates keeps runtime overrides.
+        engine.update([
+            { type: 'rect', key: 'box1', props: { x: 10, y: 20, width: 60, height: 50 }, children: [] },
+            { type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] },
+        ]);
+        expect(engine.getNode('box1')?.props.width).toBe(60);
+        expect(engine.getNode('box1')?.props.x).toBe(120);
+        expect(engine.getNode('box1')?.props.rotation).toBe(0.5);
+
+        // Clearing restores declared props; removing unmounts key from index.
+        expect(engine.clearNodeTransform('box1')).toBe(true);
+        expect(engine.getNode('box1')?.props.x).toBe(10);
+        expect(engine.getNode('box1')?.props.rotation).toBeUndefined();
+
+        engine.update([{ type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] }]);
+        expect(engine.getNode('box1')).toBeUndefined();
+    });
+
+    it('passes deltaTime and runs onFrame before rendering the dirty scene', () => {
+        const callbacks: Array<(time: number) => void> = [];
+        vi.stubGlobal('requestAnimationFrame', (cb: (time: number) => void) => {
+            callbacks.push(cb);
+            return callbacks.length;
+        });
+        vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
+        const deltas: number[] = [];
+        const events: string[] = [];
+        const engine = createMockEngine((_time, ctx) => {
+            deltas.push(ctx.deltaTime);
+            events.push('onFrame');
+            ctx.setNodeTransform('box', { x: 50 });
+        });
+        const originalRender = engine.render.bind(engine);
+        vi.spyOn(engine, 'render').mockImplementation(() => {
+            events.push('render');
+            originalRender();
+        });
+
+        engine.update([
+            { type: 'rect', key: 'box', props: { x: 0, y: 0, width: 20, height: 20 }, children: [] },
+        ]);
+        engine.start();
+
+        callbacks[0](1000);
+        callbacks[1](1016);
+        callbacks[2](1500);
+
+        expect(deltas).toEqual([0, 16, 100]);
+        expect(events.slice(0, 2)).toEqual(['onFrame', 'render']);
+        expect(engine.getNode('box')?.props.x).toBe(50);
+
+        engine.destroy();
     });
 });

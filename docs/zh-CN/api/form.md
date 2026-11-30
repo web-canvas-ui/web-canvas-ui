@@ -33,7 +33,7 @@ title: 'Form 和 FormItem'
 </Form>
 ```
 
-`Form` 和 `FormItem` 均支持[通用属性](#通用属性)。
+`Form` 和 `FormItem` 均支持[通用属性](common.html)。
 
 **Form 属性**
 

@@ -6,7 +6,7 @@ title: 'Button'
 {% raw %}
 # `<Button>`
 
-Canvas-drawn button. Supports [Common Props](#common-props).
+Canvas-drawn button. Supports [Common Props](common.html).
 
 | Prop               | Type               |             Default | Description                                                |
 | ------------------ | ------------------ | ------------------: | ---------------------------------------------------------- |

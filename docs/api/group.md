@@ -6,7 +6,7 @@ title: 'Group'
 {% raw %}
 # `<Group>`
 
-Used to group, position, and transform children. Supports [Common Props](#common-props), plus:
+Used to group, position, and transform children. Supports [Common Props](common.html), plus:
 
 | Prop     | Type                                                          | Description                 |
 | -------- | ------------------------------------------------------------- | --------------------------- |

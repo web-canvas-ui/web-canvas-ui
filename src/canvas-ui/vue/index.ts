@@ -36,6 +36,10 @@ export {
 } from './components';
 export type { CanvasHandle, CanvasExportOptions } from '../canvas-handle';
 export type {
+    CanvasFrameContext,
+    CanvasFrameHandler,
+    CanvasFrameNode,
+    CanvasFrameNodeTransform,
     GroupProps,
     FormProps,
     FormItemProps,

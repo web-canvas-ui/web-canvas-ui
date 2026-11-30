@@ -15,7 +15,8 @@ title: '通用属性'
 | `rotation` | `number`  |    `0` | 旋转弧度。                                                |
 | `scaleX`   | `number`  |    `1` | 水平变换缩放。                                            |
 | `scaleY`   | `number`  |    `1` | 垂直变换缩放。                                            |
-| `visible`  | `boolean` | `true` | 是否绘制；设为 `false` 时，其子组件也隐藏且不会响应点击。 |
+| `visible`  | `boolean`          | `true` | 是否绘制；设为 `false` 时，其子组件也隐藏且不会响应点击。 |
+| `key`      | `string \| number` |      — | 稳定的节点标识，用于在动态更新时保留节点状态，并支持在 `onFrame` 中通过 `getNode(key)` / `setNodeTransform(key, ...)` 查找与控制；React 和 Vue 使用框架原生 `key`，Svelte 和 Angular 作为组件属性/输入传入。 |
 
 ### 键盘与无障碍
 

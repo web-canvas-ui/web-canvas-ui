@@ -71,7 +71,11 @@ export class SceneNode {
             if (matched) used.add(matched);
             else node.parent = this;
 
-            const props: Record<string, unknown> = { ...vnode.props, _key: key };
+            const props: Record<string, unknown> = {
+                ...vnode.props,
+                _key: key,
+                ...(vnode.key !== null ? { _rawKey: vnode.key } : {}),
+            };
             if (
                 vnode.type === 'input' ||
                 vnode.type === 'datePicker' ||

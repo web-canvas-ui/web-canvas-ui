@@ -10,3 +10,5 @@ defaults:
           lang: zh-CN
 exclude:
     - README.md
+    - Gemfile
+    - Gemfile.lock

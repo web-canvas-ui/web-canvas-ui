@@ -33,7 +33,7 @@ title: 'Form and FormItem'
 </Form>
 ```
 
-`Form` and `FormItem` also support [Common Props](#common-props).
+`Form` and `FormItem` also support [Common Props](common.html).
 
 **Form props**
 

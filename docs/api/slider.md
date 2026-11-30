@@ -6,7 +6,7 @@ title: 'Slider'
 {% raw %}
 # `<Slider>`
 
-Draggable slider. Supports [Common Props](#common-props).
+Draggable slider. Supports [Common Props](common.html).
 
 | Prop               | Type                      |             Default | Description                    |
 | ------------------ | ------------------------- | ------------------: | ------------------------------ |

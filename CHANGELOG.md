@@ -1,25 +1,19 @@
 # Changelog
 
-## Unreleased (0.2.0 planned)
+## Released v0.3.2
 
 ### Added
 
-- Added the `Video` component with playback controls, looping, muting, progress callbacks, and object-fit options. Videos with the same source share resources.
-- Added opt-in `virtual` mode for `Grid`, mounting only items near the viewport while supporting row and column spans and scroll callbacks.
-- Added click event support to `Text`, `Image`, and `Icon`.
-- Added a React form example demonstrating controlled inputs, choices, validation, submission results, and reset.
-- Added a component development guide and updated multilingual documentation and examples.
+- Extended the `Canvas` `onFrame` callback with `CanvasFrameContext`, providing frame delta time (`deltaTime`), keyed node lookup, single and batch node transform updates, runtime transform override clearing, and render requests.
+- Added grouped component navigation and component previews to the bilingual documentation site. Previews use DOM/CSS approximations and are clearly labeled as not being actual Canvas components.
 
-### Improvements and fixes
+### Improved
 
-- Optimized virtual Grid layout and drawing: static content is reused where possible to reduce redraws during other interactions, while dynamic content continues to update.
-- In React, memoizing the entire virtual Grid element with `useMemo` reduces child creation and compilation during unrelated updates.
-- Improved text wrapping, line limits, and ellipsis in Grid, and fixed multiline input wrapping, scrolling, and caret positioning.
-- Video loading first attempts CORS and falls back to non-CORS mode on failure. Cross-origin video in non-CORS mode may taint the Canvas, preventing pixel access and export.
-- Added tests for virtualization, component children, text caret positioning, and video resources.
+- Runtime transform overrides are preserved across scene reconciliations and cleaned up when nodes are unmounted. Clearing an override restores the declarative props.
+- Updated the React, Vue, Svelte, and Angular adapters and their public types so each framework's `onFrame` callback receives the new frame context.
+- Expanded the Chinese and English Canvas API documentation with details about the frame context and node transform APIs; streamlined and aligned the structure of the multilingual READMEs.
+- Updated the documentation site's component navigation, branding, and icons, and added local Jekyll build configuration.
 
-### Packages and compatibility
+### Tests
 
-- Configured separate builds for `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`, and `@web-canvas-ui/angular`. Use the entry for your framework and do not mix adapters in one Canvas tree.
-- Pass `Text` content through the `text` prop; text children are no longer supported. Other non-container components do not accept children, and `Button` accepts only plain-text children.
-- Virtual Grid requires `height`. Items outside the viewport are unmounted; use stable keys and controlled state to preserve data.
+- Added tests for frame context, node lookup, runtime transform override persistence and clearing, `onFrame` execution order, and the `deltaTime` cap.
