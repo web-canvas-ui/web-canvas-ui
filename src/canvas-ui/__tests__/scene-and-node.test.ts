@@ -149,6 +149,15 @@ function createMockEngine(onFrame?: (time: number, context: CanvasFrameContext) 
         setOverlayVisible: vi.fn(),
         destroy: vi.fn(),
     };
+    const ownerDocument = {
+        defaultView: {
+            MutationObserver: class MutationObserver {
+                constructor() {}
+                observe() {}
+                disconnect() {}
+            },
+        },
+    };
     const canvas = {
         width: 400,
         height: 300,
@@ -156,6 +165,7 @@ function createMockEngine(onFrame?: (time: number, context: CanvasFrameContext) 
         setPointerCapture: vi.fn(),
         releasePointerCapture: vi.fn(),
         hasPointerCapture: () => false,
+        ownerDocument,
     } as unknown as HTMLCanvasElement;
     const context = {
         canvas,
@@ -165,6 +175,7 @@ function createMockEngine(onFrame?: (time: number, context: CanvasFrameContext) 
         translate: vi.fn(),
         rotate: vi.fn(),
         scale: vi.fn(),
+        setTransform: vi.fn(),
         fillRect: vi.fn(),
         beginPath: vi.fn(),
         rect: vi.fn(),

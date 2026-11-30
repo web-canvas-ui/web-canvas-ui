@@ -215,8 +215,13 @@ function DemoApp() {
                         ctx.stroke();
                     }}
                 />
-                <Icon name="search" x={825} y={104} size={24} color="#1677ff" />
-                <Icon name="heart" x={825} y={134} variant="solid" color="#e74c3c" />
+                <Icon name="home" x={825} y={104} size={24} variant="solid" color="#1677ff" />
+                <Icon name="house" x={845} y={124} size={24} variant="solid" color="#1677ff" />
+                <Icon name="building" x={865} y={144} size={24} variant="solid" color="#1677ff" />
+                <Icon name="apartment" x={885} y={164} size={24} variant="solid" color="#1677ff" />
+                <Icon name="store" x={905} y={184} size={24} variant="solid" color="#1677ff" />
+                <Icon name="mapPin" x={925} y={204} size={24} variant="solid" color="#1677ff" />
+                <Icon name="heart" x={945} y={224} variant="solid" color="#e74c3c" />
 
 
                 {grid}

@@ -9,16 +9,16 @@
     "ui",
     "react"
   ],
-  "homepage": "https://github.com/Neo20161101/web-canvas-ui#readme",
+  "homepage": "https://github.com/web-canvas-ui/web-canvas-ui#readme",
   "bugs": {
-    "url": "https://github.com/Neo20161101/web-canvas-ui/issues"
+    "url": "https://github.com/web-canvas-ui/web-canvas-ui/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Neo20161101/web-canvas-ui.git"
+    "url": "git+https://github.com/web-canvas-ui/web-canvas-ui.git"
   },
   "license": "MIT",
-  "author": "chunan-qiu wangqingzhou311@live.com https://github.com/Neo20161101/web-canvas-ui",
+  "author": "chunan-qiu wangqingzhou311@live.com https://github.com/web-canvas-ui/web-canvas-ui",
   "type": "module",
   "main": "./react/index.ts",
   "scripts": {

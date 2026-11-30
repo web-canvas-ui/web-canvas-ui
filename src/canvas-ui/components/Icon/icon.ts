@@ -522,14 +522,17 @@ export function drawIcon(context: CanvasRenderingContext2D, props: IconProps): v
         themeColor(context, '--canvas-ui-icon-color', '#333'),
     );
     context.fillStyle = context.strokeStyle;
-    context.lineWidth = ((variant === 'solid' ? Math.max(baseWidth, 4) : baseWidth) * 24) / size;
+    context.lineWidth = (baseWidth * 24) / size;
     context.lineCap = 'round';
     context.lineJoin = 'round';
     for (let index = 0; index < glyph.paths.length; index++) {
         context.beginPath();
         tracePath(context, glyph.paths[index]);
-        if (variant === 'solid' && glyph.filled?.includes(index)) context.fill();
-        context.stroke();
+        if (variant === 'solid') {
+            if (index === 0 || glyph.filled?.includes(index)) context.fill();
+        } else {
+            context.stroke();
+        }
     }
     for (const [x, y, radius] of glyph.circles ?? []) {
         context.beginPath();

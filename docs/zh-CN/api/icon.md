@@ -13,8 +13,8 @@ title: 'Icon'
 | `name`        | `IconName`             |            必需 | 图标名称，见下方名称清单。                                 |
 | `size`        | `number`               |            `24` | 图标宽高。                                                 |
 | `color`       | `string`               | 主题 / `"#333"` | 图标颜色；可通过 `--canvas-ui-icon-color` 设置主题默认色。 |
-| `variant`     | `"outline" \| "solid"` |     `"outline"` | `outline` 为线框；`solid` 使用粗线并填充主要图形。         |
-| `strokeWidth` | `number`               |             `2` | 线框线宽；实底风格使用至少 `4` 的线宽。                    |
+| `variant`     | `"outline" \| "solid"` |     `"outline"` | `outline` 为线框；`solid` 填充主要图形。                     |
+| `strokeWidth` | `number`               |             `2` | 线框线宽。                                                 |
 | `onClick`     | `() => void`           |               — | 点击回调。                                                 |
 
 支持 `home`、`house`、`building`、`apartment`、`store`、`mapPin`、`map`、`globe`、`compass`、`navigation`、`flag`、`mountain`、`tree`、`leaf`、

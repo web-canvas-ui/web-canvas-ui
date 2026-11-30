@@ -117,5 +117,27 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
         <footer>
             Web Canvas UI · <a href="https://github.com/web-canvas-ui/web-canvas-ui">GitHub</a>
         </footer>
+        <script>
+            (function () {
+                var nav = document.querySelector('.sidebar nav');
+                if (!nav) return;
+                var key = 'wcui-sidebar-scroll';
+                try {
+                    var saved = sessionStorage.getItem(key);
+                    if (saved !== null) nav.scrollTop = parseInt(saved, 10) || 0;
+                } catch (error) {
+                    /* ignore storage errors */
+                }
+                var save = function () {
+                    try {
+                        sessionStorage.setItem(key, String(nav.scrollTop));
+                    } catch (error) {
+                        /* ignore storage errors */
+                    }
+                };
+                nav.addEventListener('scroll', save);
+                window.addEventListener('pagehide', save);
+            })();
+        </script>
     </body>
 </html>
