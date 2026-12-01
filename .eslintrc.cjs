@@ -14,7 +14,7 @@ module.exports = {
     },
     plugins: ['@typescript-eslint'],
     extends: ['eslint:recommended', 'plugin:@typescript-eslint/recommended', 'prettier'],
-    ignorePatterns: ['dist/', 'node_modules/', '*.min.js'],
+    ignorePatterns: ['dist/', 'node_modules/', '*.min.js', 'docs/assets/icon-demo.js'],
     overrides: [
         {
             // Node-side config/scripts run outside the browser bundle.

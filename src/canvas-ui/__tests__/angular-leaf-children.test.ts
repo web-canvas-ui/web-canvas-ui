@@ -104,38 +104,185 @@ describe('Angular leaf children', () => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
     });
 
+    it('compiles Stack with its children and layout inputs', () => {
+        const Stack = directives.Stack as new (ref: angular.ElementRef<HTMLElement>) => {
+            direction?: string;
+            align?: string;
+            gap?: number;
+        };
+        const child = element();
+        attach(child, Rect);
+        const container = element(child);
+        const stack = attach(container, Stack);
+        stack.direction = 'horizontal';
+        stack.align = 'center';
+        stack.gap = 8;
+        expect(compile(element(container))[0]).toMatchObject({
+            type: 'stack',
+            props: { direction: 'horizontal', align: 'center', gap: 8 },
+            children: [{ type: 'rect' }],
+        });
+    });
+
+    it('compiles Flex, wrapping and child sizing inputs', () => {
+        const Flex = directives.Flex as new (ref: angular.ElementRef<HTMLElement>) => {
+            width?: number;
+            wrap?: boolean;
+        };
+        const child = element();
+        const rect = attach(child, Rect) as { flexGrow?: number };
+        rect.flexGrow = 1;
+        const container = element(child);
+        const flex = attach(container, Flex);
+        flex.width = 200;
+        flex.wrap = true;
+        expect(compile(element(container))[0]).toMatchObject({
+            type: 'flex',
+            props: { width: 200, wrap: true },
+            children: [{ type: 'rect', props: { flexGrow: 1 } }],
+        });
+    });
+
+    it('compiles InputNumber and forwards nullable value changes', () => {
+        const InputNumber = directives.InputNumber as new (
+            ref: angular.ElementRef<HTMLElement>,
+        ) => {
+            value?: number | null;
+            step?: number;
+            valueChange: angular.EventEmitter<number | string | null>;
+        };
+        const input = element();
+        const directive = attach(input, InputNumber);
+        directive.value = null;
+        directive.step = 0.5;
+        const change = vi.fn();
+        directive.valueChange.subscribe(change);
+        const compiled = compile(element(input))[0];
+        expect(compiled).toMatchObject({ type: 'inputNumber', props: { value: null, step: 0.5 } });
+        const callback = compiled.props.onChange as (value: number | null) => void;
+        callback(1.5);
+        callback(null);
+        expect(change.mock.calls).toEqual([[1.5], [null]]);
+    });
+
+    it('compiles Alert props and forwards its close event', () => {
+        const Alert = directives.Alert as new (ref: angular.ElementRef<HTMLElement>) => {
+            title?: string;
+            closable?: boolean;
+            closeLabel?: string;
+            onClose?: () => void;
+            close: angular.EventEmitter<void>;
+        };
+        const alertNode = element();
+        const alert = attach(alertNode, Alert);
+        alert.title = 'Saved';
+        alert.closable = true;
+        alert.closeLabel = 'Dismiss';
+        const callback = vi.fn();
+        const listener = vi.fn();
+        alert.onClose = callback;
+        alert.close.subscribe(listener);
+        const tree = compile(element(alertNode));
+        expect(tree[0]).toMatchObject({
+            type: 'alert',
+            props: { title: 'Saved', closable: true, closeLabel: 'Dismiss' },
+        });
+        (tree[0].props.onClose as () => void)();
+        expect(callback).toHaveBeenCalledOnce();
+        expect(listener).toHaveBeenCalledOnce();
+    });
+
+    it('compiles popover children and forwards visibility changes', () => {
+        const Popover = directives.Popover as new (ref: angular.ElementRef<HTMLElement>) => {
+            openChange: angular.EventEmitter<boolean>;
+            onOpenChange?: (open: boolean) => void;
+            getProps(): Record<string, unknown>;
+        };
+        const Content = directives.PopoverContent as new (ref: angular.ElementRef<HTMLElement>) => {
+            width?: number;
+            height?: number;
+        };
+        const trigger = element(text('Open'));
+        const content = element();
+        const wrapper = element(trigger, content);
+        attach(trigger, Button);
+        const panel = attach(content, Content);
+        panel.width = 120;
+        panel.height = 80;
+        const popover = attach(wrapper, Popover);
+        const callback = vi.fn();
+        const listener = vi.fn();
+        popover.onOpenChange = callback;
+        popover.openChange.subscribe(listener);
+        const tree = compile(element(wrapper));
+        expect(tree[0].children.map((node) => node.type)).toEqual(['button', 'popoverContent']);
+        (tree[0].props.onOpenChange as (open: boolean) => void)(true);
+        expect(callback).toHaveBeenCalledWith(true);
+        expect(listener).toHaveBeenCalledWith(true);
+    });
+
     describe('Angular form components', () => {
         afterEach(() => vi.unstubAllGlobals());
 
         it('compiles nested form fields and forwards submit events', () => {
             vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
             const Form = directives.Form as new (ref: angular.ElementRef<HTMLElement>) => {
-                formSubmit: angular.EventEmitter<Record<string, string>>;
+                formSubmit: angular.EventEmitter<unknown>;
                 getProps(): Record<string, unknown>;
             };
             const FormItem = directives.FormItem as new (ref: angular.ElementRef<HTMLElement>) => {
                 name?: string;
             };
-            const Input = directives.Input as new (ref: angular.ElementRef<HTMLElement>) => object;
+            const Input = directives.Input as new (ref: angular.ElementRef<HTMLElement>) => {
+                formItemControl?: boolean;
+            };
             const inputNode = element();
             const itemNode = element(inputNode);
             const formNode = element(itemNode);
-            attach(inputNode, Input);
+            attach(inputNode, Input).formItemControl = true;
             attach(itemNode, FormItem).name = 'email';
             const form = attach(formNode, Form);
             const listener = vi.fn();
             form.formSubmit.subscribe(listener);
             const compiled = compile(element(formNode));
             expect(compiled[0].children[0].children[0].type).toBe('input');
+            expect(compiled[0].children[0].children[0].props.formItemControl).toBe(true);
             (form.getProps().onSubmit as (values: Record<string, string>) => void)({
                 email: 'a@b',
             });
+
             expect(listener).toHaveBeenCalledWith({ email: 'a@b' });
+            (
+                form.getProps().onSubmit as (
+                    values: Record<string, string>,
+                    errors: Record<string, string>,
+                ) => void
+            )({ email: '' }, { email: 'Required' });
+            expect(listener).toHaveBeenLastCalledWith({
+                values: { email: '' },
+                errors: { email: 'Required' },
+            });
         });
     });
 
     afterEach(() => {
         vi.unstubAllGlobals();
+    });
+
+    it('compiles a ScrollView and forwards its content height', () => {
+        const ScrollView = directives.ScrollView as new (ref: angular.ElementRef<HTMLElement>) => {
+            contentHeight?: number;
+        };
+        const container = element(element());
+        const directive = attach(container, ScrollView);
+        directive.contentHeight = 300;
+        attach(container.childNodes![0], Rect);
+        const tree = compile(element(container));
+        expect(tree[0]).toMatchObject({
+            type: 'scrollView',
+            props: { contentHeight: 300 },
+            children: [{ type: 'rect' }],
+        });
     });
 
     it('accepts a Text prop but rejects nonempty text and elements even with that prop', () => {

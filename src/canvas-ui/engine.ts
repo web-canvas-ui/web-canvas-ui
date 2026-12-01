@@ -1,4 +1,4 @@
-import { SceneNode } from './scene';
+import { descriptorKey, SceneNode } from './scene';
 import { CanvasRenderer } from './renderer';
 import type {
     CanvasFrameContext,
@@ -11,15 +11,29 @@ import type {
     WebInputBridge,
 } from './types';
 import { IDENTITY_TRANSFORM } from './types';
-import { removeTextControls, syncTextControls } from './engine/text-controls';
+import {
+    removeTextControls,
+    syncTextControls,
+    updateTextControlVisibility,
+} from './engine/text-controls';
 import { syncImages } from './engine/images';
 import { advanceVideos, syncVideos } from './engine/videos';
 import { prepare } from './engine/layout';
 import { advanceCarousels } from './engine/carousel';
 import { pointerDown, pointerLeave, pointerMove, pointerUp, wheel } from './engine/interaction';
-import { invalidateThemeColors } from './components/draw-utils';
+import { invalidateThemeColors, number } from './components/draw-utils';
 import { accessibilityId, accessibilitySnapshot } from './engine/accessibility';
 import { activeDialog } from './engine/nodes';
+import { updateScrollViews } from './engine/scroll-view';
+import { layoutStacks } from './engine/stack';
+import {
+    closePopups,
+    popupPointerDown,
+    popupPointerLeave,
+    popupPointerMove,
+    updatePopupPositions,
+} from './engine/popup';
+import { nodeTransform } from './engine/transform';
 import type { TextControlDescription } from './engine/state';
 import { EngineState } from './engine/state';
 import { attachForm, disposeForm } from './engine/forms';
@@ -34,6 +48,26 @@ function pickDefinedTransform(transform: CanvasFrameNodeTransform): CanvasFrameN
     if (transform.scaleY !== undefined) result.scaleY = transform.scaleY;
     if (transform.visible !== undefined) result.visible = transform.visible;
     return result;
+}
+
+function applyNodeTransform(node: SceneNode, patch: CanvasFrameNodeTransform): void {
+    if (node.parent?.type === 'stack' || node.parent?.type === 'flex') {
+        node.setProps({
+            ...patch,
+            ...(patch.x === undefined
+                ? {}
+                : { _stackUserX: patch.x, x: number(node.props._stackLayoutX, 0) + patch.x }),
+            ...(patch.y === undefined
+                ? {}
+                : { _stackUserY: patch.y, y: number(node.props._stackLayoutY, 0) + patch.y }),
+        });
+    } else if (node.parent?.type === 'scrollView' && patch.y !== undefined) {
+        node.setProps({
+            ...patch,
+            _gridBaseY: patch.y,
+            y: patch.y - number(node.parent.props._scrollTop, 0),
+        });
+    } else node.setProps(patch);
 }
 
 /**
@@ -56,6 +90,9 @@ export class CanvasEngine {
     private themeObserver: MutationObserver | null = null;
     private running = false;
     private tree: VNode[] = [];
+    private scrollViewTransformsDirty = false;
+    private listeningForPopups = false;
+    private hadPopupOverlays = false;
 
     constructor(
         context: CanvasRenderingContext2D,
@@ -79,6 +116,20 @@ export class CanvasEngine {
 
     update(tree: VNode[]): void {
         this.tree = tree;
+        if (this.state.closedAlerts.size) {
+            const missing = new Set(this.state.closedAlerts);
+            const collect = (nodes: VNode[], parent: string): void => {
+                for (let index = 0; index < nodes.length && missing.size; index++) {
+                    const node = nodes[index];
+                    const path = descriptorKey(node, index, parent);
+                    if (node.type === 'alert') missing.delete(path);
+                    if ([...missing].some((key) => key.startsWith(`${path}/`)))
+                        collect(node.children, path);
+                }
+            };
+            collect(tree, 'root');
+            for (const key of missing) this.state.closedAlerts.delete(key);
+        }
         for (const [key, layout] of this.state.virtualGridLayouts) {
             if (layout.token === undefined) this.state.virtualGridLayouts.delete(key);
         }
@@ -88,6 +139,10 @@ export class CanvasEngine {
     private reconcile(): void {
         const descriptions: TextControlDescription[] = [];
         this.state.activeVirtualGridKeys.clear();
+        this.state.activeScrollViewKeys.clear();
+        this.state.activeStackKeys.clear();
+        this.state.activeFlexKeys.clear();
+        this.state.activePopupKeys.clear();
         this.state.activeFormKeys.clear();
         const normalized = prepare(
             this.core,
@@ -101,6 +156,33 @@ export class CanvasEngine {
         for (const key of this.state.virtualGridLayouts.keys()) {
             if (!this.state.activeVirtualGridKeys.has(key))
                 this.state.virtualGridLayouts.delete(key);
+        }
+        for (const key of this.state.scrollViewPositions.keys()) {
+            if (!this.state.activeScrollViewKeys.has(key))
+                this.state.scrollViewPositions.delete(key);
+        }
+        for (const key of this.state.popupOpen.keys()) {
+            if (!this.state.activePopupKeys.has(key)) {
+                this.state.popupOpen.delete(key);
+                const timer = this.state.popupCloseTimers.get(key);
+                if (timer !== undefined) clearTimeout(timer);
+                this.state.popupCloseTimers.delete(key);
+                this.state.popupFocus.delete(key);
+            }
+            for (const [key, timer] of this.state.popupCloseTimers) {
+                if (!this.state.activePopupKeys.has(key)) {
+                    clearTimeout(timer);
+                    this.state.popupCloseTimers.delete(key);
+                    this.state.popupFocus.delete(key);
+                }
+                for (const key of this.state.popupFocus) {
+                    if (!this.state.activePopupKeys.has(key)) this.state.popupFocus.delete(key);
+                }
+                for (const key of this.state.hoveredPopups) {
+                    if (!this.state.activePopupKeys.has(key)) this.state.hoveredPopups.delete(key);
+                }
+                this.updatePopupListeners();
+            }
         }
         for (const key of this.state.forms.keys()) {
             if (!this.state.activeFormKeys.has(key)) {
@@ -120,6 +202,10 @@ export class CanvasEngine {
             });
         });
         this.rebuildKeyIndex();
+        if (this.state.activeStackKeys.size || this.state.activeFlexKeys.size)
+            layoutStacks(this.scene);
+        if (this.state.activeScrollViewKeys.size) updateScrollViews(this.scene, this.state);
+        if (this.state.activePopupKeys.size) updatePopupPositions(this.core);
         const dialog = activeDialog(this.scene);
         this.core.inputBridge.prepareAccessibility?.(dialog ? accessibilityId(dialog) : undefined);
         syncTextControls(this.core, this.state, descriptions, () => this.syncAccessibility());
@@ -139,7 +225,8 @@ export class CanvasEngine {
         if (Object.keys(patch).length === 0) return true;
         const nextOverride = { ...this.state.nodeTransformOverrides.get(node), ...patch };
         this.state.nodeTransformOverrides.set(node, nextOverride);
-        node.setProps(patch);
+        applyNodeTransform(node, patch);
+        if (this.state.activeScrollViewKeys.size) this.scrollViewTransformsDirty = true;
         return true;
     }
 
@@ -165,7 +252,7 @@ export class CanvasEngine {
                 this.state.keyedNodes.set(rawKey, node);
             }
             const override = this.state.nodeTransformOverrides.get(node);
-            if (override) node.setProps(override);
+            if (override) applyNodeTransform(node, override);
         });
     }
 
@@ -181,13 +268,101 @@ export class CanvasEngine {
     }
 
     render(): void {
+        const stackChanged = this.updateStacks();
+        const force = this.scrollViewTransformsDirty;
+        this.scrollViewTransformsDirty = false;
+        if (this.updateScrollViews(force) || stackChanged) this.syncAccessibility();
+        if (this.state.activePopupKeys.size && updatePopupPositions(this.core)) {
+            for (const mounted of this.state.textControls.values())
+                mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
+            updateTextControlVisibility(this.core, this.state);
+            this.syncAccessibility();
+        }
         this.renderer.render(this.context, this.scene);
     }
 
     private syncAccessibility(): void {
+        this.updateStacks();
+        this.updateScrollViews();
+        if (this.state.activePopupKeys.size && updatePopupPositions(this.core)) {
+            for (const mounted of this.state.textControls.values())
+                mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
+            updateTextControlVisibility(this.core, this.state);
+        }
         this.core.inputBridge.syncAccessibility?.(
             accessibilitySnapshot(this.core, this.state, () => this.syncAccessibility()),
         );
+        if (
+            this.core.inputBridge.syncPopupOverlays &&
+            (this.state.activePopupKeys.size || this.hadPopupOverlays)
+        ) {
+            const overlays: Array<{
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+                layer: number;
+            }> = [];
+            this.scene.traverse((node) => {
+                if (node.type !== 'popoverContent' || node.props.visible === false) return;
+                let ancestor = node.parent;
+                while (ancestor) {
+                    if (ancestor.props.visible === false) return;
+                    ancestor = ancestor.parent;
+                }
+                overlays.push({
+                    x: number(node.props._popupX, 0),
+                    y: number(node.props._popupY, 0),
+                    width: number(node.props.width, 0),
+                    height: number(node.props.height, 0),
+                    layer: number(node.props._popupLayer, 0),
+                });
+            });
+            this.core.inputBridge.syncPopupOverlays(overlays, (type, event) => {
+                if (type === 'leave') {
+                    popupPointerLeave(this.core, this.state);
+                    return;
+                }
+                const normalized: CanvasPointerEvent = {
+                    currentTarget: this.context.canvas,
+                    clientX: event.clientX,
+                    clientY: event.clientY,
+                    pointerId: event.pointerId,
+                    pointerType: event.pointerType,
+                    pressure: event.pressure,
+                    isPrimary: event.isPrimary,
+                    button: event.button,
+                    buttons: event.buttons,
+                    preventDefault: () => event.preventDefault(),
+                };
+                if (type === 'down') this.pointerDown(normalized);
+                else if (type === 'move') this.pointerMove(normalized);
+                else this.pointerUp(normalized, type === 'cancel');
+            });
+            this.hadPopupOverlays = overlays.length > 0;
+        }
+    }
+
+    private updateScrollViews(force = false): boolean {
+        if (!this.state.activeScrollViewKeys.size) return false;
+        const changed = updateScrollViews(this.scene, this.state);
+        if (!changed && !force) return false;
+        for (const mounted of this.state.textControls.values())
+            mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
+        updateTextControlVisibility(this.core, this.state);
+        return true;
+    }
+
+    private updateStacks(): boolean {
+        if (
+            (!this.state.activeStackKeys.size && !this.state.activeFlexKeys.size) ||
+            !layoutStacks(this.scene)
+        )
+            return false;
+        for (const mounted of this.state.textControls.values())
+            mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
+        updateTextControlVisibility(this.core, this.state);
+        return true;
     }
 
     requestRender(): void {
@@ -196,6 +371,14 @@ export class CanvasEngine {
     }
 
     renderTo(context: CanvasRenderingContext2D, scaleX: number, scaleY: number): void {
+        const stackChanged = this.updateStacks();
+        const force = this.scrollViewTransformsDirty;
+        this.scrollViewTransformsDirty = false;
+        if (this.updateScrollViews(force) || stackChanged) this.syncAccessibility();
+        if (this.state.activePopupKeys.size && updatePopupPositions(this.core)) {
+            updateTextControlVisibility(this.core, this.state);
+            this.syncAccessibility();
+        }
         context.save();
         context.scale(scaleX, scaleY);
         this.renderer.render(context, this.scene, false);
@@ -239,11 +422,27 @@ export class CanvasEngine {
     }
 
     pointerDown(event: CanvasPointerEvent): void {
+        if (this.state.activePopupKeys.size)
+            popupPointerDown(
+                this.core,
+                this.state,
+                event.currentTarget,
+                event.clientX,
+                event.clientY,
+            );
         pointerDown(this.core, this.state, event);
         this.syncAccessibility();
     }
 
     pointerMove(event: CanvasPointerEvent): void {
+        if (this.state.activePopupKeys.size && event.pointerType !== 'touch')
+            popupPointerMove(
+                this.core,
+                this.state,
+                event.currentTarget,
+                event.clientX,
+                event.clientY,
+            );
         pointerMove(this.core, this.state, event);
         if (
             this.state.activeSlider ||
@@ -254,6 +453,8 @@ export class CanvasEngine {
     }
 
     pointerLeave(pointerType: string): void {
+        if (this.state.activePopupKeys.size && pointerType !== 'touch')
+            popupPointerLeave(this.core, this.state);
         pointerLeave(this.state, pointerType);
     }
 
@@ -273,6 +474,7 @@ export class CanvasEngine {
         this.animationFrame = null;
         this.themeObserver?.disconnect();
         this.themeObserver = null;
+        this.setPopupListeners(false);
         for (const mounted of this.state.textControls.values()) mounted.dispose();
         this.state.textControls.clear();
         this.state.inputValues.clear();
@@ -289,6 +491,16 @@ export class CanvasEngine {
         this.state.carouselTransitions.clear();
         this.state.collapseSelections.clear();
         this.state.gridScrollPositions.clear();
+        this.state.scrollViewPositions.clear();
+        this.state.activeScrollViewKeys.clear();
+        this.state.activeStackKeys.clear();
+        this.state.activeFlexKeys.clear();
+        this.state.popupOpen.clear();
+        this.state.activePopupKeys.clear();
+        this.state.popupCloseTimers.forEach((timer) => clearTimeout(timer));
+        this.state.popupCloseTimers.clear();
+        this.state.popupFocus.clear();
+        this.state.hoveredPopups.clear();
         this.state.virtualGridLayouts.clear();
         this.state.activeVirtualGridKeys.clear();
         this.state.forms.forEach(disposeForm);
@@ -296,6 +508,7 @@ export class CanvasEngine {
         this.state.keyedNodes.clear();
         this.state.nodeTransformOverrides.clear();
         this.tree = [];
+        this.scrollViewTransformsDirty = false;
         this.state.pointerSequences.clear();
         this.state.activeSlider = null;
         this.state.activeButton = null;
@@ -305,4 +518,76 @@ export class CanvasEngine {
         this.state.hoveredVideo = null;
         this.core.inputBridge.destroy();
     }
+
+    private readonly handleDocumentPointerDown = (event: PointerEvent): void => {
+        if (!this.state.activePopupKeys.size) return;
+        const canvas = this.context.canvas;
+        if (event.target === canvas) return;
+        if (event.target instanceof Element && event.target.closest('[data-canvas-ui-popup-cover]'))
+            return;
+        if (event.target instanceof Node && canvas.parentElement?.contains(event.target))
+            popupPointerDown(this.core, this.state, canvas, event.clientX, event.clientY);
+        else closePopups(this.core, this.state);
+    };
+
+    private updatePopupListeners(): void {
+        this.setPopupListeners(this.state.activePopupKeys.size > 0);
+    }
+
+    private setPopupListeners(enabled: boolean): void {
+        if (this.listeningForPopups === enabled) return;
+        const document = this.context.canvas.ownerDocument;
+        if (document) {
+            if (enabled) {
+                document.addEventListener?.('pointerdown', this.handleDocumentPointerDown, true);
+                document.addEventListener?.('pointermove', this.handleDocumentPointerMove, true);
+                document.addEventListener?.('keydown', this.handleDocumentKeyDown, true);
+            } else {
+                document.removeEventListener?.('pointerdown', this.handleDocumentPointerDown, true);
+                document.removeEventListener?.('pointermove', this.handleDocumentPointerMove, true);
+                document.removeEventListener?.('keydown', this.handleDocumentKeyDown, true);
+            }
+        }
+        this.listeningForPopups = enabled;
+    }
+
+    private readonly handleDocumentPointerMove = (event: PointerEvent): void => {
+        if (!this.state.activePopupKeys.size || event.pointerType === 'touch') return;
+        const canvas = this.context.canvas;
+        if (event.target === canvas) return;
+        if (event.target instanceof Element && event.target.closest('[data-canvas-ui-popup-cover]'))
+            return;
+        if (event.target instanceof Node && canvas.parentElement?.contains(event.target))
+            popupPointerMove(this.core, this.state, canvas, event.clientX, event.clientY);
+        else popupPointerLeave(this.core, this.state);
+    };
+
+    private readonly handleDocumentKeyDown = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || !this.state.activePopupKeys.size) return;
+        const focusedLayer = this.core.inputBridge.focusedPopupLayer?.();
+        let trigger: SceneNode | null = null;
+        if (focusedLayer !== undefined) {
+            this.scene.traverse((node) => {
+                if (node.type === 'popoverContent' && node.props._popupLayer === focusedLayer)
+                    trigger = node.parent?.children[0] ?? null;
+            });
+        }
+        if (!closePopups(this.core, this.state)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (trigger && this.core.inputBridge.focusControl) {
+            const candidates: SceneNode[] = [];
+            (trigger as SceneNode).traverse((node) => candidates.push(node));
+            this.state.restoringPopupFocus = true;
+            try {
+                for (const candidate of candidates) {
+                    const inputId = candidate.props._canvasInputId;
+                    const id = typeof inputId === 'string' ? inputId : accessibilityId(candidate);
+                    if (this.core.inputBridge.focusControl(id)) break;
+                }
+            } finally {
+                this.state.restoringPopupFocus = false;
+            }
+        }
+    };
 }

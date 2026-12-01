@@ -1,4 +1,5 @@
 import type { TransformProps } from '../../types';
+import type { FormControlProps } from '../Form/form';
 import { fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 import { dropdownMetrics, normalizeDropdownOptions } from './logic';
@@ -9,7 +10,7 @@ export interface DropdownOption {
     disabled?: boolean;
 }
 
-export interface DropdownProps extends TransformProps {
+export interface DropdownProps extends TransformProps, FormControlProps {
     width?: number;
     height?: number;
     value?: string;

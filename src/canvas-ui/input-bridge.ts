@@ -6,6 +6,7 @@ import type {
     TextControlProps,
     WebInputBridge as WebInputBridgeContract,
 } from './types';
+import { parseNumberDraft } from './components/InputNumber/logic';
 
 interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
@@ -66,7 +67,12 @@ export class WebInputBridge implements WebInputBridgeContract {
     readonly nativeEmailCaret = true;
     private readonly mounted = new Map<string, MountedInput>();
     private readonly accessible = new Map<string, MountedAccessible>();
+    private readonly alerts = new Map<string, HTMLDivElement>();
     private readonly errors = new Map<string, HTMLSpanElement>();
+    private readonly popupOverlays: HTMLDivElement[] = [];
+    private popupPointerHandler:
+        | ((type: 'down' | 'move' | 'up' | 'cancel' | 'leave', event: PointerEvent) => void)
+        | undefined;
     private readonly fileInputs = new Set<HTMLInputElement>();
     private readonly originalDisplay: string;
     private overlayHidden = false;
@@ -108,7 +114,11 @@ export class WebInputBridge implements WebInputBridgeContract {
     ): () => void {
         this.unmount(id);
         const element = document.createElement(id.startsWith('textarea:') ? 'textarea' : 'input');
-        if (id.startsWith('input:') || id.startsWith('textarea:')) {
+        if (
+            id.startsWith('input:') ||
+            id.startsWith('inputNumber:') ||
+            id.startsWith('textarea:')
+        ) {
             element.setAttribute('data-canvas-ui-text-overlay', '');
         }
         if (element instanceof HTMLInputElement) element.autocomplete = 'off';
@@ -132,6 +142,7 @@ export class WebInputBridge implements WebInputBridgeContract {
         element.addEventListener('select', this.handleSelection);
         element.addEventListener('focus', this.handleFocus);
         element.addEventListener('blur', this.handleBlur);
+        element.addEventListener('keydown', this.handleTextKey);
         element.addEventListener('scroll', this.handleInputScroll);
         if (element instanceof HTMLTextAreaElement) {
             element.addEventListener('scroll', this.handleTextareaScroll);
@@ -160,13 +171,44 @@ export class WebInputBridge implements WebInputBridgeContract {
             }
         }
         element.readOnly = 'readOnly' in props && props.readOnly === true;
+        if (id.startsWith('inputNumber:') && element instanceof HTMLInputElement) {
+            element.inputMode = 'decimal';
+            element.setAttribute('role', 'spinbutton');
+            for (const key of ['min', 'max'] as const) {
+                const bound =
+                    key === 'min'
+                        ? 'min' in props
+                            ? props.min
+                            : undefined
+                        : 'max' in props
+                          ? props.max
+                          : undefined;
+                if (typeof bound === 'number')
+                    element.setAttribute(`aria-value${key}`, String(bound));
+                else element.removeAttribute(`aria-value${key}`);
+            }
+            const numeric = parseNumberDraft(value);
+            if (typeof numeric === 'number') element.setAttribute('aria-valuenow', String(numeric));
+            else element.removeAttribute('aria-valuenow');
+        }
         element.placeholder = props.placeholder ?? '';
         element.setAttribute('aria-label', props.ariaLabel || props.placeholder || 'Canvas input');
+        if (layout.description) element.setAttribute('aria-description', layout.description);
+        else element.removeAttribute('aria-description');
+        if (layout.expanded !== undefined)
+            element.setAttribute('aria-expanded', String(layout.expanded));
+        else element.removeAttribute('aria-expanded');
         const error =
             '_formError' in props && typeof props._formError === 'string'
                 ? props._formError
                 : undefined;
         this.setError(id, element, error);
+        if (
+            id.startsWith('inputNumber:') &&
+            '_numberInvalid' in props &&
+            props._numberInvalid === true
+        )
+            element.setAttribute('aria-invalid', 'true');
         const description = this.errors.get(id);
         if (description) description.hidden = !layout.visible;
         element.disabled = props.disabled ?? false;
@@ -179,7 +221,9 @@ export class WebInputBridge implements WebInputBridgeContract {
         if (element.value !== value) element.value = value;
         mounted.previousValue = element.value;
         const multiline = element instanceof HTMLTextAreaElement;
-        const singleLine = id.startsWith('input:') && element instanceof HTMLInputElement;
+        const singleLine =
+            (id.startsWith('input:') || id.startsWith('inputNumber:')) &&
+            element instanceof HTMLInputElement;
         const nativeCaret = multiline || (singleLine && element.selectionStart === null);
         if (multiline || singleLine) mounted.events.nativeCaret?.(nativeCaret);
         if (!layout.visible && element === this.overlay.ownerDocument.activeElement) element.blur();
@@ -188,6 +232,7 @@ export class WebInputBridge implements WebInputBridgeContract {
             width: `${layout.width}px`,
             height: `${layout.height}px`,
             transform: `matrix(${layout.transform.join(',')})`,
+            zIndex: String(layout.popupLayer ?? 0),
             clipPath: layout.clipPath ?? '',
             resize: 'none',
             whiteSpace: multiline ? 'pre-wrap' : 'normal',
@@ -256,6 +301,23 @@ export class WebInputBridge implements WebInputBridgeContract {
 
     focus(id: string): void {
         this.mounted.get(id)?.element.focus();
+    }
+
+    focusControl(id: string): boolean {
+        const element =
+            this.mounted.get(id)?.element ??
+            this.accessible.get(id)?.element ??
+            [...this.accessible].find(([key]) => key.startsWith(`${id}:`))?.[1].element;
+        if (!element || element.disabled || element.style.display === 'none') return false;
+        element.focus();
+        return this.overlay.ownerDocument.activeElement === element;
+    }
+
+    focusedPopupLayer(): number | undefined {
+        const active = this.overlay.ownerDocument.activeElement;
+        if (!(active instanceof HTMLElement) || !this.overlay.contains(active)) return undefined;
+        const index = Number(active.style.zIndex);
+        return index >= 3 && index % 2 === 1 ? (index - 1) / 2 : undefined;
     }
 
     setOverlayVisible(visible: boolean): void {
@@ -338,6 +400,32 @@ export class WebInputBridge implements WebInputBridgeContract {
 
         const parent = nextDialogId ? this.dialogElement : this.overlay;
         if (!parent) return;
+        const alerts = snapshot.alerts ?? [];
+        const activeAlerts = new Set(alerts.map((alert) => alert.id));
+        for (const [id, element] of this.alerts) {
+            if (!activeAlerts.has(id)) {
+                element.remove();
+                this.alerts.delete(id);
+            }
+        }
+        for (const alert of alerts) {
+            let element = this.alerts.get(alert.id);
+            if (!element) {
+                element = this.overlay.ownerDocument.createElement('div');
+                Object.assign(element.style, {
+                    position: 'absolute',
+                    width: '1px',
+                    height: '1px',
+                    overflow: 'hidden',
+                    clipPath: 'inset(50%)',
+                });
+                this.alerts.set(alert.id, element);
+            }
+            const role = alert.assertive ? 'alert' : 'status';
+            if (element.getAttribute('role') !== role) element.setAttribute('role', role);
+            if (element.textContent !== alert.text) element.textContent = alert.text;
+            if (element.parentElement !== parent) parent.appendChild(element);
+        }
         if (!nextDialogId && this.dialogElement) {
             for (const mounted of this.mounted.values()) {
                 if (this.dialogElement.contains(mounted.element))
@@ -398,6 +486,49 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
     }
 
+    syncPopupOverlays(
+        overlays: Array<{ x: number; y: number; width: number; height: number; layer: number }>,
+        handlePointer: (
+            type: 'down' | 'move' | 'up' | 'cancel' | 'leave',
+            event: PointerEvent,
+        ) => void,
+    ): void {
+        this.popupPointerHandler = handlePointer;
+        while (this.popupOverlays.length > overlays.length) this.popupOverlays.pop()?.remove();
+        overlays.forEach((overlay, index) => {
+            let element = this.popupOverlays[index];
+            if (!element) {
+                element = this.overlay.ownerDocument.createElement('div');
+                element.dataset.canvasUiPopupCover = '';
+                Object.assign(element.style, {
+                    position: 'absolute',
+                    pointerEvents: 'auto',
+                    touchAction: 'none',
+                });
+                for (const [name, type] of [
+                    ['pointerdown', 'down'],
+                    ['pointermove', 'move'],
+                    ['pointerup', 'up'],
+                    ['pointercancel', 'cancel'],
+                    ['pointerleave', 'leave'],
+                ] as const) {
+                    element.addEventListener(name, (event) =>
+                        this.popupPointerHandler?.(type, event),
+                    );
+                }
+                this.overlay.appendChild(element);
+                this.popupOverlays.push(element);
+            }
+            Object.assign(element.style, {
+                left: `${overlay.x}px`,
+                top: `${overlay.y}px`,
+                width: `${overlay.width}px`,
+                height: `${overlay.height}px`,
+                zIndex: String(overlay.layer * 2),
+            });
+        });
+    }
+
     private updateAccessible(control: AccessibleControl): void {
         let mounted = this.accessible.get(control.id);
         if (mounted && mounted.control.kind !== control.kind) {
@@ -455,6 +586,7 @@ export class WebInputBridge implements WebInputBridgeContract {
                     item.element.style.boxShadow = 'inset 0 -2px #91baff';
                 else if (item.control.kind !== 'select' || !this.suppressSelectRing)
                     item.ring.style.display = 'block';
+                item.control.focus?.();
             });
             element.addEventListener('blur', () => {
                 item.ring.style.display = 'none';
@@ -499,12 +631,20 @@ export class WebInputBridge implements WebInputBridgeContract {
         mounted.control = control;
         const { element, ring } = mounted;
         element.setAttribute('aria-label', control.label);
+        if (control.layout.description)
+            element.setAttribute('aria-description', control.layout.description);
+        else element.removeAttribute('aria-description');
         element.disabled = control.disabled;
+        if (control.expanded !== undefined)
+            element.setAttribute('aria-expanded', String(control.expanded));
+        else element.removeAttribute('aria-expanded');
         element.style.pointerEvents = control.pointerInteractive ? 'auto' : 'none';
         if (control.kind === 'switch') {
             element.setAttribute('role', 'switch');
             element.setAttribute('aria-checked', String(Boolean(control.checked)));
         }
+        if (control.vertical) element.setAttribute('aria-orientation', 'vertical');
+        else element.removeAttribute('aria-orientation');
         if (element instanceof HTMLInputElement) {
             if (control.kind === 'search') {
                 const value = String(control.value ?? '');
@@ -569,6 +709,7 @@ export class WebInputBridge implements WebInputBridgeContract {
             height: `${height}px`,
             transform: `matrix(${transform.join(',')})`,
             clipPath: clipPath ?? '',
+            zIndex: String(control.layout.popupLayer ?? 0),
         };
         Object.assign(element.style, position);
         Object.assign(ring.style, position);
@@ -659,6 +800,7 @@ export class WebInputBridge implements WebInputBridgeContract {
         element.removeEventListener('select', this.handleSelection);
         element.removeEventListener('focus', this.handleFocus);
         element.removeEventListener('blur', this.handleBlur);
+        element.removeEventListener('keydown', this.handleTextKey);
         element.removeEventListener('scroll', this.handleInputScroll);
         if (element instanceof HTMLTextAreaElement) {
             element.removeEventListener('scroll', this.handleTextareaScroll);
@@ -687,6 +829,11 @@ export class WebInputBridge implements WebInputBridgeContract {
             item.ring.remove();
         }
         this.accessible.clear();
+        this.alerts.forEach((element) => element.remove());
+        this.alerts.clear();
+        this.popupOverlays.forEach((element) => element.remove());
+        this.popupOverlays.length = 0;
+        this.popupPointerHandler = undefined;
         for (const id of this.errors.keys()) this.removeError(id);
         this.dialogElement?.removeEventListener('keydown', this.handleDialogKey);
         this.dialogElement?.remove();
@@ -716,8 +863,22 @@ export class WebInputBridge implements WebInputBridgeContract {
         for (const mounted of this.mounted.values()) {
             if (mounted.element === target) return mounted;
         }
+
         return undefined;
     }
+
+    private readonly handleTextKey = (event: Event) => {
+        if (
+            !(event instanceof KeyboardEvent) ||
+            event.isComposing ||
+            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+        )
+            return;
+        const mounted = this.find(event.currentTarget);
+        if (!mounted?.events.keyDown) return;
+        event.preventDefault();
+        mounted.events.keyDown(event.key);
+    };
 
     private readonly handleInput = (event: Event) => {
         const mounted = this.find(event.currentTarget);

@@ -80,6 +80,19 @@ $text-dark: #e6e6e6;
 $text-placeholder-dark: #8c8c8c;
 
 :root {
+  --canvas-ui-alert-color: #333333;
+  --canvas-ui-alert-info-background: #e6f4ff;
+  --canvas-ui-alert-info-border: #91caff;
+  --canvas-ui-alert-info-icon: #1677ff;
+  --canvas-ui-alert-success-background: #f6ffed;
+  --canvas-ui-alert-success-border: #b7eb8f;
+  --canvas-ui-alert-success-icon: #389e0d;
+  --canvas-ui-alert-warning-background: #fffbe6;
+  --canvas-ui-alert-warning-border: #ffe58f;
+  --canvas-ui-alert-warning-icon: #d48806;
+  --canvas-ui-alert-error-background: #fff2f0;
+  --canvas-ui-alert-error-border: #ffccc7;
+  --canvas-ui-alert-error-icon: #cf1322;
   --canvas-ui-primary: #{$primary};
   --canvas-ui-primary-light: #{$primary-light};
   --canvas-ui-primary-hover: #{$primary-hover};
@@ -113,6 +126,11 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-dialog-cancel-background: #{$white};
   --canvas-ui-dialog-confirm-color: #{$white};
   --canvas-ui-dialog-cancel-color: #{$text-primary};
+
+  --canvas-ui-tooltip-background: #{$gray-850};
+  --canvas-ui-tooltip-color: #{$white};
+  --canvas-ui-popover-background: #{$white};
+  --canvas-ui-popover-border: #{$gray-300};
 
   --canvas-ui-dropdown-background: #{$white};
   --canvas-ui-dropdown-color: #{$text-primary};
@@ -163,6 +181,19 @@ $text-placeholder-dark: #8c8c8c;
 
 .dark,
 [data-theme="dark"] {
+  --canvas-ui-alert-color: #e6e6e6;
+  --canvas-ui-alert-info-background: #111d2c;
+  --canvas-ui-alert-info-border: #15395b;
+  --canvas-ui-alert-info-icon: #69b1ff;
+  --canvas-ui-alert-success-background: #162312;
+  --canvas-ui-alert-success-border: #274916;
+  --canvas-ui-alert-success-icon: #95de64;
+  --canvas-ui-alert-warning-background: #2b2111;
+  --canvas-ui-alert-warning-border: #594214;
+  --canvas-ui-alert-warning-icon: #ffd666;
+  --canvas-ui-alert-error-background: #2a1215;
+  --canvas-ui-alert-error-border: #58181c;
+  --canvas-ui-alert-error-icon: #ff7875;
   --canvas-ui-primary-dark: #{$primary-dark};
 
   --canvas-ui-button-background: #{$primary};
@@ -189,6 +220,11 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-dialog-cancel-background: #{$gray-800};
   --canvas-ui-dialog-confirm-color: #{$white};
   --canvas-ui-dialog-cancel-color: #{$text-dark};
+
+  --canvas-ui-tooltip-background: #{$gray-700};
+  --canvas-ui-tooltip-color: #{$text-dark};
+  --canvas-ui-popover-background: #{$gray-850};
+  --canvas-ui-popover-border: #{$gray-700};
 
   --canvas-ui-dropdown-background: #{$gray-850};
   --canvas-ui-dropdown-color: #{$text-dark};

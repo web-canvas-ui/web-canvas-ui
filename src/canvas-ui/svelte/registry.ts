@@ -42,6 +42,22 @@ export function createChildScope(parent: NodeScope): NodeScope {
     return { entries: new Map(), changed: parent.changed, textOnly: parent.textOnly };
 }
 
+export function createDeferredChildScope(parent: NodeScope): NodeScope {
+    let pending = false;
+    return {
+        entries: new Map(),
+        textOnly: parent.textOnly,
+        changed: () => {
+            if (pending) return;
+            pending = true;
+            queueMicrotask(() => {
+                pending = false;
+                parent.changed();
+            });
+        },
+    };
+}
+
 export function createTextOnlyScope(): NodeScope {
     return { entries: new Map(), changed: () => {}, textOnly: true };
 }
@@ -64,6 +80,7 @@ export function registerNode(
     kind: ComponentKind,
     props: Record<string, unknown>,
     children?: NodeScope,
+    notify: () => void = scope.changed,
 ): NodeRegistration {
     if (scope.textOnly) {
         throw new Error(
@@ -75,17 +92,17 @@ export function registerNode(
     const initial = nodeProps(props);
     const entry: Entry = { kind, key: initial.key, props: initial.props, children };
     scope.entries.set(token, entry);
-    scope.changed();
+    notify();
     return {
         update(nextProps) {
             validateLeafProps(kind, nextProps, children !== undefined);
             const next = nodeProps(nextProps);
             entry.key = next.key;
             entry.props = next.props;
-            scope.changed();
+            notify();
         },
         dispose() {
-            if (scope.entries.delete(token)) scope.changed();
+            if (scope.entries.delete(token)) notify();
         },
     };
 }

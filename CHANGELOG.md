@@ -1,5 +1,29 @@
 # Changelog
 
+## Released — 0.9.0
+
+### Added
+
+- Added `ScrollView`, a vertically scrolling container with a fixed viewport, automatic content-height measurement, an optional `contentHeight` override, and wheel, scrollbar, and keyboard interaction.
+- Added `Tooltip` and `Popover` for text hints and interactive popup content. Popups can extend beyond a `ScrollView` but remain within the Canvas.
+- Added `Alert` with information, success, warning, and error styles, and an optional close button.
+- Added the page-level `message` API with stacked messages, automatic or manual dismissal, and four feedback styles.
+- Added `InputNumber` with nullable numeric values, decimal steps, range handling, keyboard interaction, and Form support.
+- Added `Stack` for automatic horizontal or vertical arrangement, and `Flex` for opt-in growth, shrinkage, and wrapping. Flex resizing is supported only for the component dimensions listed in its documentation.
+- Exported the new components and APIs through the React, Vue, Svelte, and Angular adapters.
+
+### Changed
+
+- `FormItem` can bind one supported direct control alongside other children. Use `formItemControl` to select or exclude controls when multiple candidates are present; multiple selected controls produce a configuration error.
+- Form submission now calls `onSubmit(values, errors?)` after normal validation, including ordinary validation failures. Check `errors` before submitting values. `onInvalid(errors, values)` is reserved for validation exceptions and configuration conflicts. Angular's `formSubmit` emits `values` on success and `{ values, errors }` on ordinary validation failure.
+- `FormValue` now includes `null` for empty `InputNumber` fields.
+- Improved solid Icon rendering with transparent internal cutouts and outline fallback for line-only icons. Icon documentation previews now use the library's drawing logic.
+- Added English and Chinese documentation, navigation entries, and previews for the new components; expanded the React demo. Except for Icon, documentation previews are Canvas illustrations rather than the library components themselves.
+
+### Tests
+
+- Added coverage for form binding and submission, Icon rendering, the new components, framework adapters, and documentation previews.
+
 ## Released v0.3.2
 
 ### Added

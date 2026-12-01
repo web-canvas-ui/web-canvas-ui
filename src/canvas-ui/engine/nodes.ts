@@ -1,6 +1,7 @@
 import type { SceneNode } from '../scene';
 import type { CanvasUIEventTarget, InputLayout } from '../types';
 import { number } from '../components/draw-utils';
+import { alertSize } from '../components/Alert';
 import { choiceGroupSize } from '../components/ChoiceGroup';
 import { textInputHeight } from '../components/Input';
 import { componentHeight, componentWidth } from '../components/size';
@@ -68,6 +69,7 @@ export function isInteractive(type: string): boolean {
         type === 'tabs' ||
         type === 'collapse' ||
         type === 'grid' ||
+        type === 'scrollView' ||
         type === 'radio' ||
         type === 'checkbox' ||
         type === 'carousel' ||
@@ -92,8 +94,9 @@ export function setTreeVisibility(node: SceneNode, visible: boolean): void {
 }
 
 export function controlSize(node: SceneNode): { width: number; height: number } {
+    if (node.type === 'alert') return alertSize(node.props);
     if (node.type === 'radio' || node.type === 'checkbox') return choiceGroupSize(node.props);
-    if (node.type === 'input' || node.type === 'textarea') {
+    if (node.type === 'input' || node.type === 'inputNumber' || node.type === 'textarea') {
         return {
             width: number(node.props.width, 200),
             height: textInputHeight(node.props, node.type === 'textarea'),
@@ -180,6 +183,7 @@ export function isTextControlVisible(
     let current: SceneNode | null = node;
     while (current) {
         if (current.props.visible === false) return false;
+        if (current.type === 'popoverContent') return true;
         if (current.type === 'dialog') {
             if (current !== modal || current.props.open !== true) return false;
             return true;
@@ -238,48 +242,94 @@ export function textControlLayout(
     modal: SceneNode | null,
 ): InputLayout {
     if (!isTextControlVisible(node, layout, modal)) return { ...layout, visible: false };
-    if (!modal) return { ...layout, visible: layout.visible, clipPath: undefined };
-    const dialogTransform = nodeTransform(modal);
-    const panelX = number(modal.props._dialogPanelX, 0);
-    const panelY = number(modal.props._dialogPanelY, 0);
-    const width = number(modal.props.width, 420);
-    const height = number(modal.props.height, 240);
-    const left = panelX + 12;
-    const top = panelY + 56;
-    const right = left + Math.max(0, width - 24);
-    const bottom = top + Math.max(0, height - 112);
-    const corners = [
+    let popupLayer = 0;
+    let description: string | undefined;
+    let expanded: boolean | undefined;
+    let child: SceneNode = node;
+    let owner = node.parent;
+    while (owner) {
+        if (owner.type === 'popoverContent') {
+            popupLayer = number(owner.props._popupLayer, 0) * 2 + 1;
+            break;
+        }
+        if (
+            owner.type === 'tooltip' &&
+            owner.children[0] === child &&
+            typeof owner.props.text === 'string'
+        )
+            description = owner.props.text;
+        if (owner.type === 'popover' && owner.children[0] === child)
+            expanded = owner.props._popupOpen === true;
+        child = owner;
+        owner = owner.parent;
+    }
+    let polygon = [
         { x: 0, y: 0 },
         { x: layout.width, y: 0 },
         { x: layout.width, y: layout.height },
         { x: 0, y: layout.height },
     ];
-    const points = corners.map((point) => {
-        const world = transformPoint(point, layout.transform);
-        return invertPoint(world.x, world.y, dialogTransform);
-    });
-    if (points.some((point) => point === null) || right <= left || bottom <= top)
-        return { ...layout, visible: false };
-    let polygon = points.filter((point): point is Point => point !== null);
-    if (
-        polygon.every(
-            (point) => point.x >= left && point.x <= right && point.y >= top && point.y <= bottom,
-        )
-    )
-        return { ...layout, clipPath: undefined };
-    polygon = clipPolygon(polygon, 'x', left, true);
-    polygon = clipPolygon(polygon, 'x', right, false);
-    polygon = clipPolygon(polygon, 'y', top, true);
-    polygon = clipPolygon(polygon, 'y', bottom, false);
-    if (polygon.length < 3) return { ...layout, visible: false };
-    const local = polygon.map((point) => {
-        const world = transformPoint(point, dialogTransform);
-        return invertPoint(world.x, world.y, layout.transform);
-    });
-    if (local.some((point) => point === null)) return { ...layout, visible: false };
-    const clipPath = `polygon(${local
-        .filter((point): point is Point => point !== null)
-        .map((point) => `${point.x}px ${point.y}px`)
-        .join(', ')})`;
-    return { ...layout, clipPath };
+    let clipped = false;
+    let ancestor = node.parent;
+    while (ancestor) {
+        if (
+            ancestor.type === 'scrollView' ||
+            ancestor === modal ||
+            ancestor.type === 'popoverContent'
+        ) {
+            const transform = nodeTransform(ancestor);
+            const dialog = ancestor === modal;
+            const left = dialog ? number(ancestor.props._dialogPanelX, 0) + 12 : 0;
+            const top = dialog ? number(ancestor.props._dialogPanelY, 0) + 56 : 0;
+            const right =
+                left +
+                Math.max(0, number(ancestor.props.width, dialog ? 420 : 0) - (dialog ? 24 : 0));
+            const bottom =
+                top +
+                Math.max(0, number(ancestor.props.height, dialog ? 240 : 0) - (dialog ? 112 : 0));
+            const points = polygon.map((point) => {
+                const world = transformPoint(point, layout.transform);
+                return invertPoint(world.x, world.y, transform);
+            });
+            if (points.some((point) => point === null) || right <= left || bottom <= top)
+                return { ...layout, visible: false };
+            let local = points.filter((point): point is Point => point !== null);
+            if (
+                !local.every(
+                    (point) =>
+                        point.x >= left && point.x <= right && point.y >= top && point.y <= bottom,
+                )
+            ) {
+                clipped = true;
+                local = clipPolygon(local, 'x', left, true);
+                local = clipPolygon(local, 'x', right, false);
+                local = clipPolygon(local, 'y', top, true);
+                local = clipPolygon(local, 'y', bottom, false);
+                if (local.length < 3) return { ...layout, visible: false };
+                const area = local.reduce((sum, point, index) => {
+                    const next = local[(index + 1) % local.length];
+                    return sum + point.x * next.y - next.x * point.y;
+                }, 0);
+                if (Math.abs(area) < 1e-8) return { ...layout, visible: false };
+                const pointsInControl = local.map((point) => {
+                    const world = transformPoint(point, transform);
+                    return invertPoint(world.x, world.y, layout.transform);
+                });
+                if (pointsInControl.some((point) => point === null))
+                    return { ...layout, visible: false };
+                polygon = pointsInControl.filter((point): point is Point => point !== null);
+            }
+        }
+        if (ancestor.type === 'dialog' || ancestor.type === 'popoverContent') break;
+        ancestor = ancestor.parent;
+    }
+    return {
+        ...layout,
+        popupLayer,
+        description,
+        expanded,
+        clipPath: clipped
+            ? `polygon(${polygon.map((point) => `${point.x}px ${point.y}px`).join(', ')})`
+            : undefined,
+    };
 }

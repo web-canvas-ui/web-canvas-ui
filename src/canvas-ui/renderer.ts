@@ -1,4 +1,5 @@
 import { drawButton } from './components/Button';
+import { drawAlert } from './components/Alert';
 import { drawDialog } from './components/Dialog';
 import { drawCircle } from './components/Circle';
 import { drawCustomDraw } from './components/CustomDraw';
@@ -7,7 +8,9 @@ import { drawCollapseItem } from './components/Collapse';
 import { drawDropdown, drawDropdownOptions } from './components/Dropdown';
 import { drawImage } from './components/Image';
 import { drawProgress } from './components/Progress';
+import { drawPopupContent } from './components/Popup';
 import { drawInput } from './components/Input';
+import { drawInputNumber } from './components/InputNumber';
 import { drawIcon } from './components/Icon';
 import { drawDatePicker } from './components/DatePicker';
 import { drawRadio } from './components/Radio';
@@ -29,6 +32,7 @@ import type { CustomDrawProps } from './components/CustomDraw';
 import type { CanvasViewProps } from './components/CanvasView';
 import type { TextProps } from './components/Text';
 import type { InputDrawProps } from './components/Input';
+import type { InputNumberDrawProps } from './components/InputNumber';
 import type { DatePickerDrawProps } from './components/DatePicker';
 import type { RadioProps } from './components/Radio';
 import type { CheckboxProps } from './components/Checkbox';
@@ -39,9 +43,11 @@ import type { DropdownDrawProps } from './components/Dropdown';
 import type { SliderProps } from './components/Slider';
 import type { SwitchProps } from './components/Switch';
 import type { ButtonDrawProps } from './components/Button';
+import type { AlertProps } from './components/Alert';
 import type { ImageProps } from './components/Image';
 import type { IconProps } from './components/Icon';
 import type { ProgressProps } from './components/Progress';
+import type { PopupContentDrawProps } from './components/Popup';
 import type { VideoDrawProps } from './components/Video';
 import type { TabsDrawProps } from './components/Tabs';
 import type { CollapseItemDrawProps } from './components/Collapse';
@@ -49,12 +55,14 @@ import { setThemeCanvasSource } from './components/draw-utils';
 
 /** Maps every drawable component kind to the exact props type its draw function consumes. */
 interface DrawPropsMap {
+    alert: AlertProps;
     rect: RectProps;
     circle: CircleProps;
     customDraw: CustomDrawProps;
     canvasView: CanvasViewProps;
     text: TextProps;
     input: InputDrawProps;
+    inputNumber: InputNumberDrawProps;
     datePicker: DatePickerDrawProps;
     radio: RadioProps;
     checkbox: CheckboxProps;
@@ -68,6 +76,7 @@ interface DrawPropsMap {
     image: ImageProps;
     icon: IconProps;
     progress: ProgressProps;
+    popoverContent: PopupContentDrawProps;
     tabs: TabsDrawProps;
     collapseItem: CollapseItemDrawProps;
     video: VideoDrawProps;
@@ -80,12 +89,14 @@ type DrawRegistry = {
 // Every entry is checked against DrawPropsMap, so a kind can never be paired with a draw
 // function that expects a different props shape.
 const drawComponent: DrawRegistry = {
+    alert: drawAlert,
     rect: drawRect,
     circle: drawCircle,
     customDraw: drawCustomDraw,
     canvasView: drawCanvasView,
     text: drawText,
     input: drawInput,
+    inputNumber: drawInputNumber,
     datePicker: drawDatePicker,
     radio: drawRadio,
     checkbox: drawCheckbox,
@@ -99,6 +110,7 @@ const drawComponent: DrawRegistry = {
     image: drawImage,
     icon: drawIcon,
     progress: drawProgress,
+    popoverContent: drawPopupContent,
     tabs: drawTabs,
     collapseItem: drawCollapseItem,
     video: drawVideo,
@@ -152,6 +164,7 @@ export class CanvasRenderer {
         this.drawNode(context, root);
         this.drawDialogs(context, root);
         this.drawDropdownOverlays(context, root);
+        this.drawPopups(context, root);
         root.traverse((node) => {
             node.dirty = false;
         });
@@ -185,7 +198,7 @@ export class CanvasRenderer {
 
     private drawNode(context: CanvasRenderingContext2D, node: SceneNode): void {
         if (node.props.visible === false) return;
-        if (node.type === 'dialog') return;
+        if (node.type === 'dialog' || node.type === 'popoverContent') return;
         context.save();
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
         context.rotate(number(node.props.rotation, 0));
@@ -196,8 +209,12 @@ export class CanvasRenderer {
             drawGridItemBackground(context, node);
         }
         if (node.type !== 'root') this.safeDraw(context, looseDrawComponent[node.type], node);
-        if (node.type === 'grid' && typeof node.props.height === 'number') {
-            if (!this.drawCachedGrid(context, node)) this.drawGrid(context, node);
+        if (
+            node.type === 'scrollView' ||
+            (node.type === 'grid' && typeof node.props.height === 'number')
+        ) {
+            if (node.type === 'scrollView' || !this.drawCachedGrid(context, node))
+                this.drawGrid(context, node);
         } else if (node.type === 'tabs') {
             const width = number(node.props.width, 300);
             const height = number(node.props.height, 200);
@@ -332,6 +349,7 @@ export class CanvasRenderer {
 
     private drawDropdownOverlays(context: CanvasRenderingContext2D, node: SceneNode): void {
         if (node.props.visible === false) return;
+        if (node.type === 'popoverContent') return;
         context.save();
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
         context.rotate(number(node.props.rotation, 0));
@@ -344,6 +362,7 @@ export class CanvasRenderer {
 
         if (
             (node.type === 'grid' && typeof node.props.height === 'number') ||
+            node.type === 'scrollView' ||
             node.type === 'carousel'
         ) {
             context.save();
@@ -351,7 +370,7 @@ export class CanvasRenderer {
             context.rect(
                 0,
                 0,
-                node.type === 'grid'
+                node.type === 'grid' || node.type === 'scrollView'
                     ? number(node.props._gridWidth, number(node.props.width, 0))
                     : number(node.props.width, 300),
                 number(node.props.height, node.type === 'carousel' ? 180 : 0),
@@ -363,6 +382,32 @@ export class CanvasRenderer {
             node.children.forEach((child) => this.drawDropdownOverlays(context, child));
         }
         context.restore();
+    }
+
+    private drawPopups(context: CanvasRenderingContext2D, root: SceneNode): void {
+        root.traverse((node) => {
+            if (
+                node.type !== 'popoverContent' ||
+                node.props.visible === false ||
+                !node.parent ||
+                (node.parent.type !== 'tooltip' && node.parent.type !== 'popover')
+            )
+                return;
+            let ancestor: SceneNode | null = node.parent;
+            while (ancestor) {
+                if (ancestor.props.visible === false) return;
+                ancestor = ancestor.parent;
+            }
+            context.save();
+            context.translate(number(node.props._popupX, 0), number(node.props._popupY, 0));
+            this.safeDraw(context, looseDrawComponent.popoverContent, node);
+            context.beginPath();
+            context.rect(0, 0, number(node.props.width, 0), number(node.props.height, 0));
+            context.clip();
+            node.children.forEach((child) => this.drawNode(context, child));
+            node.children.forEach((child) => this.drawDropdownOverlays(context, child));
+            context.restore();
+        });
     }
 }
 

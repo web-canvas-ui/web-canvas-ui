@@ -4,14 +4,19 @@ import type { VNode } from '../types';
 
 export type * from '../components/types';
 
+export { Alert } from '../components/Alert';
 export { Group } from '../components/Group';
 export { Form, FormItem } from '../components/Form';
 export { Grid } from '../components/Grid';
+export { ScrollView } from '../components/ScrollView';
+export { Stack } from '../components/Stack';
+export { Flex } from '../components/Flex';
 export { GridItem } from '../components/GridItem';
 export { Rect } from '../components/Rect';
 export { Circle } from '../components/Circle';
 export { Text } from '../components/Text';
 export { Input } from '../components/Input';
+export { InputNumber } from '../components/InputNumber';
 export { Textarea } from '../components/Textarea';
 export { Dropdown } from '../components/Dropdown';
 export { Slider } from '../components/Slider';
@@ -27,6 +32,7 @@ export { Image } from '../components/Image';
 export { Icon } from '../components/Icon';
 export { Dialog } from '../components/Dialog';
 export { Progress } from '../components/Progress';
+export { Tooltip, Popover, PopoverContent } from '../components/Popup';
 export { Tabs, TabItem } from '../components/Tabs';
 export { Collapse, CollapseItem } from '../components/Collapse';
 export { CustomDraw } from '../components/CustomDraw';
@@ -71,8 +77,14 @@ function compileChild(child: unknown, path: string): VNode[] {
         kind === 'form' ||
         kind === 'formItem' ||
         kind === 'grid' ||
+        kind === 'scrollView' ||
+        kind === 'stack' ||
+        kind === 'flex' ||
         kind === 'gridItem' ||
         kind === 'dialog' ||
+        kind === 'tooltip' ||
+        kind === 'popover' ||
+        kind === 'popoverContent' ||
         kind === 'tabs' ||
         kind === 'tabItem' ||
         kind === 'collapse' ||

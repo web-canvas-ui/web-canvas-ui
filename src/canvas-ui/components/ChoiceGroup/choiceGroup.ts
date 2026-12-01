@@ -1,4 +1,5 @@
 import type { TransformProps } from '../../types';
+import type { FormControlProps } from '../Form/form';
 import { measureTextWidth, number, string, themeColor } from '../draw-utils';
 import { componentHeight, componentWidth } from '../size';
 
@@ -8,7 +9,7 @@ export interface ChoiceOption {
     disabled?: boolean;
 }
 
-export interface ChoiceGroupProps extends TransformProps {
+export interface ChoiceGroupProps extends TransformProps, FormControlProps {
     size?: { width?: number; height?: number };
     width?: number;
     height?: number;

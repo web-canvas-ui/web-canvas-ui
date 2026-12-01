@@ -1,10 +1,11 @@
 import type { TransformProps } from '../../types';
+import type { FormControlProps } from '../Form/form';
 import { number, string, themeColor, verticalScrollbarWidth, wrapText } from '../draw-utils';
 import { createComponent } from '../shared';
 import { measureTextareaLayout } from './textarea-layout';
 import { textInputHeight } from './size';
 
-export interface InputProps extends TransformProps {
+export interface InputProps extends TransformProps, FormControlProps {
     width?: number;
     value?: string;
     defaultValue?: string;

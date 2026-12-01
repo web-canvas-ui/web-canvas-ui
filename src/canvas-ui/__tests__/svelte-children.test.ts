@@ -3,6 +3,7 @@ import type { ComponentKind } from '../types';
 import {
     buildTree,
     createChildScope,
+    createDeferredChildScope,
     createRootScope,
     createTextOnlyScope,
     registerNode,
@@ -14,6 +15,7 @@ describe('Svelte child registration', () => {
         'circle',
         'text',
         'input',
+        'inputNumber',
         'datePicker',
         'radio',
         'checkbox',
@@ -57,17 +59,20 @@ describe('Svelte child registration', () => {
         expect(buildTree(scope)[0].props.text).toBe('hello');
     });
 
-    it('preserves container scopes and registration updates', () => {
-        const changed = vi.fn();
-        const root = createRootScope(changed);
-        const child = createChildScope(root);
-        registerNode(root, 'group', { key: 'group' }, child);
-        const rect = registerNode(child, 'rect', { key: 'rect' });
-        expect(buildTree(root)[0].children).toMatchObject([{ type: 'rect', key: 'rect' }]);
-        rect.dispose();
-        expect(buildTree(root)[0].children).toEqual([]);
-        expect(changed).toHaveBeenCalledTimes(3);
-    });
+    it.each(['group', 'scrollView', 'stack', 'flex'] as const)(
+        'preserves %s container scopes and registration updates',
+        (kind) => {
+            const changed = vi.fn();
+            const root = createRootScope(changed);
+            const child = createChildScope(root);
+            registerNode(root, kind, { key: 'group' }, child);
+            const rect = registerNode(child, 'rect', { key: 'rect' });
+            expect(buildTree(root)[0].children).toMatchObject([{ type: 'rect', key: 'rect' }]);
+            rect.dispose();
+            expect(buildTree(root)[0].children).toEqual([]);
+            expect(changed).toHaveBeenCalledTimes(3);
+        },
+    );
 
     it('rejects registrations in Button content and inherited child scopes', () => {
         const root = createRootScope(() => {});
@@ -81,5 +86,21 @@ describe('Svelte child registration', () => {
         }
         expect(buildTree(root)).toMatchObject([{ type: 'button', props: { text: 'label' } }]);
         expect(buildTree(textOnly)).toEqual([]);
+    });
+
+    it('coalesces popup registration until its trigger and content are present', async () => {
+        const changed = vi.fn();
+        const root = createRootScope(changed);
+        const child = createDeferredChildScope(root);
+        registerNode(root, 'popover', {}, child, child.changed);
+        registerNode(child, 'button', { text: 'Open' });
+        registerNode(child, 'popoverContent', { width: 100, height: 80 }, createChildScope(child));
+        expect(changed).not.toHaveBeenCalled();
+        await Promise.resolve();
+        expect(changed).toHaveBeenCalledOnce();
+        expect(buildTree(root)[0].children.map((node) => node.type)).toEqual([
+            'button',
+            'popoverContent',
+        ]);
     });
 });

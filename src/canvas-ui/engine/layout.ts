@@ -1,9 +1,10 @@
 import { descriptorKey } from '../scene';
 import type { SceneNode } from '../scene';
 import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode } from '../types';
-import { number } from '../components/draw-utils';
+import { measureLines, measureTextWidth, number } from '../components/draw-utils';
 import { measureTextBox } from '../components/Text';
 import { textInputHeight } from '../components/Input';
+import { NUMBER_BUTTON_WIDTH, validateInputNumber } from '../components/InputNumber';
 import type { TextBox, TextDrawProps } from '../components/Text';
 import { multiplyTransform } from './transform';
 import { setTreeVisibility } from './nodes';
@@ -51,7 +52,9 @@ function resolveCollapseBody(item: VNode): number {
         const height =
             child.type === 'text'
                 ? measureTextNode(child.props).height
-                : child.type === 'input' || child.type === 'textarea'
+                : child.type === 'input' ||
+                    child.type === 'inputNumber' ||
+                    child.type === 'textarea'
                   ? textInputHeight(child.props, child.type === 'textarea')
                   : number(child.props.height, 0);
         bottom = Math.max(bottom, number(child.props.y, 0) + height);
@@ -144,9 +147,37 @@ export function prepare(
     return vnodes.map((vnode, index) => {
         const path = descriptorKey(vnode, index, parentPath);
         const props = vnode.props;
+        if (vnode.type === 'alert') {
+            if (typeof props.title !== 'string')
+                throw new TypeError('Alert title must be a string.');
+            if (props.description !== undefined && typeof props.description !== 'string')
+                throw new TypeError('Alert description must be a string.');
+            if (
+                props.type !== undefined &&
+                (typeof props.type !== 'string' ||
+                    !['info', 'success', 'warning', 'error'].includes(props.type))
+            )
+                throw new TypeError('Alert type must be info, success, warning, or error.');
+            if (props.closable !== undefined && typeof props.closable !== 'boolean')
+                throw new TypeError('Alert closable must be a boolean.');
+            if (props.closeLabel !== undefined && typeof props.closeLabel !== 'string')
+                throw new TypeError('Alert closeLabel must be a string.');
+            if (props.onClose !== undefined && typeof props.onClose !== 'function')
+                throw new TypeError('Alert onClose must be a function.');
+            for (const key of ['width', 'height'] as const) {
+                const value = props[key];
+                if (
+                    value !== undefined &&
+                    (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+                )
+                    throw new RangeError(`Alert ${key} must be a positive finite number.`);
+            }
+        }
         if (vnode.type === 'formItem' && props._formItemManaged !== true) {
             throw new Error('<FormItem> must be used inside <Form>.');
         }
+        if (vnode.type === 'popoverContent' && props._popupContentManaged !== true)
+            throw new Error('<PopoverContent> must be used inside <Popover>.');
         const transform = multiplyTransform(
             vnode.type === 'dialog' ? IDENTITY_TRANSFORM : parentTransform,
             props,
@@ -156,8 +187,48 @@ export function prepare(
             props.visible !== false &&
             (vnode.type !== 'dialog' || props.open === true);
         const nextProps = { ...props };
+        if (vnode.type === 'stack' || vnode.type === 'flex') {
+            const name = vnode.type === 'stack' ? 'Stack' : 'Flex';
+            if (
+                props.direction !== undefined &&
+                props.direction !== 'horizontal' &&
+                props.direction !== 'vertical'
+            )
+                throw new TypeError(`${name} direction must be horizontal or vertical.`);
+            if (
+                props.align !== undefined &&
+                props.align !== 'start' &&
+                props.align !== 'center' &&
+                props.align !== 'end'
+            )
+                throw new TypeError(`${name} align must be start, center, or end.`);
+            for (const key of ['gap', 'width', 'height'] as const) {
+                const value = props[key];
+                if (
+                    value !== undefined &&
+                    (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+                )
+                    throw new RangeError(`${name} ${key} must be a non-negative finite number.`);
+            }
+            if (vnode.type === 'flex') {
+                if (props.wrap !== undefined && typeof props.wrap !== 'boolean')
+                    throw new TypeError('Flex wrap must be a boolean.');
+                const dimension = props.direction === 'vertical' ? 'height' : 'width';
+                const mainSize = props[dimension];
+                if (typeof mainSize !== 'number' || mainSize <= 0)
+                    throw new RangeError(`Flex ${dimension} must be a positive finite number.`);
+                state.activeFlexKeys.add(path);
+            } else state.activeStackKeys.add(path);
+        }
+        if (vnode.type === 'alert') {
+            nextProps._alertStateKey = path;
+            nextProps._alertClosed = state.closedAlerts.has(path);
+            if (nextProps._alertClosed) nextProps.visible = false;
+        }
         nextProps._userVisible =
-            typeof props._userVisible === 'boolean' ? props._userVisible : props.visible !== false;
+            (typeof props._userVisible === 'boolean'
+                ? props._userVisible
+                : props.visible !== false) && nextProps._alertClosed !== true;
 
         if (vnode.type === 'text') {
             // Wrapping decides how wide and tall this node is, so containers and hit-testing get the
@@ -167,15 +238,31 @@ export function prepare(
             nextProps._textHeight = box.height;
         }
 
-        if (vnode.type === 'input' || vnode.type === 'datePicker' || vnode.type === 'textarea') {
+        if (vnode.type === 'inputNumber') validateInputNumber(props);
+        if (
+            vnode.type === 'input' ||
+            vnode.type === 'inputNumber' ||
+            vnode.type === 'datePicker' ||
+            vnode.type === 'textarea'
+        ) {
             const id = `${vnode.type}:${path}`;
             nextProps._canvasInputId = id;
             nextProps._controlledValue = props.value !== undefined;
             descriptions.push({
                 id,
-                props: props as unknown as TextControlProps,
+                props:
+                    vnode.type === 'inputNumber'
+                        ? ({
+                              ...props,
+                              value: undefined,
+                              defaultValue: undefined,
+                              onChange: undefined,
+                          } as TextControlProps)
+                        : (props as unknown as TextControlProps),
                 layout: {
-                    width: number(props.width, 200),
+                    width:
+                        number(props.width, 200) -
+                        (vnode.type === 'inputNumber' ? NUMBER_BUTTON_WIDTH : 0),
                     height:
                         vnode.type === 'datePicker'
                             ? number(props.height, 36)
@@ -187,7 +274,141 @@ export function prepare(
         }
 
         let children = vnode.children;
+        if (vnode.type === 'tooltip' || vnode.type === 'popover') {
+            const tooltip = vnode.type === 'tooltip';
+            const validChildren = tooltip
+                ? children.length === 1 && children[0].type !== 'popoverContent'
+                : children.length === 2 &&
+                  children[0].type !== 'popoverContent' &&
+                  children[1].type === 'popoverContent';
+            if (!validChildren) {
+                throw new Error(
+                    tooltip
+                        ? '<Tooltip> requires exactly one trigger child.'
+                        : '<Popover> requires one trigger child followed by <PopoverContent>.',
+                );
+            }
+            if (tooltip && typeof props.text !== 'string')
+                throw new TypeError('Tooltip text must be a string.');
+            for (const key of ['open', 'defaultOpen'] as const) {
+                if (props[key] !== undefined && typeof props[key] !== 'boolean')
+                    throw new TypeError(`${vnode.type} ${key} must be a boolean.`);
+            }
+            if (
+                !tooltip &&
+                props.trigger !== undefined &&
+                props.trigger !== 'click' &&
+                props.trigger !== 'hover'
+            )
+                throw new TypeError("Popover trigger must be 'click' or 'hover'.");
+            if (
+                props.placement !== undefined &&
+                !['top', 'bottom', 'left', 'right'].includes(String(props.placement))
+            )
+                throw new TypeError('Popup placement must be top, bottom, left, or right.');
+            const controlled = typeof props.open === 'boolean';
+            const open = controlled
+                ? props.open === true
+                : (state.popupOpen.get(path) ?? props.defaultOpen === true);
+            state.activePopupKeys.add(path);
+            if (!controlled) state.popupOpen.set(path, open);
+            nextProps._popupStateKey = path;
+            nextProps._popupOpen = open;
+            nextProps._popupControlled = controlled;
+            const text = tooltip ? String(props.text) : '';
+            const tooltipWidth = Math.max(
+                1,
+                Math.min(
+                    240,
+                    core.context.canvas.width / core.pixelRatio,
+                    measureTextWidth(text, '14px sans-serif') + 16,
+                ),
+            );
+            const tooltipLines = measureLines(
+                (value) => measureTextWidth(value, '14px sans-serif'),
+                text,
+                Math.max(1, tooltipWidth - 16),
+                Math.max(1, Math.floor((core.context.canvas.height / core.pixelRatio - 16) / 18)),
+            );
+            const content: VNode = tooltip
+                ? {
+                      type: 'popoverContent',
+                      key: null,
+                      props: {
+                          width: tooltipWidth,
+                          height: Math.max(
+                              1,
+                              Math.min(
+                                  core.context.canvas.height / core.pixelRatio,
+                                  tooltipLines.length * 18 + 16,
+                              ),
+                          ),
+                          _tooltipLines: tooltipLines,
+                      },
+                      children: [],
+                  }
+                : children[1];
+            for (const dimension of ['width', 'height'] as const) {
+                const value = content.props[dimension];
+                if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+                    throw new RangeError(
+                        `PopoverContent ${dimension} must be a positive finite number.`,
+                    );
+            }
+            children = [
+                children[0],
+                {
+                    ...content,
+                    props: {
+                        ...content.props,
+                        _popupContentManaged: true,
+                        visible: open && props.disabled !== true,
+                    },
+                },
+            ];
+        }
         if (vnode.type === 'form') children = prepareForm(core, state, vnode, path);
+        if (vnode.type === 'stack' || vnode.type === 'flex') {
+            children = children.map((child) => ({
+                ...child,
+                props: {
+                    ...child.props,
+                    _stackUserX: number(child.props.x, 0),
+                    _stackUserY: number(child.props.y, 0),
+                },
+            }));
+        }
+        if (vnode.type === 'scrollView') {
+            for (const dimension of ['width', 'height'] as const) {
+                const value = props[dimension];
+                if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+                    throw new RangeError(
+                        `ScrollView ${dimension} must be a positive finite number.`,
+                    );
+            }
+            if (
+                props.contentHeight !== undefined &&
+                (typeof props.contentHeight !== 'number' ||
+                    !Number.isFinite(props.contentHeight) ||
+                    props.contentHeight < 0)
+            )
+                throw new RangeError(
+                    'ScrollView contentHeight must be a non-negative finite number.',
+                );
+            state.activeScrollViewKeys.add(path);
+            const scrollTop = state.scrollViewPositions.get(path) ?? 0;
+            nextProps._gridStateKey = path;
+            nextProps._gridWidth = props.width;
+            nextProps._scrollTop = scrollTop;
+            children = children.map((child) => ({
+                ...child,
+                props: {
+                    ...child.props,
+                    _gridBaseY: number(child.props.y, 0),
+                    y: number(child.props.y, 0) - scrollTop,
+                },
+            }));
+        }
         if (vnode.type === 'grid') {
             const stateKey = path;
             if (props.virtual === true && typeof props.height !== 'number') {

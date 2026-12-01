@@ -1,12 +1,12 @@
 import { StrictMode, useState,useEffect, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-    Canvas, Group,
-    Input, Rect, Text, Slider, Textarea, Switch,
+    Canvas, Group, Stack, Flex,
+    Input, InputNumber, Rect, Text, Slider, Textarea, Switch,
     Button, Grid, GridItem, Collapse, CollapseItem,
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
-    Video,Dialog,Dropdown
+    Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message
 } from '../canvas-ui/react';
 import './index.css';
 
@@ -19,14 +19,17 @@ function DemoApp() {
     const [paused, setPaused] = useState(true);
     const [open, setOpen] = useState(false);
     const [dropdownData] = useState<string[]>(['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini']);
-
+    const [popoverOpen, setPopoverOpen] = useState(false);
+    const [quantity, setQuantity] = useState<number | null>(2);
+    const [stackHorizontal, setStackHorizontal] = useState(false);
+    const [flexNarrow, setFlexNarrow] = useState(false);
 
     const bg = dark ? '#1f1f1f' : '#fafafa';
     const border = dark ? '#444' : '#e5e5e5';
     const fg = dark ? '#f5f5f5' : '#222';
     const muted = dark ? '#aaa' : '#666';
     const width = 1200;
-    const height = 1200;
+    const height = 1600;
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);
     const [radioValue, setRadioValue] = useState('Medium');
@@ -100,6 +103,12 @@ function DemoApp() {
                 Everything below is rendered onto a single HTML5 <code>&lt;canvas&gt;</code> by the
                 engine — try the button, slider, switch and input.
             </p>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <button onClick={() => message.info('这是一条提示')}>信息消息</button>
+                <button onClick={() => message.success('保存成功')}>成功消息</button>
+                <button onClick={() => message.warning('请检查输入')}>警告消息</button>
+                <button onClick={() => message.error('保存失败')}>错误消息</button>
+            </div>
             <Canvas
                 width={width}
                 height={height}
@@ -176,6 +185,22 @@ function DemoApp() {
                     </Tabs>
                     <Textarea x={16} y={524} fontSize={24} width={280} rows={2} value={name} onChange={setName} />
                     <Dropdown x={16} y={624} options={dropdownData} searchable clearable maxVisibleOptions={4} />
+                    <Popover open={popoverOpen} x={20} y={680} trigger="click" onOpenChange={(open) => console.log(open)}>
+                        <Button text="Popover" onClick={() => setPopoverOpen(true)} />
+                        <PopoverContent width={240} height={120}>
+                            <Input x={12} y={12} width={216} placeholder="姓名" />
+                            <Button x={12} y={60} text="确认" onClick={() => setPopoverOpen(false)} />
+                        </PopoverContent>
+                    </Popover>
+                    <Tooltip x={20} y={740} text="保存当前修改">
+                        <Button text="Tooltip" />
+                    </Tooltip>
+                    <Alert x={20} y={800} title="信息提示" type="info" />
+                    <Alert x={20} y={850} title="保存成功" type="success" closable closeLabel="关闭成功提示" />
+                    <Alert x={20} y={900} title="请注意" type="warning" />
+                    <Alert x={20} y={950} title="保存失败" description="请检查输入后重试。" type="error" closable closeLabel="关闭错误提示" />
+                    <InputNumber x={20} y={1030} width={200} ariaLabel="数量" min={0} max={10} step={0.5} value={quantity} onChange={setQuantity} />
+                    <Text x={20} y={1075} color={fg} text={`数量：${quantity ?? '未填写'}`} />
                 </Group>
                 <Progress x={425} y={50} value={56} borderRadius={6} showText/>
                 <Image x={425} y={130} src={'https://image.taixg.cn/202603/1772683098734.jpg'} width={320} height={100} />
@@ -216,11 +241,6 @@ function DemoApp() {
                     }}
                 />
                 <Icon name="home" x={825} y={104} size={24} variant="solid" color="#1677ff" />
-                <Icon name="house" x={845} y={124} size={24} variant="solid" color="#1677ff" />
-                <Icon name="building" x={865} y={144} size={24} variant="solid" color="#1677ff" />
-                <Icon name="apartment" x={885} y={164} size={24} variant="solid" color="#1677ff" />
-                <Icon name="store" x={905} y={184} size={24} variant="solid" color="#1677ff" />
-                <Icon name="mapPin" x={925} y={204} size={24} variant="solid" color="#1677ff" />
                 <Icon name="heart" x={945} y={224} variant="solid" color="#e74c3c" />
 
 
@@ -250,6 +270,17 @@ function DemoApp() {
                     muted
                     loop
                 />
+                <Stack x={760} y={1020} direction={stackHorizontal ? 'horizontal' : 'vertical'} gap={12} align="center">
+                    <Text color={fg} text="Stack 自动排列" />
+                    <Input width={180} placeholder="在 Stack 中输入" />
+                    <Button text={stackHorizontal ? '切换纵向' : '切换横向'} onClick={() => setStackHorizontal((value) => !value)} />
+                </Stack>
+                <Button x={760} y={1190} width={160} text={flexNarrow ? '加宽 Flex' : '缩窄 Flex'} onClick={() => setFlexNarrow((value) => !value)} />
+                <Flex x={760} y={1240} width={flexNarrow ? 220 : 360} gap={10} wrap>
+                    <Input width={100} flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
+                    <Button width={80} text="搜索" onClick={() => message.info('搜索')} />
+                    <Button width={80} text="筛选" onClick={() => message.info('筛选')} />
+                </Flex>
             </Canvas>
         </div>
     );

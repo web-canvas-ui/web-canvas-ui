@@ -17,6 +17,7 @@ import { choiceGroupSize } from '../components/ChoiceGroup';
 import { componentHeight } from '../components/size';
 import { uploadHeight } from '../components/Upload';
 import { textInputHeight } from '../components/Input';
+import { number } from '../components/draw-utils';
 
 interface Field {
     name: string;
@@ -28,6 +29,7 @@ interface Field {
 export interface FormState {
     values: FormValues;
     errors: FormErrors;
+    configurationErrors: FormErrors;
     attempted: boolean;
     revision: number;
     submission: number;
@@ -53,6 +55,7 @@ export function attachForm(form: FormState): void {
 
 const fieldKinds = new Set<ComponentKind>([
     'input',
+    'inputNumber',
     'textarea',
     'datePicker',
     'radio',
@@ -75,6 +78,7 @@ function copyValues(values: FormValues): FormValues {
 
 function isFormValue(value: unknown): value is FormValue {
     return (
+        value === null ||
         typeof value === 'string' ||
         typeof value === 'boolean' ||
         (typeof value === 'number' && Number.isFinite(value)) ||
@@ -85,9 +89,12 @@ function isFormValue(value: unknown): value is FormValue {
 }
 
 function empty(value: FormValue): boolean {
-    return typeof value === 'string'
-        ? value.trim().length === 0
-        : value === false || (Array.isArray(value) && !value.length);
+    return (
+        value === null ||
+        (typeof value === 'string'
+            ? value.trim().length === 0
+            : value === false || (Array.isArray(value) && !value.length))
+    );
 }
 
 export function validateFormField(
@@ -136,33 +143,63 @@ function validationFailure(reason: unknown): string {
     return `Validation failed: ${reason instanceof Error ? reason.message : String(reason)}`;
 }
 
-function validate(fields: Field[], values: FormValues): FormErrors | Promise<FormErrors> {
-    const errors: FormErrors = {};
+interface ValidationResult {
+    errors: FormErrors;
+    exceptionalErrors: FormErrors;
+}
+
+function validate(
+    fields: Field[],
+    values: FormValues,
+    configurationErrors: FormErrors = {},
+): ValidationResult | Promise<ValidationResult> {
+    const errors: FormErrors = { ...configurationErrors };
+    const exceptionalErrors: FormErrors = { ...configurationErrors };
     const pending: Promise<void>[] = [];
-    const assign = (field: Field, error: string | undefined) => {
+    const assign = (field: Field, error: string | undefined, exceptional = false) => {
         if (error)
             Object.defineProperty(errors, field.name, {
                 value: error,
                 enumerable: true,
                 configurable: true,
             });
+        if (error && exceptional)
+            Object.defineProperty(exceptionalErrors, field.name, {
+                value: error,
+                enumerable: true,
+                configurable: true,
+            });
     };
     for (const field of fields) {
-        const error = validateFormField(values[field.name], field.rules, values);
+        let error: string | undefined | Promise<string | undefined>;
+        try {
+            error = validateFormField(values[field.name], field.rules, values);
+        } catch (reason) {
+            assign(field, validationFailure(reason), true);
+            continue;
+        }
         if (error instanceof Promise)
             pending.push(
                 error.then(
                     (result) => assign(field, result),
-                    (reason: unknown) => assign(field, validationFailure(reason)),
+                    (reason: unknown) => assign(field, validationFailure(reason), true),
                 ),
             );
         else assign(field, error);
     }
-    return pending.length ? Promise.all(pending).then(() => errors) : errors;
+    const result = { errors, exceptionalErrors };
+    return pending.length ? Promise.all(pending).then(() => result) : result;
 }
 
 function defaultValue(control: VNode): FormValue {
     const props = control.props;
+    if (control.type === 'inputNumber') {
+        const value = props.value !== undefined ? props.value : props.defaultValue;
+        if (value === undefined || value === null) return null;
+        if (typeof value !== 'number' || !Number.isFinite(value))
+            throw new TypeError('Invalid initial value for <inputNumber> in <FormItem>.');
+        return value;
+    }
     const value =
         control.type === 'switch'
             ? (props.checked ?? props.defaultChecked)
@@ -179,6 +216,7 @@ function defaultValue(control: VNode): FormValue {
 }
 
 function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
+    if (kind === 'inputNumber') return value === null || typeof value === 'number';
     if (kind === 'checkbox')
         return Array.isArray(value) && value.every((item) => typeof item === 'string');
     if (kind === 'upload')
@@ -190,6 +228,41 @@ function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
     if (kind === 'switch') return typeof value === 'boolean';
     if (kind === 'slider') return typeof value === 'number';
     return typeof value === 'string';
+}
+
+function formErrorNode(item: VNode, controls: VNode[], message: string, value?: FormValue): VNode {
+    const bottom = Math.max(
+        ...controls.map((control) => {
+            const height =
+                control.type === 'upload'
+                    ? uploadHeight(
+                          value === undefined ? control.props : { ...control.props, value },
+                      )
+                    : control.type === 'input' ||
+                        control.type === 'inputNumber' ||
+                        control.type === 'textarea'
+                      ? textInputHeight(control.props, control.type === 'textarea')
+                      : control.type === 'radio' || control.type === 'checkbox'
+                        ? choiceGroupSize(control.props).height
+                        : componentHeight(
+                              control.props,
+                              control.type === 'switch' ? 24 : control.type === 'slider' ? 32 : 36,
+                          );
+            return number(control.props.y, 0) + height;
+        }),
+    );
+    return {
+        type: 'text',
+        key: '$form-error',
+        props: {
+            y: typeof item.props.errorY === 'number' ? item.props.errorY : bottom + 4,
+            text: message,
+            color: item.props.errorColor,
+            _formErrorText: true,
+            fontSize: item.props.errorFontSize ?? 12,
+        },
+        children: [],
+    };
 }
 
 export function prepareForm(
@@ -205,6 +278,7 @@ export function prepareForm(
         form = {
             values: {},
             errors: {},
+            configurationErrors: {},
             attempted: false,
             revision: 0,
             submission: 0,
@@ -217,16 +291,18 @@ export function prepareForm(
     const current = form;
     const fields: Field[] = [];
     const names = new Set<string>();
+    const fieldNames = new Set<string>();
+    const configurationErrors: FormErrors = {};
     const alive = (revision: number) =>
         state.forms.get(path) === current && current.revision === revision;
     const applyValidation = (
-        result: FormErrors | Promise<FormErrors>,
+        result: ValidationResult | Promise<ValidationResult>,
         revision: number,
-        done: (errors: FormErrors) => void,
+        done: (result: ValidationResult) => void,
     ) => {
         if (result instanceof Promise)
-            void result.then((errors) => {
-                if (alive(revision)) done(errors);
+            void result.then((validation) => {
+                if (alive(revision)) done(validation);
             });
         else if (alive(revision)) done(result);
     };
@@ -237,10 +313,14 @@ export function prepareForm(
         const revision = ++current.revision;
         if (current.attempted) {
             current.validationEpoch++;
-            applyValidation(validate(fields, copyValues(current.values)), revision, (errors) => {
-                current.errors = errors;
-                core.refreshVirtualGrids();
-            });
+            applyValidation(
+                validate(fields, copyValues(current.values), configurationErrors),
+                revision,
+                ({ errors }) => {
+                    current.errors = errors;
+                    core.refreshVirtualGrids();
+                },
+            );
         }
         core.refreshVirtualGrids();
         if (typeof change === 'function') change(value);
@@ -254,13 +334,50 @@ export function prepareForm(
             if (typeof name !== 'string' || !name) throw new Error('<FormItem> requires a name.');
             if (names.has(name)) throw new Error(`Duplicate <FormItem> name: ${name}`);
             names.add(name);
-            const controls = node.children.filter((child) => fieldKinds.has(child.type));
-            if (controls.length !== 1 || node.children.length !== 1) {
+            for (const child of node.children) {
+                if (
+                    child.props.formItemControl !== undefined &&
+                    (typeof child.props.formItemControl !== 'boolean' ||
+                        !fieldKinds.has(child.type))
+                ) {
+                    throw new TypeError(
+                        `<FormItem name="${name}"> formItemControl must be a boolean on a direct form control.`,
+                    );
+                }
+            }
+            const formControls = node.children.filter((child) => fieldKinds.has(child.type));
+            const controls = formControls.filter((child) => child.props.formItemControl !== false);
+            const marked = controls.filter((child) => child.props.formItemControl === true);
+            if (marked.length > 1) {
+                const message = 'Only one control can be marked as formItemControl.';
+                Object.defineProperty(configurationErrors, name, {
+                    value: message,
+                    enumerable: true,
+                    configurable: true,
+                });
+                return {
+                    ...node,
+                    props: { ...node.props, _formItemManaged: true },
+                    children: [
+                        ...node.children.map(transform),
+                        formErrorNode(node, marked, message),
+                    ],
+                };
+            }
+            if (marked.length === 0 && controls.length !== 1 && formControls.length > 1) {
+                return {
+                    ...node,
+                    props: { ...node.props, _formItemManaged: true },
+                    children: node.children.map(transform),
+                };
+            }
+            if (marked.length === 0 && controls.length !== 1) {
                 throw new Error(
-                    `<FormItem name="${name}"> requires exactly one direct form control.`,
+                    `<FormItem name="${name}"> requires one direct form control; set formItemControl on exactly one when there are multiple controls.`,
                 );
             }
-            const control = controls[0];
+            const control = marked[0] ?? controls[0];
+            fieldNames.add(name);
             const initial =
                 props.initialValues && Object.hasOwn(props.initialValues, name)
                     ? props.initialValues[name]
@@ -302,7 +419,7 @@ export function prepareForm(
                     applyValidation(
                         validate([field], copyValues(current.values)),
                         revision,
-                        (errors) => {
+                        ({ errors }) => {
                             if (
                                 current.validationEpoch !== epoch ||
                                 current.fieldValidations.get(name) !== sequence
@@ -337,38 +454,19 @@ export function prepareForm(
                     _formBlur: onBlur,
                 },
             };
-            const error: VNode = {
-                type: 'text',
-                key: '$form-error',
-                props: {
-                    y:
-                        typeof node.props.errorY === 'number'
-                            ? node.props.errorY
-                            : (control.type === 'upload'
-                                  ? uploadHeight({ ...control.props, value: current.values[name] })
-                                  : control.type === 'input' || control.type === 'textarea'
-                                    ? textInputHeight(control.props, control.type === 'textarea')
-                                    : control.type === 'radio' || control.type === 'checkbox'
-                                      ? choiceGroupSize(control.props).height
-                                      : componentHeight(
-                                            control.props,
-                                            control.type === 'switch'
-                                                ? 24
-                                                : control.type === 'slider'
-                                                  ? 32
-                                                  : 36,
-                                        )) + 4,
-                    text: Object.hasOwn(current.errors, name) ? current.errors[name] : '',
-                    color: node.props.errorColor,
-                    _formErrorText: true,
-                    fontSize: node.props.errorFontSize ?? 12,
-                },
-                children: [],
-            };
+            const error = formErrorNode(
+                node,
+                [control],
+                Object.hasOwn(current.errors, name) ? current.errors[name] : '',
+                current.values[name],
+            );
             return {
                 ...node,
                 props: { ...node.props, _formItemManaged: true },
-                children: [bound, error],
+                children: [
+                    ...node.children.map((child) => (child === control ? bound : transform(child))),
+                    error,
+                ],
             };
         }
         if (
@@ -400,14 +498,22 @@ export function prepareForm(
                             const values = copyValues(current.values);
                             const revision = current.revision;
                             const submission = ++current.submission;
-                            applyValidation(validate(fields, values), revision, (errors) => {
-                                if (current.submission !== submission) return;
-                                current.errors = errors;
-                                core.refreshVirtualGrids();
-                                if (Object.keys(errors).length)
-                                    props.onInvalid?.({ ...errors }, values);
-                                else props.onSubmit?.(values);
-                            });
+                            applyValidation(
+                                validate(fields, values, configurationErrors),
+                                revision,
+                                ({ errors, exceptionalErrors }) => {
+                                    if (current.submission !== submission) return;
+                                    current.errors = errors;
+                                    core.refreshVirtualGrids();
+                                    if (Object.keys(exceptionalErrors).length) {
+                                        props.onInvalid?.({ ...exceptionalErrors }, values);
+                                    } else if (Object.keys(errors).length) {
+                                        props.onSubmit?.(values, { ...errors });
+                                    } else {
+                                        props.onSubmit?.(values);
+                                    }
+                                },
+                            );
                         }
                         if (typeof click === 'function') click();
                     },
@@ -425,11 +531,28 @@ export function prepareForm(
         };
     }
     const children = vnode.children.map(transform);
+    if (
+        Object.keys(current.configurationErrors).length !==
+            Object.keys(configurationErrors).length ||
+        Object.keys(configurationErrors).some(
+            (name) =>
+                !Object.hasOwn(current.configurationErrors, name) ||
+                current.configurationErrors[name] !== configurationErrors[name],
+        )
+    ) {
+        current.configurationErrors = configurationErrors;
+        current.revision++;
+        current.validationEpoch++;
+    }
     for (const name of Object.keys(current.values)) {
-        if (!names.has(name)) {
+        if (!fieldNames.has(name)) {
             current.revision++;
             delete current.values[name];
             delete current.errors[name];
+        }
+        for (const name of Object.keys(current.errors)) {
+            if (!fieldNames.has(name) && !Object.hasOwn(configurationErrors, name))
+                delete current.errors[name];
         }
     }
     current.controller = props.controller;

@@ -1,4 +1,5 @@
 import type {
+    AlertProps,
     ButtonProps,
     CarouselItemProps,
     CarouselProps,
@@ -13,13 +14,20 @@ import type {
     DropdownProps,
     GridItemProps,
     GridProps,
+    ScrollViewProps,
+    StackProps,
+    FlexProps,
     GroupProps,
     FormProps,
     FormItemProps,
     IconProps,
     ImageProps,
     InputProps,
+    InputNumberProps,
     ProgressProps,
+    TooltipProps,
+    PopoverProps,
+    PopoverContentProps,
     RadioProps,
     RectProps,
     SliderProps,
@@ -33,15 +41,20 @@ import type {
 } from './components/types';
 
 export type ComponentKind =
+    | 'alert'
     | 'group'
     | 'form'
     | 'formItem'
     | 'grid'
+    | 'scrollView'
+    | 'stack'
+    | 'flex'
     | 'gridItem'
     | 'rect'
     | 'circle'
     | 'text'
     | 'input'
+    | 'inputNumber'
     | 'datePicker'
     | 'radio'
     | 'checkbox'
@@ -57,6 +70,9 @@ export type ComponentKind =
     | 'icon'
     | 'dialog'
     | 'progress'
+    | 'tooltip'
+    | 'popover'
+    | 'popoverContent'
     | 'tabs'
     | 'tabItem'
     | 'collapse'
@@ -74,6 +90,8 @@ export interface TransformProps {
     scaleX?: number;
     scaleY?: number;
     visible?: boolean;
+    flexGrow?: number;
+    flexShrink?: number;
     /** Accessible name for interactive controls. */
     ariaLabel?: string;
 }
@@ -87,6 +105,8 @@ export interface CanvasWheelEvent {
 }
 
 export type {
+    AlertProps,
+    AlertType,
     ButtonProps,
     CarouselItemProps,
     CarouselProps,
@@ -110,6 +130,9 @@ export type {
     DropdownProps,
     GridItemProps,
     GridProps,
+    ScrollViewProps,
+    StackProps,
+    FlexProps,
     GroupProps,
     FormProps,
     FormItemProps,
@@ -123,7 +146,13 @@ export type {
     IconVariant,
     ImageProps,
     InputProps,
+    InputNumberProps,
     ProgressProps,
+    TooltipProps,
+    PopoverProps,
+    PopoverContentProps,
+    PopupPlacement,
+    PopoverTrigger,
     RadioProps,
     RectProps,
     SliderProps,
@@ -138,15 +167,20 @@ export type {
 } from './components/types';
 
 export interface CanvasComponentProps {
+    alert: AlertProps;
     group: Omit<GroupProps, 'children'>;
     form: Omit<FormProps, 'children'>;
     formItem: Omit<FormItemProps, 'children'>;
     grid: Omit<GridProps, 'children'>;
+    scrollView: Omit<ScrollViewProps, 'children'>;
+    stack: Omit<StackProps, 'children'>;
+    flex: Omit<FlexProps, 'children'>;
     gridItem: Omit<GridItemProps, 'children'>;
     rect: RectProps;
     circle: CircleProps;
     text: TextProps;
     input: InputProps;
+    inputNumber: InputNumberProps;
     datePicker: DatePickerProps;
     radio: RadioProps;
     checkbox: CheckboxProps;
@@ -162,6 +196,9 @@ export interface CanvasComponentProps {
     icon: IconProps;
     dialog: Omit<DialogProps, 'children'>;
     progress: ProgressProps;
+    tooltip: Omit<TooltipProps, 'children'>;
+    popover: Omit<PopoverProps, 'children'>;
+    popoverContent: Omit<PopoverContentProps, 'children'>;
     tabs: Omit<TabsProps, 'children'>;
     tabItem: Omit<TabItemProps, 'children'>;
     collapse: Omit<CollapseProps, 'children'>;
@@ -196,6 +233,9 @@ export interface InputLayout {
     transform: Transform;
     visible: boolean;
     clipPath?: string;
+    popupLayer?: number;
+    description?: string;
+    expanded?: boolean;
 }
 
 export type TextControlProps = InputProps | DatePickerProps | TextareaProps;
@@ -205,6 +245,7 @@ export interface InputEvents {
     selection: (cursor: number, selectionEnd?: number) => void;
     focus: () => void;
     blur: () => void;
+    keyDown?: (key: 'ArrowUp' | 'ArrowDown') => void;
     nativeCaret?: (enabled: boolean) => void;
     horizontalScroll?: (scrollLeft: number) => void;
     scroll: (
@@ -222,15 +263,18 @@ export interface AccessibleControl {
     layout: InputLayout;
     disabled: boolean;
     checked?: boolean;
+    expanded?: boolean;
     group?: string;
     value?: string | number;
     min?: number;
     max?: number;
     step?: number;
+    vertical?: boolean;
     options?: Array<{ label: string; value: string; disabled?: boolean }>;
     error?: string;
     pointerInteractive?: boolean;
     activate?: () => void;
+    focus?: () => void;
     change?: (value: string) => void;
     blur?: () => void;
     close?: () => void;
@@ -240,6 +284,7 @@ export interface AccessibleControl {
 export interface AccessibilitySnapshot {
     controls: AccessibleControl[];
     order: string[];
+    alerts?: Array<{ id: string; text: string; assertive: boolean }>;
     dialog?: { id: string; label: string; cancel: () => void };
 }
 
@@ -253,6 +298,8 @@ export interface WebInputBridge {
     ): () => void;
     update(id: string, props: TextControlProps, layout: InputLayout): void;
     focus?(id: string): void;
+    focusControl?(id: string): boolean;
+    focusedPopupLayer?(): number | undefined;
     pickFiles(
         accept: string | undefined,
         multiple: boolean,
@@ -261,6 +308,13 @@ export interface WebInputBridge {
     setOverlayVisible(visible: boolean): void;
     prepareAccessibility?(dialogId: string | undefined): void;
     syncAccessibility?(snapshot: AccessibilitySnapshot): void;
+    syncPopupOverlays?(
+        overlays: Array<{ x: number; y: number; width: number; height: number; layer: number }>,
+        handlePointer: (
+            type: 'down' | 'move' | 'up' | 'cancel' | 'leave',
+            event: PointerEvent,
+        ) => void,
+    ): void;
     destroy(): void;
 }
 

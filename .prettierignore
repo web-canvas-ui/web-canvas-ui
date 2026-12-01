@@ -4,3 +4,4 @@ coverage/
 package-lock.json
 src/canvas-ui/theme.css
 src/canvas-ui/theme.scss
+docs/assets/icon-demo.js

@@ -4,7 +4,13 @@ title: 首页
 ---
 
 <div class="hero">
-<h1>Web Canvas UI</h1>
+
+                <img
+                    src="{{ '/assets/logo.svg' | relative_url}}"
+                    alt=""
+                    width="640"
+                    height="180"
+                />
 <p>用熟悉的框架语法，构建绘制在 Canvas 上的交互界面。</p>
 <p>一个共享的 Canvas 2D 引擎，支持 React、Vue 3、Svelte 5+ 和 Angular 17+。</p>
 </div>

@@ -1,4 +1,5 @@
 export type { ButtonProps } from './Button';
+export type { AlertProps, AlertType } from './Alert';
 export type {
     CanvasViewFit,
     CanvasViewPointerEvent,
@@ -30,11 +31,22 @@ export type { DialogProps } from './Dialog';
 export type { DropdownOption, DropdownProps } from './Dropdown';
 export type { GridItemProps } from './GridItem';
 export type { GridProps } from './Grid';
+export type { ScrollViewProps } from './ScrollView';
+export type { StackProps } from './Stack';
+export type { FlexProps } from './Flex';
 export type { GroupProps } from './Group';
 export type { ImageProps } from './Image';
 export type { IconName, IconProps, IconVariant } from './Icon';
 export type { InputProps } from './Input';
+export type { InputNumberProps } from './InputNumber';
 export type { ProgressProps } from './Progress';
+export type {
+    TooltipProps,
+    PopoverProps,
+    PopoverContentProps,
+    PopupPlacement,
+    PopoverTrigger,
+} from './Popup';
 export type { RadioProps } from './Radio';
 export type { RectProps } from './Rect';
 export type { SliderProps } from './Slider';

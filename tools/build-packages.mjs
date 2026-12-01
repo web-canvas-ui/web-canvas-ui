@@ -81,6 +81,7 @@ function manifest(framework) {
         version: rootPackage.version,
         description: `Canvas UI components for ${framework}`,
         license: rootPackage.license,
+        keywords: rootPackage.keywords,
         author: rootPackage.author,
         repository: {
             type: 'git',

@@ -12,8 +12,6 @@
 
 > **介面卡說明：** React、Vue、Svelte、Angular 分別從 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 匯入。請根據主 Canvas 框架選擇入口，不要混用元件。它們共用同一套 engine 和控制項繪製實作。
 
-> **共用元件契約：** 每個控制項依 `src/canvas-ui/components/<Component>/` 歸檔。`<component>.ts` 定義 Props 型別和 Canvas 繪製函式，`logic.ts`（需要時）保存該控制項獨有的互動/業務邏輯。公共型別從 `components/types.ts` 彙整，再由 `src/canvas-ui/types.ts` 和各框架入口匯出；React、Vue、Svelte、Angular 介面卡共用此型別契約。完整流程請參閱[元件開發指南](https://web-canvas-ui.github.io/web-canvas-ui/guide/development.html)。
-
 ### 複製專案
 
 首先將程式碼複製到本機並進入專案目錄：

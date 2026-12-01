@@ -17,19 +17,21 @@ title: 组件与 API
 
 ## 布局与基础绘制
 
-- [Group](group.html) · [Grid](grid.html) · [GridItem](grid-item.html)
+- [Group](group.html) · [Stack](stack.html) · [Flex](flex.html) · [ScrollView](scroll-view.html) · [Grid](grid.html) · [GridItem](grid-item.html)
 - [Rect](rect.html) · [Circle](circle.html) · [Text](text.html) · [Icon](icon.html)
 
 ## 表单与输入
 
-- [Form 与 FormItem](form.html) · [Input](input.html) · [Textarea](textarea.html)
+- [Form 与 FormItem](form.html) · [Input](input.html) · [InputNumber](input-number.html) · [Textarea](textarea.html)
 - [DatePicker](date-picker.html) · [Radio 与 Checkbox](choice.html) · [Dropdown](dropdown.html)
 - [Slider](slider.html) · [Switch](switch.html) · [Button](button.html) · [Upload](upload.html)
 
 ## 媒体、展示与导航
 
 - [Image](image.html) · [Video](video.html) · [Progress](progress.html)
+- [Alert](alert.html) · [Message](message.html)
 - [Carousel 与 CarouselItem](carousel.html) · [Tabs 与 TabItem](tabs.html)
 - [Collapse 与 CollapseItem](collapse.html) · [Dialog](dialog.html)
+- [Tooltip](tooltip.html) · [Popover](popover.html)
 
 更多主题配置和导出选项请参阅[主题指南](../guide/theme.html)和[图片导出](../guide/export.html)。

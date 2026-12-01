@@ -4,6 +4,7 @@ import type { CustomDrawClickEvent } from '../components/CustomDraw';
 import { number, measureTextWidth } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
 import { activateButton, setButtonPressed } from '../components/Button';
+import { closeAlert } from '../components/Alert';
 import { choiceAt, checkboxSelection, radioSelection } from '../components/ChoiceGroup';
 import { tabKeyAt } from '../components/Tabs';
 import { clearDropdown, dropdownMetrics, selectDropdownOption } from '../components/Dropdown';
@@ -28,6 +29,7 @@ import {
     findCarouselControlHit,
     findGridScrollbarHit,
     findHit,
+    popupLayer,
     localPoint,
 } from './hit-test';
 import { emitCanvasViewPointerEvent, emitPointerEvent } from './events';
@@ -44,6 +46,7 @@ import type { EngineCore, EngineState } from './state';
  */
 
 export function pointerDown(core: EngineCore, state: EngineState, event: CanvasPointerEvent): void {
+    const directHit = findHit(core, event.currentTarget, event.clientX, event.clientY);
     const carouselControl = findCarouselControlHit(
         core,
         event.currentTarget,
@@ -51,13 +54,17 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         event.clientY,
     );
     const scrollbar = findGridScrollbarHit(core, event.currentTarget, event.clientX, event.clientY);
-    const specialNode = carouselControl?.node ?? scrollbar?.node;
+    const requestedSpecial = carouselControl?.node ?? scrollbar?.node;
+    const specialNode =
+        directHit && requestedSpecial && popupLayer(directHit.node) > popupLayer(requestedSpecial)
+            ? undefined
+            : requestedSpecial;
     const specialPoint = specialNode
         ? localPoint(core, event.currentTarget, event.clientX, event.clientY, specialNode)
         : null;
     const hit = specialNode
         ? { node: specialNode, x: specialPoint?.x ?? 0, y: specialPoint?.y ?? 0 }
-        : findHit(core, event.currentTarget, event.clientX, event.clientY);
+        : directHit;
     const point = canvasPoint(core, event.currentTarget, event.clientX, event.clientY);
     if (point) {
         state.pointerSequences.set(event.pointerId, {
@@ -96,13 +103,13 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
     } else if (!state.activeVideo) {
         updateVideoHover(state, hit?.node ?? null);
     }
-    if (carouselControl) {
+    if (carouselControl && specialNode === carouselControl.node) {
         changeCarousel(core, state, carouselControl.node, carouselControl.index);
         event.currentTarget.setPointerCapture(event.pointerId);
         event.preventDefault();
         return;
     }
-    if (scrollbar) {
+    if (scrollbar && specialNode === scrollbar.node) {
         state.activeGridScroll = scrollbar;
         event.currentTarget.setPointerCapture(event.pointerId);
         event.preventDefault();
@@ -112,7 +119,11 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
     if (!hit || hit.node.props.disabled) return;
 
     const { node, x, y } = hit;
-    if (node.type === 'slider') {
+    if (node.type === 'alert') {
+        closeAlert(node, state.closedAlerts, core.refreshVirtualGrids);
+        event.preventDefault();
+        return;
+    } else if (node.type === 'slider') {
         state.activeSlider = node;
         updateSlider(node, x);
     } else if (node.type === 'video' && node.props.controls === true) {
@@ -501,36 +512,42 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
             }
         }
     }
-    let grid = hit?.node ?? null;
-    while (grid && grid.type !== 'grid') grid = grid.parent;
-    if (!grid || typeof grid.props.height !== 'number') return;
-
-    const point = localPoint(core, event.currentTarget, event.clientX, event.clientY, grid);
-    const width = number(grid.props._gridWidth, number(grid.props.width, 0));
-    const height = number(grid.props.height, 0);
-    const contentHeight = number(grid.props._gridContentHeight, height);
-    if (
-        !point ||
-        point.x < 0 ||
-        point.x > width ||
-        point.y < 0 ||
-        point.y > height ||
-        contentHeight <= height
-    )
-        return;
-
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.height) return;
-    const [a, b, c, d] = nodeTransform(grid);
-    const determinant = a * d - b * c;
-    if (!determinant) return;
     const deltaY = (event.deltaY * event.currentTarget.height) / rect.height / core.pixelRatio;
-    const scrollTop = number(grid.props._scrollTop, 0) + (deltaY * a) / determinant;
-    setGridScroll(core, state, grid, scrollTop);
-    event.preventDefault();
+    let grid = hit?.node ?? null;
+    while (grid) {
+        if (
+            (grid.type === 'grid' || grid.type === 'scrollView') &&
+            typeof grid.props.height === 'number'
+        ) {
+            const point = localPoint(core, event.currentTarget, event.clientX, event.clientY, grid);
+            const width = number(grid.props._gridWidth, number(grid.props.width, 0));
+            const height = number(grid.props.height, 0);
+            const [a, b, c, d] = nodeTransform(grid);
+            const determinant = a * d - b * c;
+            if (
+                point &&
+                point.x >= 0 &&
+                point.x <= width &&
+                point.y >= 0 &&
+                point.y <= height &&
+                number(grid.props._gridContentHeight, height) > height &&
+                determinant
+            ) {
+                const scrollTop = number(grid.props._scrollTop, 0) + (deltaY * a) / determinant;
+                const moved = setGridScroll(core, state, grid, scrollTop);
+                if (moved || grid.type === 'grid') {
+                    event.preventDefault();
+                    return;
+                }
+            }
+        }
+        grid = grid.parent;
+    }
 }
 
-function setGridScroll(
+export function setGridScroll(
     core: EngineCore,
     state: EngineState,
     grid: SceneNode,
@@ -544,7 +561,8 @@ function setGridScroll(
     if (scrollTop === grid.props._scrollTop) return false;
     grid.setProps({ _scrollTop: scrollTop });
     const id = String(grid.props._gridStateKey ?? '');
-    state.gridScrollPositions.set(id, scrollTop);
+    if (grid.type === 'scrollView') state.scrollViewPositions.set(id, scrollTop);
+    else state.gridScrollPositions.set(id, scrollTop);
     if (grid.props.virtual === true) {
         core.refreshVirtualGrids();
         (grid.props.onScroll as ((scrollTop: number) => void) | undefined)?.(scrollTop);

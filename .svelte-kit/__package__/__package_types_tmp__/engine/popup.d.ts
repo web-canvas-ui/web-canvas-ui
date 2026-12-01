@@ -1,0 +1,10 @@
+import type { SceneNode } from '../scene';
+import type { EngineCore, EngineState } from './state';
+export declare function updatePopupPositions(core: EngineCore): boolean;
+export declare function setPopupOpen(core: EngineCore, state: EngineState, node: SceneNode, open: boolean): void;
+export declare function popupForNode(node: SceneNode): SceneNode | null;
+export declare function popupFocusChange(core: EngineCore, state: EngineState, target: SceneNode, focused: boolean): void;
+export declare function popupPointerMove(core: EngineCore, state: EngineState, canvas: HTMLCanvasElement, x: number, y: number): void;
+export declare function popupPointerLeave(core: EngineCore, state: EngineState): void;
+export declare function popupPointerDown(core: EngineCore, state: EngineState, canvas: HTMLCanvasElement, x: number, y: number): void;
+export declare function closePopups(core: EngineCore, state: EngineState): boolean;

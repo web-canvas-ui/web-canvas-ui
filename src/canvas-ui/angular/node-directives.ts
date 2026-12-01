@@ -27,6 +27,8 @@ const PROP_KEYS = [
     'scaleX',
     'scaleY',
     'visible',
+    'flexGrow',
+    'flexShrink',
     'ariaLabel',
     'initialValues',
     'controller',
@@ -35,6 +37,7 @@ const PROP_KEYS = [
     'errorColor',
     'errorFontSize',
     'formAction',
+    'formItemControl',
     'onSubmit',
     'onInvalid',
     'onValuesChange',
@@ -42,6 +45,7 @@ const PROP_KEYS = [
     'size',
     'width',
     'height',
+    'contentHeight',
     'color',
     'radius',
     'stroke',
@@ -93,13 +97,23 @@ const PROP_KEYS = [
     'cellHeight',
     'virtual',
     'gap',
+    'align',
+    'wrap',
     'columnSpan',
     'rowSpan',
     'src',
     'objectFit',
     'onError',
     'open',
+    'defaultOpen',
+    'placement',
+    'trigger',
+    'onOpenChange',
     'title',
+    'description',
+    'closable',
+    'closeLabel',
+    'onClose',
     'confirmText',
     'cancelText',
     'closeOnBackdrop',
@@ -170,6 +184,8 @@ export abstract class CanvasNodeDirective {
     @AngularInput() scaleX?: CanvasNodePropValue<'scaleX'>;
     @AngularInput() scaleY?: CanvasNodePropValue<'scaleY'>;
     @AngularInput() visible?: CanvasNodePropValue<'visible'>;
+    @AngularInput() flexGrow?: CanvasNodePropValue<'flexGrow'>;
+    @AngularInput() flexShrink?: CanvasNodePropValue<'flexShrink'>;
     @AngularInput() ariaLabel?: CanvasNodePropValue<'ariaLabel'>;
     @AngularInput() initialValues?: CanvasNodePropValue<'initialValues'>;
     @AngularInput() controller?: CanvasNodePropValue<'controller'>;
@@ -178,6 +194,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() errorColor?: CanvasNodePropValue<'errorColor'>;
     @AngularInput() errorFontSize?: CanvasNodePropValue<'errorFontSize'>;
     @AngularInput() formAction?: CanvasNodePropValue<'formAction'>;
+    @AngularInput() formItemControl?: CanvasNodePropValue<'formItemControl'>;
     @AngularInput() onSubmit?: CanvasNodePropValue<'onSubmit'>;
     @AngularInput() onInvalid?: CanvasNodePropValue<'onInvalid'>;
     @AngularInput() onValuesChange?: CanvasNodePropValue<'onValuesChange'>;
@@ -187,6 +204,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() size?: CanvasNodePropValue<'size'>;
     @AngularInput() width?: CanvasNodePropValue<'width'>;
     @AngularInput() height?: CanvasNodePropValue<'height'>;
+    @AngularInput() contentHeight?: CanvasNodePropValue<'contentHeight'>;
     @AngularInput() color?: CanvasNodePropValue<'color'>;
     @AngularInput() radius?: CanvasNodePropValue<'radius'>;
     @AngularInput() stroke?: CanvasNodePropValue<'stroke'>;
@@ -235,12 +253,18 @@ export abstract class CanvasNodeDirective {
     @AngularInput() cellHeight?: CanvasNodePropValue<'cellHeight'>;
     @AngularInput() virtual?: CanvasNodePropValue<'virtual'>;
     @AngularInput() gap?: CanvasNodePropValue<'gap'>;
+    @AngularInput() align?: CanvasNodePropValue<'align'>;
+    @AngularInput() wrap?: CanvasNodePropValue<'wrap'>;
     @AngularInput() columnSpan?: CanvasNodePropValue<'columnSpan'>;
     @AngularInput() rowSpan?: CanvasNodePropValue<'rowSpan'>;
     @AngularInput() src?: CanvasNodePropValue<'src'>;
     @AngularInput() objectFit?: CanvasNodePropValue<'objectFit'>;
     @AngularInput() onError?: CanvasNodePropValue<'onError'>;
     @AngularInput() open?: CanvasNodePropValue<'open'>;
+    @AngularInput() defaultOpen?: CanvasNodePropValue<'defaultOpen'>;
+    @AngularInput() placement?: CanvasNodePropValue<'placement'>;
+    @AngularInput() trigger?: CanvasNodePropValue<'trigger'>;
+    @AngularInput() onOpenChange?: CanvasNodePropValue<'onOpenChange'>;
     @AngularInput() title?: CanvasNodePropValue<'title'>;
     @AngularInput() confirmText?: CanvasNodePropValue<'confirmText'>;
     @AngularInput() cancelText?: CanvasNodePropValue<'cancelText'>;
@@ -300,10 +324,16 @@ export abstract class CanvasNodeDirective {
     @AngularInput() onClick?: CanvasNodePropValue<'onClick'>;
     @AngularInput() onFocus?: () => void;
     @AngularInput() onBlur?: () => void;
+    @AngularInput() description?: CanvasNodePropValue<'description'>;
+    @AngularInput() closable?: CanvasNodePropValue<'closable'>;
+    @AngularInput() closeLabel?: CanvasNodePropValue<'closeLabel'>;
+    @AngularInput() onClose?: CanvasNodePropValue<'onClose'>;
 
-    @Output() readonly change = new EventEmitter<string | number | boolean | string[] | File[]>();
+    @Output() readonly change = new EventEmitter<
+        string | number | boolean | string[] | File[] | null
+    >();
     @Output() readonly reject = new EventEmitter<UploadRejection[]>();
-    @Output() readonly valueChange = new EventEmitter<string | number>();
+    @Output() readonly valueChange = new EventEmitter<string | number | null>();
     @Output() readonly checkedChange = new EventEmitter<boolean>();
     @Output() readonly activeKeyChange = new EventEmitter<string>();
     @Output() readonly activeIndexChange = new EventEmitter<number>();
@@ -318,10 +348,14 @@ export abstract class CanvasNodeDirective {
     @Output() readonly click = new EventEmitter<void | CustomDrawClickEvent>();
     @Output() readonly focus = new EventEmitter<void>();
     @Output() readonly blur = new EventEmitter<void>();
-    @Output() readonly formSubmit = new EventEmitter<FormValues>();
+    @Output() readonly formSubmit = new EventEmitter<
+        FormValues | { values: FormValues; errors: FormErrors }
+    >();
     @Output() readonly formInvalid = new EventEmitter<{ errors: FormErrors; values: FormValues }>();
     @Output() readonly valuesChange = new EventEmitter<FormValues>();
     @Output() readonly formReset = new EventEmitter<void>();
+    @Output() readonly openChange = new EventEmitter<boolean>();
+    @Output() readonly close = new EventEmitter<void>();
 
     protected constructor(elementRef: ElementRef<HTMLElement>) {
         (elementRef.nativeElement as NodeElement)[NODE_REF] = this;
@@ -359,13 +393,20 @@ export abstract class CanvasNodeDirective {
             props.onValuesChange = this.dispatchValuesChange;
             props.onReset = this.dispatchFormReset;
         }
+        if (this.kind === 'tooltip' || this.kind === 'popover')
+            props.onOpenChange = this.dispatchOpenChange;
+        if (this.kind === 'alert') props.onClose = this.dispatchClose;
         return props;
     }
 
-    readonly dispatchChange = (value: string | number | boolean | string[] | File[]): void => {
+    readonly dispatchChange = (
+        value: string | number | boolean | string[] | File[] | null,
+    ): void => {
         const callback = this.onChange;
         if (typeof callback === 'function') {
-            (callback as (value: string | number | boolean | string[] | File[]) => void)(value);
+            (callback as (value: string | number | boolean | string[] | File[] | null) => void)(
+                value,
+            );
         }
         this.change.emit(value);
         if (this.kind === 'switch') this.checkedChange.emit(Boolean(value));
@@ -377,12 +418,14 @@ export abstract class CanvasNodeDirective {
             this.activeKeysChange.emit(value as string[]);
         else if (
             this.kind === 'input' ||
+            this.kind === 'inputNumber' ||
             this.kind === 'textarea' ||
             this.kind === 'datePicker' ||
             this.kind === 'dropdown' ||
             this.kind === 'slider'
         ) {
-            this.valueChange.emit(value as string | number);
+            if (value === null || typeof value === 'string' || typeof value === 'number')
+                this.valueChange.emit(value);
         }
     };
 
@@ -445,9 +488,14 @@ export abstract class CanvasNodeDirective {
         this.seek.emit(currentTime);
     };
 
-    readonly dispatchFormSubmit = (values: FormValues): void => {
-        this.onSubmit?.(values);
-        this.formSubmit.emit(values);
+    readonly dispatchFormSubmit = (values: FormValues, errors?: FormErrors): void => {
+        if (errors) {
+            this.onSubmit?.(values, errors);
+            this.formSubmit.emit({ values, errors });
+        } else {
+            this.onSubmit?.(values);
+            this.formSubmit.emit(values);
+        }
     };
 
     readonly dispatchFormInvalid = (errors: FormErrors, values: FormValues): void => {
@@ -464,6 +512,24 @@ export abstract class CanvasNodeDirective {
         this.onReset?.();
         this.formReset.emit();
     };
+
+    readonly dispatchOpenChange = (open: boolean): void => {
+        this.onOpenChange?.(open);
+        this.openChange.emit(open);
+    };
+
+    readonly dispatchClose = (): void => {
+        this.onClose?.();
+        this.close.emit();
+    };
+}
+
+@Directive({ selector: 'canvas-alert', standalone: true })
+export class Alert extends CanvasNodeDirective {
+    readonly kind = 'alert';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
 }
 
 @Directive({ selector: 'canvas-form', standalone: true })
@@ -493,6 +559,54 @@ export class Group extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-grid', standalone: true })
 export class Grid extends CanvasNodeDirective {
     readonly kind = 'grid';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-scroll-view', standalone: true })
+export class ScrollView extends CanvasNodeDirective {
+    readonly kind = 'scrollView';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-stack', standalone: true })
+export class Stack extends CanvasNodeDirective {
+    readonly kind = 'stack';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-flex', standalone: true })
+export class Flex extends CanvasNodeDirective {
+    readonly kind = 'flex';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-tooltip', standalone: true })
+export class Tooltip extends CanvasNodeDirective {
+    readonly kind = 'tooltip';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-popover', standalone: true })
+export class Popover extends CanvasNodeDirective {
+    readonly kind = 'popover';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-popover-content', standalone: true })
+export class PopoverContent extends CanvasNodeDirective {
+    readonly kind = 'popoverContent';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }
@@ -621,6 +735,14 @@ export class Text extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-input', standalone: true })
 export class Input extends CanvasNodeDirective {
     readonly kind = 'input';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-input-number', standalone: true })
+export class InputNumber extends CanvasNodeDirective {
+    readonly kind = 'inputNumber';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }

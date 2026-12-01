@@ -1,4 +1,17 @@
 :root {
+  --canvas-ui-alert-color: #333333;
+  --canvas-ui-alert-info-background: #e6f4ff;
+  --canvas-ui-alert-info-border: #91caff;
+  --canvas-ui-alert-info-icon: #1677ff;
+  --canvas-ui-alert-success-background: #f6ffed;
+  --canvas-ui-alert-success-border: #b7eb8f;
+  --canvas-ui-alert-success-icon: #389e0d;
+  --canvas-ui-alert-warning-background: #fffbe6;
+  --canvas-ui-alert-warning-border: #ffe58f;
+  --canvas-ui-alert-warning-icon: #d48806;
+  --canvas-ui-alert-error-background: #fff2f0;
+  --canvas-ui-alert-error-border: #ffccc7;
+  --canvas-ui-alert-error-icon: #cf1322;
   --canvas-ui-primary: #1668dc;
   --canvas-ui-primary-light: rgb(90.862745098%, 94.0784313725%, 98.6274509804%);
   --canvas-ui-primary-hover: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
@@ -27,6 +40,10 @@
   --canvas-ui-dialog-cancel-background: #ffffff;
   --canvas-ui-dialog-confirm-color: #ffffff;
   --canvas-ui-dialog-cancel-color: #333333;
+  --canvas-ui-tooltip-background: #1f1f1f;
+  --canvas-ui-tooltip-color: #ffffff;
+  --canvas-ui-popover-background: #ffffff;
+  --canvas-ui-popover-border: #d9d9d9;
   --canvas-ui-dropdown-background: #ffffff;
   --canvas-ui-dropdown-color: #333333;
   --canvas-ui-dropdown-placeholder-color: #999999;
@@ -68,6 +85,19 @@
 
 .dark,
 [data-theme=dark] {
+  --canvas-ui-alert-color: #e6e6e6;
+  --canvas-ui-alert-info-background: #111d2c;
+  --canvas-ui-alert-info-border: #15395b;
+  --canvas-ui-alert-info-icon: #69b1ff;
+  --canvas-ui-alert-success-background: #162312;
+  --canvas-ui-alert-success-border: #274916;
+  --canvas-ui-alert-success-icon: #95de64;
+  --canvas-ui-alert-warning-background: #2b2111;
+  --canvas-ui-alert-warning-border: #594214;
+  --canvas-ui-alert-warning-icon: #ffd666;
+  --canvas-ui-alert-error-background: #2a1215;
+  --canvas-ui-alert-error-border: #58181c;
+  --canvas-ui-alert-error-icon: #ff7875;
   --canvas-ui-primary-dark: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-button-background: #1668dc;
   --canvas-ui-button-border: #1668dc;
@@ -89,6 +119,10 @@
   --canvas-ui-dialog-cancel-background: #262626;
   --canvas-ui-dialog-confirm-color: #ffffff;
   --canvas-ui-dialog-cancel-color: #e6e6e6;
+  --canvas-ui-tooltip-background: #434343;
+  --canvas-ui-tooltip-color: #e6e6e6;
+  --canvas-ui-popover-background: #1f1f1f;
+  --canvas-ui-popover-border: #434343;
   --canvas-ui-dropdown-background: #1f1f1f;
   --canvas-ui-dropdown-color: #e6e6e6;
   --canvas-ui-dropdown-placeholder-color: #8c8c8c;

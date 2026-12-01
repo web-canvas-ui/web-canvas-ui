@@ -12,8 +12,6 @@
 
 > **适配器说明：** React、Vue、Svelte、Angular 分别从 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 导入。请根据主Canvas框架选择入口，不要混用组件。它们可以复用同一套 engine 和控件绘制实现。
 
-> **共享组件契约：** 每个控件按 `src/canvas-ui/components/<Component>/` 归档，`<component>.ts` 定义 Props 类型和 Canvas 绘制函数，`logic.ts`（需要时）保存该控件独有的交互/业务逻辑。公共类型从 `components/types.ts` 汇总，再由 `src/canvas-ui/types.ts` 和各框架入口导出；React、Vue、Svelte、Angular 适配器共用此类型契约。新增组件的完整步骤见 [组件开发指南](./COMPONENT-DEVELOPMENT.zh-CN.md)。
-
 ### 克隆项目
 
 首先，将代码克隆到本地并进入项目目录：

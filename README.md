@@ -12,8 +12,6 @@ A declarative component library built on Canvas 2D, with **React**, **Vue 3**, *
 
 > **Adapters:** React, Vue, Svelte, and Angular import from `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`, and `@web-canvas-ui/angular` respectively. Choose the entry that matches your host Canvas framework and do not mix components. They all share the same engine and control drawing implementation.
 
-> **Shared component contract:** Each control is organized under `src/canvas-ui/components/<Component>/`. `<component>.ts` defines the Props type and Canvas drawing function, while `logic.ts` (when needed) contains control-specific interaction and business logic. Public types are collected in `components/types.ts` and re-exported by `src/canvas-ui/types.ts` and each framework entry. React, Vue, Svelte, and Angular adapters share this type contract. See the [component development guide](https://web-canvas-ui.github.io/web-canvas-ui/guide/development.html) for the complete process.
-
 ### Clone the Repository
 
 First, clone the code locally and enter the project directory:

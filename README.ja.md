@@ -12,8 +12,6 @@ Canvas 2D ベースの宣言的コンポーネントライブラリで、**React
 
 > **アダプターについて：** React、Vue、Svelte、Angular は、それぞれ `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` からインポートします。ホスト Canvas プロジェクトのフレームワークに合ったエントリを選び、アダプター間でコンポーネントを混在させないでください。各アダプターは同じエンジンとコントロール描画実装を共有します。
 
-> **共有コンポーネント契約：** 各コントロールは `src/canvas-ui/components/<Component>/` 配下に配置します。`<component>.ts` が Props 型と Canvas 描画関数を定義し、`logic.ts`（必要な場合）がコントロール固有のインタラクション／ビジネスロジックを保持します。公開型は `components/types.ts` に集約され、`src/canvas-ui/types.ts` と各フレームワークのエントリから再エクスポートされます。React、Vue、Svelte、Angular の各アダプターはこの型契約を共有します。詳しくは[コンポーネント開発ガイド](https://web-canvas-ui.github.io/web-canvas-ui/guide/development.html)を参照してください。
-
 ### プロジェクトのクローン
 
 まず、コードをローカルにクローンしてプロジェクトディレクトリに移動します：

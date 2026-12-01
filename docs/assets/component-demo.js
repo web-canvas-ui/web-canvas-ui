@@ -23,884 +23,17 @@
         'text',
     ]);
 
-    const ICON_NAMES = [
-        'home',
-        'house',
-        'building',
-        'apartment',
-        'store',
-        'mapPin',
-        'map',
-        'globe',
-        'compass',
-        'navigation',
-        'flag',
-        'mountain',
-        'tree',
-        'leaf',
-        'flower',
-        'sun',
-        'moon',
-        'cloud',
-        'rain',
-        'snow',
-        'fire',
-        'water',
-        'wind',
-        'car',
-        'bus',
-        'train',
-        'plane',
-        'bicycle',
-        'ship',
-        'rocket',
-        'truck',
-        'walk',
-        'phone',
-        'message',
-        'mail',
-        'bell',
-        'calendar',
-        'clock',
-        'alarm',
-        'camera',
-        'image',
-        'video',
-        'music',
-        'microphone',
-        'headphones',
-        'play',
-        'pause',
-        'stop',
-        'record',
-        'volume',
-        'wifi',
-        'bluetooth',
-        'battery',
-        'signal',
-        'power',
-        'monitor',
-        'laptop',
-        'tablet',
-        'keyboard',
-        'mouse',
-        'printer',
-        'folder',
-        'file',
-        'document',
-        'download',
-        'upload',
-        'share',
-        'link',
-        'search',
-        'settings',
-        'sliders',
-        'menu',
-        'close',
-        'check',
-        'plus',
-        'minus',
-        'edit',
-        'trash',
-        'copy',
-        'save',
-        'lock',
-        'unlock',
-        'key',
-        'user',
-        'users',
-        'heart',
-        'star',
-        'bookmark',
-        'cart',
-        'bag',
-        'gift',
-        'creditCard',
-        'wallet',
-        'chart',
-        'pieChart',
-        'barChart',
-        'analytics',
-        'shield',
-        'warning',
-        'info',
-        'help',
-        'question',
-        'tag',
-        'puzzle',
-        'code',
-        'database',
-        'cloudDownload',
-    ];
+    const { ICON_NAMES, drawIcon: drawLibraryIcon } = window.CanvasUIIconDemo;
 
-    const ICON_GLYPHS = {
-        home: {
-            paths: ['M3 10 L12 3 L21 10 M5 9 V21 H19 V9', 'M9 21 V14 H15 V21'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        house: {
-            paths: [
-                'M2 11 L12 2 L22 11 M4 10 V21 H20 V10',
-                'M9 21 V14 H15 V21 M3 11 H6 M18 11 H21',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        building: {
-            paths: [
-                'M4 21 V4 H16 V21 M16 9 H21 V21 M2 21 H22',
-                'M7 7 H9 M12 7 H14 M7 11 H9 M12 11 H14 M7 15 H9 M12 15 H14 M18 12 H19 M18 16 H19',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        apartment: {
-            paths: [
-                'M3 21 V3 H21 V21 M2 21 H22',
-                'M7 7 H9 M15 7 H17 M7 11 H9 M15 11 H17 M7 15 H9 M15 15 H17 M10 21 V18 H14 V21',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        store: {
-            paths: [
-                'M4 10 V21 H20 V10 M2 10 L4 3 H20 L22 10 M2 10 Q5 14 8 10 Q11 14 14 10 Q17 14 22 10',
-                'M8 21 V14 H16 V21',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        mapPin: {
-            paths: ['M12 22 C9 18 4 13 4 9 A8 8 0 0 1 20 9 C20 13 15 18 12 22 Z'],
-            circles: [[12, 9, 2.5]],
-            fill: true,
-            knock: { allCircles: true },
-        },
-        map: {
-            paths: ['M3 6 L9 3 L15 6 L21 3 V18 L15 21 L9 18 L3 21 Z', 'M9 3 V18 M15 6 V21'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        globe: {
-            paths: [
-                'M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 Z',
-                'M2 12 H22 M12 2 C7 7 7 17 12 22 M12 2 C17 7 17 17 12 22 M4 7 H20 M4 17 H20',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        compass: {
-            paths: [
-                'M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 Z',
-                'M15.5 8.5 L13 13 L8.5 15.5 L11 11 Z M12 2 V4 M22 12 H20',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        navigation: {
-            paths: ['M12 2 L21 21 L12 17 L3 21 Z', 'M12 17 V9'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        flag: {
-            paths: ['M5 22 V3 M5 4 C10 1 14 8 20 4 V15 C14 19 10 12 5 15'],
-            fill: true,
-        },
-        mountain: { paths: ['M2 21 L8 9 L11 14 L16 5 L22 21 Z M6 21 L10 14 M13 11 L16 15'] },
-        tree: {
-            paths: [
-                'M5 15 L12 4 L19 15 Z M7 10 L12 2 L17 10 Z M8 22 H16',
-                'M12 22 V15',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        leaf: {
-            paths: [
-                'M21 3 C10 3 4 6 4 14 C4 18 7 21 11 20 C19 18 21 11 21 3 Z',
-                'M3 21 L14 10 M8 16 L8 12 M12 12 L16 12',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        flower: {
-            paths: ['M12 13 V22 M12 18 C8 16 7 19 6 21 M12 18 C16 16 17 19 18 21'],
-            circles: [
-                [12, 7, 2],
-                [12, 3, 2],
-                [16, 7, 2],
-                [12, 11, 2],
-                [8, 7, 2],
-            ],
-        },
-        sun: {
-            paths: [
-                'M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7 Z',
-                'M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6.5 6.5 M17.5 17.5 L19 19 M19 5 L17.5 6.5 M6.5 17.5 L5 19',
-            ],
-        },
-        moon: { paths: ['M20 15 A8 8 0 0 1 9 4 A9 9 0 1 0 20 15 Z'] },
-        cloud: { paths: ['M7 18 H18 A4 4 0 0 0 18 10 A7 7 0 0 0 5 11 A3.5 3.5 0 0 0 7 18 Z'] },
-        rain: {
-            paths: [
-                'M7 14 H18 A4 4 0 0 0 18 6 A7 7 0 0 0 5 7 A3.5 3.5 0 0 0 7 14 Z',
-                'M8 17 L7 20 M13 17 L12 20 M18 17 L17 20',
-            ],
-        },
-        snow: {
-            paths: [
-                'M12 2 V22 M3.3 7 L20.7 17 M3.3 17 L20.7 7',
-                'M9 4 L12 7 L15 4 M9 20 L12 17 L15 20 M4 10 L8 9 L7 5 M20 14 L16 15 L17 19 M4 14 L8 15 L7 19 M20 10 L16 9 L17 5',
-            ],
-            mode: 'line',
-        },
-        fire: {
-            paths: [
-                'M12 22 C5 22 4 16 7 11 C8 9 9 7 9 4 C13 7 14 10 13 12 C16 11 17 8 17 7 C23 15 19 22 12 22 Z',
-                'M12 19 C9 19 9 16 11 14 C12 13 13 12 13 11 C17 14 16 19 12 19 Z',
-            ],
-        },
-        water: {
-            paths: [
-                'M12 2 C9 7 4 12 4 16 A8 8 0 0 0 20 16 C20 12 15 7 12 2 Z',
-                'M8 17 C9 19 11 20 13 20',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        wind: {
-            paths: [
-                'M3 8 H16 C20 8 20 3 17 3 C15 3 14 4 14 5 M2 12 H20 C23 12 23 17 20 17 C18 17 17 16 17 15 M4 16 H11',
-            ],
-            mode: 'line',
-        },
-        car: {
-            paths: [
-                'M3 16 L5 8 H19 L21 16 V20 H3 Z M5 8 L7 4 H17 L19 8 M6 20 V22 M18 20 V22',
-                'M3 13 H21',
-            ],
-            circles: [
-                [7, 17, 1],
-                [17, 17, 1],
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        bus: {
-            paths: [
-                'M5 3 H19 A2 2 0 0 1 21 5 V19 H3 V5 A2 2 0 0 1 5 3 Z M6 19 V22 M18 19 V22',
-                'M3 12 H21 M6 6 H10 V10 H6 Z M14 6 H18 V10 H14 Z',
-            ],
-            circles: [
-                [7, 16, 1],
-                [17, 16, 1],
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        train: {
-            paths: [
-                'M7 3 H17 A3 3 0 0 1 20 6 V16 A3 3 0 0 1 17 19 H7 A3 3 0 0 1 4 16 V6 A3 3 0 0 1 7 3 Z M4 12 H20 M8 22 L10 19 M16 22 L14 19',
-            ],
-            circles: [
-                [8, 7, 1],
-                [16, 7, 1],
-            ],
-        },
-        plane: {
-            paths: [
-                'M2 13 L10 11 L14 3 L17 3 L16 10 L22 12 L22 14 L15 14 L12 21 L10 21 L10 14 L3 16 Z',
-            ],
-        },
-        bicycle: {
-            paths: [
-                'M5 18 A3 3 0 1 0 5 24 A3 3 0 1 0 5 18 Z M19 18 A3 3 0 1 0 19 24 A3 3 0 1 0 19 18 Z M5 21 L9 13 L13 21 H5 L11 16 L15 11 L19 21 M13 11 H17 M9 13 H6',
-            ],
-        },
-        ship: {
-            paths: [
-                'M3 14 L6 8 H18 L21 14 L19 19 H5 Z M8 8 V4 H15 V8 M2 21 Q6 19 10 21 Q14 19 18 21 Q20 20 22 21',
-            ],
-        },
-        rocket: {
-            paths: [
-                'M12 2 C17 5 19 10 19 16 L12 21 L5 16 C5 10 7 5 12 2 Z M8 16 L4 20 V14 M16 16 L20 20 V14 M9 22 H15',
-            ],
-            circles: [[12, 9, 2]],
-        },
-        truck: {
-            paths: ['M2 6 H15 V18 H2 Z M15 11 H19 L22 14 V18 H15 Z M5 18 V21 M19 18 V21 M15 14 H21'],
-            circles: [
-                [6, 18, 1.5],
-                [18, 18, 1.5],
-            ],
-        },
-        walk: {
-            paths: [
-                'M12 3 A2 2 0 1 0 12 7 A2 2 0 1 0 12 3 Z M11 9 L8 14 L4 16 M10 12 L15 14 L18 19 M8 14 L10 18 L8 22 M15 14 L14 18 L17 22',
-            ],
-        },
-        phone: {
-            paths: [
-                'M7 2 H17 A2 2 0 0 1 19 4 V20 A2 2 0 0 1 17 22 H7 A2 2 0 0 1 5 20 V4 A2 2 0 0 1 7 2 Z',
-                'M5 18 H19 M10 5 H14',
-            ],
-            circles: [[12, 20, 0.6]],
-            fill: true,
-            knock: { paths: [1], allCircles: true },
-        },
-        message: {
-            paths: ['M3 4 H21 V17 H11 L5 21 V17 H3 Z', 'M7 9 H17 M7 13 H14'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        mail: {
-            paths: ['M3 5 H21 V19 H3 Z', 'M3 6 L12 13 L21 6'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        bell: { paths: ['M5 17 H19 L17 14 V9 A5 5 0 0 0 7 9 V14 Z M10 20 H14'], circles: [[12, 3, 1]] },
-        calendar: {
-            paths: [
-                'M3 5 H21 V21 H3 Z M7 2 V7 M17 2 V7',
-                'M3 9 H21 M7 13 H9 M12 13 H14 M17 13 H19 M7 17 H9 M12 17 H14',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        clock: {
-            paths: ['M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 Z', 'M12 6 V12 L16 14'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        alarm: {
-            paths: [
-                'M12 22 A8 8 0 1 0 12 6 A8 8 0 1 0 12 22 Z M4 3 L2 6 M20 3 L22 6 M8 22 L6 24 M16 22 L18 24',
-                'M12 10 V14 L15 16',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        camera: {
-            paths: ['M3 7 H7 L9 4 H15 L17 7 H21 V20 H3 Z'],
-            circles: [
-                [12, 13, 4],
-                [12, 13, 2],
-            ],
-            fill: true,
-            knock: { allCircles: true },
-        },
-        image: {
-            paths: ['M3 4 H21 V20 H3 Z', 'M4 18 L10 11 L14 15 L17 12 L21 17'],
-            circles: [[8, 8, 1.5]],
-            fill: true,
-            knock: { paths: [1], allCircles: true },
-        },
-        video: {
-            paths: ['M3 6 H15 V18 H3 Z M15 10 L21 7 V17 L15 14 Z'],
-            fill: true,
-        },
-        music: {
-            paths: ['M10 17 V5 L21 3 V15 M10 8 L21 6'],
-            circles: [
-                [7, 18, 3],
-                [18, 16, 3],
-            ],
-        },
-        microphone: {
-            paths: [
-                'M12 15 A3 3 0 0 0 15 12 V5 A3 3 0 0 0 9 5 V12 A3 3 0 0 0 12 15 Z M5 11 A7 7 0 0 0 19 11 M12 18 V22 M8 22 H16',
-            ],
-        },
-        headphones: {
-            paths: [
-                'M3 13 V11 A9 9 0 0 1 21 11 V13 M3 13 H7 V20 H5 A2 2 0 0 1 3 18 Z M21 13 H17 V20 H19 A2 2 0 0 0 21 18 Z',
-            ],
-        },
-        play: { paths: ['M6 3 L21 12 L6 21 Z'], filled: [0], fill: true },
-        pause: { paths: ['M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z'], filled: [0, 1], fill: true },
-        stop: { paths: ['M5 5 H19 V19 H5 Z'], filled: [0] },
-        record: {
-            paths: ['M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z'],
-            circles: [[12, 12, 3]],
-            fill: true,
-            knock: { allCircles: true },
-        },
-        volume: {
-            paths: ['M3 9 H7 L13 4 V20 L7 15 H3 Z M17 9 Q21 12 17 15 M19 6 Q25 12 19 18'],
-            mode: 'line',
-        },
-        wifi: {
-            paths: ['M2 8 Q12 0 22 8 M5 12 Q12 6 19 12 M8 16 Q12 12 16 16'],
-            circles: [[12, 20, 1]],
-            mode: 'line',
-        },
-        bluetooth: { paths: ['M12 2 L18 7 L12 12 L18 17 L12 22 V2 M5 7 L18 17 M5 17 L18 7'], mode: 'line' },
-        battery: {
-            paths: ['M3 7 H20 V19 H3 Z M20 10 H22 V16 H20', 'M6 10 V16 M10 10 V16 M14 10 V16'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        signal: {
-            paths: ['M3 20 V16 H6 V20 Z M9 20 V12 H12 V20 Z M15 20 V8 H18 V20 Z M21 20 V4 H24 V20 Z'],
-            fill: true,
-        },
-        power: { paths: ['M12 2 V12 M6 5 A9 9 0 1 0 18 5'], mode: 'line' },
-        monitor: {
-            paths: ['M2 4 H22 V18 H2 Z M8 22 H16 M12 18 V22'],
-            fill: true,
-        },
-        laptop: {
-            paths: ['M4 4 H20 V16 H4 Z M2 20 H22 L20 17 H4 Z'],
-            fill: true,
-        },
-        tablet: {
-            paths: [
-                'M6 2 H18 A2 2 0 0 1 20 4 V20 A2 2 0 0 1 18 22 H6 A2 2 0 0 1 4 20 V4 A2 2 0 0 1 6 2 Z',
-                'M4 18 H20',
-            ],
-            circles: [[12, 20, 0.6]],
-            fill: true,
-            knock: { paths: [1], allCircles: true },
-        },
-        keyboard: {
-            paths: [
-                'M2 6 H22 V18 H2 Z',
-                'M5 9 H6 M9 9 H10 M13 9 H14 M17 9 H18 M5 12 H6 M9 12 H10 M13 12 H14 M17 12 H18 M7 15 H17',
-            ],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        mouse: {
-            paths: ['M12 22 A8 8 0 0 0 20 14 V10 A8 8 0 0 0 4 10 V14 A8 8 0 0 0 12 22 Z', 'M12 3 V11'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        printer: {
-            paths: [
-                'M6 17 H4 A2 2 0 0 1 2 15 V10 A2 2 0 0 1 4 8 H20 A2 2 0 0 1 22 10 V15 A2 2 0 0 1 20 17 H18 M6 14 H18 V21 H6 Z M6 8 V3 H18 V8',
-            ],
-            circles: [[18, 11, 0.8]],
-            fill: true,
-            knock: { allCircles: true },
-        },
-        folder: {
-            paths: ['M2 6 H10 L12 9 H22 V20 H2 Z', 'M2 9 H22'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        file: {
-            paths: ['M5 2 H15 L20 7 V22 H5 Z M15 2 V7 H20', 'M8 12 H17 M8 16 H17'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        document: {
-            paths: ['M4 3 H17 L21 7 V21 H4 Z M17 3 V7 H21', 'M8 11 H17 M8 15 H17 M8 18 H14'],
-            fill: true,
-            knock: { paths: [1] },
-        },
-        download: { paths: ['M12 2 V16 M6 10 L12 16 L18 10 M4 20 H20'], mode: 'line' },
-        upload: { paths: ['M12 16 V2 M6 8 L12 2 L18 8 M4 20 H20'], mode: 'line' },
-        share: {
-            paths: ['M6 12 L18 5 M6 12 L18 19'],
-            circles: [
-                [5, 12, 3],
-                [19, 4, 3],
-                [19, 20, 3],
-            ],
-            mode: 'line',
-        },
-        link: {
-            paths: [
-                'M9 15 L15 9 M7 17 L5 19 A4 4 0 0 1 2 13 L7 8 A4 4 0 0 1 13 8 M17 7 L19 5 A4 4 0 0 1 22 11 L17 16 A4 4 0 0 1 11 16',
-            ],
-            mode: 'line',
-        },
-        search: { paths: ['M15 15 L22 22'], circles: [[10, 10, 7]], mode: 'line' },
-        settings: {
-            paths: [
-                'M12 2 L14 4 L17 4 L18 7 L21 9 L20 12 L21 15 L18 17 L17 20 L14 20 L12 22 L10 20 L7 20 L6 17 L3 15 L4 12 L3 9 L6 7 L7 4 L10 4 Z',
-            ],
-            circles: [[12, 12, 3]],
-        },
-        sliders: {
-            paths: ['M3 6 H21 M3 12 H21 M3 18 H21'],
-            circles: [
-                [8, 6, 2],
-                [15, 12, 2],
-                [10, 18, 2],
-            ],
-            mode: 'line',
-        },
-        menu: { paths: ['M3 6 H21 M3 12 H21 M3 18 H21'], disc: true },
-        close: { paths: ['M5 5 L19 19 M19 5 L5 19'], disc: true },
-        check: { paths: ['M3 12 L9 18 L21 5'], disc: true },
-        plus: { paths: ['M12 3 V21 M3 12 H21'], disc: true },
-        minus: { paths: ['M3 12 H21'], disc: true },
-        edit: { paths: ['M4 16 L15 5 L19 9 L8 20 L3 21 Z M13 7 L17 11 M3 21 L4 16'] },
-        trash: { paths: ['M4 7 H20 M10 3 H14 M6 7 L7 21 H17 L18 7 M10 11 V17 M14 11 V17'] },
-        copy: { paths: ['M8 8 H20 V21 H8 Z M5 16 H3 V3 H15 V5'] },
-        save: { paths: ['M3 3 H18 L21 6 V21 H3 Z M7 3 V9 H16 V3 M7 21 V14 H17 V21'] },
-        lock: { paths: ['M5 11 H19 V21 H5 Z M8 11 V7 A4 4 0 0 1 16 7 V11'] },
-        unlock: { paths: ['M5 11 H19 V21 H5 Z M8 11 V7 A4 4 0 0 1 15 4'] },
-        key: { paths: ['M14 10 L22 2 M18 6 L21 9 M15 9 L18 12'], circles: [[8, 14, 6]] },
-        user: { paths: ['M4 21 C4 16 8 14 12 14 C16 14 20 16 20 21'], circles: [[12, 7, 4]] },
-        users: {
-            paths: [
-                'M2 21 C2 17 5 15 9 15 M22 21 C22 17 19 15 15 15 M8 21 C8 16 11 14 15 14 C19 14 22 16 22 21',
-            ],
-            circles: [
-                [8, 7, 3],
-                [17, 7, 3],
-            ],
-        },
-        heart: { paths: ['M12 21 L4 13 C-1 7 7 1 12 7 C17 1 25 7 20 13 Z'], filled: [0] },
-        star: {
-            paths: ['M12 2 L15 9 L22 10 L17 15 L18 22 L12 18 L6 22 L7 15 L2 10 L9 9 Z'],
-            filled: [0],
-        },
-        bookmark: { paths: ['M6 3 H18 V22 L12 18 L6 22 Z'] },
-        cart: {
-            paths: ['M2 3 H5 L8 17 H19 L22 7 H6 M9 21 H9.1 M18 21 H18.1'],
-            circles: [
-                [10, 21, 1.5],
-                [18, 21, 1.5],
-            ],
-        },
-        bag: { paths: ['M3 8 H21 L19 21 H5 Z M8 8 V6 A4 4 0 0 1 16 6 V8'] },
-        gift: {
-            paths: [
-                'M3 10 H21 V21 H3 Z M2 6 H22 V10 H2 Z M12 6 V21 M12 6 C5 7 5 2 8 2 C11 2 12 6 12 6 C12 6 13 2 16 2 C19 2 19 7 12 6 Z',
-            ],
-        },
-        creditCard: { paths: ['M2 5 H22 V19 H2 Z M2 10 H22 M6 15 H11'] },
-        wallet: {
-            paths: [
-                'M3 6 H19 A2 2 0 0 1 21 8 V20 H3 A2 2 0 0 1 1 18 V6 A3 3 0 0 1 4 3 H18 V6 M15 12 H21 V17 H15 A2 2 0 0 1 15 12 Z',
-            ],
-            circles: [[17, 14.5, 0.7]],
-        },
-        chart: { paths: ['M3 21 V3 M3 21 H22 M7 17 L11 12 L15 15 L21 7'], mode: 'line' },
-        pieChart: {
-            paths: ['M12 2 V12 H22 A10 10 0 1 1 12 2 Z M14 2 A8 8 0 0 1 22 10 H14 Z'],
-            mode: 'line',
-        },
-        barChart: {
-            paths: ['M3 21 H22 M5 18 V11 H9 V18 Z M12 18 V5 H16 V18 Z M19 18 V8 H22 V18 Z'],
-            mode: 'line',
-        },
-        analytics: {
-            paths: ['M3 21 V3 M3 21 H22 M6 17 L10 13 L13 15 L19 7 M16 7 H19 V10'],
-            mode: 'line',
-        },
-        shield: {
-            paths: ['M12 2 L21 6 V12 C21 17 17 20 12 22 C7 20 3 17 3 12 V6 Z M8 12 L11 15 L17 9'],
-        },
-        warning: {
-            paths: ['M12 3 L22 21 H2 Z', 'M12 9 V14'],
-            circles: [[12, 18, 0.8]],
-            knock: { paths: [1], allCircles: true },
-        },
-        info: {
-            paths: ['M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22', 'M12 11 V17'],
-            circles: [[12, 7, 0.8]],
-            knock: { paths: [1], allCircles: true },
-        },
-        help: {
-            paths: [
-                'M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22',
-                'M9 9 A3 3 0 1 1 14 12 C12 13 12 14 12 15',
-            ],
-            circles: [[12, 18, 0.7]],
-            knock: { paths: [1], allCircles: true },
-        },
-        question: {
-            paths: [
-                'M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22',
-                'M9 9 A3 3 0 1 1 14 12 C12 13 12 14 12 15',
-            ],
-            circles: [[12, 18, 0.7]],
-            knock: { paths: [1], allCircles: true },
-        },
-        tag: {
-            paths: ['M3 4 H13 L22 13 L13 22 L3 12 Z'],
-            circles: [[8, 9, 1]],
-            knock: { allCircles: true },
-        },
-        puzzle: {
-            paths: [
-                'M3 3 H9 A3 3 0 1 0 15 3 H21 V9 A3 3 0 1 1 21 15 V21 H15 A3 3 0 1 0 9 21 H3 V15 A3 3 0 1 1 3 9 Z',
-            ],
-        },
-        code: { paths: ['M8 5 L2 12 L8 19 M16 5 L22 12 L16 19 M14 3 L10 21'], mode: 'line' },
-        database: {
-            paths: [
-                'M3 5 C3 1 21 1 21 5 V19 C21 23 3 23 3 19 Z M3 5 C3 9 21 9 21 5 M3 12 C3 16 21 16 21 12',
-            ],
-        },
-        cloudDownload: {
-            paths: [
-                'M7 15 H17 A4 4 0 0 0 17 7 A7 7 0 0 0 4 8 A3.5 3.5 0 0 0 7 15 Z M12 12 V21 M8 17 L12 21 L16 17',
-            ],
-        },
-    };
-
-        function tracePath(context, path) {
-            const tokens = path.match(/[A-Z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [];
-            let x = 0;
-            let y = 0;
-            let startX = 0;
-            let startY = 0;
-            for (let index = 0; index < tokens.length;) {
-                const command = tokens[index++];
-                const read = () => Number(tokens[index++]);
-                switch (command) {
-                    case 'M':
-                        x = read();
-                        y = read();
-                        startX = x;
-                        startY = y;
-                        context.moveTo(x, y);
-                        break;
-                    case 'L':
-                        x = read();
-                        y = read();
-                        context.lineTo(x, y);
-                        break;
-                    case 'H':
-                        x = read();
-                        context.lineTo(x, y);
-                        break;
-                    case 'V':
-                        y = read();
-                        context.lineTo(x, y);
-                        break;
-                    case 'C': {
-                        const controlX1 = read();
-                        const controlY1 = read();
-                        const controlX2 = read();
-                        const controlY2 = read();
-                        x = read();
-                        y = read();
-                        context.bezierCurveTo(controlX1, controlY1, controlX2, controlY2, x, y);
-                        break;
-                    }
-                    case 'Q': {
-                        const controlX = read();
-                        const controlY = read();
-                        x = read();
-                        y = read();
-                        context.quadraticCurveTo(controlX, controlY, x, y);
-                        break;
-                    }
-                    case 'A': {
-                        const radiusX = read();
-                        const radiusY = read();
-                        const rotation = read();
-                        const largeArc = read() !== 0;
-                        const sweep = read() !== 0;
-                        const endX = read();
-                        const endY = read();
-                        traceArc(context, x, y, radiusX, radiusY, rotation, largeArc, sweep, endX, endY);
-                        x = endX;
-                        y = endY;
-                        break;
-                    }
-                    case 'Z':
-                        context.closePath();
-                        x = startX;
-                        y = startY;
-                        break;
-                    default:
-                        throw new Error(`Unsupported path command: ${command}.`);
-                }
-            }
-        }
-
-        function traceArc(
-            context,
-            startX,
-            startY,
-            radiusX,
-            radiusY,
-            rotation,
-            largeArc,
-            sweep,
-            endX,
-            endY,
-        ) {
-            let rx = Math.abs(radiusX);
-            let ry = Math.abs(radiusY);
-            if (rx === 0 || ry === 0 || (startX === endX && startY === endY)) {
-                context.lineTo(endX, endY);
-                return;
-            }
-
-            const angle = (rotation * Math.PI) / 180;
-            const cos = Math.cos(angle);
-            const sin = Math.sin(angle);
-            const halfX = (startX - endX) / 2;
-            const halfY = (startY - endY) / 2;
-            const primeX = cos * halfX + sin * halfY;
-            const primeY = -sin * halfX + cos * halfY;
-            const scale = primeX ** 2 / rx ** 2 + primeY ** 2 / ry ** 2;
-            if (scale > 1) {
-                const factor = Math.sqrt(scale);
-                rx *= factor;
-                ry *= factor;
-            }
-
-            const numerator = Math.max(
-                0,
-                rx ** 2 * ry ** 2 - rx ** 2 * primeY ** 2 - ry ** 2 * primeX ** 2,
-            );
-            const denominator = rx ** 2 * primeY ** 2 + ry ** 2 * primeX ** 2;
-            const direction = largeArc === sweep ? -1 : 1;
-            const coefficient = denominator === 0 ? 0 : direction * Math.sqrt(numerator / denominator);
-            const centerPrimeX = (coefficient * rx * primeY) / ry;
-            const centerPrimeY = (coefficient * -ry * primeX) / rx;
-            const centerX = cos * centerPrimeX - sin * centerPrimeY + (startX + endX) / 2;
-            const centerY = sin * centerPrimeX + cos * centerPrimeY + (startY + endY) / 2;
-            const startVectorX = (primeX - centerPrimeX) / rx;
-            const startVectorY = (primeY - centerPrimeY) / ry;
-            const endVectorX = (-primeX - centerPrimeX) / rx;
-            const endVectorY = (-primeY - centerPrimeY) / ry;
-            const startAngle = Math.atan2(startVectorY, startVectorX);
-            const cross = startVectorX * endVectorY - startVectorY * endVectorX;
-            const dot = startVectorX * endVectorX + startVectorY * endVectorY;
-            let delta = Math.atan2(cross, dot);
-            if (sweep && delta < 0) delta += Math.PI * 2;
-            if (!sweep && delta > 0) delta -= Math.PI * 2;
-            context.ellipse(centerX, centerY, rx, ry, angle, startAngle, startAngle + delta, !sweep);
-        }
-
-        function drawIconGlyph(ctx, name, x, y, size, color, variant, strokeWidth) {
-            const glyph = ICON_GLYPHS[name];
-            if (!glyph) return;
-            const solid = variant === 'solid';
-            const lineOnly = solid && glyph.mode === 'line';
-            const knock = solid ? glyph.knock : null;
-            const knockPaths = (knock && knock.paths) || [];
-            const knockCircles = (knock && knock.circles) || [];
-            const knockAllCircles = Boolean(knock && knock.allCircles);
-            ctx.save();
-            ctx.translate(x + size / 2, y + size / 2);
-            ctx.scale(size / 24, size / 24);
-            ctx.translate(-12, -12);
-            ctx.strokeStyle = color;
-            ctx.fillStyle = color;
-            ctx.lineWidth = (strokeWidth * 24) / size;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            if (solid && glyph.fill) {
-                const knockPaths = (glyph.knock && glyph.knock.paths) || [];
-                const knockCircles = (glyph.knock && glyph.knock.circles) || [];
-                const knockAllCircles = Boolean(glyph.knock && glyph.knock.allCircles);
-                for (let index = 0; index < glyph.paths.length; index++) {
-                    if (knockPaths.includes(index)) continue;
-                    ctx.beginPath();
-                    tracePath(ctx, glyph.paths[index]);
-                    if (index === 0 || (glyph.filled && glyph.filled.includes(index))) ctx.fill();
-                    ctx.stroke();
-                }
-                for (const circle of glyph.circles || []) {
-                    const knocked =
-                        knockAllCircles || knockCircles.some((c) => c[0] === circle[0] && c[1] === circle[1]);
-                    if (knocked) continue;
-                    ctx.beginPath();
-                    ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                if (knockPaths.length || knockAllCircles || knockCircles.length) {
-                    ctx.globalCompositeOperation = 'destination-out';
-                    ctx.lineWidth = Math.max((strokeWidth * 24) / size, 2.2);
-                    for (const index of knockPaths) {
-                        ctx.beginPath();
-                        tracePath(ctx, glyph.paths[index]);
-                        ctx.stroke();
-                    }
-                    if (knockAllCircles) {
-                        for (const circle of glyph.circles || []) {
-                            ctx.beginPath();
-                            ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                            ctx.fill();
-                        }
-                    } else {
-                        for (const circle of knockCircles) {
-                            ctx.beginPath();
-                            ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                            ctx.fill();
-                        }
-                    }
-                    ctx.globalCompositeOperation = 'source-over';
-                }
-                ctx.restore();
-                return;
-            }
-            if (solid) {
-                ctx.beginPath();
-                ctx.arc(12, 12, 11, 0, Math.PI * 2);
-                ctx.fillStyle = color;
-                ctx.fill();
-                ctx.globalCompositeOperation = 'destination-out';
-                ctx.strokeStyle = color;
-                ctx.lineWidth = Math.max((strokeWidth * 24) / size, 2.4);
-                for (const path of glyph.paths) {
-                    ctx.beginPath();
-                    tracePath(ctx, path);
-                    ctx.stroke();
-                }
-                for (const circle of glyph.circles || []) {
-                    ctx.beginPath();
-                    ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.restore();
-                return;
-            }
-            for (let index = 0; index < glyph.paths.length; index++) {
-                const filled = solid && !lineOnly && (index === 0 || (glyph.filled && glyph.filled.includes(index)));
-                if (knockPaths.includes(index)) continue;
-                ctx.beginPath();
-                tracePath(ctx, glyph.paths[index]);
-                if (filled) ctx.fill();
-                ctx.stroke();
-            }
-            for (const circle of glyph.circles || []) {
-                const knocked = knockAllCircles || knockCircles.some((c) => c[0] === circle[0] && c[1] === circle[1]);
-                if (knocked) continue;
-                ctx.beginPath();
-                ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                if (solid && !lineOnly) ctx.fill();
-                else ctx.stroke();
-            }
-            if (knockPaths.length || knockAllCircles || knockCircles.length) {
-                ctx.globalCompositeOperation = 'destination-out';
-                for (const index of knockPaths) {
-                    ctx.beginPath();
-                    tracePath(ctx, glyph.paths[index]);
-                    ctx.fill();
-                }
-                if (knockAllCircles) {
-                    for (const circle of glyph.circles || []) {
-                        ctx.beginPath();
-                        ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                } else {
-                    for (const circle of knockCircles) {
-                        ctx.beginPath();
-                        ctx.arc(circle[0], circle[1], circle[2], 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                }
-                ctx.globalCompositeOperation = 'source-over';
-            }
+    function drawIconGlyph(ctx, name, x, y, size, color, variant, strokeWidth) {
+        ctx.save();
+        try {
+            ctx.translate(x, y);
+            drawLibraryIcon(ctx, { name, size, color, variant, strokeWidth });
+        } finally {
             ctx.restore();
         }
-
+    }
         function fallbackCopy(text) {
             const area = document.createElement('textarea');
             area.value = text;
@@ -1004,7 +137,19 @@
             playing: Array(10).fill(false),
             pressedId: null,
             progress: records.map((record) => record.value),
+            popupOpen: false,
+            popupFocus: false,
+            alertClosed: false,
+            messages: [],
+            nextMessageId: 0,
+            numberDraft: '2',
+            numberValue: 2,
+            stackDirection: 'vertical',
+            flexNarrow: false,
             radio: 0,
+            scrollTop: 0,
+            scrollDragY: 0,
+            scrollDragTop: 0,
             selected: 0,
             selections: records.map((_, index) => index % 3),
             switches: records.map((_, index) => index % 3 === 0),
@@ -1123,6 +268,45 @@
             context.restore();
         }
 
+        function drawStackDemo() {
+            drawShell('Stack');
+            const horizontal = state.stackDirection === 'horizontal';
+            const choose = (direction) => {
+                state.stackDirection = direction;
+                notify(`${label('Direction', '排列方向')}: ${direction}`);
+                draw();
+            };
+            drawButton('stack-vertical', 16, 68, 110, 30, label('Vertical', '纵向'), () => choose('vertical'), horizontal ? C.white : C.primary, horizontal ? C.text : C.white);
+            drawButton('stack-horizontal', 136, 68, 110, 30, label('Horizontal', '横向'), () => choose('horizontal'), horizontal ? C.primary : C.white, horizontal ? C.white : C.text);
+            const sizes = [{ w: 70, h: 32 }, { w: 90, h: 40 }, { w: 60, h: 28 }];
+            let cursor = 0;
+            sizes.forEach((size, index) => {
+                const x = 20 + (horizontal ? cursor : 0);
+                const y = 122 + (horizontal ? 0 : cursor);
+                roundRect(x, y, size.w, size.h, 6, TILE_COLORS[index]);
+                write(String(index + 1), x + size.w / 2, y + size.h / 2, 14, C.white, size.w, 'center');
+                cursor += (horizontal ? size.w : size.h) + 10;
+            });
+        }
+
+        function drawFlexDemo() {
+            drawShell('Flex');
+            const available = state.flexNarrow ? 180 : 260;
+            drawButton('flex-toggle', 16, 68, 160, 30, state.flexNarrow ? label('Expand container', '加宽容器') : label('Narrow container', '缩窄容器'), () => {
+                state.flexNarrow = !state.flexNarrow;
+                notify(state.flexNarrow ? label('Narrow container', '容器已缩窄') : label('Wide container', '容器已加宽'));
+                draw();
+            });
+            roundRect(16, 118, available, 116, 5, C.white, C.border);
+            const inputWidth = available - 10 - 70;
+            roundRect(16, 124, inputWidth, 32, 4, C.primarySoft, C.border);
+            write(label('Flexible input', '伸缩输入框'), 22, 140, 11, C.text, inputWidth - 12, 'left');
+            roundRect(26 + inputWidth, 124, 70, 32, 4, C.primary);
+            write(label('Search', '搜索'), 61 + inputWidth, 140, 11, C.white, 60, 'center');
+            roundRect(16, 166, Math.min(available, 100), 32, 4, TILE_COLORS[1]);
+            write(label('Next row', '下一行'), 66, 182, 11, C.white, 90, 'center');
+        }
+
         function drawGridItemDemo() {
             drawShell('GridItem');
             const gap = 8;
@@ -1170,6 +354,248 @@
                     draw();
                 });
             });
+        }
+
+        function scrollViewMetrics() {
+            const x = 14;
+            const y = 82;
+            const viewportWidth = width - 28;
+            const viewportHeight = 200;
+            const rowHeight = 44;
+            const rowStep = 52;
+            const contentHeight = 8 + (records.length - 1) * rowStep + rowHeight;
+            const maxScroll = Math.max(0, contentHeight - viewportHeight);
+            const thumbHeight = Math.min(
+                viewportHeight,
+                Math.max(18, (viewportHeight * viewportHeight) / contentHeight),
+            );
+            const thumbY =
+                y +
+                (maxScroll ? ((viewportHeight - thumbHeight) * state.scrollTop) / maxScroll : 0);
+            return {
+                x,
+                y,
+                viewportWidth,
+                viewportHeight,
+                rowHeight,
+                rowStep,
+                maxScroll,
+                thumbHeight,
+                thumbY,
+            };
+        }
+
+        function setScrollViewTop(value) {
+            const { maxScroll } = scrollViewMetrics();
+            const next = Math.max(0, Math.min(maxScroll, value));
+            if (next === state.scrollTop) return false;
+            state.scrollTop = next;
+            notify(`${label('Scroll position', '滚动位置')}: ${Math.round(next)} / ${maxScroll}`);
+            draw();
+            return true;
+        }
+
+        function drawScrollView() {
+            drawShell('ScrollView');
+            const {
+                x,
+                y,
+                viewportWidth,
+                viewportHeight,
+                rowHeight,
+                rowStep,
+                maxScroll,
+                thumbHeight,
+                thumbY,
+            } = scrollViewMetrics();
+            write(label('Scroll inside the viewport', '在视口内滚动'), x, 68, 11, C.textMuted);
+            roundRect(x, y, viewportWidth, viewportHeight, 4, C.white, C.border);
+            context.save();
+            context.beginPath();
+            context.rect(x, y, viewportWidth, viewportHeight);
+            context.clip();
+            records.forEach((record, index) => {
+                const rowY = y + 8 + index * rowStep - state.scrollTop;
+                if (rowY + rowHeight <= y || rowY >= y + viewportHeight) return;
+                const id = `scroll-item-${index}`;
+                const rowX = x + 8;
+                const rowWidth = viewportWidth - 24;
+                roundRect(
+                    rowX,
+                    rowY,
+                    rowWidth,
+                    rowHeight,
+                    6,
+                    state.selected === index ? C.primarySoft : '#f8fafc',
+                    C.borderSoft,
+                );
+                write(
+                    `${String(index + 1).padStart(2, '0')}  ${name(record)}`,
+                    rowX + 10,
+                    rowY + rowHeight / 2,
+                    12,
+                    C.text,
+                    rowWidth - 20,
+                );
+                const hitY = Math.max(y, rowY);
+                const hitBottom = Math.min(y + viewportHeight, rowY + rowHeight);
+                target(id, rowX, hitY, rowWidth, hitBottom - hitY, () => {
+                    state.selected = index;
+                    notify(`${name(record)} · ${label('selected', '已选中')}`);
+                    draw();
+                });
+            });
+            context.restore();
+
+            const trackX = x + viewportWidth - 6;
+            context.fillStyle = 'rgba(0, 0, 0, 0.08)';
+            context.fillRect(trackX, y, 6, viewportHeight);
+            roundRect(trackX + 1, thumbY, 4, thumbHeight, 3, 'rgba(0, 0, 0, 0.35)');
+            target(
+                'scroll-thumb',
+                trackX - 6,
+                thumbY,
+                12,
+                thumbHeight,
+                (point) => {
+                    state.scrollDragY = point.y;
+                    state.scrollDragTop = state.scrollTop;
+                },
+                (point) => {
+                    if (maxScroll) {
+                        setScrollViewTop(
+                            state.scrollDragTop +
+                                ((point.y - state.scrollDragY) * maxScroll) /
+                                    (viewportHeight - thumbHeight),
+                        );
+                    }
+                },
+            );
+        }
+
+        function drawMessageDemo() {
+            drawShell('Message');
+            const samples = [
+                {
+                    title: label('Information', '信息提示'),
+                    icon: 'info',
+                    bg: '#e6f4ff',
+                    border: '#91caff',
+                    color: '#1677ff',
+                },
+                {
+                    title: label('Saved successfully', '保存成功'),
+                    icon: 'check',
+                    bg: '#f6ffed',
+                    border: '#b7eb8f',
+                    color: '#389e0d',
+                },
+                {
+                    title: label('Please check your input', '请检查输入'),
+                    icon: 'warning',
+                    bg: '#fffbe6',
+                    border: '#ffe58f',
+                    color: '#d48806',
+                },
+                {
+                    title: label('Save failed', '保存失败'),
+                    icon: 'close',
+                    bg: '#fff2f0',
+                    border: '#ffccc7',
+                    color: '#cf1322',
+                },
+            ];
+            const removeMessage = (id) => {
+                const index = state.messages.findIndex((entry) => entry.id === id);
+                if (index < 0) return;
+                const [entry] = state.messages.splice(index, 1);
+                clearTimeout(entry.timer);
+                draw();
+            };
+            const buttonWidth = Math.min(110, (width - 52) / 2);
+            samples.forEach((item, index) => {
+                const x = 20 + (index % 2) * (buttonWidth + 12);
+                const y = 62 + Math.floor(index / 2) * 42;
+                drawButton(`message-${index}`, x, y, buttonWidth, 32, item.title, () => {
+                    if (state.messages.length === 3) removeMessage(state.messages[0].id);
+                    const id = ++state.nextMessageId;
+                    const timer = setTimeout(() => removeMessage(id), 3000);
+                    state.messages.push({ id, item, timer });
+                    notify(label('Message shown for 3 seconds', '消息显示 3 秒'));
+                    draw();
+                });
+            });
+            state.messages.forEach(({ id, item }, index) => {
+                const x = 20;
+                const y = 154 + index * 52;
+                const w = Math.min(320, width - 40);
+                roundRect(x, y, w, 44, 6, item.bg, item.border);
+                drawIconGlyph(context, item.icon, x + 12, y + 12, 20, item.color);
+                write(item.title, x + 40, y + 22, 14, C.text, w - 80);
+                drawIconGlyph(context, 'close', x + w - 25, y + 15, 14, item.color);
+                target(`message-close-${id}`, x + w - 32, y, 32, 32, () => removeMessage(id));
+            });
+        }
+
+        function drawAlertDemo() {
+            drawShell('Alert');
+            const samples = [
+                { title: label('Information', '信息提示'), icon: 'info', bg: '#e6f4ff', border: '#91caff', color: '#1677ff' },
+                { title: label('Saved successfully', '保存成功'), icon: 'check', bg: '#f6ffed', border: '#b7eb8f', color: '#389e0d' },
+                { title: label('Please check your input', '请检查输入'), icon: 'warning', bg: '#fffbe6', border: '#ffe58f', color: '#d48806' },
+                { title: label('Save failed', '保存失败'), icon: 'close', bg: '#fff2f0', border: '#ffccc7', color: '#cf1322' },
+            ];
+            samples.forEach((item, index) => {
+                if (index === 3 && state.alertClosed) return;
+                const x = 20;
+                const y = 62 + index * 54;
+                const w = Math.min(360, width - 40);
+                roundRect(x, y, w, 44, 6, item.bg, item.border);
+                drawIconGlyph(context, item.icon, x + 12, y + 12, 20, item.color);
+                write(item.title, x + 40, y + 22, 14, C.text, w - 80);
+                if (index === 3) {
+                    drawIconGlyph(context, 'close', x + w - 25, y + 15, 14, item.color);
+                    target('alert-close', x + w - 32, y, 32, 32, () => {
+                        state.alertClosed = true;
+                        notify(label('Alert closed', '提示已关闭'));
+                        draw();
+                    });
+                }
+            });
+        }
+
+        function drawPopupDemo() {
+            const tooltip = component === 'tooltip';
+            drawShell(tooltip ? 'Tooltip' : 'Popover');
+            const x = 26;
+            const y = 110;
+            drawButton(
+                'popup-trigger',
+                x,
+                y,
+                160,
+                36,
+                tooltip ? label('Hover or focus', '悬停或聚焦') : label('Click to open', '点击打开'),
+                () => {
+                    if (tooltip) return;
+                    state.popupOpen = !state.popupOpen;
+                    notify(state.popupOpen ? label('Popover opened', '弹层已打开') : label('Popover closed', '弹层已关闭'));
+                    draw();
+                },
+            );
+            if (tooltip && (state.popupFocus || isHover('popup-trigger'))) {
+                roundRect(x, 68, 210, 32, 6, '#262626');
+                write(label('Helpful information', '这是一条提示信息'), x + 10, 84, 12, C.white, 190);
+            } else if (!tooltip && state.popupOpen) {
+                const panelY = 154;
+                roundRect(x, panelY, 220, 90, 6, C.white, C.border);
+                target('popup-panel', x, panelY, 220, 90, () => {});
+                write(label('Interactive content', '可交互的浮层内容'), x + 12, panelY + 22, 12, C.text);
+                drawButton('popup-action', x + 12, panelY + 42, 100, 30, label('Confirm', '确认'), () => {
+                    notify(label('Popover action clicked', '点击了浮层按钮'));
+                    draw();
+                });
+            }
         }
 
         function drawTextDemo() {
@@ -1515,12 +941,60 @@
             } else {
                 drawControl(0, x, 103, controlWidth, component === 'textarea' ? 78 : 32);
             }
+
             if (component === 'dropdown' && state.openSelect >= 0) {
                 drawDropdownMenu(x, controlWidth);
             }
             if (component === 'date-picker' && state.openDate >= 0) {
                 drawDateMenu(x);
             }
+        }
+
+        function drawInputNumberDemo() {
+            drawShell('InputNumber');
+            const x = 26;
+            const y = 103;
+            const w = Math.min(width - 52, 200);
+            write(label('Click to edit or use the arrows', '点击输入或使用上下按钮'), x, 82, 13, C.textMuted);
+            roundRect(x, y, w, 32, 4, C.white, state.activeInput === 0 ? C.primary : C.border);
+            write(state.numberDraft || label('Enter a number', '输入数字'), x + 8, y + 16, 12, state.numberDraft ? C.text : C.textMuted, w - 40);
+            context.beginPath();
+            context.moveTo(x + w - 24, y);
+            context.lineTo(x + w - 24, y + 32);
+            context.moveTo(x + w - 24, y + 16);
+            context.lineTo(x + w, y + 16);
+            context.strokeStyle = C.border;
+            context.stroke();
+            write('⌃', x + w - 12, y + 8, 12, C.text, 20, 'center');
+            write('⌄', x + w - 12, y + 24, 12, C.text, 20, 'center');
+            target('number-input', x, y, w - 24, 32, () => {
+                state.activeInput = 0;
+                canvas.focus();
+                draw();
+            });
+            for (const [id, offset, delta] of [['up', 0, 1], ['down', 16, -1]]) {
+                target(`number-${id}`, x + w - 24, y + offset, 24, 16, () => {
+                    normalizeNumberDemo();
+                    state.numberValue = Math.max(0, Math.min(10, (state.numberValue ?? 0) + delta));
+                    state.numberDraft = String(state.numberValue);
+                    notify(`${label('Value', '当前值')}: ${state.numberDraft}`);
+                    draw();
+                });
+            }
+        }
+
+        function parseNumberDemo(text) {
+            if (text === '') return null;
+            if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return undefined;
+            const value = Number(text);
+            return Number.isFinite(value) ? value : undefined;
+        }
+
+        function normalizeNumberDemo() {
+            const parsed = parseNumberDemo(state.numberDraft);
+            const value = parsed === undefined ? state.numberValue : parsed;
+            state.numberValue = value === null ? null : Math.max(0, Math.min(10, value));
+            state.numberDraft = state.numberValue === null ? '' : String(state.numberValue);
         }
 
         function drawButton(id, x, y, w, h, text, action, fill = C.primary, textColor = C.white) {
@@ -3519,6 +2993,16 @@
                     0,
                 );
                 height = 62 + maxRow * (cellH + gap);
+            } else if (component === 'stack' || component === 'flex') {
+                height = 270;
+            } else if (component === 'scroll-view') {
+                height = 296;
+            } else if (component === 'message') {
+                height = 322;
+            } else if (component === 'alert') {
+                height = 290;
+            } else if (component === 'tooltip' || component === 'popover') {
+                height = 260;
             } else if (component === 'rect') {
                 height = 390;
             } else if (component === 'circle') {
@@ -3570,6 +3054,13 @@
             else if (component === 'canvas') drawCanvasDemo();
             else if (component === 'canvas-view') drawCanvasViewDemo();
             else if (component === 'grid-item') drawGridItemDemo();
+            else if (component === 'stack') drawStackDemo();
+            else if (component === 'flex') drawFlexDemo();
+            else if (component === 'scroll-view') drawScrollView();
+            else if (component === 'message') drawMessageDemo();
+            else if (component === 'input-number') drawInputNumberDemo();
+            else if (component === 'alert') drawAlertDemo();
+            else if (component === 'tooltip' || component === 'popover') drawPopupDemo();
             else if (component === 'rect') drawRectDemo();
             else if (component === 'circle') drawCircleDemo();
             else if (component === 'text') drawTextDemo();
@@ -3591,12 +3082,17 @@
             const point = getCanvasPoint(event);
             const hit = findHit(point);
             if (!hit) {
+                if (component === 'input-number' && state.activeInput === 0) normalizeNumberDemo();
                 state.activeInput = -1;
+                if (component === 'popover') state.popupOpen = false;
                 draw();
                 return;
             }
             state.pressedId = hit.id;
-            if (hit.dragAction) state.dragging = hit.id;
+            if (hit.dragAction) {
+                state.dragging = hit.id;
+                if (component === 'scroll-view') canvas.setPointerCapture(event.pointerId);
+            }
             hit.action(point);
         });
 
@@ -3627,6 +3123,14 @@
             }
         });
 
+        if (component === 'scroll-view') {
+            canvas.addEventListener('pointercancel', () => {
+                state.pressedId = null;
+                state.dragging = null;
+                draw();
+            });
+        }
+
         canvas.addEventListener('pointerleave', () => {
             if (state.hoverId) {
                 state.hoverId = null;
@@ -3634,7 +3138,53 @@
             }
         });
 
+        if (component === 'input-number') {
+            canvas.addEventListener('blur', () => {
+                if (state.activeInput !== 0) return;
+                normalizeNumberDemo();
+                state.activeInput = -1;
+                notify(`${label('Value', '当前值')}: ${state.numberDraft || 'null'}`);
+                draw();
+            });
+        }
+
         canvas.addEventListener('keydown', (event) => {
+            if (component === 'input-number' && state.activeInput === 0) {
+                if (event.key === 'Backspace') state.numberDraft = state.numberDraft.slice(0, -1);
+                else if (event.key === 'Enter') {
+                    normalizeNumberDemo();
+                    state.activeInput = -1;
+                } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    normalizeNumberDemo();
+                    state.numberValue = Math.max(0, Math.min(10, (state.numberValue ?? 0) + (event.key === 'ArrowUp' ? 1 : -1)));
+                    state.numberDraft = String(state.numberValue);
+                } else if (/^[0-9.eE+\-]$/.test(event.key) && !event.ctrlKey && !event.metaKey) state.numberDraft += event.key;
+                else return;
+                const parsed = parseNumberDemo(state.numberDraft);
+                if (parsed !== undefined) state.numberValue = parsed;
+                event.preventDefault();
+                notify(`${label('Value', '当前值')}: ${state.numberDraft || 'null'}`);
+                draw();
+                return;
+            }
+            if (component === 'popover' && (event.key === 'Enter' || event.key === 'Escape')) {
+                const next = event.key === 'Enter' ? !state.popupOpen : false;
+                if (next !== state.popupOpen) {
+                    state.popupOpen = next;
+                    notify(next ? label('Popover opened', '弹层已打开') : label('Popover closed', '弹层已关闭'));
+                    draw();
+                    event.preventDefault();
+                }
+                return;
+            }
+            if (
+                component === 'scroll-view' &&
+                (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+            ) {
+                if (setScrollViewTop(state.scrollTop + (event.key === 'ArrowDown' ? 40 : -40)))
+                    event.preventDefault();
+                return;
+            }
             if (state.activeInput < 0) return;
             const index = state.activeInput;
             if (event.key === 'Backspace') {
@@ -3650,6 +3200,36 @@
             event.preventDefault();
             draw();
         });
+
+        if (component === 'tooltip') {
+            canvas.addEventListener('focus', () => {
+                state.popupFocus = true;
+                draw();
+            });
+            canvas.addEventListener('blur', () => {
+                state.popupFocus = false;
+                draw();
+            });
+        }
+
+        if (component === 'scroll-view') {
+            canvas.addEventListener(
+                'wheel',
+                (event) => {
+                    const point = getCanvasPoint(event);
+                    const { x, y, viewportWidth, viewportHeight } = scrollViewMetrics();
+                    if (
+                        point.x >= x &&
+                        point.x <= x + viewportWidth &&
+                        point.y >= y &&
+                        point.y <= y + viewportHeight &&
+                        setScrollViewTop(state.scrollTop + event.deltaY)
+                    )
+                        event.preventDefault();
+                },
+                { passive: false },
+            );
+        }
 
         const resizeObserver = new ResizeObserver(draw);
         resizeObserver.observe(canvas.parentElement);

@@ -18,6 +18,15 @@ export interface MountedTextControl {
     dispose: () => void;
     layout: InputLayout;
     clear: () => void;
+    step?: (direction: 1 | -1) => void;
+}
+
+export interface NumberInputState {
+    value: number | null;
+    draft: string;
+    external: number | null | undefined;
+    pending: number | null | undefined;
+    resetVersion: unknown;
 }
 
 /** A text control discovered during the `prepare` pass, awaiting sync. */
@@ -79,6 +88,7 @@ export interface EngineCore {
 export class EngineState {
     readonly textControls = new Map<string, MountedTextControl>();
     readonly inputValues = new Map<string, string>();
+    readonly numberInputs = new Map<string, NumberInputState>();
     readonly imageSubscriptions = new Map<string, () => void>();
     /** Dedicated video element per scene node, so same-src nodes stay independently controllable. */
     readonly videoElements = new Map<SceneNode, ManagedVideo>();
@@ -92,6 +102,17 @@ export class EngineState {
     readonly carouselTransitions = new Map<string, CarouselTransition>();
     readonly collapseSelections = new Map<string, Set<string>>();
     readonly gridScrollPositions = new Map<string, number>();
+    readonly scrollViewPositions = new Map<string, number>();
+    readonly closedAlerts = new Set<string>();
+    readonly popupOpen = new Map<string, boolean>();
+    readonly activePopupKeys = new Set<string>();
+    readonly popupFocus = new Set<string>();
+    readonly popupCloseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    readonly hoveredPopups = new Set<string>();
+    restoringPopupFocus = false;
+    readonly activeScrollViewKeys = new Set<string>();
+    readonly activeStackKeys = new Set<string>();
+    readonly activeFlexKeys = new Set<string>();
     readonly virtualGridLayouts = new Map<string, VirtualGridLayout>();
     readonly activeVirtualGridKeys = new Set<string>();
     readonly forms = new Map<string, FormState>();

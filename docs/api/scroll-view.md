@@ -1,0 +1,34 @@
+---
+layout: default
+title: 'ScrollView'
+---
+
+{% raw %}
+# `<ScrollView>`
+
+`ScrollView` clips its children to a fixed viewport and scrolls vertically. Children keep their own `x` and `y` positions relative to the container; it does not arrange them.
+
+```tsx
+<ScrollView x={20} y={20} width={280} height={180} onScroll={(top) => console.log(top)}>
+    <Text x={12} y={12} text="Contact details" />
+    <Input x={12} y={60} placeholder="Name" />
+    <Input x={12} y={220} placeholder="Email" />
+</ScrollView>
+```
+
+| Prop            | Type                          | Required | Description                                                                  |
+| --------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `width`         | `number`                      | Yes      | Viewport width in logical pixels; positive and finite.                       |
+| `height`        | `number`                      | Yes      | Viewport height in logical pixels; positive and finite.                      |
+| `contentHeight` | `number`                      | No       | Override the automatically measured content height; non-negative and finite. |
+| `onScroll`      | `(scrollTop: number) => void` | No       | Called when user scrolling changes the offset, in logical pixels.            |
+| `children`      | Child components              | No       | Canvas components positioned in the content coordinate system.               |
+
+Without `contentHeight`, the engine measures the lowest visible child boundary after layout, including nested groups, component dimensions, rotation and scaling. For example, an untransformed child at `y={300}` with height `40` has a bottom edge at `340`; a 200-pixel viewport can scroll 140 pixels. A nested clipped container contributes its viewport, not its offscreen contents. Dynamic layout changes are remeasured.
+
+Measurement uses component bounds, not pixel inspection. In particular, drawing outside `CustomDraw`'s declared width and height is not measurable; use `contentHeight` when the declared bounds do not describe the content. Coordinates above `y=0` are clipped and cannot be reached by scrolling upward. The override replaces the measured height, so make it large enough for all content.
+
+Use the mouse wheel, drag the scrollbar thumb, or focus the scroll control and use Up/Down. Nested ScrollViews pass wheel movement to an outer ScrollView at their boundary. Touch dragging on the scrollbar is supported; swiping the content is not yet supported. Children remain mounted; this is not virtual scrolling. For large uniform lists, consider [Grid virtualization](grid.html).
+
+Vue uses `<ScrollView :width="280" :height="180" :content-height="400">`. Angular imports `ScrollView` and uses `<canvas-scroll-view [width]="280" [height]="180" [contentHeight]="400">`; use `[onScroll]` for the callback. Svelte exports `ScrollView` from its framework entry.
+{% endraw %}

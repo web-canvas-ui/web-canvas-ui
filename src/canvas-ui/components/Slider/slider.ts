@@ -1,8 +1,9 @@
 import type { TransformProps } from '../../types';
+import type { FormControlProps } from '../Form/form';
 import { number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
-export interface SliderProps extends TransformProps {
+export interface SliderProps extends TransformProps, FormControlProps {
     width?: number;
     height?: number;
     min?: number;

@@ -1,16 +1,23 @@
 export { Canvas } from './Canvas';
 export { createFormController } from '../components/Form';
+export { message } from '../components/Message';
+export type { MessageHandle, MessageOptions } from '../components/Message';
 export type { CanvasExportOptions, CanvasHandle } from './Canvas';
 export {
+    Alert,
     Group,
     Form,
     FormItem,
     Grid,
+    ScrollView,
+    Stack,
+    Flex,
     GridItem,
     Rect,
     Circle,
     Text,
     Input,
+    InputNumber,
     DatePicker,
     Radio,
     Checkbox,
@@ -26,6 +33,9 @@ export {
     Icon,
     Dialog,
     Progress,
+    Tooltip,
+    Popover,
+    PopoverContent,
     Tabs,
     TabItem,
     Collapse,
@@ -35,6 +45,8 @@ export {
     Video,
 } from './components';
 export type {
+    AlertProps,
+    AlertType,
     CanvasProps,
     CanvasFrameContext,
     CanvasFrameHandler,
@@ -49,6 +61,9 @@ export type {
     FormErrors,
     FormController,
     GridProps,
+    ScrollViewProps,
+    StackProps,
+    FlexProps,
     GridItemProps,
     ImageProps,
     IconName,
@@ -56,6 +71,11 @@ export type {
     IconVariant,
     DialogProps,
     ProgressProps,
+    TooltipProps,
+    PopoverProps,
+    PopoverContentProps,
+    PopupPlacement,
+    PopoverTrigger,
     TabsProps,
     TabItemProps,
     CollapseProps,
@@ -64,6 +84,7 @@ export type {
     CircleProps,
     TextProps,
     InputProps,
+    InputNumberProps,
     DatePickerProps,
     RadioProps,
     CheckboxProps,

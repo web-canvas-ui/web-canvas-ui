@@ -4,7 +4,13 @@ title: Home
 ---
 
 <div class="hero">
-<h1>Web Canvas UI</h1>
+
+                <img
+                    src="{{ '/assets/logo.svg' | relative_url}}"
+                    alt=""
+                    width="640"
+                    height="180"
+                />
 <p>Build interactive interfaces rendered on Canvas with familiar framework syntax.</p>
 <p>One shared Canvas 2D engine for React, Vue 3, Svelte 5+, and Angular 17+.</p>
 </div>

@@ -3,6 +3,10 @@ import type { InputEvents, TextControlProps } from '../types';
 import { activeDialog, textControlLayout } from './nodes';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 import { validateDateBounds } from '../components/DatePicker/logic';
+import { nodeTransform } from './transform';
+import { popupFocusChange } from './popup';
+import { syncNumberControl } from './number-input';
+import { number } from '../components/draw-utils';
 
 /**
  * Keeps the off-canvas DOM input overlay (text inputs / textareas / date pickers)
@@ -28,6 +32,7 @@ export function syncTextControls(
             mounted.dispose();
             state.textControls.delete(id);
             state.inputValues.delete(id);
+            state.numberInputs.delete(id);
         }
     }
 
@@ -38,15 +43,32 @@ export function syncTextControls(
         if (node.type === 'datePicker') {
             validateDateBounds(node.props.minDate, node.props.maxDate);
         }
-        const layout = textControlLayout(node, description.layout, modal);
+        const layout = textControlLayout(
+            node,
+            {
+                ...description.layout,
+                width:
+                    node.props._flexDimension === 'width'
+                        ? number(node.props.width, description.layout.width)
+                        : description.layout.width,
+                height:
+                    node.props._flexDimension === 'height'
+                        ? number(node.props.height, description.layout.height)
+                        : description.layout.height,
+                transform: nodeTransform(node),
+            },
+            modal,
+        );
+        if (node.type === 'inputNumber') {
+            syncNumberControl(core, state, node, description, layout, changed);
+            continue;
+        }
         const value =
             description.props.value ??
             state.inputValues.get(description.id) ??
             description.props.defaultValue ??
             '';
         node.setProps({
-            ...node.props,
-            ...description.props,
             value,
             _canvasInputId: description.id,
             _controlledValue: description.props.value !== undefined,
@@ -77,11 +99,13 @@ export function syncTextControls(
                 }),
             focus: () => {
                 node.setProps({ focused: true });
+                popupFocusChange(core, state, node, true);
                 const callback = node.props.onFocus;
                 if (typeof callback === 'function') callback();
             },
             blur: () => {
                 node.setProps({ focused: false });
+                popupFocusChange(core, state, node, false);
                 const callback = node.props.onBlur;
                 if (typeof callback === 'function') callback();
             },
@@ -144,7 +168,18 @@ export function updateTextControlVisibility(core: EngineCore, state: EngineState
     for (const mounted of state.textControls.values()) {
         mounted.layout = textControlLayout(
             mounted.node,
-            { ...mounted.layout, visible: true },
+            {
+                ...mounted.layout,
+                width:
+                    mounted.node.props._flexDimension === 'width'
+                        ? number(mounted.node.props.width, mounted.layout.width)
+                        : mounted.layout.width,
+                height:
+                    mounted.node.props._flexDimension === 'height'
+                        ? number(mounted.node.props.height, mounted.layout.height)
+                        : mounted.layout.height,
+                visible: true,
+            },
             modal,
         );
         core.inputBridge.update(
@@ -162,5 +197,6 @@ export function removeTextControls(state: EngineState, node: SceneNode): void {
         state.textControls.get(id)?.dispose();
         state.textControls.delete(id);
         state.inputValues.delete(id);
+        state.numberInputs.delete(id);
     }
 }

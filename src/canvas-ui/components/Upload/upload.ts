@@ -1,9 +1,10 @@
 import type { TransformProps } from '../../types';
+import type { FormControlProps } from '../Form/form';
 import { fitText, number, string, themeColor } from '../draw-utils';
 import { drawIcon, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 
-export interface UploadProps extends TransformProps {
+export interface UploadProps extends TransformProps, FormControlProps {
     width?: number;
     height?: number;
     text?: string;

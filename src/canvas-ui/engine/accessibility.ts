@@ -1,4 +1,5 @@
 import { activateButton } from '../components/Button';
+import { alertCloseBounds, closeAlert } from '../components/Alert';
 import {
     checkboxSelection,
     choiceOptions,
@@ -16,10 +17,19 @@ import { toggleSwitch } from '../components/Switch';
 import type { SceneNode } from '../scene';
 import type { AccessibilitySnapshot, AccessibleControl, InputLayout } from '../types';
 import type { EngineCore, EngineState } from './state';
-import { activeDialog, controlSize, hasVisibleAncestors, textControlLayout } from './nodes';
+import {
+    activeDialog,
+    controlSize,
+    hasVisibleAncestors,
+    isDescendantOf,
+    textControlLayout,
+} from './nodes';
+import { popupFocusChange, popupForNode, setPopupOpen } from './popup';
 import { multiplyTransform, nodeTransform } from './transform';
 import { chooseUploadFiles, removeUploadFile } from './uploads';
 import { UPLOAD_ROW_HEIGHT } from '../components/Upload';
+import { setGridScroll } from './interaction';
+import { NUMBER_BUTTON_WIDTH } from '../components/InputNumber';
 
 const ids = new WeakMap<SceneNode, string>();
 let nextId = 0;
@@ -61,9 +71,36 @@ export function accessibilitySnapshot(
     const scene = core.scene;
     const modal = activeDialog(scene);
     const controls: AccessibleControl[] = [];
+    const alerts: NonNullable<AccessibilitySnapshot['alerts']> = [];
     const order: string[] = [];
+    let currentNode: SceneNode | null = null;
     const add = (control: AccessibleControl) => {
         if (!control.layout.visible) return;
+        const node = currentNode;
+        const popup = node ? popupForNode(node) : null;
+        if (node && popup) {
+            const previousBlur = control.blur;
+            control.focus = () => popupFocusChange(core, state, node, true);
+            control.blur = () => {
+                popupFocusChange(core, state, node, false);
+                previousBlur?.();
+            };
+            const trigger = popup.children[0];
+            const activate = control.activate;
+            if (popup.type === 'popover' && (node === trigger || isDescendantOf(node, trigger)))
+                control.expanded = popup.props._popupOpen === true;
+            if (
+                popup.type === 'popover' &&
+                popup.props.trigger !== 'hover' &&
+                activate &&
+                (node === trigger || isDescendantOf(node, trigger))
+            ) {
+                control.activate = () => {
+                    setPopupOpen(core, state, popup, popup.props._popupOpen !== true);
+                    activate();
+                };
+            }
+        }
         controls.push(control);
         order.push(control.id);
     };
@@ -74,10 +111,52 @@ export function accessibilitySnapshot(
 
     scene.traverse((node) => {
         if (!hasVisibleAncestors(node)) return;
+        currentNode = node;
         const id = accessibilityId(node);
-        if (node.type === 'input' || node.type === 'textarea' || node.type === 'datePicker') {
+        if (
+            node.type === 'input' ||
+            node.type === 'inputNumber' ||
+            node.type === 'textarea' ||
+            node.type === 'datePicker'
+        ) {
             const inputId = node.props._canvasInputId;
             if (typeof inputId === 'string' && layout(node, modal).visible) order.push(inputId);
+            if (node.type === 'inputNumber' && typeof inputId === 'string') {
+                const { width, height } = controlSize(node);
+                for (const [direction, offset, text] of [
+                    [1, 0, 'Increase'],
+                    [-1, height / 2, 'Decrease'],
+                ] as const) {
+                    const value = node.props._numberValue;
+                    const bound = direction === 1 ? node.props.max : node.props.min;
+                    add({
+                        id: `${id}:${text}`,
+                        kind: 'button',
+                        label: `${text} ${label(node, String(node.props.placeholder || 'number'))}`,
+                        disabled:
+                            node.props.disabled === true ||
+                            node.props.readOnly === true ||
+                            (typeof value === 'number' &&
+                                typeof bound === 'number' &&
+                                (direction === 1 ? value >= bound : value <= bound)),
+                        pointerInteractive: true,
+                        layout: textControlLayout(
+                            node,
+                            {
+                                width: NUMBER_BUTTON_WIDTH,
+                                height: height / 2,
+                                transform: multiplyTransform(nodeTransform(node), {
+                                    x: width - NUMBER_BUTTON_WIDTH,
+                                    y: offset,
+                                }),
+                                visible: true,
+                            },
+                            modal,
+                        ),
+                        activate: action(() => state.textControls.get(inputId)?.step?.(direction)),
+                    });
+                }
+            }
             if (
                 node.type === 'input' &&
                 typeof inputId === 'string' &&
@@ -118,7 +197,80 @@ export function accessibilitySnapshot(
                       if (typeof callback === 'function') callback();
                   }
                 : undefined;
-        if (node.type === 'button') {
+        if (node.type === 'alert') {
+            if (!layout(node, modal).visible) return;
+            alerts.push({
+                id,
+                text: [node.props.title, node.props.description].filter(Boolean).join('. '),
+                assertive: node.props.type === 'warning' || node.props.type === 'error',
+            });
+            if (node.props.closable === true) {
+                const bounds = alertCloseBounds(node.props);
+                add({
+                    id: `${id}:close`,
+                    kind: 'button',
+                    label:
+                        typeof node.props.closeLabel === 'string'
+                            ? node.props.closeLabel
+                            : 'Close alert',
+                    disabled: false,
+                    pointerInteractive: true,
+                    layout: textControlLayout(
+                        node,
+                        {
+                            width: bounds.width,
+                            height: bounds.height,
+                            transform: multiplyTransform(nodeTransform(node), {
+                                x: bounds.x,
+                                y: bounds.y,
+                            }),
+                            visible: true,
+                        },
+                        modal,
+                    ),
+                    activate: action(() =>
+                        closeAlert(node, state.closedAlerts, core.refreshVirtualGrids),
+                    ),
+                });
+            }
+        } else if (node.type === 'scrollView') {
+            const max = Math.max(
+                0,
+                number(node.props._gridContentHeight, 0) - number(node.props.height, 0),
+            );
+            if (max > 0) {
+                add({
+                    id,
+                    kind: 'slider',
+                    label: label(node, 'Scroll view'),
+                    layout: layout(node, modal),
+                    disabled: false,
+                    vertical: true,
+                    min: 0,
+                    max,
+                    step: 40,
+                    value: number(node.props._scrollTop, 0),
+                    change: (raw) => {
+                        const value = Number(raw);
+                        if (!Number.isFinite(value)) return;
+                        if (setGridScroll(core, state, node, value)) changed();
+                    },
+                    keyDown: (key) => {
+                        if (key === 'Enter') return;
+                        const delta = key === 'ArrowDown' ? 40 : -40;
+                        if (
+                            setGridScroll(
+                                core,
+                                state,
+                                node,
+                                number(node.props._scrollTop, 0) + delta,
+                            )
+                        )
+                            changed();
+                    },
+                });
+            }
+        } else if (node.type === 'button') {
             add({
                 id,
                 kind: 'button',
@@ -433,6 +585,7 @@ export function accessibilitySnapshot(
     return {
         controls,
         order,
+        alerts,
         dialog: modal
             ? {
                   id: accessibilityId(modal),

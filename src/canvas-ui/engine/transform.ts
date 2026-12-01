@@ -59,10 +59,12 @@ export function nodeTransform(node: SceneNode): Transform {
         .reverse()
         .reduce(
             (transform, item) =>
-                multiplyTransform(
-                    item.type === 'dialog' ? IDENTITY_TRANSFORM : transform,
-                    item.props,
-                ),
+                item.type === 'popoverContent'
+                    ? [1, 0, 0, 1, number(item.props._popupX, 0), number(item.props._popupY, 0)]
+                    : multiplyTransform(
+                          item.type === 'dialog' ? IDENTITY_TRANSFORM : transform,
+                          item.props,
+                      ),
             IDENTITY_TRANSFORM,
         );
 }

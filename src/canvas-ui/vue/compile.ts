@@ -87,6 +87,47 @@ function compileChild(child: unknown, path: string): VNode[] {
     }
 
     const props = { ...(child.props ?? {}) } as Record<string, unknown>;
+    for (const [kebab, camel] of [
+        ['flex-grow', 'flexGrow'],
+        ['flex-shrink', 'flexShrink'],
+    ] as const) {
+        if (Object.hasOwn(props, kebab)) {
+            if (Object.hasOwn(props, camel) && props[camel] !== props[kebab])
+                throw new Error(`Conflicting ${camel} and ${kebab} values.`);
+            props[camel] = props[kebab];
+            delete props[kebab];
+        }
+    }
+    if (Object.hasOwn(props, 'form-item-control')) {
+        if (
+            Object.hasOwn(props, 'formItemControl') &&
+            props.formItemControl !== props['form-item-control']
+        )
+            throw new Error('Conflicting formItemControl and form-item-control values.');
+        props.formItemControl = props['form-item-control'];
+        delete props['form-item-control'];
+    }
+    if (Object.hasOwn(props, 'content-height')) {
+        if (
+            Object.hasOwn(props, 'contentHeight') &&
+            props.contentHeight !== props['content-height']
+        )
+            throw new Error('Conflicting contentHeight and content-height values.');
+        props.contentHeight = props['content-height'];
+        delete props['content-height'];
+    }
+    if (Object.hasOwn(props, 'default-open')) {
+        if (Object.hasOwn(props, 'defaultOpen') && props.defaultOpen !== props['default-open'])
+            throw new Error('Conflicting defaultOpen and default-open values.');
+        props.defaultOpen = props['default-open'];
+        delete props['default-open'];
+    }
+    if (Object.hasOwn(props, 'close-label')) {
+        if (Object.hasOwn(props, 'closeLabel') && props.closeLabel !== props['close-label'])
+            throw new Error('Conflicting closeLabel and close-label values.');
+        props.closeLabel = props['close-label'];
+        delete props['close-label'];
+    }
     const key = child.key === null ? null : String(child.key);
     delete props.key;
     const children = childrenOf(child);
@@ -96,8 +137,14 @@ function compileChild(child: unknown, path: string): VNode[] {
         kind === 'form' ||
         kind === 'formItem' ||
         kind === 'grid' ||
+        kind === 'scrollView' ||
+        kind === 'stack' ||
+        kind === 'flex' ||
         kind === 'gridItem' ||
         kind === 'dialog' ||
+        kind === 'tooltip' ||
+        kind === 'popover' ||
+        kind === 'popoverContent' ||
         kind === 'tabs' ||
         kind === 'tabItem' ||
         kind === 'collapse' ||

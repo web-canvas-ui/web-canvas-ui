@@ -1,8 +1,9 @@
 import type { TransformProps } from '../../types';
+import type { FormControlProps } from '../Form/form';
 import { number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
-export interface SwitchProps extends TransformProps {
+export interface SwitchProps extends TransformProps, FormControlProps {
     checked?: boolean;
     defaultChecked?: boolean;
     disabled?: boolean;

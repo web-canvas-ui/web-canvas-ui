@@ -221,8 +221,14 @@ export class Canvas
                 directive.kind === 'form' ||
                 directive.kind === 'formItem' ||
                 directive.kind === 'grid' ||
+                directive.kind === 'scrollView' ||
+                directive.kind === 'stack' ||
+                directive.kind === 'flex' ||
                 directive.kind === 'gridItem' ||
                 directive.kind === 'dialog' ||
+                directive.kind === 'tooltip' ||
+                directive.kind === 'popover' ||
+                directive.kind === 'popoverContent' ||
                 directive.kind === 'tabs' ||
                 directive.kind === 'tabItem' ||
                 directive.kind === 'collapse' ||

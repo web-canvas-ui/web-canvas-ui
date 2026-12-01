@@ -76,6 +76,13 @@ export class SceneNode {
                 _key: key,
                 ...(vnode.key !== null ? { _rawKey: vnode.key } : {}),
             };
+            if (vnode.type === 'inputNumber') {
+                props.focused = matched?.props.focused ?? false;
+                props.cursorPos = matched?.props.cursorPos ?? 0;
+                props._scrollLeft = matched?.props._scrollLeft ?? 0;
+                props._nativeCaret = matched?.props._nativeCaret;
+                props._selectionActive = matched?.props._selectionActive ?? false;
+            }
             if (
                 vnode.type === 'input' ||
                 vnode.type === 'datePicker' ||

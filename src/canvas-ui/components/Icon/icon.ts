@@ -127,7 +127,6 @@ export interface IconProps extends TransformProps {
 interface IconGlyph {
     paths: readonly string[];
     circles?: readonly (readonly [number, number, number])[];
-    filled?: readonly number[];
 }
 
 const ICON_GLYPHS: Record<IconName, IconGlyph> = {
@@ -335,9 +334,9 @@ const ICON_GLYPHS: Record<IconName, IconGlyph> = {
             'M3 13 V11 A9 9 0 0 1 21 11 V13 M3 13 H7 V20 H5 A2 2 0 0 1 3 18 Z M21 13 H17 V20 H19 A2 2 0 0 0 21 18 Z',
         ],
     },
-    play: { paths: ['M6 3 L21 12 L6 21 Z'], filled: [0] },
-    pause: { paths: ['M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z'], filled: [0, 1] },
-    stop: { paths: ['M5 5 H19 V19 H5 Z'], filled: [0] },
+    play: { paths: ['M6 3 L21 12 L6 21 Z'] },
+    pause: { paths: ['M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z'] },
+    stop: { paths: ['M5 5 H19 V19 H5 Z'] },
     record: { paths: ['M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z'], circles: [[12, 12, 3]] },
     volume: { paths: ['M3 9 H7 L13 4 V20 L7 15 H3 Z M17 9 Q21 12 17 15 M19 6 Q25 12 19 18'] },
     wifi: {
@@ -427,10 +426,9 @@ const ICON_GLYPHS: Record<IconName, IconGlyph> = {
             [17, 7, 3],
         ],
     },
-    heart: { paths: ['M12 21 L4 13 C-1 7 7 1 12 7 C17 1 25 7 20 13 Z'], filled: [0] },
+    heart: { paths: ['M12 21 L4 13 C-1 7 7 1 12 7 C17 1 25 7 20 13 Z'] },
     star: {
         paths: ['M12 2 L15 9 L22 10 L17 15 L18 22 L12 18 L6 22 L7 15 L2 10 L9 9 Z'],
-        filled: [0],
     },
     bookmark: { paths: ['M6 3 H18 V22 L12 18 L6 22 Z'] },
     cart: {
@@ -496,6 +494,119 @@ const ICON_GLYPHS: Record<IconName, IconGlyph> = {
     },
 };
 
+interface SolidGlyph {
+    paths?: readonly string[];
+    fill: readonly number[];
+    cut?: readonly number[];
+    cutCircles?: readonly number[];
+}
+
+// Indices refer to individual M-started subpaths, not the grouped outline paths.
+// Glyphs without a suitable silhouette retain their outline in solid mode.
+const SOLID_GLYPHS: Partial<Record<IconName, SolidGlyph>> = {
+    home: {
+        paths: ['M3 10 L12 3 L21 10 H19 V21 H5 V10 Z', 'M9 21 V14 H15 V21'],
+        fill: [0],
+        cut: [1],
+    },
+    house: {
+        paths: ['M2 11 L12 2 L22 11 H20 V21 H4 V11 Z', 'M9 21 V14 H15 V21'],
+        fill: [0],
+        cut: [1],
+    },
+    building: {
+        paths: [
+            'M4 21 V4 H16 V9 H21 V21 Z',
+            'M7 7 H9 M12 7 H14 M7 11 H9 M12 11 H14 M7 15 H9 M12 15 H14 M18 12 H19 M18 16 H19',
+        ],
+        fill: [0],
+        cut: [1, 2, 3, 4, 5, 6, 7, 8],
+    },
+    apartment: {
+        paths: [
+            'M3 21 V3 H21 V21 Z',
+            'M7 7 H9 M15 7 H17 M7 11 H9 M15 11 H17 M7 15 H9 M15 15 H17 M10 21 V18 H14 V21',
+        ],
+        fill: [0],
+        cut: [1, 2, 3, 4, 5, 6, 7],
+    },
+    store: {
+        paths: [
+            'M2 10 L4 3 H20 L22 10 H20 V21 H4 V10 Z',
+            'M2 10 Q5 14 8 10 Q11 14 14 10 Q17 14 22 10 M8 21 V14 H16 V21',
+        ],
+        fill: [0],
+        cut: [1, 2],
+    },
+    mapPin: { fill: [0], cutCircles: [0] },
+    map: { fill: [0], cut: [1, 2] },
+    globe: { fill: [0], cut: [1, 2, 3, 4, 5] },
+    compass: { fill: [0], cut: [1, 2, 3] },
+    navigation: { fill: [0], cut: [1] },
+    mountain: { fill: [0], cut: [1, 2] },
+    leaf: { fill: [0], cut: [1, 2, 3] },
+    sun: { fill: [0] },
+    moon: { fill: [0] },
+    cloud: { fill: [0] },
+    rain: { fill: [0] },
+    fire: { fill: [0], cut: [1] },
+    water: { fill: [0], cut: [1] },
+    car: { fill: [0], cut: [2], cutCircles: [0, 1] },
+    bus: { fill: [0], cut: [1, 2, 3], cutCircles: [0, 1] },
+    train: { fill: [0], cut: [1], cutCircles: [0, 1] },
+    plane: { fill: [0] },
+    ship: { fill: [0] },
+    rocket: { fill: [0], cutCircles: [0] },
+    phone: { fill: [0], cut: [1, 2], cutCircles: [0] },
+    message: { fill: [0], cut: [1, 2] },
+    mail: { fill: [0], cut: [1] },
+    bell: { fill: [0] },
+    calendar: { fill: [0], cut: [1, 4, 5, 6, 7, 8] },
+    clock: { fill: [0], cut: [1] },
+    alarm: { fill: [0], cut: [1] },
+    camera: { fill: [0], cutCircles: [0] },
+    image: { fill: [0], cut: [1], cutCircles: [0] },
+    video: { fill: [0, 1] },
+    microphone: { fill: [0] },
+    headphones: { fill: [1, 2] },
+    play: { fill: [0] },
+    pause: { fill: [0, 1] },
+    stop: { fill: [0] },
+    record: { fill: [0], cutCircles: [0] },
+    volume: { fill: [0] },
+    battery: { fill: [0], cut: [2, 3, 4] },
+    signal: { fill: [0, 1, 2, 3] },
+    tablet: { fill: [0], cut: [1], cutCircles: [0] },
+    keyboard: { fill: [0], cut: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+    mouse: { fill: [0], cut: [1] },
+    folder: { fill: [0], cut: [1] },
+    file: { fill: [0], cut: [1, 2, 3] },
+    document: { fill: [0], cut: [1, 2, 3, 4] },
+    settings: { fill: [0], cutCircles: [0] },
+    edit: { fill: [0], cut: [1] },
+    trash: { fill: [2], cut: [3, 4] },
+    copy: { fill: [0] },
+    save: { fill: [0], cut: [1, 2] },
+    lock: { fill: [0] },
+    unlock: { fill: [0] },
+    heart: { fill: [0] },
+    star: { fill: [0] },
+    bookmark: { fill: [0] },
+    bag: { fill: [0] },
+    gift: { fill: [0, 1], cut: [2] },
+    creditCard: { fill: [0], cut: [1, 2] },
+    pieChart: { fill: [0, 1] },
+    barChart: { fill: [1, 2, 3] },
+    shield: { fill: [0], cut: [1] },
+    warning: { fill: [0], cut: [1], cutCircles: [0] },
+    info: { fill: [0], cut: [1], cutCircles: [0] },
+    help: { fill: [0], cut: [1], cutCircles: [0] },
+    question: { fill: [0], cut: [1], cutCircles: [0] },
+    tag: { fill: [0], cutCircles: [0] },
+    puzzle: { fill: [0] },
+    database: { fill: [0], cut: [1, 2] },
+};
+
 export const Icon = createComponent<IconProps>('icon');
 
 export function drawIcon(context: CanvasRenderingContext2D, props: IconProps): void {
@@ -525,22 +636,101 @@ export function drawIcon(context: CanvasRenderingContext2D, props: IconProps): v
     context.lineWidth = (baseWidth * 24) / size;
     context.lineCap = 'round';
     context.lineJoin = 'round';
-    for (let index = 0; index < glyph.paths.length; index++) {
-        context.beginPath();
-        tracePath(context, glyph.paths[index]);
-        if (variant === 'solid') {
-            if (index === 0 || glyph.filled?.includes(index)) context.fill();
-        } else {
+    const solid = variant === 'solid' ? SOLID_GLYPHS[name as IconName] : undefined;
+    if (solid) {
+        drawSolidGlyph(context, glyph, solid);
+    } else {
+        for (const path of glyph.paths) {
+            context.beginPath();
+            tracePath(context, path);
+            context.stroke();
+        }
+        for (const [x, y, radius] of glyph.circles ?? []) {
+            context.beginPath();
+            context.arc(x, y, radius, 0, Math.PI * 2);
             context.stroke();
         }
     }
-    for (const [x, y, radius] of glyph.circles ?? []) {
-        context.beginPath();
-        context.arc(x, y, radius, 0, Math.PI * 2);
-        if (variant === 'solid') context.fill();
-        else context.stroke();
-    }
     context.restore();
+}
+
+function drawSolidGlyph(
+    context: CanvasRenderingContext2D,
+    glyph: IconGlyph,
+    solid: SolidGlyph,
+): void {
+    const paths = (solid.paths ?? glyph.paths).flatMap((path) => path.split(/(?=M)/));
+    const hasCutouts = (solid.cut?.length ?? 0) > 0 || (solid.cutCircles?.length ?? 0) > 0;
+    let target = context;
+    let layer: HTMLCanvasElement | undefined;
+    let padding = 0;
+    if (hasCutouts) {
+        // Isolate destination-out so the holes reveal, rather than erase, the underlying canvas.
+        const transform = context.getTransform();
+        const resolution = Math.max(
+            Math.hypot(transform.a, transform.b),
+            Math.hypot(transform.c, transform.d),
+        );
+        padding = Math.max(2, context.lineWidth / 2 + 1);
+        const extent = 24 + padding * 2;
+        layer = context.canvas.ownerDocument.createElement('canvas');
+        layer.width = Math.max(1, Math.ceil(extent * resolution));
+        layer.height = layer.width;
+        const layerContext = layer.getContext('2d');
+        if (!layerContext) throw new Error('Unable to create a canvas for solid icon cutouts.');
+        target = layerContext;
+        target.scale(layer.width / extent, layer.height / extent);
+        target.translate(padding, padding);
+        target.fillStyle = context.fillStyle;
+        target.strokeStyle = context.strokeStyle;
+        target.lineWidth = context.lineWidth;
+        target.lineCap = context.lineCap;
+        target.lineJoin = context.lineJoin;
+    }
+
+    for (const index of solid.fill) {
+        target.beginPath();
+        tracePath(target, paths[index]);
+        target.fill();
+    }
+    if (hasCutouts) {
+        target.globalCompositeOperation = 'destination-out';
+        target.strokeStyle = '#000';
+        target.fillStyle = '#000';
+        target.lineWidth = context.lineWidth * 0.7;
+        for (const index of solid.cut ?? []) {
+            target.beginPath();
+            tracePath(target, paths[index]);
+            target.stroke();
+        }
+        for (const index of solid.cutCircles ?? []) {
+            const [x, y, radius] = glyph.circles![index];
+            target.beginPath();
+            target.arc(x, y, radius, 0, Math.PI * 2);
+            target.fill();
+        }
+        target.globalCompositeOperation = 'source-over';
+        target.strokeStyle = context.strokeStyle;
+        target.fillStyle = context.fillStyle;
+        target.lineWidth = context.lineWidth;
+    }
+    for (let index = 0; index < paths.length; index++) {
+        if (solid.fill.includes(index) || solid.cut?.includes(index)) continue;
+        target.beginPath();
+        tracePath(target, paths[index]);
+        target.stroke();
+    }
+    for (let index = 0; index < (glyph.circles?.length ?? 0); index++) {
+        if (solid.cutCircles?.includes(index)) continue;
+        const [x, y, radius] = glyph.circles![index];
+        target.beginPath();
+        target.arc(x, y, radius, 0, Math.PI * 2);
+        target.stroke();
+    }
+    if (layer) {
+        const extent = 24 + padding * 2;
+        context.drawImage(layer, -padding, -padding, extent, extent);
+    }
 }
 
 function tracePath(context: CanvasRenderingContext2D, path: string): void {

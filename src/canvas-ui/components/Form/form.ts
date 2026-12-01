@@ -1,7 +1,7 @@
 import type { TransformProps } from '../../types';
 import { createComponent } from '../shared';
 
-export type FormValue = string | number | boolean | string[] | File[];
+export type FormValue = string | number | boolean | string[] | File[] | null;
 export type FormValues = Record<string, FormValue>;
 export type FormErrors = Record<string, string>;
 
@@ -61,10 +61,14 @@ export interface FormProps extends TransformProps {
     children?: unknown;
     initialValues?: FormValues;
     controller?: FormController;
-    onSubmit?: (values: FormValues) => void;
+    onSubmit?: (values: FormValues, errors?: FormErrors) => void;
     onInvalid?: (errors: FormErrors, values: FormValues) => void;
     onValuesChange?: (values: FormValues) => void;
     onReset?: () => void;
+}
+
+export interface FormControlProps {
+    formItemControl?: boolean;
 }
 
 export interface FormItemProps extends TransformProps {

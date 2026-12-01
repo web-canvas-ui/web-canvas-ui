@@ -12,8 +12,6 @@ Canvas 2D 기반 선언형 컴포넌트 라이브러리로 **React**, **Vue 3**,
 
 > **어댑터 안내:** React, Vue, Svelte, Angular는 각각 `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`, `@web-canvas-ui/angular`에서 import합니다. 호스트 Canvas 프레임워크에 맞는 entry를 선택하고 어댑터 간 컴포넌트를 섞어 쓰지 마세요. 모든 어댑터는 동일한 engine과 컨트롤 렌더링 구현을 공유합니다.
 
-> **공용 컴포넌트 계약:** 각 컨트롤은 `src/canvas-ui/components/<Component>/` 아래에 정리됩니다. `<component>.ts`는 Props 타입과 Canvas 렌더 함수를 정의하고, `logic.ts`는 필요한 경우 해당 컨트롤 전용 인터랙션/비즈니스 로직을 담당합니다. 공용 타입은 `components/types.ts`에 모이며 `src/canvas-ui/types.ts`와 각 프레임워크 entry에서 재export됩니다. React, Vue, Svelte, Angular 어댑터는 이 타입 계약을 공유합니다. 자세한 절차는 [컴포넌트 개발 가이드](https://web-canvas-ui.github.io/web-canvas-ui/guide/development.html)를 참고하세요.
-
 ### 프로젝트 복제
 
 먼저 저장소를 로컬에 복제하고 프로젝트 디렉터리로 이동합니다:

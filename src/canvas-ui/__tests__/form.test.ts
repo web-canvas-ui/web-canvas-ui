@@ -190,11 +190,11 @@ describe('form validation', () => {
         const form = setup();
         expect(form.error('email')).toBe('');
         form.click(10, 230);
-        expect(form.onSubmit).not.toHaveBeenCalled();
-        expect(form.onInvalid).toHaveBeenCalledWith(
-            { email: 'Required', agreement: 'Agree' },
+        expect(form.onSubmit).toHaveBeenCalledWith(
             { email: '', role: 'A', agreement: [], enabled: false },
+            { email: 'Required', agreement: 'Agree' },
         );
+        expect(form.onInvalid).not.toHaveBeenCalled();
         expect(form.error('email')).toBe('Required');
         form.input('invalid');
         expect(form.error('email')).toBe('Invalid email');
@@ -216,10 +216,11 @@ describe('form validation', () => {
         expect([...form.latest.values()][0].value).toBe('');
         expect(form.error('agreement')).toBe('');
         form.click(10, 230);
-        expect(form.onInvalid).toHaveBeenLastCalledWith(
-            { email: 'Required', agreement: 'Agree' },
+        expect(form.onSubmit).toHaveBeenLastCalledWith(
             { email: '', role: 'A', agreement: [], enabled: false },
+            { email: 'Required', agreement: 'Agree' },
         );
+        expect(form.onInvalid).not.toHaveBeenCalled();
     });
 
     it('preserves values across updates and drops form state after removal', () => {
@@ -232,6 +233,25 @@ describe('form validation', () => {
         form.engine.update([]);
         form.engine.update(form.tree);
         expect([...form.latest.values()][0].value).toBe('');
+    });
+
+    it('reports only exceptional errors when validation and exceptions occur together', () => {
+        const form = setup();
+        form.tree[0].children[0].props.rules = [
+            {
+                validator: () => {
+                    throw new Error('Validator failed');
+                },
+            },
+        ];
+        form.engine.update(form.tree);
+        form.click(10, 230);
+        expect(form.onInvalid).toHaveBeenCalledWith(
+            { email: 'Validation failed: Validator failed' },
+            { email: '', role: 'A', agreement: [], enabled: false },
+        );
+        expect(form.error('agreement')).toBe('Agree');
+        expect(form.onSubmit).not.toHaveBeenCalled();
     });
 
     it('rejects duplicate names and incompatible initial values', () => {
@@ -299,6 +319,249 @@ describe('form validation', () => {
         expect(item.children[1].props.text).toBe('This field is required.');
     });
 
+    it('binds only the marked control while preserving other children and independent input state', () => {
+        const form = setup();
+        const controller = createFormController();
+        const managedChange = vi.fn();
+        const independentChange = vi.fn();
+        form.engine.update([
+            node(
+                'form',
+                { controller, onSubmit: form.onSubmit, onValuesChange: form.onValuesChange },
+                [
+                    node('formItem', { name: 'email', rules: [{ required: true }] }, [
+                        node('text', { text: 'Email' }),
+                        node('input', {
+                            y: 40,
+                            defaultValue: 'independent',
+                            onChange: independentChange,
+                        }),
+                        node('input', { y: 90, formItemControl: true, onChange: managedChange }),
+                        node('text', { y: 150, text: 'Help' }),
+                    ]),
+                    node('button', { y: 220, formAction: 'submit' }),
+                    node('button', { x: 140, y: 220, formAction: 'reset' }),
+                ],
+            ),
+        ]);
+        const item = form.engine.scene.children[0].children[0];
+        expect(item.children.map((child) => child.type)).toEqual([
+            'text',
+            'input',
+            'input',
+            'text',
+            'text',
+        ]);
+        expect(item.children[4].props.y).toBeCloseTo(128.9);
+        const independentId = String(item.children[1].props._canvasInputId);
+        const managedId = String(item.children[2].props._canvasInputId);
+        form.mounted.get(independentId)!.input('other', 5);
+        expect(independentChange).toHaveBeenCalledWith('other');
+        expect(controller.getValues()).toEqual({ email: '' });
+        form.mounted.get(managedId)!.input('a@b', 3);
+        expect(managedChange).toHaveBeenCalledWith('a@b');
+        expect(controller.getValues()).toEqual({ email: 'a@b' });
+        expect(form.onValuesChange).toHaveBeenCalledTimes(1);
+        form.click(10, 230);
+        expect(form.onSubmit).toHaveBeenCalledWith({ email: 'a@b' });
+        form.click(150, 230);
+        expect(controller.getValues()).toEqual({ email: '' });
+        expect(form.latest.get(independentId)?.value).toBe('other');
+    });
+
+    it('selects a sole eligible control and rejects invalid markers', () => {
+        const form = setup();
+        const item = (children: VNode[]) =>
+            node('form', {}, [node('formItem', { name: 'value' }, children)]);
+        expect(() =>
+            form.engine.update([
+                item([
+                    node('text', { text: 'Hint' }),
+                    node('input'),
+                    node('input', { formItemControl: false }),
+                ]),
+            ]),
+        ).not.toThrow();
+        expect(() =>
+            form.engine.update([item([node('input', { formItemControl: false })])]),
+        ).toThrow('requires one direct form control');
+        expect(() =>
+            form.engine.update([item([node('text', { formItemControl: true }), node('input')])]),
+        ).toThrow('must be a boolean on a direct form control');
+        expect(() =>
+            form.engine.update([item([node('input', { formItemControl: 'true' })])]),
+        ).toThrow('must be a boolean on a direct form control');
+        expect(() =>
+            form.engine.update([item([node('input'), node('group', {}, [node('form')])])]),
+        ).toThrow('Nested <Form>');
+    });
+
+    it('shows conflicting markers and blocks submission until corrected', () => {
+        const form = setup();
+        const controller = createFormController();
+        const independentChange = vi.fn();
+        const item = (secondMarked: boolean) =>
+            node('formItem', { name: 'email' }, [
+                node('input', {
+                    formItemControl: true,
+                    defaultValue: 'a@b',
+                    onChange: independentChange,
+                }),
+                node('input', { y: 50, formItemControl: secondMarked }),
+            ]);
+        const tree = (secondMarked: boolean) =>
+            node('form', { controller, onSubmit: form.onSubmit, onInvalid: form.onInvalid }, [
+                item(secondMarked),
+                node('formItem', { name: 'other', y: 150 }, [
+                    node('input', { defaultValue: 'ok' }),
+                ]),
+                node('button', { y: 220, formAction: 'submit' }),
+                node('button', { x: 140, y: 220, formAction: 'reset' }),
+            ]);
+        form.engine.update([tree(true)]);
+        const message = 'Only one control can be marked as formItemControl.';
+        const conflict = form.engine.scene.children[0].children[0];
+        expect(conflict.children.at(-1)?.props).toMatchObject({
+            text: message,
+            _formErrorText: true,
+        });
+        expect(conflict.children.at(-1)?.props.y).toBeCloseTo(88.9);
+        expect(controller.getValues()).toEqual({ other: 'ok' });
+        const id = String(conflict.children[0].props._canvasInputId);
+        form.mounted.get(id)!.input('independent', 11);
+        expect(independentChange).toHaveBeenCalledWith('independent');
+        form.click(10, 230);
+        expect(form.onInvalid).toHaveBeenCalledWith({ email: message }, { other: 'ok' });
+        expect(form.onSubmit).not.toHaveBeenCalled();
+        form.click(150, 230);
+        expect(form.error('email')).toBe(message);
+        form.engine.update([tree(false)]);
+        expect(form.error('email')).toBe('');
+        expect(controller.getValues()).toEqual({ email: 'a@b', other: 'ok' });
+        form.click(10, 230);
+        expect(form.onSubmit).toHaveBeenCalledWith({ email: 'a@b', other: 'ok' });
+    });
+
+    it('cancels a pending submission if an unbound item develops a marker conflict', async () => {
+        const form = setup();
+        let resolveValidation: ((value: string | undefined) => void) | undefined;
+        const tree = (marked: boolean) =>
+            node('form', { onSubmit: form.onSubmit, onInvalid: form.onInvalid }, [
+                node('formItem', { name: 'conflict' }, [
+                    node('input', { formItemControl: marked }),
+                    node('input', { y: 50, formItemControl: marked }),
+                ]),
+                node(
+                    'formItem',
+                    {
+                        name: 'other',
+                        y: 150,
+                        rules: [
+                            {
+                                validator: () =>
+                                    new Promise((resolve) => {
+                                        resolveValidation = resolve;
+                                    }),
+                            },
+                        ],
+                    },
+                    [node('input', { defaultValue: 'ok' })],
+                ),
+                node('button', { y: 220, formAction: 'submit' }),
+            ]);
+        form.engine.update([tree(false)]);
+        form.click(10, 230);
+        expect(resolveValidation).toBeDefined();
+        form.engine.update([tree(true)]);
+        resolveValidation!(undefined);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(form.onSubmit).not.toHaveBeenCalled();
+        expect(form.error('conflict')).toBe('Only one control can be marked as formItemControl.');
+    });
+
+    it('omits unmarked multiple controls from validation, submission and reset', () => {
+        const form = setup();
+        const controller = createFormController();
+        const change = vi.fn();
+        form.engine.update([
+            node(
+                'form',
+                {
+                    controller,
+                    initialValues: { optional: 'ignored' },
+                    onSubmit: form.onSubmit,
+                    onInvalid: form.onInvalid,
+                    onValuesChange: form.onValuesChange,
+                },
+                [
+                    node('formItem', { name: 'optional', rules: [{ required: true }] }, [
+                        node('input', { onChange: change }),
+                        node('input', { y: 50, defaultValue: 'independent' }),
+                    ]),
+                    node('button', { y: 220, formAction: 'submit' }),
+                    node('button', { x: 140, y: 220, formAction: 'reset' }),
+                ],
+            ),
+        ]);
+        const item = form.engine.scene.children[0].children[0];
+        expect(item.children.map((child) => child.type)).toEqual(['input', 'input']);
+        const id = String(item.children[0].props._canvasInputId);
+        form.mounted.get(id)!.input('independent', 11);
+        expect(change).toHaveBeenCalledWith('independent');
+        expect(controller.getValues()).toEqual({});
+        expect(() => controller.getFieldValue('optional')).toThrow('Unknown form field');
+        expect(form.onValuesChange).not.toHaveBeenCalled();
+        form.click(10, 230);
+        expect(form.onSubmit).toHaveBeenCalledWith({});
+        expect(form.onInvalid).not.toHaveBeenCalled();
+        form.click(150, 230);
+        expect(form.latest.get(id)?.value).toBe('independent');
+    });
+
+    it('removes previously bound values when multiple controls become unbound', () => {
+        const form = setup();
+        const controller = createFormController();
+        const tree = (children: VNode[]) =>
+            node('form', { controller, onSubmit: form.onSubmit }, [
+                node('formItem', { name: 'email', rules: [{ required: true }] }, children),
+                node('button', { y: 220, formAction: 'submit' }),
+            ]);
+        form.engine.update([tree([node('input', { formItemControl: true })])]);
+        controller.setFieldValue('email', 'a@b');
+        form.engine.update([tree([node('input'), node('input', { y: 50 })])]);
+        expect(controller.getValues()).toEqual({});
+        form.click(10, 230);
+        expect(form.onSubmit).toHaveBeenCalledWith({});
+        form.engine.update([
+            tree([
+                node('input', { formItemControl: false }),
+                node('input', { formItemControl: false }),
+            ]),
+        ]);
+        expect(controller.getValues()).toEqual({});
+        form.engine.update([
+            tree([node('input', { formItemControl: true }), node('input', { y: 50 })]),
+        ]);
+        expect(controller.getValues()).toEqual({ email: '' });
+    });
+
+    it('preserves keyed controls and values when other children are reordered', () => {
+        const form = setup();
+        const controller = createFormController();
+        const input = { ...node('input', { formItemControl: true }), key: 'input' };
+        const hint = { ...node('text', { text: 'Hint' }), key: 'hint' };
+        const tree = (children: VNode[]) =>
+            node('form', { controller }, [node('formItem', { name: 'email' }, children)]);
+        form.engine.update([tree([hint, input])]);
+        const item = form.engine.scene.children[0].children[0];
+        const managed = item.children[1];
+        controller.setFieldValue('email', 'a@b');
+        form.engine.update([tree([input, hint])]);
+        expect(item.children[0]).toBe(managed);
+        expect(controller.getFieldValue('email')).toBe('a@b');
+    });
+
     it('waits for async validation and ignores results after edits or reset', async () => {
         const form = setup();
         const pending: Array<(value: string | undefined) => void> = [];
@@ -341,10 +604,10 @@ describe('form validation', () => {
         expect(form.onInvalid).not.toHaveBeenCalled();
     });
 
-    it('reports a rejected async validator as a validation error', async () => {
+    it('reports a rejected async validator through onInvalid only', async () => {
         const form = setup();
         form.engine.update([
-            node('form', { onInvalid: form.onInvalid }, [
+            node('form', { onInvalid: form.onInvalid, onSubmit: form.onSubmit }, [
                 node(
                     'formItem',
                     {
@@ -367,6 +630,54 @@ describe('form validation', () => {
                 { email: '' },
             ),
         );
+        expect(form.onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('reports a thrown synchronous validator through onInvalid only', () => {
+        const form = setup();
+        form.engine.update([
+            node('form', { onInvalid: form.onInvalid, onSubmit: form.onSubmit }, [
+                node(
+                    'formItem',
+                    {
+                        name: 'email',
+                        rules: [
+                            {
+                                validator: () => {
+                                    throw new Error('Validator failed');
+                                },
+                            },
+                        ],
+                    },
+                    [node('input')],
+                ),
+                node('button', { y: 220, formAction: 'submit' }),
+            ]),
+        ]);
+        form.click(10, 230);
+        const errors = { email: 'Validation failed: Validator failed' };
+        expect(form.onInvalid).toHaveBeenCalledWith(errors, { email: '' });
+        expect(form.onSubmit).not.toHaveBeenCalled();
+        expect(form.error('email')).toBe(errors.email);
+    });
+
+    it('reports an async validation message through onSubmit only', async () => {
+        const form = setup();
+        form.engine.update([
+            node('form', { onInvalid: form.onInvalid, onSubmit: form.onSubmit }, [
+                node(
+                    'formItem',
+                    { name: 'email', rules: [{ validator: () => Promise.resolve('Invalid') }] },
+                    [node('input')],
+                ),
+                node('button', { y: 220, formAction: 'submit' }),
+            ]),
+        ]);
+        form.click(10, 230);
+        await vi.waitFor(() =>
+            expect(form.onSubmit).toHaveBeenCalledWith({ email: '' }, { email: 'Invalid' }),
+        );
+        expect(form.onInvalid).not.toHaveBeenCalled();
     });
 
     it('does not apply an older blur result after submitting the same value', async () => {
@@ -488,15 +799,23 @@ describe('form adapters', () => {
             React.createElement(
                 Form,
                 null,
-                React.createElement(FormItem, { name: 'email' }, React.createElement(Input)),
+                React.createElement(
+                    FormItem,
+                    { name: 'email' },
+                    React.createElement(Input, { formItemControl: true }),
+                ),
                 React.createElement(Button, { formAction: 'submit' }),
             ),
         );
         const vue = compileVueChildren(
-            h(VueForm, null, () => h(VueFormItem, { name: 'email' }, () => h(VueInput))),
+            h(VueForm, null, () =>
+                h(VueFormItem, { name: 'email' }, () => h(VueInput, { 'form-item-control': true })),
+            ),
         );
         expect(react[0].children[0].children[0].type).toBe('input');
+        expect(react[0].children[0].children[0].props.formItemControl).toBe(true);
         expect(react[0].children[1].props.formAction).toBe('submit');
         expect(vue[0].children[0].children[0].type).toBe('input');
+        expect(vue[0].children[0].children[0].props.formItemControl).toBe(true);
     });
 });

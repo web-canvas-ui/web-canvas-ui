@@ -1,5 +1,6 @@
 import { defineComponent, type DefineComponent } from 'vue';
 import type {
+    AlertProps,
     ButtonProps,
     CircleProps,
     ComponentKind,
@@ -14,9 +15,13 @@ import type {
     FormProps,
     FormItemProps,
     GridProps,
+    ScrollViewProps,
+    StackProps,
+    FlexProps,
     GridItemProps,
     IconProps,
     InputProps,
+    InputNumberProps,
     RectProps,
     SliderProps,
     SwitchProps,
@@ -25,6 +30,9 @@ import type {
     ImageProps,
     DialogProps,
     ProgressProps,
+    TooltipProps,
+    PopoverProps,
+    PopoverContentProps,
     TabsProps,
     TabItemProps,
     CollapseProps,
@@ -58,15 +66,20 @@ function createComponent<Props>(kind: ComponentKind): VueUiComponent<Props> {
 }
 
 export const Group = createComponent<Omit<GroupProps, 'children'>>('group');
+export const Alert = createComponent<AlertProps>('alert');
 export const Form = createComponent<Omit<FormProps, 'children'>>('form');
 export const FormItem = createComponent<Omit<FormItemProps, 'children'>>('formItem');
 export const Grid = createComponent<Omit<GridProps, 'children'>>('grid');
+export const ScrollView = createComponent<Omit<ScrollViewProps, 'children'>>('scrollView');
+export const Stack = createComponent<Omit<StackProps, 'children'>>('stack');
+export const Flex = createComponent<Omit<FlexProps, 'children'>>('flex');
 export const GridItem = createComponent<Omit<GridItemProps, 'children'>>('gridItem');
 export const Rect = createComponent<RectProps>('rect');
 export const Circle = createComponent<CircleProps>('circle');
 export const Icon = createComponent<IconProps>('icon');
 export const Text = createComponent<TextProps>('text');
 export const Input = createComponent<InputProps>('input');
+export const InputNumber = createComponent<InputNumberProps>('inputNumber');
 export const DatePicker = createComponent<DatePickerProps>('datePicker');
 export const Radio = createComponent<RadioProps>('radio');
 export const Checkbox = createComponent<CheckboxProps>('checkbox');
@@ -81,6 +94,10 @@ export const Button = createComponent<ButtonProps>('button');
 export const Image = createComponent<ImageProps>('image');
 export const Dialog = createComponent<DialogProps>('dialog');
 export const Progress = createComponent<ProgressProps>('progress');
+export const Tooltip = createComponent<Omit<TooltipProps, 'children'>>('tooltip');
+export const Popover = createComponent<Omit<PopoverProps, 'children'>>('popover');
+export const PopoverContent =
+    createComponent<Omit<PopoverContentProps, 'children'>>('popoverContent');
 export const Tabs = createComponent<TabsProps>('tabs');
 export const TabItem = createComponent<TabItemProps>('tabItem');
 export const Collapse = createComponent<CollapseProps>('collapse');

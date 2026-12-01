@@ -66,13 +66,17 @@ function FormDemo() {
                             setSubmitted(null);
                             setUploadError('');
                         }}
-                        onSubmit={(values) =>
+                        onSubmit={(values, errors) => {
+                            if (errors) {
+                                setSubmitted(null);
+                                return;
+                            }
                             setSubmitted({
                                 ...values,
                                 name: String(values.name).trim(),
                                 email: String(values.email).trim(),
-                            })
-                        }
+                            });
+                        }}
                     >
                         <Text x={32} y={102} text="Name *" fontSize={14} />
                         <FormItem

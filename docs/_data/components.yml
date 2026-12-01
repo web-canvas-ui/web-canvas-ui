@@ -8,6 +8,9 @@
   zh: 布局与基础绘制
   items:
       - { name: Group, page: group }
+      - { name: Stack, page: stack }
+      - { name: Flex, page: flex }
+      - { name: ScrollView, page: scroll-view }
       - { name: Grid, page: grid }
       - { name: GridItem, page: grid-item }
       - { name: Rect, page: rect }
@@ -19,6 +22,7 @@
   items:
       - { name: Form, page: form }
       - { name: Input, page: input }
+      - { name: InputNumber, page: input-number }
       - { name: Textarea, page: textarea }
       - { name: DatePicker, page: date-picker }
       - { name: Radio / Checkbox, page: choice }
@@ -33,7 +37,11 @@
       - { name: Image, page: image }
       - { name: Video, page: video }
       - { name: Progress, page: progress }
+      - { name: Alert, page: alert }
+      - { name: Message, page: message }
       - { name: Carousel, page: carousel }
       - { name: Tabs, page: tabs }
       - { name: Collapse, page: collapse }
       - { name: Dialog, page: dialog }
+      - { name: Tooltip, page: tooltip }
+      - { name: Popover, page: popover }

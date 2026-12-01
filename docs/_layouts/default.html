@@ -24,12 +24,7 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
                 href="{{ prefix | append: '/' | relative_url }}"
                 aria-label="Web Canvas UI"
             >
-                <img
-                    src="{{ '/assets/logo.svg' | relative_url }}"
-                    alt=""
-                    width="640"
-                    height="180"
-                />
+                WCUI
             </a>
             <nav aria-label="{% if lang == 'zh-CN' %}主导航{% else %}Main navigation{% endif %}">
                 <a href="{{ prefix | append: '/guide/getting-started.html' | relative_url }}"

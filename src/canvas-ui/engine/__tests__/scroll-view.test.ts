@@ -1,0 +1,277 @@
+import React from 'react';
+import { h } from 'vue';
+import { describe, expect, it, vi } from 'vitest';
+import { CanvasEngine } from '../../engine';
+import { compileChildren, Rect, ScrollView } from '../../react/components';
+import { compileVueChildren } from '../../vue/compile';
+import { Rect as VueRect, ScrollView as VueScrollView } from '../../vue/components';
+import type {
+    AccessibilitySnapshot,
+    CanvasPointerEvent,
+    InputLayout,
+    VNode,
+    WebInputBridge,
+} from '../../types';
+
+function node(
+    type: VNode['type'],
+    props: Record<string, unknown> = {},
+    children: VNode[] = [],
+): VNode {
+    return { type, key: null, props, children };
+}
+
+function setup() {
+    const layouts = new Map<string, InputLayout>();
+    let snapshot: AccessibilitySnapshot = { controls: [], order: [] };
+    const bridge: WebInputBridge = {
+        mount: (_id, props, layout) => {
+            layouts.set(props.placeholder ?? '', layout);
+            return () => {};
+        },
+        update: (_id, props, layout) => {
+            layouts.set(props.placeholder ?? '', layout);
+        },
+        pickFiles: vi.fn(),
+        setOverlayVisible: vi.fn(),
+        syncAccessibility: (next) => {
+            snapshot = next;
+        },
+        destroy: vi.fn(),
+    };
+    const canvas = {
+        width: 400,
+        height: 300,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 300 }),
+        setPointerCapture: vi.fn(),
+        releasePointerCapture: vi.fn(),
+        hasPointerCapture: () => false,
+    } as unknown as HTMLCanvasElement;
+    const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    const wheel = (x: number, y: number, deltaY: number) => {
+        const preventDefault = vi.fn();
+        engine.wheel({ currentTarget: canvas, clientX: x, clientY: y, deltaY, preventDefault });
+        return preventDefault;
+    };
+    const pointer = (x: number, y: number) =>
+        ({
+            currentTarget: canvas,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        }) as unknown as CanvasPointerEvent;
+    const click = (x: number, y: number) => {
+        const event = pointer(x, y);
+        engine.pointerDown(event);
+        engine.pointerUp(event);
+    };
+    const drag = (x: number, fromY: number, toY: number) => {
+        engine.pointerDown(pointer(x, fromY));
+        engine.pointerMove(pointer(x, toY));
+        engine.pointerUp(pointer(x, toY));
+    };
+    return { engine, layouts, snapshot: () => snapshot, wheel, click, drag, bridge };
+}
+
+describe('ScrollView', () => {
+    it('measures visible nested and transformed geometry using actual component dimensions', () => {
+        const { engine } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100 }, [
+                node('rect', { y: 160 }),
+                node('circle', { y: 220 }),
+                node('group', { y: 100, rotation: Math.PI / 2 }, [
+                    node('rect', { x: 20, width: 30, height: 20 }),
+                ]),
+                node('rect', { y: 500, visible: false }),
+            ]),
+        ]);
+        expect(engine.scene.children[0].props._gridContentHeight).toBe(230);
+        engine.update([
+            node('scrollView', { width: 200, height: 100 }, [
+                node('group', { y: 100, rotation: Math.PI / 2 }, [
+                    node('rect', { x: 20, width: 30, height: 20 }),
+                ]),
+            ]),
+        ]);
+        expect(engine.scene.children[0].props._gridContentHeight).toBeCloseTo(150);
+    });
+
+    it('scrolls and clamps on updates while clipping and repositioning controls', () => {
+        const { engine, layouts, wheel, click } = setup();
+        const onScroll = vi.fn();
+        const onClick = vi.fn();
+        const tree = (y: number) => [
+            node('scrollView', { width: 200, height: 100, onScroll }, [
+                node('button', { y: 110, text: 'Click', onClick }),
+                node('input', { y, placeholder: 'Name' }),
+            ]),
+        ];
+        engine.update(tree(130));
+        expect(layouts.get('Name')?.visible).toBe(false);
+        expect(wheel(20, 20, 100)).toHaveBeenCalledOnce();
+        const view = engine.scene.children[0];
+        expect(view.props._scrollTop).toBeCloseTo(64.9);
+        expect(onScroll).toHaveBeenCalledWith(expect.closeTo(64.9));
+        expect(layouts.get('Name')?.visible).toBe(true);
+        expect(layouts.get('Name')?.transform[5]).toBeCloseTo(65.1);
+        expect(layouts.get('Name')?.clipPath).toBeUndefined();
+        click(20, 50);
+        expect(onClick).toHaveBeenCalledOnce();
+        click(20, 120);
+        expect(onClick).toHaveBeenCalledOnce();
+        engine.update(tree(90));
+        expect(view.props._scrollTop).toBe(50);
+        expect(layouts.get('Name')?.transform[5]).toBe(40);
+    });
+
+    it('clips partially visible input overlays and keyboard controls', () => {
+        const { engine, layouts, snapshot, wheel } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100 }, [
+                node('input', { y: 90, placeholder: 'Partial' }),
+                node('rect', { y: 160 }),
+            ]),
+        ]);
+        expect(layouts.get('Partial')?.visible).toBe(true);
+        expect(layouts.get('Partial')?.clipPath).toContain('10px');
+        const scroll = snapshot().controls.find((control) => control.label === 'Scroll view');
+        expect(scroll).toMatchObject({ kind: 'slider', vertical: true, max: 100 });
+        scroll?.keyDown?.('ArrowDown');
+        expect(engine.scene.children[0].props._scrollTop).toBe(40);
+        expect(layouts.get('Partial')?.transform[5]).toBe(50);
+        wheel(20, 20, 100);
+        expect(layouts.get('Partial')?.clipPath).toContain('10px');
+    });
+
+    it('combines scroll and dialog clipping for partially visible inputs', () => {
+        const { engine, layouts, wheel } = setup();
+        engine.update([
+            node('dialog', { open: true, width: 200, height: 200 }, [
+                node('scrollView', { width: 150, height: 80 }, [
+                    node('input', { y: 70, placeholder: 'In dialog' }),
+                ]),
+            ]),
+        ]);
+        expect(layouts.get('In dialog')?.visible).toBe(true);
+        expect(layouts.get('In dialog')?.clipPath).toContain('10px');
+        wheel(130, 120, 100);
+        expect(layouts.get('In dialog')?.visible).toBe(true);
+        expect(layouts.get('In dialog')?.transform[5]).toBeCloseTo(159.1);
+        expect(layouts.get('In dialog')?.clipPath).toContain('150px');
+    });
+
+    it('honors manual content height and bubbles scrolling at nested boundaries', () => {
+        const { engine, wheel } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100, contentHeight: 300 }, [
+                node('scrollView', { width: 150, height: 80, contentHeight: 120 }),
+            ]),
+        ]);
+        const outer = engine.scene.children[0];
+        const inner = outer.children[0];
+        wheel(20, 20, 100);
+        expect(inner.props._scrollTop).toBe(40);
+        expect(outer.props._scrollTop).toBe(0);
+        wheel(20, 20, 30);
+        expect(outer.props._scrollTop).toBe(30);
+        engine.update([]);
+        engine.update([node('scrollView', { width: 200, height: 100, contentHeight: 300 })]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(0);
+    });
+
+    it('drags the scrollbar and updates content height when an uncontrolled upload changes', () => {
+        const { engine, bridge, drag, click } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100 }, [
+                node('upload', { y: 120, width: 160 }),
+            ]),
+        ]);
+        const view = engine.scene.children[0];
+        expect(view.props._gridContentHeight).toBe(160);
+        drag(197, 10, 30);
+        expect(view.props._scrollTop).toBeGreaterThan(0);
+        drag(197, 40, 100);
+        click(20, 70);
+        const pick = vi.mocked(bridge.pickFiles);
+        pick.mock.calls[0][2]([new File(['ok'], 'one.txt', { type: 'text/plain' })]);
+        expect(view.props._gridContentHeight).toBe(188);
+    });
+
+    it('keeps form input positions consistent after clamping on content changes', () => {
+        const { engine, layouts, wheel } = setup();
+        const tree = (y: number) => [
+            node('scrollView', { width: 200, height: 100 }, [
+                node('input', { y, placeholder: 'Direct' }),
+                node('form', {}, [
+                    node('formItem', { name: 'email', y: 50 }, [
+                        node('input', { placeholder: 'Form input' }),
+                    ]),
+                ]),
+            ]),
+        ];
+        engine.update(tree(200));
+        wheel(20, 20, 300);
+        engine.update(tree(100));
+        const view = engine.scene.children[0];
+        expect(view.props._scrollTop).toBeCloseTo(34.9);
+        expect(view.children[0].props.y).toBeCloseTo(65.1);
+        expect(layouts.get('Direct')?.transform[5]).toBeCloseTo(65.1);
+        expect(layouts.get('Form input')?.transform[5]).toBeCloseTo(15.1);
+    });
+
+    it('measures keyed frame transforms in content coordinates', () => {
+        const { engine, wheel } = setup();
+        const moving = { ...node('rect', { y: 0 }), key: 'moving' };
+        const tree = [node('scrollView', { width: 200, height: 100 }, [moving])];
+        engine.update(tree);
+        engine.setNodeTransform('moving', { y: 200 });
+        engine.update(tree);
+        const view = engine.scene.children[0];
+        expect(view.props._gridContentHeight).toBe(240);
+        wheel(20, 20, 100);
+        expect(view.children[0].props.y).toBe(100);
+        engine.setNodeTransform('moving', { y: 250 });
+        engine.update(tree);
+        expect(view.children[0].props.y).toBe(150);
+        expect(view.props._gridContentHeight).toBe(290);
+        engine.clearNodeTransform('moving');
+        expect(view.children[0].props.y).toBe(0);
+        expect(view.props._scrollTop).toBe(0);
+    });
+
+    it('updates input overlays when a frame moves them within a fixed content height', () => {
+        const { engine, layouts } = setup();
+        const input = { ...node('input', { y: 10, placeholder: 'Moving' }), key: 'moving' };
+        engine.update([
+            node('scrollView', { width: 200, height: 100, contentHeight: 300 }, [input]),
+        ]);
+        vi.spyOn(engine.renderer, 'render').mockImplementation(() => {});
+        engine.setNodeTransform('moving', { y: 60 });
+        engine.render();
+        expect(layouts.get('Moving')?.transform[5]).toBe(60);
+    });
+
+    it('validates dimensions and compiles container children in React and Vue', () => {
+        const { engine } = setup();
+        expect(() => engine.update([node('scrollView', { width: 0, height: 100 })])).toThrow(
+            'ScrollView width',
+        );
+        expect(() =>
+            engine.update([node('scrollView', { width: 100, height: 100, contentHeight: -1 })]),
+        ).toThrow('contentHeight');
+        const react = compileChildren(
+            React.createElement(ScrollView, { width: 100, height: 100 }, React.createElement(Rect)),
+        );
+        expect(react[0].children[0].type).toBe('rect');
+        const vue = compileVueChildren(
+            h(VueScrollView, { width: 100, height: 100, 'content-height': 300 }, () => [
+                h(VueRect),
+            ]),
+        );
+        expect(vue[0].props.contentHeight).toBe(300);
+        expect(vue[0].children[0].type).toBe('rect');
+    });
+});
