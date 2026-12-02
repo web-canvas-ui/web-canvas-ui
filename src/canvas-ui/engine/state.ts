@@ -103,6 +103,10 @@ export class EngineState {
     readonly collapseSelections = new Map<string, Set<string>>();
     readonly gridScrollPositions = new Map<string, number>();
     readonly scrollViewPositions = new Map<string, number>();
+    readonly tableSelections = new Map<string, string[]>();
+    readonly activeTableKeys = new Set<string>();
+    readonly paginationStates = new Map<string, { current: number; pageSize: number }>();
+    readonly activePaginationKeys = new Set<string>();
     readonly closedAlerts = new Set<string>();
     readonly popupOpen = new Map<string, boolean>();
     readonly activePopupKeys = new Set<string>();

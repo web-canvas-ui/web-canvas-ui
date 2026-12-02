@@ -19,6 +19,12 @@ import {
 import { transitionProgress } from './carousel';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 import { prepareForm } from './forms';
+import { createTableChildren, validateTableProps } from '../components/Table';
+import {
+    createPaginationChildren,
+    pageCount,
+    validatePaginationProps,
+} from '../components/Pagination';
 
 /**
  * The declarative-tree normalization pass. {@link prepare} walks the incoming VNode
@@ -274,6 +280,59 @@ export function prepare(
         }
 
         let children = vnode.children;
+        if (vnode.type === 'table') {
+            validateTableProps(props);
+            state.activeTableKeys.add(path);
+            const selected =
+                props.selectedRowKeys ??
+                state.tableSelections.get(path) ??
+                props.defaultSelectedRowKeys ??
+                [];
+            state.tableSelections.set(path, [...selected]);
+            children = createTableChildren(props, selected, (next) => {
+                if (props.selectedRowKeys === undefined) {
+                    state.tableSelections.set(path, [...next]);
+                    core.refreshVirtualGrids();
+                }
+                props.onSelectionChange?.(next);
+            });
+        }
+        if (vnode.type === 'pagination') {
+            validatePaginationProps(props);
+            state.activePaginationKeys.add(path);
+            const previous = state.paginationStates.get(path);
+            const pageSize = props.pageSize ?? previous?.pageSize ?? props.defaultPageSize ?? 10;
+            const current = Math.min(
+                pageCount(props.total, pageSize),
+                props.current ?? previous?.current ?? props.defaultCurrent ?? 1,
+            );
+            state.paginationStates.set(path, { current, pageSize });
+            children = createPaginationChildren(
+                props,
+                current,
+                pageSize,
+                (next) => {
+                    if (next === current) return;
+                    if (props.current === undefined) {
+                        state.paginationStates.set(path, { current: next, pageSize });
+                        core.refreshVirtualGrids();
+                    }
+                    props.onChange?.(next, pageSize);
+                },
+                (nextSize) => {
+                    if (nextSize === pageSize) return;
+                    if (props.current === undefined || props.pageSize === undefined) {
+                        state.paginationStates.set(path, {
+                            current: props.current === undefined ? 1 : current,
+                            pageSize: props.pageSize === undefined ? nextSize : pageSize,
+                        });
+                    }
+                    core.refreshVirtualGrids();
+                    props.onPageSizeChange?.(nextSize);
+                    props.onChange?.(1, nextSize);
+                },
+            );
+        }
         if (vnode.type === 'tooltip' || vnode.type === 'popover') {
             const tooltip = vnode.type === 'tooltip';
             const validChildren = tooltip

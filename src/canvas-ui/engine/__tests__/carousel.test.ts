@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SceneNode } from '../../scene';
 import { advanceCarousels, changeCarousel, transitionProgress } from '../carousel';
 import { EngineState } from '../state';
@@ -144,6 +144,21 @@ describe('changeCarousel', () => {
 // --- advanceCarousels -------------------------------------------------------
 
 describe('advanceCarousels', () => {
+    it('reuses the carousel list across frames and refreshes it after structural changes', () => {
+        const state = new EngineState();
+        const scene = new SceneNode('root');
+        const traverse = vi.spyOn(scene, 'traverse');
+        const core = makeCore(scene);
+        advanceCarousels(core, state, 0);
+        advanceCarousels(core, state, 10);
+        expect(traverse).toHaveBeenCalledTimes(1);
+        scene.syncChildren(
+            [{ type: 'carousel', key: 'c', props: { _stateKey: 'c' }, children: [] }],
+            () => {},
+        );
+        advanceCarousels(core, state, 20);
+        expect(traverse).toHaveBeenCalledTimes(2);
+    });
     it('seeds the frame clock then auto-advances past the interval', () => {
         const state = new EngineState();
         const { scene, carousel } = carouselFixture({ interval: 100, _activeIndex: 0 });

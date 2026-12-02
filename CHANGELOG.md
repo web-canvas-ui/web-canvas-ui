@@ -1,5 +1,30 @@
 # Changelog
 
+## Released — 0.10.0
+
+### Added
+
+- Added `Table` with a fixed bold header, vertical scrolling, configurable borders, and optional row selection and select-all. Selection is keyed and preserves keys outside the current rows.
+- Added independent `Pagination` with controlled or uncontrolled page and page-size state. Changing the page size requests the first page.
+- Exported both components and their types through the React, Vue, Svelte, and Angular adapters, with English and Chinese documentation.
+- Added a mixed-control React performance demo comparing direct rendering, `ScrollView`, and virtualized `Grid` layouts.
+- Added the opt-in `Canvas` `staticCache` option for reusing supported unchanged top-level subtrees as offscreen layers.
+
+### Improved
+
+- Added a spatial index for hit testing and conservative viewport culling for supported nodes and Group subtrees.
+- Improved keyed scene reconciliation, incremental hit-index updates, and reuse of scene and accessibility data.
+- Updated the React physics playground to render and interact with multiple objects, including dragging, clearing, and gravity controls.
+
+### Compatibility notes
+
+- `Table` clips its scrollable body but does not virtualize rows. Applications using `Pagination` must slice or fetch their own data.
+- `staticCache` is disabled by default and falls back to normal drawing for unsupported scenes. Explicit `requestRender()` invalidates the cache; see the Canvas documentation for its limits.
+
+### Tests
+
+- Added coverage for Table and Pagination behavior, adapters and accessibility, as well as spatial indexing, viewport culling, static caching, and the physics demo.
+
 ## Released — 0.9.0
 
 ### Added

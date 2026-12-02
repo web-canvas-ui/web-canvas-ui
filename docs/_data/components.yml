@@ -37,6 +37,8 @@
       - { name: Image, page: image }
       - { name: Video, page: video }
       - { name: Progress, page: progress }
+      - { name: Table, page: table }
+      - { name: Pagination, page: pagination }
       - { name: Alert, page: alert }
       - { name: Message, page: message }
       - { name: Carousel, page: carousel }

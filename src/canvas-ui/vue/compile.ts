@@ -90,6 +90,19 @@ function compileChild(child: unknown, path: string): VNode[] {
     for (const [kebab, camel] of [
         ['flex-grow', 'flexGrow'],
         ['flex-shrink', 'flexShrink'],
+        ['row-height', 'rowHeight'],
+        ['header-height', 'headerHeight'],
+        ['border-color', 'borderColor'],
+        ['border-width', 'borderWidth'],
+        ['show-row-border', 'showRowBorder'],
+        ['show-vertical-border', 'showVerticalBorder'],
+        ['empty-text', 'emptyText'],
+        ['selected-row-keys', 'selectedRowKeys'],
+        ['default-selected-row-keys', 'defaultSelectedRowKeys'],
+        ['default-current', 'defaultCurrent'],
+        ['page-size', 'pageSize'],
+        ['default-page-size', 'defaultPageSize'],
+        ['page-size-options', 'pageSizeOptions'],
     ] as const) {
         if (Object.hasOwn(props, kebab)) {
             if (Object.hasOwn(props, camel) && props[camel] !== props[kebab])

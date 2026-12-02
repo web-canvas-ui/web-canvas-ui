@@ -6,10 +6,11 @@ import {
     useEffect,
     useRef,
     useState,
+    useCallback,
 } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Canvas, Group } from '../../canvas-ui/react';
-import type { CanvasProps } from '../../canvas-ui/react';
+import type { CanvasProps, CanvasFrameHandler } from '../../canvas-ui/react';
 import { PhysicsWorld } from './world';
 import type { BodySpec, Pose } from './world';
 
@@ -93,6 +94,9 @@ function mapBodies(
     });
 }
 
+const FIXED_DT = 1 / 60;
+const MAX_ACCUMULATOR = 0.1;
+
 export function PhysicsProvider({ gravity = [0, 10], children }: PhysicsProviderProps) {
     if (!isValidElement(children) || children.type !== Canvas) {
         throw new Error('<PhysicsProvider> requires a single direct <Canvas> child.');
@@ -102,6 +106,8 @@ export function PhysicsProvider({ gravity = [0, 10], children }: PhysicsProvider
     }
     const [poses, setPoses] = useState<Record<string, Pose>>({});
     const worldRef = useRef<PhysicsWorld | null>(null);
+    const lastTimeRef = useRef<number | undefined>(undefined);
+    const accumulatorRef = useRef(0);
     const specs: BodySpec[] = [];
     const renderedChildren = mapBodies(children.props.children as ReactNode, poses, specs);
     const specsJson = JSON.stringify(specs);
@@ -110,26 +116,7 @@ export function PhysicsProvider({ gravity = [0, 10], children }: PhysicsProvider
     useEffect(() => {
         const world = new PhysicsWorld([gravityX, gravityY]);
         worldRef.current = world;
-        let frame = 0;
-        let last: number | undefined;
-        let accumulator = 0;
-        const tick = (time: number) => {
-            if (last !== undefined) {
-                accumulator += Math.min((time - last) / 1000, 0.1);
-                let stepped = false;
-                while (accumulator >= 1 / 60) {
-                    world.step(1 / 60);
-                    accumulator -= 1 / 60;
-                    stepped = true;
-                }
-                if (stepped) setPoses(world.poses());
-            }
-            last = time;
-            frame = requestAnimationFrame(tick);
-        };
-        frame = requestAnimationFrame(tick);
         return () => {
-            cancelAnimationFrame(frame);
             worldRef.current = null;
         };
     }, []);
@@ -145,5 +132,21 @@ export function PhysicsProvider({ gravity = [0, 10], children }: PhysicsProvider
         setPoses(world.poses());
     }, [specsJson]);
 
-    return cloneElement(children, undefined, renderedChildren);
+    const onFrame = useCallback<CanvasFrameHandler>((time, _frame) => {
+        const world = worldRef.current;
+        if (!world) return;
+        if (lastTimeRef.current !== undefined) {
+            accumulatorRef.current += Math.min((time - lastTimeRef.current) / 1000, MAX_ACCUMULATOR);
+            let stepped = false;
+            while (accumulatorRef.current >= FIXED_DT) {
+                world.step(FIXED_DT);
+                accumulatorRef.current -= FIXED_DT;
+                stepped = true;
+            }
+            if (stepped) setPoses(world.poses());
+        }
+        lastTimeRef.current = time;
+    }, []);
+
+    return cloneElement(children, { onFrame }, renderedChildren);
 }

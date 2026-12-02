@@ -1,7 +1,9 @@
 # React 物理演示
 
-运行 `npm run dev`，然后打开 `/physics.html`。示例使用 Box2D 的 JavaScript 移植版 Planck，
-不会修改 Canvas 引擎，也不会随框架包发布物理 API。
+运行 `npm run dev`，在 `react.html` 中选择 `src/demos/react-physics-demo.tsx` 作为入口，
+然后打开 `/react.html`。交互示例支持点击添加、拖拽、暂停、清除动态物体和调节重力；
+圆形使用圆形碰撞体，多边形以圆形碰撞体近似。示例使用 Box2D 的 JavaScript 移植版
+Planck，不会修改 Canvas 引擎，也不会随框架包发布物理 API。
 
 从本示例的 `react.tsx` 导入 `PhysicsProvider` 和 `RigidBody`。`PhysicsProvider` 接受一个直接
 的 React `Canvas` 子组件；`RigidBody` 必须作为 Canvas 的直接子组件声明（允许使用 Fragment），
@@ -13,5 +15,5 @@
 `restitution` 是 Box2D 夹具属性；`type` 默认为 `dynamic`，也可以设为 `static` 或 `kinematic`。
 
 物理世界以 60 Hz 步进，并更新 Canvas 分组变换。修改刚体声明的物理属性时，会在声明的位置
-重新创建该刚体。示例目前只支持矩形碰撞体，不支持带变换的父分组、圆形或复合碰撞体、拖拽，
-也不是可公开发布的生产物理包。
+重新创建该刚体。`PhysicsProvider` 和 `RigidBody` 目前只支持矩形碰撞体，不支持带变换的父分组、
+圆形或复合碰撞体、拖拽，也不是可公开发布的生产物理包。

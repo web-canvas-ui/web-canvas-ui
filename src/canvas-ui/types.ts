@@ -25,6 +25,8 @@ import type {
     InputProps,
     InputNumberProps,
     ProgressProps,
+    TableProps,
+    PaginationProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,
@@ -70,6 +72,8 @@ export type ComponentKind =
     | 'icon'
     | 'dialog'
     | 'progress'
+    | 'table'
+    | 'pagination'
     | 'tooltip'
     | 'popover'
     | 'popoverContent'
@@ -148,6 +152,10 @@ export type {
     InputProps,
     InputNumberProps,
     ProgressProps,
+    TableColumn,
+    TableProps,
+    TableRow,
+    PaginationProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,
@@ -196,6 +204,8 @@ export interface CanvasComponentProps {
     icon: IconProps;
     dialog: Omit<DialogProps, 'children'>;
     progress: ProgressProps;
+    table: TableProps;
+    pagination: PaginationProps;
     tooltip: Omit<TooltipProps, 'children'>;
     popover: Omit<PopoverProps, 'children'>;
     popoverContent: Omit<PopoverContentProps, 'children'>;
@@ -357,6 +367,7 @@ export interface CanvasProps {
     style?: object;
     className?: string;
     ariaLabel?: string;
+    staticCache?: boolean;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
     children?: unknown;

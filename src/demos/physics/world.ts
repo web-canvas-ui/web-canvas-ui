@@ -1,4 +1,4 @@
-import { Box, Vec2, World } from 'planck';
+import { Box, Circle, Vec2, World } from 'planck';
 import type { Body } from 'planck';
 
 export const PIXELS_PER_METER = 50;
@@ -13,6 +13,7 @@ export interface BodySpec {
     density: number;
     friction: number;
     restitution: number;
+    shape?: 'box' | 'circle';
 }
 
 export interface Pose {
@@ -42,23 +43,63 @@ export class PhysicsWorld {
             }
         }
         for (const spec of specs) {
-            const previous = this.bodies.get(spec.id);
-            if (previous && JSON.stringify(previous.spec) === JSON.stringify(spec)) continue;
-            if (previous) this.world.destroyBody(previous.body);
-            const body = this.world.createBody({
-                type: spec.type,
-                position: Vec2(spec.x / PIXELS_PER_METER, spec.y / PIXELS_PER_METER),
-            });
-            body.createFixture(
-                Box(spec.width / (2 * PIXELS_PER_METER), spec.height / (2 * PIXELS_PER_METER)),
-                {
-                    density: spec.density,
-                    friction: spec.friction,
-                    restitution: spec.restitution,
-                },
-            );
-            this.bodies.set(spec.id, { body, spec });
+            this.upsert(spec);
         }
+    }
+
+    upsert(spec: BodySpec): void {
+        const previous = this.bodies.get(spec.id);
+        if (previous && JSON.stringify(previous.spec) === JSON.stringify(spec)) return;
+        if (previous) this.world.destroyBody(previous.body);
+        const body = this.world.createBody({
+            type: spec.type,
+            position: Vec2(spec.x / PIXELS_PER_METER, spec.y / PIXELS_PER_METER),
+        });
+        const shape =
+            spec.shape === 'circle'
+                ? Circle(spec.width / (2 * PIXELS_PER_METER))
+                : Box(spec.width / (2 * PIXELS_PER_METER), spec.height / (2 * PIXELS_PER_METER));
+        body.createFixture(shape, {
+            density: spec.density,
+            friction: spec.friction,
+            restitution: spec.restitution,
+        });
+        this.bodies.set(spec.id, { body, spec });
+    }
+
+    remove(id: string): void {
+        const entry = this.bodies.get(id);
+        if (!entry) return;
+        this.world.destroyBody(entry.body);
+        this.bodies.delete(id);
+    }
+
+    startDrag(id: string): void {
+        const entry = this.bodies.get(id);
+        if (!entry || entry.spec.type !== 'dynamic') return;
+        entry.body.setType('kinematic');
+        entry.body.setLinearVelocity(Vec2(0, 0));
+        entry.body.setAngularVelocity(0);
+    }
+
+    moveDrag(id: string, x: number, y: number): void {
+        const entry = this.bodies.get(id);
+        if (!entry || entry.body.getType() !== 'kinematic') return;
+        entry.body.setTransform(
+            Vec2(x / PIXELS_PER_METER, y / PIXELS_PER_METER),
+            entry.body.getAngle(),
+        );
+        entry.body.setAwake(true);
+    }
+
+    endDrag(id: string, velocityX: number, velocityY: number): void {
+        const entry = this.bodies.get(id);
+        if (!entry || entry.spec.type !== 'dynamic') return;
+        entry.body.setType('dynamic');
+        entry.body.setLinearVelocity(
+            Vec2(velocityX / PIXELS_PER_METER, velocityY / PIXELS_PER_METER),
+        );
+        entry.body.setAwake(true);
     }
 
     step(seconds: number): void {

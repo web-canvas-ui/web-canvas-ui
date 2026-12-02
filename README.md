@@ -25,6 +25,9 @@ npm run dev
 OR
 ```
 
+For the 10,000-node rendering benchmark, run the development server and open `/performance.html` to
+compare full-node ScrollView and virtual Grid scrolling and redraws.
+
 [▶️ ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
 
 [▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)

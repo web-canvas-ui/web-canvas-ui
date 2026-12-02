@@ -1,4 +1,4 @@
-import { descriptorKey, SceneNode } from './scene';
+import { descriptorKey, SceneNode, sceneNodesByType } from './scene';
 import { CanvasRenderer } from './renderer';
 import type {
     CanvasFrameContext,
@@ -93,6 +93,8 @@ export class CanvasEngine {
     private scrollViewTransformsDirty = false;
     private listeningForPopups = false;
     private hadPopupOverlays = false;
+    private accessibilityRevision = -1;
+    private staticCacheEnabled = false;
 
     constructor(
         context: CanvasRenderingContext2D,
@@ -144,6 +146,8 @@ export class CanvasEngine {
         this.state.activeFlexKeys.clear();
         this.state.activePopupKeys.clear();
         this.state.activeFormKeys.clear();
+        this.state.activeTableKeys.clear();
+        this.state.activePaginationKeys.clear();
         const normalized = prepare(
             this.core,
             this.state,
@@ -160,6 +164,12 @@ export class CanvasEngine {
         for (const key of this.state.scrollViewPositions.keys()) {
             if (!this.state.activeScrollViewKeys.has(key))
                 this.state.scrollViewPositions.delete(key);
+        }
+        for (const key of this.state.tableSelections.keys()) {
+            if (!this.state.activeTableKeys.has(key)) this.state.tableSelections.delete(key);
+        }
+        for (const key of this.state.paginationStates.keys()) {
+            if (!this.state.activePaginationKeys.has(key)) this.state.paginationStates.delete(key);
         }
         for (const key of this.state.popupOpen.keys()) {
             if (!this.state.activePopupKeys.has(key)) {
@@ -303,8 +313,8 @@ export class CanvasEngine {
                 height: number;
                 layer: number;
             }> = [];
-            this.scene.traverse((node) => {
-                if (node.type !== 'popoverContent' || node.props.visible === false) return;
+            sceneNodesByType(this.scene, 'popoverContent').forEach((node) => {
+                if (node.props.visible === false) return;
                 let ancestor = node.parent;
                 while (ancestor) {
                     if (ancestor.props.visible === false) return;
@@ -341,6 +351,7 @@ export class CanvasEngine {
             });
             this.hadPopupOverlays = overlays.length > 0;
         }
+        this.accessibilityRevision = this.scene.revision;
     }
 
     private updateScrollViews(force = false): boolean {
@@ -367,6 +378,13 @@ export class CanvasEngine {
 
     requestRender(): void {
         this.renderer.invalidateGridCache();
+        this.scene.markDirty();
+    }
+
+    setStaticCacheEnabled(enabled: boolean): void {
+        if (this.staticCacheEnabled === enabled) return;
+        this.staticCacheEnabled = enabled;
+        this.renderer.setStaticCacheEnabled(enabled);
         this.scene.markDirty();
     }
 
@@ -431,7 +449,7 @@ export class CanvasEngine {
                 event.clientY,
             );
         pointerDown(this.core, this.state, event);
-        this.syncAccessibility();
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
     }
 
     pointerMove(event: CanvasPointerEvent): void {
@@ -445,9 +463,10 @@ export class CanvasEngine {
             );
         pointerMove(this.core, this.state, event);
         if (
-            this.state.activeSlider ||
-            this.state.activeGridScroll ||
-            this.state.activeDropdownScroll
+            this.scene.revision !== this.accessibilityRevision &&
+            (this.state.activeSlider ||
+                this.state.activeGridScroll ||
+                this.state.activeDropdownScroll)
         )
             this.syncAccessibility();
     }
@@ -460,12 +479,12 @@ export class CanvasEngine {
 
     pointerUp(event: CanvasPointerEvent, cancelled = false): void {
         pointerUp(this.core, this.state, event, cancelled);
-        this.syncAccessibility();
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
     }
 
     wheel(event: CanvasWheelEvent): void {
         wheel(this.core, this.state, event);
-        this.syncAccessibility();
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
     }
 
     destroy(): void {
@@ -492,6 +511,10 @@ export class CanvasEngine {
         this.state.collapseSelections.clear();
         this.state.gridScrollPositions.clear();
         this.state.scrollViewPositions.clear();
+        this.state.tableSelections.clear();
+        this.state.activeTableKeys.clear();
+        this.state.paginationStates.clear();
+        this.state.activePaginationKeys.clear();
         this.state.activeScrollViewKeys.clear();
         this.state.activeStackKeys.clear();
         this.state.activeFlexKeys.clear();

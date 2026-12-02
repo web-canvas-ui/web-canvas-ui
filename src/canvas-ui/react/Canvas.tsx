@@ -15,7 +15,17 @@ import type { CanvasProps } from '../types';
 export type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 
 export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
-    { width, height, style, className, ariaLabel = 'Canvas', onFrame, onEvent, children },
+    {
+        width,
+        height,
+        style,
+        className,
+        ariaLabel = 'Canvas',
+        staticCache = false,
+        onFrame,
+        onEvent,
+        children,
+    },
     ref,
 ) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -89,6 +99,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             (event) => onEventRef.current?.(event),
         );
         engineRef.current = engine;
+        engine.setStaticCacheEnabled(staticCache);
         engine.update(tree);
         engine.start();
         const wheel = (event: WheelEvent) => {
@@ -112,6 +123,10 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     useEffect(() => {
         engineRef.current?.update(tree);
     }, [tree]);
+
+    useEffect(() => {
+        engineRef.current?.setStaticCacheEnabled(staticCache);
+    }, [staticCache]);
 
     return (
         <div

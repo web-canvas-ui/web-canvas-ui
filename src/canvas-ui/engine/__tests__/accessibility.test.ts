@@ -48,6 +48,56 @@ function setup() {
 }
 
 describe('accessible control descriptors', () => {
+    it('skips unchanged pointer and wheel snapshots but syncs pending scene changes', () => {
+        const syncAccessibility = vi.fn<(snapshot: AccessibilitySnapshot) => void>();
+        const onEvent = vi.fn();
+        const canvas = {
+            width: 200,
+            height: 200,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+            setPointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+            releasePointerCapture: vi.fn(),
+        } as unknown as HTMLCanvasElement;
+        const bridge: WebInputBridge = {
+            mount: () => () => {},
+            update: () => {},
+            pickFiles: () => {},
+            setOverlayVisible: () => {},
+            syncAccessibility,
+            destroy: () => {},
+        };
+        const engine = new CanvasEngine(
+            { canvas } as CanvasRenderingContext2D,
+            bridge,
+            undefined,
+            1,
+            onEvent,
+        );
+        engine.update([
+            { type: 'button', key: 'target', props: { width: 20, height: 20 }, children: [] },
+        ]);
+        const calls = syncAccessibility.mock.calls.length;
+        const pointer = {
+            currentTarget: canvas,
+            clientX: 180,
+            clientY: 180,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        engine.pointerDown(pointer);
+        engine.pointerUp(pointer);
+        engine.wheel({ ...pointer, deltaY: 10 });
+        expect(syncAccessibility).toHaveBeenCalledTimes(calls);
+        expect(onEvent.mock.calls.map(([event]) => event.type)).toContain('wheel');
+
+        engine.setNodeTransform('target', { x: 40 });
+        engine.wheel({ ...pointer, deltaY: 10 });
+        expect(syncAccessibility).toHaveBeenCalledTimes(calls + 1);
+        expect(syncAccessibility.mock.lastCall?.[0].controls[0].layout.transform[4]).toBe(40);
+    });
+
     it('updates text overlay and clear-button sizes when padding or rows change', () => {
         const { engine, layouts, snapshot } = setup();
         const tree = (padding: number, rows: number) => [

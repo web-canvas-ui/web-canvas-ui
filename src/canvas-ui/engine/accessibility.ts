@@ -14,7 +14,7 @@ import {
 } from '../components/Dropdown';
 import { number } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
-import type { SceneNode } from '../scene';
+import { sceneNodesByType, sceneNodesInOrder, type SceneNode } from '../scene';
 import type { AccessibilitySnapshot, AccessibleControl, InputLayout } from '../types';
 import type { EngineCore, EngineState } from './state';
 import {
@@ -109,7 +109,22 @@ export function accessibilitySnapshot(
         changed();
     };
 
-    scene.traverse((node) => {
+    sceneNodesByType(
+        scene,
+        'input',
+        'inputNumber',
+        'textarea',
+        'datePicker',
+        'alert',
+        'scrollView',
+        'button',
+        'upload',
+        'switch',
+        'radio',
+        'checkbox',
+        'slider',
+        'dropdown',
+    ).forEach((node) => {
         if (!hasVisibleAncestors(node)) return;
         currentNode = node;
         const id = accessibilityId(node);
@@ -550,6 +565,13 @@ export function accessibilitySnapshot(
     });
 
     if (modal) {
+        const nodes = sceneNodesInOrder(scene);
+        for (let index = nodes.length - 1; index >= 0; index--) {
+            if (hasVisibleAncestors(nodes[index])) {
+                currentNode = nodes[index];
+                break;
+            }
+        }
         const width = number(modal.props.width, 420);
         const height = number(modal.props.height, 240);
         const x = number(modal.props._dialogPanelX, 0);

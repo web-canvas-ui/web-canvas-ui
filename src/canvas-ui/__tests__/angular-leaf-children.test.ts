@@ -104,6 +104,65 @@ describe('Angular leaf children', () => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
     });
 
+    it('compiles table selection and pagination events with their complete values', () => {
+        const Table = directives.Table as new (ref: angular.ElementRef<HTMLElement>) => {
+            columns: Array<{ key: string; title: string; width: number }>;
+            rows: Array<{ key: string; name: string }>;
+            borderColor: string;
+            borderWidth: number;
+            showRowBorder: boolean;
+            showVerticalBorder: boolean;
+            selectionChange: angular.EventEmitter<string[]>;
+        };
+        const Pagination = directives.Pagination as new (ref: angular.ElementRef<HTMLElement>) => {
+            total: number;
+            pageSize: number;
+            currentChange: angular.EventEmitter<number>;
+            pageSizeChange: angular.EventEmitter<number>;
+            pageChange: angular.EventEmitter<{ page: number; pageSize: number }>;
+        };
+        const tableNode = element();
+        const table = attach(tableNode, Table);
+        table.columns = [{ key: 'name', title: 'Name', width: 100 }];
+        table.rows = [{ key: 'a', name: 'Alice' }];
+        table.borderColor = '#123456';
+        table.borderWidth = 3;
+        table.showRowBorder = true;
+        table.showVerticalBorder = false;
+        const selected = vi.fn();
+        table.selectionChange.subscribe(selected);
+        const paginationNode = element();
+        const pagination = attach(paginationNode, Pagination);
+        pagination.total = 100;
+        pagination.pageSize = 10;
+        const current = vi.fn();
+        const size = vi.fn();
+        const page = vi.fn();
+        pagination.currentChange.subscribe(current);
+        pagination.pageSizeChange.subscribe(size);
+        pagination.pageChange.subscribe(page);
+        const [tableVNode, paginationVNode] = compile(element(tableNode, paginationNode));
+        expect(tableVNode).toMatchObject({
+            type: 'table',
+            props: {
+                columns: table.columns,
+                rows: table.rows,
+                borderColor: '#123456',
+                borderWidth: 3,
+                showRowBorder: true,
+                showVerticalBorder: false,
+            },
+        });
+        expect(paginationVNode).toMatchObject({ type: 'pagination', props: { total: 100 } });
+        (tableVNode.props.onSelectionChange as (keys: string[]) => void)(['a']);
+        (paginationVNode.props.onPageSizeChange as (value: number) => void)(20);
+        (paginationVNode.props.onChange as (page: number, pageSize: number) => void)(1, 20);
+        expect(selected).toHaveBeenCalledWith(['a']);
+        expect(size).toHaveBeenCalledWith(20);
+        expect(current).toHaveBeenCalledWith(1);
+        expect(page).toHaveBeenCalledWith({ page: 1, pageSize: 20 });
+    });
+
     it('compiles Stack with its children and layout inputs', () => {
         const Stack = directives.Stack as new (ref: angular.ElementRef<HTMLElement>) => {
             direction?: string;

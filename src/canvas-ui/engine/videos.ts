@@ -215,5 +215,5 @@ export function advanceVideos(core: EngineCore, state: EngineState): void {
         frame.time = time;
         frame.playing = playing;
     }
-    if (repaint) core.scene.markDirty();
+    if (repaint) core.scene.markPaintDirty();
 }

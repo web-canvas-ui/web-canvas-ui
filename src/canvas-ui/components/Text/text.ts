@@ -39,11 +39,16 @@ export type TextDrawProps = TextProps & {
     _availableWidth?: number;
     _availableHeight?: number;
     _formErrorText?: boolean;
+    fontWeight?: 'bold';
 };
 
 const DEFAULT_FONT_SIZE = 16;
 
 export const Text = createComponent<TextProps>('text');
+
+function textFont(props: TextDrawProps, fontSize: number): string {
+    return `${props.fontWeight === 'bold' ? 'bold ' : ''}${fontSize}px ${string(props.fontFamily, 'sans-serif')}`;
+}
 
 /**
  * Whole lines that fit `height`, floored so a half-visible last line is never painted. Returns 0 when
@@ -64,7 +69,7 @@ function lineBudget(height: number, fontSize: number): number {
  */
 export function measureTextBox(props: TextDrawProps): TextBox {
     const fontSize = number(props.fontSize, DEFAULT_FONT_SIZE);
-    const font = `${fontSize}px ${string(props.fontFamily, 'sans-serif')}`;
+    const font = textFont(props, fontSize);
     const measure: TextMeasurer = (text: string) => measureTextWidth(text, font);
     const text = String(props.text ?? '');
     const width = number(props.width, number(props._availableWidth, 0));
@@ -82,7 +87,7 @@ export function measureTextBox(props: TextDrawProps): TextBox {
 
 export function drawText(context: CanvasRenderingContext2D, props: TextDrawProps): void {
     const fontSize = number(props.fontSize, DEFAULT_FONT_SIZE);
-    context.font = `${fontSize}px ${string(props.fontFamily, 'sans-serif')}`;
+    context.font = textFont(props, fontSize);
     context.textBaseline = props.baseline ?? 'top';
     const textAlign =
         props.textAlign === 'center' || props.textAlign === 'right' ? props.textAlign : 'left';

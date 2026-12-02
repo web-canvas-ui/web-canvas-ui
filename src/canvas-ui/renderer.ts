@@ -24,8 +24,8 @@ import { drawVideo } from './components/Video';
 import { drawTabs } from './components/Tabs';
 import { drawText } from './components/Text';
 import { drawTextarea } from './components/Textarea';
-import { SceneNode } from './scene';
-import type { ComponentKind } from './types';
+import { SceneNode, sceneNodesByType, sceneNodesInOrder } from './scene';
+import type { ComponentKind, Transform } from './types';
 import type { RectProps } from './components/Rect';
 import type { CircleProps } from './components/Circle';
 import type { CustomDrawProps } from './components/CustomDraw';
@@ -51,7 +51,10 @@ import type { PopupContentDrawProps } from './components/Popup';
 import type { VideoDrawProps } from './components/Video';
 import type { TabsDrawProps } from './components/Tabs';
 import type { CollapseItemDrawProps } from './components/Collapse';
-import { setThemeCanvasSource } from './components/draw-utils';
+import { fitText, setThemeCanvasSource } from './components/draw-utils';
+import { textInputHeight } from './components/Input/size';
+import { transformBounds } from './engine/spatial-index';
+import { multiplyTransform } from './engine/transform';
 
 /** Maps every drawable component kind to the exact props type its draw function consumes. */
 interface DrawPropsMap {
@@ -145,29 +148,256 @@ interface GridCache {
     offsetY: number;
 }
 
+interface StaticLayer {
+    start: number;
+    end: number;
+    root: SceneNode;
+    source: HTMLCanvasElement;
+    structureRevision: number;
+    signature: string;
+    canvas: HTMLCanvasElement;
+}
+
+const STATIC_LAYER_TYPES = new Set<SceneNode['type']>([
+    'root',
+    'group',
+    'rect',
+    'circle',
+    'text',
+    'button',
+    'switch',
+    'slider',
+    'progress',
+    'input',
+    'checkbox',
+    'radio',
+]);
+const STATIC_LAYER_PIXEL_LIMIT = 8 * 1024 * 1024;
+const STATIC_LAYER_COUNT_LIMIT = 2;
+
 export class CanvasRenderer {
     private gridCaches = new WeakMap<SceneNode, GridCache>();
+    private dropdownSubtrees = new WeakMap<SceneNode, { revision: number; hasOpen: boolean }>();
+    private staticLayers: StaticLayer[] = [];
+    private staticCacheEnabled = false;
+    private buildingStaticLayer = false;
+    private staticLayerDrawFailed = false;
+    private fontIds = new WeakMap<FontFace, number>();
+    private nextFontId = 0;
     private cacheEnabled = true;
+    private paintMetrics = new WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>();
+
+    setStaticCacheEnabled(enabled: boolean): void {
+        if (this.staticCacheEnabled === enabled) return;
+        this.staticCacheEnabled = enabled;
+        this.staticLayers = [];
+    }
 
     invalidateGridCache(): void {
         this.gridCaches = new WeakMap();
+        this.staticLayers = [];
     }
 
     render(context: CanvasRenderingContext2D, root: SceneNode, cacheEnabled = true): void {
         this.cacheEnabled = cacheEnabled;
+        this.paintMetrics = new WeakMap();
         if (!cacheEnabled) this.invalidateGridCache();
         const canvas = context.canvas;
         context.save();
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.restore();
-        this.drawNode(context, root);
+        if (!this.drawStaticLayers(context, root)) this.drawNode(context, root);
         this.drawDialogs(context, root);
-        this.drawDropdownOverlays(context, root);
+        if (sceneNodesByType(root, 'dropdown').some((node) => node.props.open))
+            this.drawDropdownOverlays(context, root);
         this.drawPopups(context, root);
         root.traverse((node) => {
             node.dirty = false;
         });
+    }
+
+    private drawStaticLayers(context: CanvasRenderingContext2D, root: SceneNode): boolean {
+        const canvas = context.canvas;
+        const props = root.props;
+        if (
+            !this.cacheEnabled ||
+            !this.staticCacheEnabled ||
+            root.type !== 'root' ||
+            props.visible === false ||
+            props.disabled === true ||
+            number(props.x, 0) !== 0 ||
+            number(props.y, 0) !== 0 ||
+            number(props.rotation, 0) !== 0 ||
+            number(props.scaleX, 1) !== 1 ||
+            number(props.scaleY, 1) !== 1 ||
+            context.globalAlpha !== 1 ||
+            context.globalCompositeOperation !== 'source-over' ||
+            context.filter !== 'none' ||
+            context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+            context.shadowBlur !== 0 ||
+            context.shadowOffsetX !== 0 ||
+            context.shadowOffsetY !== 0 ||
+            typeof context.getTransform !== 'function' ||
+            typeof context.getLineDash !== 'function' ||
+            !canvas.ownerDocument?.defaultView ||
+            !root.children.some((node) => node.dirty) ||
+            !sceneNodesInOrder(root).every((node) => STATIC_LAYER_TYPES.has(node.type))
+        ) {
+            this.staticLayers = [];
+            return false;
+        }
+
+        const fonts = canvas.ownerDocument.fonts;
+        if (!fonts || fonts.status !== 'loaded') {
+            this.staticLayers = [];
+            return false;
+        }
+        const fontSignature: string[] = [];
+        fonts.forEach((font) => {
+            let id = this.fontIds.get(font);
+            if (id === undefined) {
+                id = ++this.nextFontId;
+                this.fontIds.set(font, id);
+            }
+            fontSignature.push(
+                `${id}:${font.status}:${font.family}:${font.style}:${font.weight}:${font.stretch}`,
+            );
+        });
+        const transform = context.getTransform();
+        const direction =
+            context.direction === 'inherit'
+                ? canvas.ownerDocument.defaultView.getComputedStyle(canvas).direction
+                : context.direction;
+        const signature = JSON.stringify([
+            canvas.width,
+            canvas.height,
+            transform.a,
+            transform.b,
+            transform.c,
+            transform.d,
+            transform.e,
+            transform.f,
+            direction,
+            context.font,
+            context.textAlign,
+            context.textBaseline,
+            context.lineWidth,
+            context.lineCap,
+            context.lineJoin,
+            context.miterLimit,
+            context.lineDashOffset,
+            context.getLineDash(),
+            context.fontKerning,
+            context.fontStretch,
+            context.fontVariantCaps,
+            context.letterSpacing,
+            context.wordSpacing,
+            context.textRendering,
+            context.imageSmoothingEnabled,
+            context.imageSmoothingQuality,
+            fontSignature,
+        ]);
+        if (canvas.width * canvas.height > STATIC_LAYER_PIXEL_LIMIT) {
+            this.staticLayers = [];
+            return false;
+        }
+        const layers: StaticLayer[] = [];
+        let cachedPixels = 0;
+        for (let start = 0; start < root.children.length;) {
+            if (root.children[start].dirty) {
+                this.drawNode(context, root.children[start]);
+                start++;
+                continue;
+            }
+            let end = start + 1;
+            while (end < root.children.length && !root.children[end].dirty) end++;
+            const pixels = canvas.width * canvas.height;
+            let layer = this.staticLayers.find(
+                (item) =>
+                    item.start === start &&
+                    item.end === end &&
+                    item.root === root &&
+                    item.source === canvas &&
+                    item.structureRevision === root.structureRevision &&
+                    item.signature === signature,
+            );
+            if (
+                end - start >= 2 &&
+                layers.length < STATIC_LAYER_COUNT_LIMIT &&
+                cachedPixels + pixels <= STATIC_LAYER_PIXEL_LIMIT
+            ) {
+                if (!layer) {
+                    const offscreen = canvas.ownerDocument.createElement('canvas');
+                    offscreen.width = canvas.width;
+                    offscreen.height = canvas.height;
+                    const target = offscreen.getContext('2d');
+                    if (target) {
+                        setThemeCanvasSource(offscreen, canvas);
+                        target.setTransform(
+                            transform.a,
+                            transform.b,
+                            transform.c,
+                            transform.d,
+                            transform.e,
+                            transform.f,
+                        );
+                        target.direction = direction === 'rtl' ? 'rtl' : 'ltr';
+                        target.font = context.font;
+                        target.textAlign = context.textAlign;
+                        target.textBaseline = context.textBaseline;
+                        target.lineWidth = context.lineWidth;
+                        target.lineCap = context.lineCap;
+                        target.lineJoin = context.lineJoin;
+                        target.miterLimit = context.miterLimit;
+                        target.lineDashOffset = context.lineDashOffset;
+                        target.setLineDash(context.getLineDash());
+                        target.fontKerning = context.fontKerning;
+                        target.fontStretch = context.fontStretch;
+                        target.fontVariantCaps = context.fontVariantCaps;
+                        target.letterSpacing = context.letterSpacing;
+                        target.wordSpacing = context.wordSpacing;
+                        target.textRendering = context.textRendering;
+                        target.imageSmoothingEnabled = context.imageSmoothingEnabled;
+                        target.imageSmoothingQuality = context.imageSmoothingQuality;
+                        this.staticLayerDrawFailed = false;
+                        this.buildingStaticLayer = true;
+                        try {
+                            for (let index = start; index < end; index++)
+                                this.drawNode(target, root.children[index]);
+                        } finally {
+                            this.buildingStaticLayer = false;
+                        }
+                        if (!this.staticLayerDrawFailed) {
+                            layer = {
+                                start,
+                                end,
+                                root,
+                                source: canvas,
+                                structureRevision: root.structureRevision,
+                                signature,
+                                canvas: offscreen,
+                            };
+                        }
+                    }
+                }
+                if (layer) {
+                    layers.push(layer);
+                    cachedPixels += pixels;
+                    context.save();
+                    context.setTransform(1, 0, 0, 1, 0, 0);
+                    context.drawImage(layer.canvas, 0, 0);
+                    context.restore();
+                    start = end;
+                    continue;
+                }
+            }
+            for (let index = start; index < end; index++)
+                this.drawNode(context, root.children[index]);
+            start = end;
+        }
+        this.staticLayers = layers;
+        return true;
     }
 
     /**
@@ -187,18 +417,35 @@ export class CanvasRenderer {
         try {
             draw(context, node.props);
         } catch (error) {
+            if (this.buildingStaticLayer) this.staticLayerDrawFailed = true;
             console.error(
                 `[canvas-ui] Skipped drawing <${node.type}> after a render error:`,
                 error,
             );
         } finally {
             context.restore();
+            if (node.type === 'customDraw' || node.type === 'canvasView')
+                this.paintMetrics = new WeakMap();
         }
     }
 
-    private drawNode(context: CanvasRenderingContext2D, node: SceneNode): void {
+    private drawNode(
+        context: CanvasRenderingContext2D,
+        node: SceneNode,
+        parentTransform?: Transform,
+    ): void {
         if (node.props.visible === false) return;
         if (node.type === 'dialog' || node.type === 'popoverContent') return;
+        const parent = parentTransform ?? contextTransform(context);
+        const transform = parent ? multiplyTransform(parent, node.props) : undefined;
+        if (
+            node.type === 'group' &&
+            transform &&
+            subtreeOutsideViewport(context, node, transform, this.paintMetrics)
+        )
+            return;
+        const culled = transform ? outsideViewport(context, node, transform) : false;
+        if (culled && node.children.length === 0) return;
         context.save();
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
         context.rotate(number(node.props.rotation, 0));
@@ -208,13 +455,14 @@ export class CanvasRenderer {
         if (node.type === 'gridItem' && typeof node.props.backgroundColor === 'string') {
             drawGridItemBackground(context, node);
         }
-        if (node.type !== 'root') this.safeDraw(context, looseDrawComponent[node.type], node);
+        if (node.type !== 'root' && !culled)
+            this.safeDraw(context, looseDrawComponent[node.type], node);
         if (
             node.type === 'scrollView' ||
             (node.type === 'grid' && typeof node.props.height === 'number')
         ) {
             if (node.type === 'scrollView' || !this.drawCachedGrid(context, node))
-                this.drawGrid(context, node);
+                this.drawGrid(context, node, transform);
         } else if (node.type === 'tabs') {
             const width = number(node.props.width, 300);
             const height = number(node.props.height, 200);
@@ -223,23 +471,27 @@ export class CanvasRenderer {
             context.beginPath();
             context.rect(0, headerHeight, width, Math.max(0, height - headerHeight));
             context.clip();
-            node.children.forEach((child) => this.drawNode(context, child));
+            node.children.forEach((child) => this.drawNode(context, child, transform));
             context.restore();
         } else if (node.type === 'carousel') {
             context.save();
             context.beginPath();
             context.rect(0, 0, number(node.props.width, 300), number(node.props.height, 180));
             context.clip();
-            node.children.forEach((child) => this.drawNode(context, child));
+            node.children.forEach((child) => this.drawNode(context, child, transform));
             context.restore();
             this.safeDraw(context, eraseDraw(drawCarouselControls), node);
         } else {
-            node.children.forEach((child) => this.drawNode(context, child));
+            node.children.forEach((child) => this.drawNode(context, child, transform));
         }
         context.restore();
     }
 
-    private drawGrid(context: CanvasRenderingContext2D, node: SceneNode): void {
+    private drawGrid(
+        context: CanvasRenderingContext2D,
+        node: SceneNode,
+        parentTransform?: Transform,
+    ): void {
         context.save();
         context.beginPath();
         context.rect(
@@ -249,7 +501,8 @@ export class CanvasRenderer {
             number(node.props.height, 0),
         );
         context.clip();
-        node.children.forEach((child) => this.drawNode(context, child));
+        const transform = parentTransform ?? contextTransform(context);
+        node.children.forEach((child) => this.drawNode(context, child, transform));
         context.restore();
         drawGridScrollbar(context, node);
     }
@@ -321,10 +574,23 @@ export class CanvasRenderer {
         return true;
     }
 
-    private drawDialogs(context: CanvasRenderingContext2D, node: SceneNode): void {
-        if (node.props.visible === false) return;
-        if (node.type === 'dialog') {
-            if (!node.props.open) return;
+    private drawDialogs(context: CanvasRenderingContext2D, root: SceneNode): void {
+        for (const node of sceneNodesByType(root, 'dialog')) {
+            if (!node.props.open) continue;
+            let ancestor: SceneNode | null = node;
+            let visible = true;
+            while (ancestor) {
+                if (
+                    ancestor.props.visible === false ||
+                    (ancestor !== node && ancestor.type === 'dialog')
+                ) {
+                    visible = false;
+                    break;
+                }
+                if (ancestor === root) break;
+                ancestor = ancestor.parent;
+            }
+            if (!visible || ancestor !== root) continue;
             context.save();
             context.translate(number(node.props.x, 0), number(node.props.y, 0));
             context.rotate(number(node.props.rotation, 0));
@@ -342,14 +608,13 @@ export class CanvasRenderer {
             node.children.forEach((child) => this.drawNode(context, child));
             context.restore();
             context.restore();
-            return;
         }
-        node.children.forEach((child) => this.drawDialogs(context, child));
     }
 
     private drawDropdownOverlays(context: CanvasRenderingContext2D, node: SceneNode): void {
         if (node.props.visible === false) return;
         if (node.type === 'popoverContent') return;
+        if (!this.hasOpenDropdown(node)) return;
         context.save();
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
         context.rotate(number(node.props.rotation, 0));
@@ -384,8 +649,18 @@ export class CanvasRenderer {
         context.restore();
     }
 
+    private hasOpenDropdown(node: SceneNode): boolean {
+        const cached = this.dropdownSubtrees.get(node);
+        if (cached?.revision === node.revision) return cached.hasOpen;
+        const hasOpen =
+            (node.type === 'dropdown' && Boolean(node.props.open)) ||
+            node.children.some((child) => this.hasOpenDropdown(child));
+        this.dropdownSubtrees.set(node, { revision: node.revision, hasOpen });
+        return hasOpen;
+    }
+
     private drawPopups(context: CanvasRenderingContext2D, root: SceneNode): void {
-        root.traverse((node) => {
+        sceneNodesByType(root, 'popoverContent').forEach((node) => {
             if (
                 node.type !== 'popoverContent' ||
                 node.props.visible === false ||
@@ -409,6 +684,357 @@ export class CanvasRenderer {
             context.restore();
         });
     }
+}
+
+function contextTransform(context: CanvasRenderingContext2D): Transform | undefined {
+    if (typeof context.getTransform !== 'function') return undefined;
+    const matrix = context.getTransform();
+    return [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f];
+}
+
+function boundsOutsideViewport(
+    context: CanvasRenderingContext2D,
+    transform: Transform,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+): boolean {
+    const bounds = transformBounds(transform, x, y, width, height);
+    if (!bounds) return false;
+    return (
+        bounds.right < -1 ||
+        bounds.bottom < -1 ||
+        bounds.left > context.canvas.width + 1 ||
+        bounds.top > context.canvas.height + 1
+    );
+}
+
+function textOutsideViewport(
+    context: CanvasRenderingContext2D,
+    transform: Transform,
+    text: string,
+    font: string,
+    align: CanvasTextAlign,
+    baseline: CanvasTextBaseline,
+    x: number,
+    y: number,
+    cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
+): boolean {
+    if (typeof context.measureText !== 'function') return false;
+    const metrics = cachedPaintMetrics(context, text, font, align, baseline, cache);
+    const left = metrics.actualBoundingBoxLeft;
+    const right = metrics.actualBoundingBoxRight;
+    const ascent = metrics.actualBoundingBoxAscent;
+    const descent = metrics.actualBoundingBoxDescent;
+    if (![left, right, ascent, descent].every(Number.isFinite)) return false;
+    return boundsOutsideViewport(
+        context,
+        transform,
+        x - left,
+        y - ascent,
+        left + right,
+        ascent + descent,
+    );
+}
+
+function cachedPaintMetrics(
+    context: CanvasRenderingContext2D,
+    text: string,
+    font: string,
+    align: CanvasTextAlign,
+    baseline: CanvasTextBaseline,
+    cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
+): TextMetrics {
+    let metrics = cache.get(context);
+    if (!metrics) {
+        metrics = new Map();
+        cache.set(context, metrics);
+    }
+    const key = JSON.stringify([
+        text,
+        font,
+        context.font,
+        align,
+        baseline,
+        context.direction,
+        Reflect.get(context, 'lang'),
+        context.fontKerning,
+        context.fontStretch,
+        context.fontVariantCaps,
+        context.letterSpacing,
+        context.wordSpacing,
+        context.textRendering,
+    ]);
+    let result = metrics.get(key);
+    if (!result) {
+        context.save();
+        try {
+            context.font = font;
+            context.textAlign = align;
+            context.textBaseline = baseline;
+            result = context.measureText(text);
+        } finally {
+            context.restore();
+        }
+        metrics.set(key, result);
+    }
+    return result;
+}
+
+function subtreeOutsideViewport(
+    context: CanvasRenderingContext2D,
+    node: SceneNode,
+    transform: Transform,
+    cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
+): boolean {
+    if (
+        context.globalCompositeOperation !== 'source-over' ||
+        context.filter !== 'none' ||
+        context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+        context.shadowBlur !== 0 ||
+        context.shadowOffsetX !== 0 ||
+        context.shadowOffsetY !== 0
+    )
+        return false;
+    for (const child of node.children) {
+        if (child.props.visible === false) continue;
+        const childTransform = multiplyTransform(transform, child.props);
+        if (
+            !nodeOutsideViewport(context, child, childTransform, cache) ||
+            (child.children.length > 0 &&
+                !subtreeOutsideViewport(context, child, childTransform, cache))
+        )
+            return false;
+    }
+    return true;
+}
+
+function nodeOutsideViewport(
+    context: CanvasRenderingContext2D,
+    node: SceneNode,
+    transform: Transform,
+    cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
+): boolean {
+    const props = node.props;
+    if (node.type === 'group') return true;
+    if (
+        node.type === 'rect' ||
+        node.type === 'circle' ||
+        node.type === 'switch' ||
+        node.type === 'progress'
+    )
+        return outsideViewport(context, node, transform);
+    if (node.type === 'text') {
+        if (
+            typeof props.text !== 'string' ||
+            props.text.includes('\n') ||
+            props.width !== undefined ||
+            props._availableWidth !== undefined ||
+            props._availableHeight !== undefined ||
+            props.maxLines !== undefined ||
+            props.textAlign !== undefined ||
+            props.baseline !== undefined
+        )
+            return false;
+        const fontSize = number(props.fontSize, 16);
+        const fontFamily = typeof props.fontFamily === 'string' ? props.fontFamily : 'sans-serif';
+        if (fontSize <= 0) return false;
+        return textOutsideViewport(
+            context,
+            transform,
+            props.text,
+            `${fontSize}px ${fontFamily}`,
+            'left',
+            'top',
+            0,
+            0,
+            cache,
+        );
+    }
+    if (node.type === 'button') {
+        const width = number(props.width, 120);
+        const height = number(props.height, 40);
+        const fontSize = number(props.fontSize, 15);
+        if (
+            width <= 0 ||
+            height <= 0 ||
+            fontSize <= 0 ||
+            (props.text !== undefined && props.text !== null && typeof props.text !== 'string') ||
+            !Number.isFinite(context.lineWidth)
+        )
+            return false;
+        const stroke = props.borderColor ? context.lineWidth / 2 : 0;
+        if (
+            !boundsOutsideViewport(
+                context,
+                transform,
+                -stroke,
+                -stroke,
+                width + 2 * stroke,
+                height + 2 * stroke,
+            )
+        )
+            return false;
+        if (typeof context.measureText !== 'function') return false;
+        const font = `${fontSize}px sans-serif`;
+        const label = String(props.text ?? '');
+        const maxWidth = Math.max(0, width - 16);
+        let text = label;
+        const labelWidth = cachedPaintMetrics(
+            context,
+            label,
+            font,
+            'center',
+            'middle',
+            cache,
+        ).width;
+        if (!Number.isFinite(labelWidth)) return false;
+        if (labelWidth > maxWidth) {
+            context.save();
+            try {
+                context.font = font;
+                text = fitText(context, label, maxWidth);
+            } finally {
+                context.restore();
+            }
+        }
+        return textOutsideViewport(
+            context,
+            transform,
+            text,
+            font,
+            'center',
+            'middle',
+            width / 2,
+            height / 2,
+            cache,
+        );
+    }
+    if (node.type === 'slider') {
+        const width = number(props.width, 160);
+        const height = number(props.height, 32);
+        const radius = Math.min(8, height / 3);
+        if (height <= 0 || width < 2 * radius || !Number.isFinite(context.lineWidth)) return false;
+        const stroke = context.lineWidth / 2;
+        const top = Math.min(-stroke, height / 2 - 3);
+        const bottom = Math.max(height + stroke, height / 2 + 3);
+        return boundsOutsideViewport(
+            context,
+            transform,
+            -stroke,
+            top,
+            width + 2 * stroke,
+            bottom - top,
+        );
+    }
+    if (node.type === 'input') {
+        if (
+            props.multiline ||
+            props.clearable ||
+            (props.fontSize !== undefined &&
+                (typeof props.fontSize !== 'number' ||
+                    !Number.isFinite(props.fontSize) ||
+                    props.fontSize <= 0)) ||
+            (props.padding !== undefined &&
+                (typeof props.padding !== 'number' ||
+                    !Number.isFinite(props.padding) ||
+                    props.padding < 0))
+        )
+            return false;
+        const width = number(props.width, 200);
+        const height = textInputHeight(props, false);
+        if (width <= 0 || height <= 0) return false;
+        return boundsOutsideViewport(context, transform, -0.5, -0.5, width + 1, height + 1);
+    }
+    if (node.type === 'checkbox') {
+        if (
+            !Array.isArray(props.options) ||
+            props.options.length !== 1 ||
+            typeof props.options[0] !== 'string' ||
+            props.direction !== undefined ||
+            props.size !== undefined ||
+            props.width !== undefined ||
+            props.height !== undefined ||
+            props.optionHeight !== undefined ||
+            props.gap !== undefined ||
+            props.fontSize !== undefined
+        )
+            return false;
+        return (
+            boundsOutsideViewport(context, transform, 0.5, 5.5, 17, 17) &&
+            textOutsideViewport(
+                context,
+                transform,
+                props.options[0],
+                '14px sans-serif',
+                context.textAlign,
+                'middle',
+                23,
+                14,
+                cache,
+            )
+        );
+    }
+    return false;
+}
+
+function outsideViewport(
+    context: CanvasRenderingContext2D,
+    node: SceneNode,
+    transform: Transform,
+): boolean {
+    if (
+        (node.type !== 'rect' &&
+            node.type !== 'circle' &&
+            node.type !== 'switch' &&
+            (node.type !== 'progress' || node.props.showText)) ||
+        context.globalCompositeOperation !== 'source-over' ||
+        context.filter !== 'none' ||
+        context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+        context.shadowBlur !== 0 ||
+        context.shadowOffsetX !== 0 ||
+        context.shadowOffsetY !== 0
+    )
+        return false;
+    const stroke =
+        node.type === 'rect' || node.type === 'circle'
+            ? node.props.stroke
+                ? number(node.props.strokeWidth, 1) > 0
+                    ? number(node.props.strokeWidth, 1) / 2
+                    : context.lineWidth / 2
+                : 0
+            : 0;
+    const radius = number(node.props.radius, 10);
+    if (!Number.isFinite(stroke) || stroke < 0 || (node.type === 'circle' && radius < 0))
+        return false;
+    let x = -stroke;
+    let y = -stroke;
+    let width: number;
+    let height: number;
+    if (node.type === 'circle') {
+        x = y = -radius - stroke;
+        width = height = 2 * (radius + stroke);
+    } else {
+        const defaultWidth = node.type === 'rect' ? 100 : node.type === 'switch' ? 44 : 200;
+        const defaultHeight = node.type === 'rect' ? 40 : node.type === 'switch' ? 24 : 12;
+        width = number(node.props.width, defaultWidth);
+        height = number(node.props.height, defaultHeight);
+        if (width < 0 || height < 0) return false;
+        if (node.type === 'switch') {
+            const trackRadius = height / 2;
+            const thumbRadius = Math.max(1, trackRadius - 3);
+            const thumbX = node.props.checked ? width - trackRadius : trackRadius;
+            x = Math.min(0, thumbX - thumbRadius);
+            y = Math.min(0, trackRadius - thumbRadius);
+            width = Math.max(width, thumbX + thumbRadius) - x;
+            height = Math.max(height, trackRadius + thumbRadius) - y;
+        } else {
+            width += 2 * stroke;
+            height += 2 * stroke;
+        }
+    }
+    return boundsOutsideViewport(context, transform, x, y, width, height);
 }
 
 function hasDynamicGridContent(node: SceneNode): boolean {

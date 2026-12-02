@@ -40,6 +40,8 @@ export type { IconName, IconProps, IconVariant } from './Icon';
 export type { InputProps } from './Input';
 export type { InputNumberProps } from './InputNumber';
 export type { ProgressProps } from './Progress';
+export type { TableColumn, TableProps, TableRow } from './Table';
+export type { PaginationProps } from './Pagination';
 export type {
     TooltipProps,
     PopoverProps,

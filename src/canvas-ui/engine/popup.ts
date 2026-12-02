@@ -1,5 +1,5 @@
 import { number } from '../components/draw-utils';
-import type { SceneNode } from '../scene';
+import { sceneNodesByType, type SceneNode } from '../scene';
 import type { Transform } from '../types';
 import {
     activeDialog,
@@ -56,8 +56,7 @@ export function updatePopupPositions(core: EngineCore): boolean {
     const modal = activeDialog(core.scene);
     let changed = false;
     let layer = 0;
-    core.scene.traverse((node) => {
-        if (node.type !== 'tooltip' && node.type !== 'popover') return;
+    sceneNodesByType(core.scene, 'tooltip', 'popover').forEach((node) => {
         const [trigger, content] = node.children;
         if (!trigger || !content) return;
         layer += 1;
@@ -167,9 +166,8 @@ export function setPopupOpen(
 
 function popupByKey(core: EngineCore, key: string): SceneNode | null {
     let found: SceneNode | null = null;
-    core.scene.traverse((node) => {
-        if ((node.type === 'popover' || node.type === 'tooltip') && popupKey(node) === key)
-            found = node;
+    sceneNodesByType(core.scene, 'tooltip', 'popover').forEach((node) => {
+        if (popupKey(node) === key) found = node;
     });
     return found;
 }
@@ -255,11 +253,9 @@ function popupAt(
         const popup = popupForNode(hit.node);
         if (popup) return popup;
     }
-    const candidates: SceneNode[] = [];
-    core.scene.traverse((node) => {
-        if ((node.type === 'tooltip' || node.type === 'popover') && hasVisibleAncestors(node))
-            candidates.push(node);
-    });
+    const candidates = sceneNodesByType(core.scene, 'tooltip', 'popover').filter(
+        hasVisibleAncestors,
+    );
     for (const node of candidates.reverse()) {
         const trigger = node.children[0];
         if (
@@ -332,11 +328,9 @@ export function popupPointerDown(
 ): void {
     const selected = popupAt(core, canvas, x, y);
     const hit = findHit(core, canvas, x, y);
-    const open: SceneNode[] = [];
-    core.scene.traverse((node) => {
-        if ((node.type === 'tooltip' || node.type === 'popover') && node.props._popupOpen === true)
-            open.push(node);
-    });
+    const open = sceneNodesByType(core.scene, 'tooltip', 'popover').filter(
+        (node) => node.props._popupOpen === true,
+    );
     for (const node of open.reverse()) {
         if (node !== selected && (!selected || !isDescendantOf(selected, node)))
             setPopupOpen(core, state, node, false);
@@ -353,11 +347,9 @@ export function popupPointerDown(
 }
 
 export function closePopups(core: EngineCore, state: EngineState): boolean {
-    const open: SceneNode[] = [];
-    core.scene.traverse((node) => {
-        if ((node.type === 'tooltip' || node.type === 'popover') && node.props._popupOpen === true)
-            open.push(node);
-    });
+    const open = sceneNodesByType(core.scene, 'tooltip', 'popover').filter(
+        (node) => node.props._popupOpen === true,
+    );
     for (const node of open.reverse()) setPopupOpen(core, state, node, false);
     return open.length > 0;
 }

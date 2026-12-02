@@ -52,10 +52,12 @@ describe('advanceVideos node cache', () => {
         expect(state.videoNodes.length).toBe(2);
 
         scene.dirty = false;
+        const hitRevision = scene.hitRevision;
         advanceVideos(core, state);
         // Both cached nodes got a tracker and the playing video dirtied the scene once.
         expect(state.videoFrames.size).toBe(2);
         expect(scene.dirty).toBe(true);
+        expect(scene.hitRevision).toBe(hitRevision);
 
         // Removing a node and rebuilding the cache recycles its tracker at reconcile time.
         scene.syncChildren(

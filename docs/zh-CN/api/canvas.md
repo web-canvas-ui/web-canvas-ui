@@ -8,6 +8,10 @@ title: 'Canvas'
 
 创建 Canvas 场景。尺寸为逻辑像素，实际位图会乘以像素比。
 
+引擎为命中测试维护空间索引：纯绘制变化可复用索引，少量叶节点的几何变化会增量更新，结构或更复杂的变化则按需重建。绘制时会跳过画布视口外且边界可确定的 Rect、Circle、Switch 和不显示文字的 Progress；Group 子树中所有绘制边界均可确定时，也会整组跳过离屏子树，支持常见的 Text、Button、Slider、Input 和 Checkbox 配置。自定义绘制、复杂文本、继承的绘制特效及其他边界不确定的情况仍回退普通绘制。裁剪依据 Canvas 位图视口，而不是 CSS 滚动容器中可见的部分。该优化不改变整画布重绘机制，也不能替代大列表的 [Grid 虚拟化](grid.html)。
+
+`staticCache` 可选择启用静态层缓存，其他子树变化时复用连续、未变化的顶层子树，默认关闭。保留的离屏层 RGBA 像素合计最多 32 MiB，不包括临时缓冲和 GPU 额外开销。仅支持由 Group、Rect、Circle、Text、Button、Switch、Slider、Progress、Input、Checkbox 和 Radio 组成的场景；其他场景回退普通绘制。尺寸、字体、主题变化及显式 `requestRender()` 会使缓存失效，导出始终使用普通绘制。外部代码修改 Canvas 上下文（尤其是裁剪区域）时不要启用此功能。合成时可能产生轻微像素取整差异；每次重绘仍会清空并合成主画布。
+
 | 属性                                                | 类型                                                                          | 必需 |                                                           默认值 | 说明                                                                                                       |
 | --------------------------------------------------- | ----------------------------------------------------------------------------- | ---: | ---------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------- |
 | `width`                                             | `number`                                                                      |   是 |                                                                — | Canvas 逻辑宽度。                                                                                          |
@@ -16,6 +20,7 @@ title: 'Canvas'
 | `className`（React/Angular）/ `class`（Vue/Svelte） | `string`                                                                      |   否 |                                                                — | 外层容器的 CSS class。                                                                                     |
 | `style`                                             | 对应框架的样式对象或字符串                                                    |   否 |                                                                — | 外层容器样式；容器的 `position`、`width`、`height` 由组件设置。                                            |
 | `ariaLabel`                                         | `string`                                                                      |   否 |                                                       `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
+| `staticCache`                                       | `boolean`                                                                     |   否 |                                                          `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
 | `onFrame`                                           | `(time: number, context: CanvasFrameContext) => void`                         |   否 |                                                                — | 在每帧渲染前执行的回调；`time` 为动画帧时间戳，`context` 提供 `deltaTime` 与按 `key` 操作节点的方法。      |
 | `onEvent`                                           | `(event: CanvasUIEvent) => void`                                              |   否 |                                                                — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                              | React children / Vue 默认 slot / Svelte children / Angular content projection |   否 |                                                                — | Canvas UI 组件树。                                                                                         |

@@ -1,4 +1,4 @@
-import type { SceneNode } from '../scene';
+import { sceneNodesByType, type SceneNode } from '../scene';
 import { number } from '../components/draw-utils';
 import { carouselIndex } from '../components/Carousel';
 import { hasVisibleAncestors, isDescendantOf, setTreeVisibility } from './nodes';
@@ -103,8 +103,7 @@ export function advanceCarousels(core: EngineCore, state: EngineState, time: num
     state.currentFrameTime = time;
     const activeKeys = new Set<string>();
     let changed = false;
-    core.scene.traverse((node) => {
-        if (node.type !== 'carousel') return;
+    sceneNodesByType(core.scene, 'carousel').forEach((node) => {
         const stateKey = String(node.props._stateKey ?? '');
         activeKeys.add(stateKey);
         const transition = state.carouselTransitions.get(stateKey);

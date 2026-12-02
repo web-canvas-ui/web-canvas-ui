@@ -63,6 +63,7 @@ export class Canvas
     @Input() className?: string;
     @Input() style?: Record<string, string | number | null | undefined>;
     @Input() ariaLabel = 'Canvas';
+    @Input() staticCache = false;
     @Input() onFrame?: CanvasFrameHandler;
     @Input() onEvent?: (event: CanvasUIEvent) => void;
 
@@ -83,6 +84,7 @@ export class Canvas
 
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['style'] && this.initialized) this.applyContainerStyle();
+        if (changes['staticCache']) this.engine?.setStaticCacheEnabled(this.staticCache);
         if (this.initialized && (changes['width'] || changes['height'])) {
             this.initializeEngine();
         }
@@ -187,6 +189,7 @@ export class Canvas
             this.ratio,
             (event) => this.onEvent?.(event),
         );
+        this.engine.setStaticCacheEnabled(this.staticCache);
         this.engine.update(this.compileChildren());
         this.engine.start();
     }

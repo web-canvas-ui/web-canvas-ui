@@ -25,6 +25,8 @@ npm run dev
 OR
 ```
 
+启动开发服务器后，打开 `/performance.html` 可测试一万个节点的渲染性能，并对比保留全部节点的 ScrollView 和虚拟 Grid 的滚动与重绘。
+
 [▶️ ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn)
 
 [▶️ form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)

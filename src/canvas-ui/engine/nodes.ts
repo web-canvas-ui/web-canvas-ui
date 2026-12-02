@@ -1,4 +1,4 @@
-import type { SceneNode } from '../scene';
+import { sceneNodesByType, type SceneNode } from '../scene';
 import type { CanvasUIEventTarget, InputLayout } from '../types';
 import { number } from '../components/draw-utils';
 import { alertSize } from '../components/Alert';
@@ -24,15 +24,23 @@ export function hasVisibleAncestors(node: SceneNode): boolean {
 
 export function activeDialog(root: SceneNode): SceneNode | null {
     let active: SceneNode | null = null;
-    const visit = (node: SceneNode): void => {
-        if (node.props.visible === false) return;
-        if (node.type === 'dialog') {
-            if (node.props.open === true) active = node;
-            return;
+    for (const node of sceneNodesByType(root, 'dialog')) {
+        if (node.props.open !== true) continue;
+        let current: SceneNode | null = node;
+        let visible = true;
+        while (current) {
+            if (
+                current.props.visible === false ||
+                (current !== node && current.type === 'dialog')
+            ) {
+                visible = false;
+                break;
+            }
+            if (current === root) break;
+            current = current.parent;
         }
-        node.children.forEach(visit);
-    };
-    visit(root);
+        if (visible && current === root) active = node;
+    }
     return active;
 }
 

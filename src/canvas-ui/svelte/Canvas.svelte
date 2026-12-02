@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { setContext, type Snippet } from 'svelte';
+    import { setContext, untrack, type Snippet } from 'svelte';
     import { createExportCanvas, getDevicePixelRatio, normalizeExportOptions } from '../canvas-handle';
     import type { CanvasExportOptions } from '../canvas-handle';
     import { CanvasEngine } from '../engine';
@@ -14,6 +14,7 @@
         className?: string;
         style?: string | Record<string, string | number | undefined>;
         ariaLabel?: string;
+        staticCache?: boolean;
         onFrame?: CanvasFrameHandler;
         onEvent?: (event: CanvasUIEvent) => void;
         children?: Snippet;
@@ -26,6 +27,7 @@
         className,
         style,
         ariaLabel = 'Canvas',
+        staticCache = false,
         onFrame,
         onEvent,
         children,
@@ -106,6 +108,7 @@
             actualPixelRatio,
             event => onEvent?.(event),
         );
+        engine.setStaticCacheEnabled(untrack(() => staticCache));
         engine.update(buildTree(scope));
         engine.start();
     }
@@ -141,6 +144,10 @@
             }, options.type, options.quality);
         });
     }
+
+    $effect(() => {
+        engine?.setStaticCacheEnabled(staticCache);
+    });
 
     $effect(() => {
         width;

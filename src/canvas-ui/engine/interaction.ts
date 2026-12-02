@@ -1,4 +1,4 @@
-import type { SceneNode } from '../scene';
+import { sceneNodesByType, type SceneNode } from '../scene';
 import type { CanvasPointerEvent, CanvasWheelEvent } from '../types';
 import type { CustomDrawClickEvent } from '../components/CustomDraw';
 import { number, measureTextWidth } from '../components/draw-utils';
@@ -651,9 +651,8 @@ function handleDialogPointer(node: SceneNode, x: number, y: number): void {
 }
 
 function closeOpenDropdowns(scene: SceneNode, except?: SceneNode): void {
-    scene.traverse((node) => {
-        if (node !== except && node.type === 'dropdown' && node.props.open)
-            node.setProps({ open: false });
+    sceneNodesByType(scene, 'dropdown').forEach((node) => {
+        if (node !== except && node.props.open) node.setProps({ open: false });
     });
 }
 

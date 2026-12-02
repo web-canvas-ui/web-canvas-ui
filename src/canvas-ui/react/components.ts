@@ -32,6 +32,8 @@ export { Image } from '../components/Image';
 export { Icon } from '../components/Icon';
 export { Dialog } from '../components/Dialog';
 export { Progress } from '../components/Progress';
+export { Table } from '../components/Table';
+export { Pagination } from '../components/Pagination';
 export { Tooltip, Popover, PopoverContent } from '../components/Popup';
 export { Tabs, TabItem } from '../components/Tabs';
 export { Collapse, CollapseItem } from '../components/Collapse';

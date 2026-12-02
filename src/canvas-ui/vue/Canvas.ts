@@ -28,6 +28,7 @@ export interface VueCanvasProps {
     class?: string;
     style?: object | string;
     ariaLabel?: string;
+    staticCache?: boolean;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
 }
@@ -40,6 +41,7 @@ export const Canvas = defineComponent({
         class: { type: String, default: undefined },
         style: { type: [Object, String] as PropType<object | string>, default: undefined },
         ariaLabel: { type: String, default: 'Canvas' },
+        staticCache: { type: Boolean, default: false },
         onFrame: { type: Function as PropType<CanvasFrameHandler>, default: undefined },
         onEvent: { type: Function as PropType<(event: CanvasUIEvent) => void>, default: undefined },
     },
@@ -76,6 +78,7 @@ export const Canvas = defineComponent({
                 pixelRatio,
                 (event) => props.onEvent?.(event),
             );
+            engine.setStaticCacheEnabled(props.staticCache);
             engine.update(renderedTree);
             engine.start();
         };
@@ -172,6 +175,11 @@ export const Canvas = defineComponent({
             () => {
                 if (mounted) initializeEngine();
             },
+            { flush: 'post' },
+        );
+        watch(
+            () => props.staticCache,
+            (enabled) => engine?.setStaticCacheEnabled(enabled),
             { flush: 'post' },
         );
         onBeforeUnmount(() => {

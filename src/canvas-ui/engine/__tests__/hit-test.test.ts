@@ -9,6 +9,7 @@ import {
     localPoint,
 } from '../hit-test';
 import type { EngineCore } from '../state';
+import { activeDialog } from '../nodes';
 
 // --- fixtures ---------------------------------------------------------------
 
@@ -185,6 +186,163 @@ describe('findHit', () => {
         const core = makeCore(scene);
         // Click sits inside the (earlier) button, but the dialog is modal.
         expect(findHit(core, makeCanvas(), 10, 10)?.node.type).toBe('dialog');
+    });
+
+    it('updates the index when a transformed ancestor moves or visibility changes', () => {
+        const scene = root();
+        const group = new SceneNode('group', { x: 20, rotation: Math.PI / 2 });
+        const button = new SceneNode('button', { width: 10, height: 20 });
+        link(scene, group);
+        link(group, button);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        expect(findHit(core, canvas, 10, 5)?.node).toBe(button);
+        group.setProps({ x: 80 });
+        expect(findHit(core, canvas, 10, 5)).toBeNull();
+        expect(findHit(core, canvas, 70, 5)?.node).toBe(button);
+        group.setProps({ visible: false });
+        expect(findHit(core, canvas, 70, 5)).toBeNull();
+    });
+
+    it('preserves overlapping order and open dropdown overlay hits', () => {
+        const scene = root();
+        const first = new SceneNode('button', { width: 100, height: 40 });
+        const last = new SceneNode('button', { width: 100, height: 40 });
+        const dropdown = new SceneNode('dropdown', {
+            x: 100,
+            width: 80,
+            height: 20,
+            open: true,
+            options: ['one', 'two'],
+        });
+        link(scene, first, last, dropdown);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        expect(findHit(core, canvas, 10, 10)?.node).toBe(last);
+        expect(findHit(core, canvas, 110, 50)?.node).toBe(dropdown);
+        last.setProps({ visible: false });
+        expect(findHit(core, canvas, 10, 10)?.node).toBe(first);
+    });
+
+    it('preserves clipping when the candidate and viewport are transformed', () => {
+        const scene = root();
+        const grid = new SceneNode('grid', { x: 50, width: 20, height: 20 });
+        const child = new SceneNode('button', { x: 15, width: 30, height: 20 });
+        link(scene, grid);
+        link(grid, child);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        expect(findHit(core, canvas, 68, 10)?.node).toBe(child);
+        expect(findHit(core, canvas, 75, 10)).toBeNull();
+    });
+
+    it('reuses the index until the scene changes, even after dirtiness is cleared', () => {
+        let visits = 0;
+        const scene = new SceneNode('root', {
+            get visible() {
+                visits++;
+                return true;
+            },
+        });
+        const button = new SceneNode('button', { width: 20, height: 20 });
+        link(scene, button);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        expect(findHit(core, canvas, 10, 10)?.node).toBe(button);
+        const initialVisits = visits;
+        scene.dirty = false;
+        expect(findHit(core, canvas, 10, 10)?.node).toBe(button);
+        expect(visits).toBe(initialVisits);
+        button.setProps({ color: 'red' });
+        expect(findHit(core, canvas, 10, 10)?.node).toBe(button);
+        expect(visits).toBe(initialVisits);
+        scene.markPaintDirty();
+        expect(findHit(core, canvas, 10, 10)?.node).toBe(button);
+        expect(visits).toBe(initialVisits);
+        button.setProps({ x: 50 });
+        scene.dirty = false;
+        expect(findHit(core, canvas, 10, 10)).toBeNull();
+        expect(findHit(core, canvas, 60, 10)?.node).toBe(button);
+        expect(visits).toBe(initialVisits);
+        scene.markDirty();
+        expect(findHit(core, canvas, 60, 10)?.node).toBe(button);
+        expect(visits).toBeGreaterThan(initialVisits);
+    });
+
+    it('updates moved and resized indexed leaves without losing stacking order', () => {
+        const scene = root();
+        const lower = new SceneNode('button', { width: 10, height: 10 });
+        const upper = new SceneNode('button', { x: 100, width: 10, height: 10 });
+        link(scene, lower, upper);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        expect(findHit(core, canvas, 5, 5)?.node).toBe(lower);
+        upper.setProps({ x: 0, width: 20 });
+        expect(findHit(core, canvas, 5, 5)?.node).toBe(upper);
+        upper.setProps({ x: 150 });
+        expect(findHit(core, canvas, 5, 5)?.node).toBe(lower);
+        expect(findHit(core, canvas, 155, 5)?.node).toBe(upper);
+    });
+
+    it('rebuilds correctly when many indexed nodes move', () => {
+        const scene = root();
+        const buttons = Array.from(
+            { length: 300 },
+            (_, index) => new SceneNode('button', { x: index * 20, width: 10, height: 10 }),
+        );
+        link(scene, ...buttons);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        expect(findHit(core, canvas, 5, 5)?.node).toBe(buttons[0]);
+        buttons.forEach((button, index) => button.setProps({ x: index * 20 + 100 }));
+        expect(findHit(core, canvas, 5, 5)).toBeNull();
+        expect(findHit(core, canvas, 105, 5)?.node).toBe(buttons[0]);
+    });
+
+    it('matches a full rebuild after mixed leaf transforms and size changes', () => {
+        const scene = root();
+        const buttons = Array.from(
+            { length: 40 },
+            (_, index) => new SceneNode('button', { x: index * 5, width: 10, height: 10 }),
+        );
+        link(scene, ...buttons);
+        const core = makeCore(scene);
+        const canvas = makeCanvas();
+        findHit(core, canvas, 5, 5);
+        for (let round = 0; round < 8; round++) {
+            for (let i = 0; i < 10; i++) {
+                const index = (round * 7 + i * 3) % buttons.length;
+                buttons[index].setProps({
+                    x: (index * 17 + round * 11) % 180,
+                    y: (index * 7 + round * 3) % 100,
+                    width: 5 + (i % 3) * 5,
+                    rotation: (i % 3) * 0.25,
+                });
+            }
+            const x = (round * 23) % 180;
+            const y = (round * 11) % 100;
+            const incremental = findHit(core, canvas, x, y);
+            scene.markDirty();
+            expect(findHit(core, canvas, x, y)).toEqual(incremental);
+        }
+    });
+});
+
+describe('active dialog lookup', () => {
+    it('ignores hidden and nested dialogs while preserving scene order', () => {
+        const scene = root();
+        const hidden = new SceneNode('group', { visible: false });
+        const first = new SceneNode('dialog', { open: true });
+        const nested = new SceneNode('dialog', { open: true });
+        const last = new SceneNode('dialog', { open: true });
+        link(scene, hidden, first, last);
+        link(hidden, new SceneNode('dialog', { open: true }));
+        link(first, nested);
+        expect(activeDialog(scene)).toBe(last);
+        last.setProps({ open: false });
+        expect(activeDialog(scene)).toBe(first);
+        first.setProps({ open: false });
+        expect(activeDialog(scene)).toBeNull();
     });
 });
 

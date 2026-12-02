@@ -30,6 +30,8 @@ import type {
     ImageProps,
     DialogProps,
     ProgressProps,
+    TableProps,
+    PaginationProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,
@@ -94,6 +96,8 @@ export const Button = createComponent<ButtonProps>('button');
 export const Image = createComponent<ImageProps>('image');
 export const Dialog = createComponent<DialogProps>('dialog');
 export const Progress = createComponent<ProgressProps>('progress');
+export const Table = createComponent<TableProps>('table');
+export const Pagination = createComponent<PaginationProps>('pagination');
 export const Tooltip = createComponent<Omit<TooltipProps, 'children'>>('tooltip');
 export const Popover = createComponent<Omit<PopoverProps, 'children'>>('popover');
 export const PopoverContent =

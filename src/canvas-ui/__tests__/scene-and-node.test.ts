@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
-import { SceneNode } from '../scene';
+import { SceneNode, sceneNodesByType } from '../scene';
 import { toggleSwitch } from '../components/Switch/logic';
 import { activateButton, setButtonPressed } from '../components/Button/logic';
 import { selectDropdownOption } from '../components/Dropdown/logic';
@@ -70,6 +70,51 @@ describe('SceneNode', () => {
         root.children[0].setProps({ _scrollLeft: 35 });
         root.syncChildren([input], () => {});
         expect(root.children[0].props._scrollLeft).toBe(35);
+    });
+
+    it('reuses keyed children in order through reordering, duplicates and removal', () => {
+        const root = new SceneNode('root');
+        const item = (key: string) => ({ type: 'rect' as const, key, props: {}, children: [] });
+        root.syncChildren([item('a'), item('a'), item('b')], () => {});
+        const [first, second, third] = root.children;
+        const removed: SceneNode[] = [];
+        root.syncChildren([item('b'), item('a')], (node) => removed.push(node));
+        expect(root.children).toEqual([third, first]);
+        expect(removed).toEqual([second]);
+        expect(second.parent).toBeNull();
+    });
+
+    it('does not reuse a keyed child already matched by an unkeyed position', () => {
+        const root = new SceneNode('root');
+        root.syncChildren([{ type: 'rect', key: 'a', props: {}, children: [] }], () => {});
+        const original = root.children[0];
+        root.syncChildren(
+            [
+                { type: 'rect', key: null, props: {}, children: [] },
+                { type: 'rect', key: 'a', props: {}, children: [] },
+            ],
+            () => {},
+        );
+        expect(root.children[0]).toBe(original);
+        expect(root.children[1]).not.toBe(original);
+    });
+
+    it('reuses ordered type lists until nodes are added, removed or reordered', () => {
+        const root = new SceneNode('root');
+        const item = (type: 'button' | 'switch', key: string) => ({
+            type,
+            key,
+            props: {},
+            children: [],
+        });
+        root.syncChildren([item('button', 'a'), item('switch', 'b')], () => {});
+        const first = sceneNodesByType(root, 'button', 'switch');
+        root.children[0].setProps({ x: 10 });
+        expect(sceneNodesByType(root, 'button', 'switch')).toBe(first);
+        root.syncChildren([item('switch', 'b'), item('button', 'a')], () => {});
+        expect(sceneNodesByType(root, 'button', 'switch')).toEqual([first[1], first[0]]);
+        root.syncChildren([item('button', 'a')], () => {});
+        expect(sceneNodesByType(root, 'button', 'switch')).toEqual([first[0]]);
     });
 });
 
@@ -190,7 +235,12 @@ describe('CanvasEngine frame context and keyed node transforms', () => {
     it('looks up keyed nodes in O(1) and preserves transform overrides across updates', () => {
         const engine = createMockEngine();
         engine.update([
-            { type: 'rect', key: 'box1', props: { x: 10, y: 20, width: 50, height: 50 }, children: [] },
+            {
+                type: 'rect',
+                key: 'box1',
+                props: { x: 10, y: 20, width: 50, height: 50 },
+                children: [],
+            },
             { type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] },
         ]);
 
@@ -208,7 +258,12 @@ describe('CanvasEngine frame context and keyed node transforms', () => {
 
         // Reconciling a declarative update with initial coordinates keeps runtime overrides.
         engine.update([
-            { type: 'rect', key: 'box1', props: { x: 10, y: 20, width: 60, height: 50 }, children: [] },
+            {
+                type: 'rect',
+                key: 'box1',
+                props: { x: 10, y: 20, width: 60, height: 50 },
+                children: [],
+            },
             { type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] },
         ]);
         expect(engine.getNode('box1')?.props.width).toBe(60);
@@ -220,7 +275,9 @@ describe('CanvasEngine frame context and keyed node transforms', () => {
         expect(engine.getNode('box1')?.props.x).toBe(10);
         expect(engine.getNode('box1')?.props.rotation).toBeUndefined();
 
-        engine.update([{ type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] }]);
+        engine.update([
+            { type: 'circle', key: 'ball', props: { x: 80, y: 90, radius: 20 }, children: [] },
+        ]);
         expect(engine.getNode('box1')).toBeUndefined();
     });
 
@@ -246,7 +303,12 @@ describe('CanvasEngine frame context and keyed node transforms', () => {
         });
 
         engine.update([
-            { type: 'rect', key: 'box', props: { x: 0, y: 0, width: 20, height: 20 }, children: [] },
+            {
+                type: 'rect',
+                key: 'box',
+                props: { x: 0, y: 0, width: 20, height: 20 },
+                children: [],
+            },
         ]);
         engine.start();
 

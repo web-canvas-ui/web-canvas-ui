@@ -64,6 +64,7 @@ const PROP_KEYS = [
     'maxVisibleOptions',
     'bgColor',
     'borderColor',
+    'borderWidth',
     'focusBorderColor',
     'borderRadius',
     'padding',
@@ -93,6 +94,21 @@ const PROP_KEYS = [
     'onFocus',
     'onBlur',
     'columns',
+    'rowHeight',
+    'showRowBorder',
+    'showVerticalBorder',
+    'emptyText',
+    'selectable',
+    'selectedRowKeys',
+    'defaultSelectedRowKeys',
+    'onSelectionChange',
+    'total',
+    'current',
+    'defaultCurrent',
+    'pageSize',
+    'defaultPageSize',
+    'pageSizeOptions',
+    'onPageSizeChange',
     'cellWidth',
     'cellHeight',
     'virtual',
@@ -224,6 +240,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() maxVisibleOptions?: CanvasNodePropValue<'maxVisibleOptions'>;
     @AngularInput() bgColor?: CanvasNodePropValue<'bgColor'>;
     @AngularInput() borderColor?: CanvasNodePropValue<'borderColor'>;
+    @AngularInput() borderWidth?: CanvasNodePropValue<'borderWidth'>;
     @AngularInput() focusBorderColor?: CanvasNodePropValue<'focusBorderColor'>;
     @AngularInput() borderRadius?: CanvasNodePropValue<'borderRadius'>;
     @AngularInput() padding?: CanvasNodePropValue<'padding'>;
@@ -249,6 +266,21 @@ export abstract class CanvasNodeDirective {
     @AngularInput() textColor?: CanvasNodePropValue<'textColor'>;
     @AngularInput() fontColor?: CanvasNodePropValue<'fontColor'>;
     @AngularInput() columns?: CanvasNodePropValue<'columns'>;
+    @AngularInput() rowHeight?: CanvasNodePropValue<'rowHeight'>;
+    @AngularInput() showRowBorder?: CanvasNodePropValue<'showRowBorder'>;
+    @AngularInput() showVerticalBorder?: CanvasNodePropValue<'showVerticalBorder'>;
+    @AngularInput() emptyText?: CanvasNodePropValue<'emptyText'>;
+    @AngularInput() selectable?: CanvasNodePropValue<'selectable'>;
+    @AngularInput() selectedRowKeys?: CanvasNodePropValue<'selectedRowKeys'>;
+    @AngularInput() defaultSelectedRowKeys?: CanvasNodePropValue<'defaultSelectedRowKeys'>;
+    @AngularInput() onSelectionChange?: CanvasNodePropValue<'onSelectionChange'>;
+    @AngularInput() total?: CanvasNodePropValue<'total'>;
+    @AngularInput() current?: CanvasNodePropValue<'current'>;
+    @AngularInput() defaultCurrent?: CanvasNodePropValue<'defaultCurrent'>;
+    @AngularInput() pageSize?: CanvasNodePropValue<'pageSize'>;
+    @AngularInput() defaultPageSize?: CanvasNodePropValue<'defaultPageSize'>;
+    @AngularInput() pageSizeOptions?: CanvasNodePropValue<'pageSizeOptions'>;
+    @AngularInput() onPageSizeChange?: CanvasNodePropValue<'onPageSizeChange'>;
     @AngularInput() cellWidth?: CanvasNodePropValue<'cellWidth'>;
     @AngularInput() cellHeight?: CanvasNodePropValue<'cellHeight'>;
     @AngularInput() virtual?: CanvasNodePropValue<'virtual'>;
@@ -338,6 +370,10 @@ export abstract class CanvasNodeDirective {
     @Output() readonly activeKeyChange = new EventEmitter<string>();
     @Output() readonly activeIndexChange = new EventEmitter<number>();
     @Output() readonly activeKeysChange = new EventEmitter<string[]>();
+    @Output() readonly selectionChange = new EventEmitter<string[]>();
+    @Output() readonly currentChange = new EventEmitter<number>();
+    @Output() readonly pageSizeChange = new EventEmitter<number>();
+    @Output() readonly pageChange = new EventEmitter<{ page: number; pageSize: number }>();
     @Output() readonly confirm = new EventEmitter<void>();
     @Output() readonly cancel = new EventEmitter<void>();
     @Output() readonly imageError = new EventEmitter<Error>();
@@ -370,7 +406,9 @@ export abstract class CanvasNodeDirective {
             if (values[key] !== undefined) props[key] = values[key];
         }
         if (this.key !== undefined) props.key = String(this.key);
-        props.onChange = this.dispatchChange;
+        props.onChange = this.kind === 'pagination' ? this.dispatchPageChange : this.dispatchChange;
+        if (this.kind === 'table') props.onSelectionChange = this.dispatchSelectionChange;
+        if (this.kind === 'pagination') props.onPageSizeChange = this.dispatchPageSizeChange;
         if (
             (this.kind !== 'text' && this.kind !== 'image' && this.kind !== 'icon') ||
             typeof this.onClick === 'function' ||
@@ -427,6 +465,24 @@ export abstract class CanvasNodeDirective {
             if (value === null || typeof value === 'string' || typeof value === 'number')
                 this.valueChange.emit(value);
         }
+    };
+
+    readonly dispatchSelectionChange = (keys: string[]): void => {
+        this.onSelectionChange?.(keys);
+        this.selectionChange.emit(keys);
+    };
+
+    readonly dispatchPageChange = (page: number, pageSize: number): void => {
+        if (typeof this.onChange === 'function')
+            (this.onChange as (page: number, pageSize: number) => void)(page, pageSize);
+        this.change.emit(page);
+        this.currentChange.emit(page);
+        this.pageChange.emit({ page, pageSize });
+    };
+
+    readonly dispatchPageSizeChange = (pageSize: number): void => {
+        this.onPageSizeChange?.(pageSize);
+        this.pageSizeChange.emit(pageSize);
     };
 
     readonly dispatchClick = (event?: CustomDrawClickEvent): void => {
@@ -559,6 +615,22 @@ export class Group extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-grid', standalone: true })
 export class Grid extends CanvasNodeDirective {
     readonly kind = 'grid';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-table', standalone: true })
+export class Table extends CanvasNodeDirective {
+    readonly kind = 'table';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-pagination', standalone: true })
+export class Pagination extends CanvasNodeDirective {
+    readonly kind = 'pagination';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }

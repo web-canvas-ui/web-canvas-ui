@@ -31,6 +31,8 @@ export { default as Image } from './Image.svelte';
 export { default as Icon } from './Icon.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as Progress } from './Progress.svelte';
+export { default as Table } from './Table.svelte';
+export { default as Pagination } from './Pagination.svelte';
 export { default as Tooltip } from './Tooltip.svelte';
 export { default as Popover } from './Popover.svelte';
 export { default as PopoverContent } from './PopoverContent.svelte';
@@ -68,6 +70,10 @@ export type {
     IconVariant,
     DialogProps,
     ProgressProps,
+    TableColumn,
+    TableProps,
+    TableRow,
+    PaginationProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,

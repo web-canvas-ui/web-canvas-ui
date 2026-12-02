@@ -1823,6 +1823,133 @@
             });
         }
 
+        function drawTableDemo() {
+            drawShell('Table');
+            const columns = [
+                { key: 'name', title: label('Name', '姓名'), width: 120 },
+                { key: 'role', title: label('Role', '角色'), width: 100 },
+                { key: 'status', title: label('Status', '状态'), width: 90 },
+            ];
+            const rows = [
+                { key: '1', name: label('Alice', '张三'), role: label('Admin', '管理员'), status: label('Active', '启用') },
+                { key: '2', name: label('Bob', '李四'), role: label('User', '用户'), status: label('Pending', '待定') },
+                { key: '3', name: label('Carol', '王五'), role: label('Editor', '编辑'), status: label('Active', '启用') },
+                { key: '4', name: label('Dave', '赵六'), role: label('Viewer', '查看者'), status: label('Inactive', '禁用') },
+                { key: '5', name: label('Eve', '钱七'), role: label('Admin', '管理员'), status: label('Active', '启用') },
+            ];
+            const selectable = true;
+            const headerHeight = 40;
+            const rowHeight = 36;
+            const borderColor = C.border;
+            const borderWidth = 1;
+            const showRowBorder = true;
+            const showVerticalBorder = true;
+            const totalWidth = columns.reduce((sum, c) => sum + c.width, 0) + (selectable ? 40 : 0);
+            const startX = Math.max(16, (width - totalWidth) / 2);
+            const startY = 62;
+
+            // Header
+            context.fillStyle = '#fafafa';
+            context.fillRect(startX, startY, totalWidth, headerHeight);
+            if (showVerticalBorder) {
+                context.strokeStyle = borderColor;
+                context.lineWidth = borderWidth;
+            }
+            let colX = startX;
+            if (selectable) {
+                // Select all checkbox in header
+                const boxSize = 16;
+                const boxX = colX + 12;
+                const boxY = startY + (headerHeight - boxSize) / 2;
+                roundRect(boxX, boxY, boxSize, boxSize, 3, '#ffffff', C.primary);
+                colX += 40;
+            }
+            columns.forEach((col, i) => {
+                write(col.title, colX + 8, startY + headerHeight / 2, 13, C.dialogTitle, col.width - 16, 'left');
+                if (showVerticalBorder && i < columns.length - 1) {
+                    context.beginPath();
+                    context.moveTo(colX + col.width, startY);
+                    context.lineTo(colX + col.width, startY + headerHeight);
+                    context.stroke();
+                }
+                colX += col.width;
+            });
+            // Header bottom border
+            context.beginPath();
+            context.moveTo(startX, startY + headerHeight);
+            context.lineTo(startX + totalWidth, startY + headerHeight);
+            context.strokeStyle = borderColor;
+            context.lineWidth = borderWidth;
+            context.stroke();
+
+            // Rows
+            rows.forEach((row, rowIndex) => {
+                const rowY = startY + headerHeight + rowIndex * rowHeight;
+                const isSelected = state.selected === rowIndex;
+                const isHovered = isHover(`table-row-${rowIndex}`);
+                const bg = isSelected ? C.primarySoft : isHovered ? '#f8fbff' : '#ffffff';
+
+                context.fillStyle = bg;
+                context.fillRect(startX, rowY, totalWidth, rowHeight);
+
+                let cellX = startX;
+                if (selectable) {
+                    // Row checkbox
+                    const boxSize = 16;
+                    const boxX = cellX + 12;
+                    const boxY = rowY + (rowHeight - boxSize) / 2;
+                    roundRect(boxX, boxY, boxSize, boxSize, 3, isSelected ? C.primary : '#ffffff', isSelected ? C.primary : borderColor);
+                    if (isSelected) {
+                        context.strokeStyle = '#ffffff';
+                        context.lineWidth = 2;
+                        context.lineCap = 'round';
+                        context.beginPath();
+                        context.moveTo(boxX + 4, boxY + 8);
+                        context.lineTo(boxX + 7, boxY + 11);
+                        context.lineTo(boxX + 12, boxY + 5);
+                        context.stroke();
+                    }
+                    cellX += 40;
+                }
+                columns.forEach((col, i) => {
+                    const value = row[col.key];
+                    write(value, cellX + 8, rowY + rowHeight / 2, 12, C.text, col.width - 16, 'left');
+                    if (showVerticalBorder && i < columns.length - 1) {
+                        context.beginPath();
+                        context.moveTo(cellX + col.width, rowY);
+                        context.lineTo(cellX + col.width, rowY + rowHeight);
+                        context.strokeStyle = borderColor;
+                        context.lineWidth = borderWidth;
+                        context.stroke();
+                    }
+                    cellX += col.width;
+                });
+                if (showRowBorder) {
+                    context.beginPath();
+                    context.moveTo(startX, rowY + rowHeight);
+                    context.lineTo(startX + totalWidth, rowY + rowHeight);
+                    context.strokeStyle = borderColor;
+                    context.lineWidth = borderWidth;
+                    context.stroke();
+                }
+                target(`table-row-${rowIndex}`, startX, rowY, totalWidth, rowHeight, () => {
+                    state.selected = rowIndex;
+                    notify(`${row.name} · ${label('selected', '已选中')}`);
+                    draw();
+                });
+            });
+
+            write(
+                label('Click a row to select', '点击行进行选择'),
+                width / 2,
+                startY + headerHeight + rows.length * rowHeight + 16,
+                11,
+                C.textMuted,
+                width - 32,
+                'center',
+            );
+        }
+
         let formInit = false;
         function drawFormDemo() {
             drawShell('Form');
@@ -3051,6 +3178,7 @@
             context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
             targets = [];
             if (component === 'custom-draw') drawChart();
+            else if (component === 'table') drawTableDemo();
             else if (component === 'canvas') drawCanvasDemo();
             else if (component === 'canvas-view') drawCanvasViewDemo();
             else if (component === 'grid-item') drawGridItemDemo();

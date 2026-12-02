@@ -1,4 +1,4 @@
-import type { SceneNode } from '../scene';
+import { sceneNodesByType, type SceneNode } from '../scene';
 import type { Transform } from '../types';
 import { IDENTITY_TRANSFORM } from '../types';
 import { number } from '../components/draw-utils';
@@ -13,7 +13,8 @@ import {
     isDescendantOf,
     isInteractive,
 } from './nodes';
-import { invertPoint, multiplyTransform } from './transform';
+import { invertPoint, multiplyTransform, nodeTransform } from './transform';
+import { containsPoint, SpatialIndex, transformBounds, type Bounds } from './spatial-index';
 import { gridScrollbarMetrics } from './vnodes';
 import type { EngineCore } from './state';
 
@@ -67,25 +68,9 @@ export function localPoint(
     if (!rect.width || !rect.height) return null;
     const x = ((clientX - rect.left) * canvas.width) / rect.width / core.pixelRatio;
     const y = ((clientY - rect.top) * canvas.height) / rect.height / core.pixelRatio;
-    let result: { x: number; y: number } | null = null;
-    const find = (node: SceneNode, parent: Transform): boolean => {
-        const transform: Transform =
-            node.type === 'popoverContent'
-                ? [1, 0, 0, 1, number(node.props._popupX, 0), number(node.props._popupY, 0)]
-                : node.type === 'dialog'
-                  ? multiplyTransform(IDENTITY_TRANSFORM, node.props)
-                  : multiplyTransform(parent, node.props);
-        if (node === target) {
-            result = invertPoint(x, y, transform);
-            return true;
-        }
-        for (const child of node.children) {
-            if (find(child, transform)) return true;
-        }
-        return false;
-    };
-    find(core.scene, IDENTITY_TRANSFORM);
-    return result;
+    let ancestor: SceneNode | null = target;
+    while (ancestor && ancestor !== core.scene) ancestor = ancestor.parent;
+    return ancestor ? invertPoint(x, y, nodeTransform(target)) : null;
 }
 
 export function isWithinClip(
@@ -129,17 +114,79 @@ export function isWithinClip(
     return true;
 }
 
-export function findHit(
-    core: EngineCore,
-    canvas: HTMLCanvasElement,
-    clientX: number,
-    clientY: number,
-): HitResult | null {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    const pointX = ((clientX - rect.left) * canvas.width) / rect.width / core.pixelRatio;
-    const pointY = ((clientY - rect.top) * canvas.height) / rect.height / core.pixelRatio;
-    const candidates: Array<{ node: SceneNode; transform: Transform }> = [];
+interface HitCandidate {
+    node: SceneNode;
+    transform: Transform;
+    order: number;
+}
+
+interface HitIndex {
+    revision: number;
+    index: SpatialIndex<HitCandidate>;
+    unbounded: HitCandidate[];
+    modal: HitCandidate | undefined;
+    byNode: Map<SceneNode, HitCandidate>;
+    changed: Map<SceneNode, { candidate: HitCandidate; bounds: Bounds | null }>;
+}
+
+const hitIndexes = new WeakMap<SceneNode, HitIndex>();
+
+function candidateBounds(candidate: HitCandidate) {
+    const { node, transform } = candidate;
+    if (
+        node.type === 'dialog' ||
+        node.type === 'video' ||
+        (node.type === 'dropdown' && node.props.open)
+    )
+        return null;
+    if (node.type === 'alert') {
+        const box = alertCloseBounds(node.props);
+        return transformBounds(transform, box.x, box.y, box.width, box.height);
+    }
+    let width: number;
+    let height: number;
+    if (node.type === 'popoverContent') {
+        width = number(node.props.width, 0);
+        height = number(node.props.height, 0);
+    } else if (node.type === 'grid' || node.type === 'scrollView') {
+        width = number(node.props._gridWidth, number(node.props.width, 0));
+        height = number(node.props.height, 0);
+    } else if (node.type === 'tabs' || node.type === 'carousel' || node.type === 'collapse') {
+        width = number(node.props.width, 300);
+        height =
+            node.type === 'collapse'
+                ? node.children.reduce(
+                      (total, child) =>
+                          total +
+                          number(child.props._collapseHeaderHeight, 40) +
+                          (child.props._expanded ? number(child.props.height, 100) : 0),
+                      0,
+                  )
+                : number(node.props.height, node.type === 'tabs' ? 200 : 180);
+    } else {
+        ({ width, height } = controlSize(node));
+    }
+    return transformBounds(transform, 0, 0, width, height);
+}
+
+function getHitIndex(scene: SceneNode): HitIndex {
+    const previous = hitIndexes.get(scene);
+    if (previous?.revision === scene.hitRevision) return previous;
+    if (previous && !scene.hitNeedsRebuild && scene.hitChanges) {
+        for (const node of scene.hitChanges) {
+            const candidate = previous.byNode.get(node);
+            if (!candidate) continue;
+            candidate.transform = nodeTransform(node);
+            previous.changed.set(node, { candidate, bounds: candidateBounds(candidate) });
+            if (previous.changed.size > 256) break;
+        }
+        scene.hitChanges.clear();
+        if (previous.changed.size <= 256) {
+            previous.revision = scene.hitRevision;
+            return previous;
+        }
+    }
+    const candidates: HitCandidate[] = [];
     const collect = (
         node: SceneNode,
         parent: Transform,
@@ -165,15 +212,59 @@ export function findHit(
                 typeof node.props.onClick === 'function') ||
             (node.type === 'video' && node.props.controls === true)
         ) {
-            candidates.push({ node, transform });
+            candidates.push({ node, transform, order: 0 });
         }
         node.children.forEach((child) =>
             collect(child, transform, visible, insideDialog || node.type === 'dialog'),
         );
     };
-    collect(core.scene, IDENTITY_TRANSFORM, true, false);
+    collect(scene, IDENTITY_TRANSFORM, true, false);
     const modal = [...candidates].reverse().find((candidate) => candidate.node.type === 'dialog');
     candidates.sort((a, b) => Number(inPopup(a.node)) - Number(inPopup(b.node)));
+    const entries: Array<{
+        bounds: NonNullable<ReturnType<typeof candidateBounds>>;
+        value: HitCandidate;
+    }> = [];
+    const unbounded: HitCandidate[] = [];
+    candidates.forEach((candidate, order) => {
+        candidate.order = order;
+        const bounds = candidateBounds(candidate);
+        if (bounds) entries.push({ bounds, value: candidate });
+        else unbounded.push(candidate);
+    });
+    const result: HitIndex = {
+        revision: scene.hitRevision,
+        index: new SpatialIndex(entries),
+        unbounded,
+        modal,
+        byNode: new Map(candidates.map((candidate) => [candidate.node, candidate])),
+        changed: new Map(),
+    };
+    scene.hitNeedsRebuild = false;
+    scene.hitChanges?.clear();
+    hitIndexes.set(scene, result);
+    return result;
+}
+
+export function findHit(
+    core: EngineCore,
+    canvas: HTMLCanvasElement,
+    clientX: number,
+    clientY: number,
+): HitResult | null {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const pointX = ((clientX - rect.left) * canvas.width) / rect.width / core.pixelRatio;
+    const pointY = ((clientY - rect.top) * canvas.height) / rect.height / core.pixelRatio;
+    const hitIndex = getHitIndex(core.scene);
+    const modal = hitIndex.modal;
+    const candidates = [...hitIndex.index.queryPoint(pointX, pointY), ...hitIndex.unbounded].filter(
+        (candidate) => !hitIndex.changed.has(candidate.node),
+    );
+    for (const { candidate, bounds } of hitIndex.changed.values()) {
+        if (!bounds || containsPoint(bounds, pointX, pointY)) candidates.push(candidate);
+    }
+    candidates.sort((a, b) => a.order - b.order);
 
     for (let index = candidates.length - 1; index >= 0; index--) {
         const candidate = candidates[index];
@@ -349,14 +440,11 @@ export function findCarouselControlHit(
     clientX: number,
     clientY: number,
 ): { node: SceneNode; index: number } | null {
-    const carousels: SceneNode[] = [];
-    const dialogs: SceneNode[] = [];
-    core.scene.traverse((node) => {
-        if (node.type === 'dialog' && node.props.open === true && hasVisibleAncestors(node)) {
-            dialogs.push(node);
-        }
-        if (node.type === 'carousel' && hasVisibleAncestors(node)) carousels.push(node);
-    });
+    const carousels = sceneNodesByType(core.scene, 'carousel').filter(hasVisibleAncestors);
+    if (!carousels.length) return null;
+    const dialogs = sceneNodesByType(core.scene, 'dialog').filter(
+        (node) => node.props.open === true && hasVisibleAncestors(node),
+    );
     const modal = dialogs[dialogs.length - 1];
     for (const node of carousels.reverse()) {
         if (modal && !isDescendantOf(node, modal)) continue;
@@ -387,15 +475,10 @@ export function findGridScrollbarHit(
     clientX: number,
     clientY: number,
 ): { node: SceneNode; pointerY: number; scrollTop: number } | null {
-    const grids: SceneNode[] = [];
-    core.scene.traverse((node) => {
-        if (
-            (node.type === 'grid' || node.type === 'scrollView') &&
-            typeof node.props.height === 'number' &&
-            hasVisibleAncestors(node)
-        )
-            grids.push(node);
-    });
+    const grids = sceneNodesByType(core.scene, 'grid', 'scrollView').filter(
+        (node) => typeof node.props.height === 'number' && hasVisibleAncestors(node),
+    );
+    if (!grids.length) return null;
     const modal = activeDialog(core.scene);
     for (const grid of grids.reverse()) {
         if (modal && !isDescendantOf(grid, modal)) continue;
