@@ -1,3 +1,5 @@
+import type { CanvasVideoResource } from './types';
+
 export type VideoLoadListener = (error: Error | null) => void;
 export type VideoTimeListener = (currentTime: number, duration: number) => void;
 
@@ -144,14 +146,8 @@ export function releaseCanvasVideo(src: string): void {
 }
 
 /** A dedicated `<video>` element owned by one scene node. */
-export interface ManagedVideo {
-    src: string;
-    video: HTMLVideoElement;
-    frame: HTMLCanvasElement | undefined;
-    captureFrame: () => void;
-    fullscreenCleanup?: () => void;
-    /** Detaches the listeners, pauses and unloads the element. */
-    dispose: () => void;
+export interface ManagedVideo extends CanvasVideoResource {
+    nativeElement?: HTMLVideoElement;
 }
 
 /**
@@ -177,11 +173,15 @@ export function createCanvasVideo(
     const managed: ManagedVideo = {
         src,
         video,
+        nativeElement: video,
         frame: undefined,
         captureFrame: () => {
             if (video.readyState < 2 || video.seeking || !video.videoWidth || !video.videoHeight)
                 return;
-            const canvas = managed.frame ?? document.createElement('canvas');
+            const canvas =
+                isCanvasElement(managed.frame)
+                    ? managed.frame
+                    : document.createElement('canvas');
             const context = canvas.getContext('2d');
             if (!context) throw new Error('Canvas 2D context is not available for video seeking.');
             if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
@@ -199,4 +199,17 @@ export function createCanvasVideo(
         },
     };
     return managed;
+}
+
+function isCanvasElement(value: unknown): value is HTMLCanvasElement {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'width' in value &&
+        typeof value.width === 'number' &&
+        'height' in value &&
+        typeof value.height === 'number' &&
+        'getContext' in value &&
+        typeof value.getContext === 'function'
+    );
 }

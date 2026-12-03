@@ -1,6 +1,6 @@
 import { number } from '../components/draw-utils';
 import { sceneNodesByType, type SceneNode } from '../scene';
-import type { Transform } from '../types';
+import type { CanvasEventTarget, Transform } from '../types';
 import {
     activeDialog,
     controlSize,
@@ -242,7 +242,7 @@ export function popupFocusChange(
 
 function popupAt(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
 ): SceneNode | null {
@@ -282,7 +282,7 @@ function popupAt(
 export function popupPointerMove(
     core: EngineCore,
     state: EngineState,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     x: number,
     y: number,
 ): void {
@@ -322,7 +322,7 @@ export function popupPointerLeave(core: EngineCore, state: EngineState): void {
 export function popupPointerDown(
     core: EngineCore,
     state: EngineState,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     x: number,
     y: number,
 ): void {

@@ -31,7 +31,7 @@ const canvasModule = loadAngularFile(canvasSource, {
     '@angular/core': angular,
     '../engine': {},
     '../canvas-handle': {},
-    '../input-bridge': {},
+    '../worker/client': { WorkerCanvasEngine: class {} },
     './node-directives': directives,
 });
 const Canvas = canvasModule.Canvas as new () => {

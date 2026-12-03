@@ -122,17 +122,21 @@ export function fitText(context: CanvasRenderingContext2D, text: string, maxWidt
     return truncateTo(byContext(context), text, maxWidth);
 }
 
-let cachedMeasureContext: CanvasRenderingContext2D | null = null;
+type TextMeasureContext = Pick<CanvasRenderingContext2D, 'font' | 'measureText'>;
+
+let cachedMeasureContext: TextMeasureContext | null = null;
 let measureContextResolved = false;
 // Assigning `font` re-resolves the font list, which is the expensive half of a measurement. Runs of
 // calls almost always share one font, so the assignment is skipped while the string is unchanged.
 let appliedMeasureFont = '';
 
-function getMeasureContext(): CanvasRenderingContext2D | null {
+function getMeasureContext(): TextMeasureContext | null {
     if (!measureContextResolved) {
         measureContextResolved = true;
         if (typeof document !== 'undefined') {
             cachedMeasureContext = document.createElement('canvas').getContext('2d');
+        } else if (typeof OffscreenCanvas !== 'undefined') {
+            cachedMeasureContext = new OffscreenCanvas(1, 1).getContext('2d');
         }
     }
     return cachedMeasureContext;
@@ -266,10 +270,20 @@ interface CachedThemeColor {
 // memoised per canvas element (a WeakMap so a destroyed canvas never leaks) and tagged with a
 // global generation counter; bumping the generation invalidates every entry at once.
 let themeGeneration = 0;
-const themeColorCache = new WeakMap<HTMLCanvasElement, Map<string, CachedThemeColor>>();
-const themeCanvasSources = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const themeColorCache = new WeakMap<object, Map<string, CachedThemeColor>>();
+const themeCanvasSources = new WeakMap<object, object>();
+const workerThemeColors = new Map<string, string>();
 
-export function setThemeCanvasSource(canvas: HTMLCanvasElement, source: HTMLCanvasElement): void {
+export function setWorkerThemeColors(colors: Record<string, string>): void {
+    workerThemeColors.clear();
+    for (const [token, value] of Object.entries(colors)) workerThemeColors.set(token, value);
+    invalidateThemeColors();
+}
+
+export function setThemeCanvasSource(
+    canvas: HTMLCanvasElement | OffscreenCanvas,
+    source: HTMLCanvasElement | OffscreenCanvas,
+): void {
     themeCanvasSources.set(canvas, themeCanvasSources.get(source) ?? source);
 }
 
@@ -286,7 +300,10 @@ export function themeColor(
     token: string,
     fallback: string,
 ): string {
-    if (typeof getComputedStyle !== 'function') return fallback;
+    const workerColor = workerThemeColors.get(token);
+    if (workerColor !== undefined) return workerColor;
+    if (typeof getComputedStyle !== 'function' || !('ownerDocument' in context.canvas))
+        return fallback;
     const canvas = themeCanvasSources.get(context.canvas) ?? context.canvas;
     let byToken = themeColorCache.get(canvas);
     if (!byToken) {
@@ -295,7 +312,7 @@ export function themeColor(
     }
     const cached = byToken.get(token);
     if (cached && cached.generation === themeGeneration) return cached.value;
-    const value = getComputedStyle(canvas).getPropertyValue(token).trim() || fallback;
+    const value = getComputedStyle(canvas as Element).getPropertyValue(token).trim() || fallback;
     byToken.set(token, { generation: themeGeneration, value });
     return value;
 }

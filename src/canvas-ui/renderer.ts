@@ -138,7 +138,7 @@ function eraseDraw<P>(draw: (context: CanvasRenderingContext2D, props: P) => voi
 const DISABLED_OPACITY = 0.5;
 
 interface GridCache {
-    canvas: HTMLCanvasElement;
+    canvas: HTMLCanvasElement | OffscreenCanvas;
     sourceCanvas: HTMLCanvasElement;
     width: number;
     height: number;
@@ -544,7 +544,8 @@ export class CanvasRenderer {
             cached.offsetX !== offsetX ||
             cached.offsetY !== offsetY
         ) {
-            const canvas = cached?.canvas ?? context.canvas.ownerDocument.createElement('canvas');
+            const canvas =
+                cached?.canvas ?? createCacheCanvas(context.canvas, pixelWidth, pixelHeight);
             canvas.width = pixelWidth;
             canvas.height = pixelHeight;
             const cachedContext = canvas.getContext('2d');
@@ -552,9 +553,10 @@ export class CanvasRenderer {
                 this.gridCaches.delete(node);
                 return false;
             }
+
             setThemeCanvasSource(canvas, context.canvas);
             cachedContext.setTransform(transform.a, 0, 0, transform.d, offsetX, offsetY);
-            this.drawGrid(cachedContext, node);
+            this.drawGrid(cachedContext as CanvasRenderingContext2D, node);
             cached = {
                 canvas,
                 sourceCanvas: context.canvas,
@@ -684,6 +686,22 @@ export class CanvasRenderer {
             context.restore();
         });
     }
+}
+
+function createCacheCanvas(
+    source: HTMLCanvasElement,
+    width: number,
+    height: number,
+): HTMLCanvasElement | OffscreenCanvas {
+    const ownerDocument = source.ownerDocument;
+    if (ownerDocument) {
+        const canvas = ownerDocument.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        return canvas;
+    }
+    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(width, height);
+    throw new Error('Canvas UI requires OffscreenCanvas for Worker-side grid caching.');
 }
 
 function contextTransform(context: CanvasRenderingContext2D): Transform | undefined {

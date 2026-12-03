@@ -1950,6 +1950,186 @@
             );
         }
 
+        function drawPaginationDemo() {
+            drawShell('Pagination');
+            const total = 100;
+            const pageSize = 10;
+            const pageCount = Math.ceil(total / pageSize);
+
+            const left = 24;
+            const top = 80;
+            const right = width - 24;
+            const availableWidth = right - left;
+
+            // Simulated data summary
+            write(
+                label('Total items: ', '总条数: ') + total,
+                left,
+                top,
+                12,
+                C.text,
+                availableWidth,
+            );
+            write(
+                label('Page size: ', '每页: ') + pageSize + label('  |  Page count: ', '  共 ') + pageCount + label(' pages', ' 页'),
+                left,
+                top + 24,
+                11,
+                C.textMuted,
+                availableWidth,
+            );
+
+            // Pagination bar
+            const barY = top + 56;
+            const itemHeight = 32;
+            const itemPadding = 8;
+            const gap = 6;
+
+            // State for demo
+            if (state.paginationCurrent === undefined) state.paginationCurrent = 1;
+            if (state.paginationPageSize === undefined) state.paginationPageSize = 10;
+
+            const current = state.paginationCurrent;
+            const sizes = [10, 20, 50];
+            const sizeOptions = sizes.map((s) => ({ value: s, label: String(s) }));
+
+            // Helper to draw a button-like item
+            function drawPageItem(x, y, w, text, active, disabled, id, action) {
+                const hovered = isHover(id) && !disabled;
+                const bg = disabled ? '#f5f5f5' : active ? C.primary : hovered ? C.primarySoft : '#ffffff';
+                const textColor = disabled ? C.textMuted : active || hovered ? '#ffffff' : C.text;
+                const border = disabled ? C.border : active || hovered ? C.primary : C.border;
+                roundRect(x, y, w, itemHeight, 4, bg, border);
+                write(text, x + w / 2, y + itemHeight / 2, 12, textColor, w - 10, 'center');
+                if (!disabled) target(id, x, y, w, itemHeight, action);
+            }
+
+            let cursorX = left;
+
+            // Prev button
+            const prevW = 56;
+            drawPageItem(cursorX, barY, prevW, label('Prev', '上一页'), false, current <= 1, 'page-prev', () => {
+                state.paginationCurrent = Math.max(1, current - 1);
+                notify(label('Page', '页码') + ': ' + state.paginationCurrent);
+                draw();
+            });
+            cursorX += prevW + gap;
+
+            // Page numbers with ellipsis
+            const maxVisiblePages = 7;
+            let startPage = 1;
+            let endPage = pageCount;
+
+            if (pageCount > maxVisiblePages) {
+                const half = Math.floor(maxVisiblePages / 2);
+                if (current <= half + 1) {
+                    startPage = 1;
+                    endPage = maxVisiblePages;
+                } else if (current >= pageCount - half) {
+                    startPage = pageCount - maxVisiblePages + 1;
+                    endPage = pageCount;
+                } else {
+                    startPage = current - half;
+                    endPage = current + half;
+                }
+            }
+
+            const pageW = 32;
+
+            if (startPage > 1) {
+                drawPageItem(cursorX, barY, pageW, '1', false, false, 'page-1', () => {
+                    state.paginationCurrent = 1;
+                    notify(label('Page', '页码') + ': 1');
+                    draw();
+                });
+                cursorX += pageW + gap;
+                if (startPage > 2) {
+                    // Ellipsis
+                    write('…', cursorX + 4, barY + itemHeight / 2, 12, C.textMuted, 12, 'center');
+                    cursorX += 16 + gap;
+                }
+            }
+
+            for (let p = startPage; p <= endPage; p++) {
+                drawPageItem(cursorX, barY, pageW, String(p), p === current, false, 'page-' + p, () => {
+                    state.paginationCurrent = p;
+                    notify(label('Page', '页码') + ': ' + p);
+                    draw();
+                });
+                cursorX += pageW + gap;
+            }
+
+            if (endPage < pageCount) {
+                if (endPage < pageCount - 1) {
+                    // Ellipsis
+                    write('…', cursorX + 4, barY + itemHeight / 2, 12, C.textMuted, 12, 'center');
+                    cursorX += 16 + gap;
+                }
+                drawPageItem(cursorX, barY, pageW, String(pageCount), false, false, 'page-' + pageCount, () => {
+                    state.paginationCurrent = pageCount;
+                    notify(label('Page', '页码') + ': ' + pageCount);
+                    draw();
+                });
+                cursorX += pageW + gap;
+            }
+
+            // Next button
+            const nextW = 56;
+            drawPageItem(cursorX, barY, nextW, label('Next', '下一页'), false, current >= pageCount, 'page-next', () => {
+                state.paginationCurrent = Math.min(pageCount, current + 1);
+                notify(label('Page', '页码') + ': ' + state.paginationCurrent);
+                draw();
+            });
+            cursorX += nextW + gap + 12;
+
+            // Page size selector
+            write(label('Page size:', '每页:'), cursorX, barY + itemHeight / 2, 11, C.textSecondary, 60, 'left');
+            cursorX += 60;
+            const selectW = 70;
+            const open = state.paginationSizeOpen === true;
+            const selectHover = isHover('page-size-select');
+            roundRect(cursorX, barY, selectW, itemHeight, 4, '#ffffff', open || selectHover ? C.primary : C.border, open ? 1.5 : 1);
+            write(String(pageSize), cursorX + 12, barY + itemHeight / 2, 12, C.text, selectW - 24, 'left');
+            write(open ? '▴' : '▾', cursorX + selectW - 14, barY + itemHeight / 2, 10, C.textMuted, undefined, 'center');
+            target('page-size-select', cursorX, barY, selectW, itemHeight, () => {
+                state.paginationSizeOpen = !open;
+                draw();
+            });
+            cursorX += selectW;
+
+            if (open) {
+                const menuY = barY + itemHeight + 2;
+                sizeOptions.forEach((opt, i) => {
+                    const active = opt.value === pageSize;
+                    const hovered = isHover('page-size-opt-' + i);
+                    const optY = menuY + i * 26;
+                    if (active || hovered) {
+                        roundRect(cursorX, optY, selectW, 24, 3, active ? C.primarySoft : '#f5f5f5');
+                    }
+                    write(opt.label, cursorX + 12, optY + 12, 11, active ? C.primary : C.text, selectW - 24, 'left');
+                    target('page-size-opt-' + i, cursorX, optY, selectW, 24, () => {
+                        state.paginationPageSize = opt.value;
+                        state.paginationCurrent = 1;
+                        state.paginationSizeOpen = false;
+                        notify(label('Page size', '每页条数') + ': ' + opt.value);
+                        draw();
+                    });
+                });
+            }
+
+            // Range info
+            const startItem = (current - 1) * pageSize + 1;
+            const endItem = Math.min(current * pageSize, total);
+            write(
+                label('Showing', '显示') + ' ' + startItem + '-' + endItem + ' ' + label('of', '/') + ' ' + total,
+                left,
+                barY + itemHeight + 20,
+                11,
+                C.textMuted,
+                availableWidth,
+            );
+        }
+
         let formInit = false;
         function drawFormDemo() {
             drawShell('Form');
@@ -3179,6 +3359,7 @@
             targets = [];
             if (component === 'custom-draw') drawChart();
             else if (component === 'table') drawTableDemo();
+            else if (component === 'pagination') drawPaginationDemo();
             else if (component === 'canvas') drawCanvasDemo();
             else if (component === 'canvas-view') drawCanvasViewDemo();
             else if (component === 'grid-item') drawGridItemDemo();

@@ -19,17 +19,25 @@ export function drawImage(context: CanvasRenderingContext2D, props: ImageProps):
     if (typeof src !== 'string' || !src) return;
     const image = getCanvasImage(src);
     if (!image) return;
-    const width = number(props.width, image.naturalWidth);
-    const height = number(props.height, image.naturalHeight);
+    const sourceWidth = mediaDimension(image, 'naturalWidth');
+    const sourceHeight = mediaDimension(image, 'naturalHeight');
+    const width = number(props.width, sourceWidth);
+    const height = number(props.height, sourceHeight);
     context.save();
     drawFitMedia(
         context,
         image,
-        image.naturalWidth,
-        image.naturalHeight,
+        sourceWidth,
+        sourceHeight,
         width,
         height,
         props.objectFit ?? 'contain',
     );
     context.restore();
+}
+
+function mediaDimension(image: CanvasImageSource, natural: 'naturalWidth' | 'naturalHeight'): number {
+    if (natural in image) return number(Reflect.get(image, natural), 0);
+    const dimension = natural === 'naturalWidth' ? 'width' : 'height';
+    return number(Reflect.get(image, dimension), 0);
 }

@@ -403,10 +403,10 @@ export class CanvasEngine {
         context.restore();
     }
 
-    start(): void {
+    start(afterRender?: () => void): void {
         if (this.running) return;
         this.running = true;
-        const Observer = this.context.canvas.ownerDocument.defaultView?.MutationObserver;
+        const Observer = this.context.canvas.ownerDocument?.defaultView?.MutationObserver;
         if (Observer) {
             this.themeObserver = new Observer(() => {
                 // A class/style change may flip any CSS custom property, so drop the memoised
@@ -433,7 +433,10 @@ export class CanvasEngine {
             if (advanceCarousels(this.core, this.state, time)) this.syncAccessibility();
             advanceVideos(this.core, this.state);
             this.core.onFrame?.(time, this.createFrameContext(deltaTime));
-            if (this.scene.dirty) this.render();
+            if (this.scene.dirty) {
+                this.render();
+                afterRender?.();
+            }
             if (this.running) this.animationFrame = requestAnimationFrame(frame);
         };
         this.animationFrame = requestAnimationFrame(frame);
@@ -475,6 +478,46 @@ export class CanvasEngine {
         if (this.state.activePopupKeys.size && pointerType !== 'touch')
             popupPointerLeave(this.core, this.state);
         pointerLeave(this.state, pointerType);
+    }
+
+    handlePopupPointerDown(event: CanvasPointerEvent): void {
+        if (!this.state.activePopupKeys.size) return;
+        popupPointerDown(
+            this.core,
+            this.state,
+            event.currentTarget,
+            event.clientX,
+            event.clientY,
+        );
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
+    }
+
+    handlePopupPointerMove(event: CanvasPointerEvent): void {
+        if (!this.state.activePopupKeys.size || event.pointerType === 'touch') return;
+        popupPointerMove(
+            this.core,
+            this.state,
+            event.currentTarget,
+            event.clientX,
+            event.clientY,
+        );
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
+    }
+
+    handlePopupPointerLeave(): void {
+        if (this.state.activePopupKeys.size) popupPointerLeave(this.core, this.state);
+    }
+
+    handlePopupOutsideClick(): void {
+        if (!this.state.activePopupKeys.size) return;
+        closePopups(this.core, this.state);
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
+    }
+
+    handlePopupKeyDown(
+        event: Pick<KeyboardEvent, 'key' | 'preventDefault' | 'stopPropagation'>,
+    ): void {
+        this.handleDocumentKeyDown(event);
     }
 
     pointerUp(event: CanvasPointerEvent, cancelled = false): void {
@@ -585,7 +628,9 @@ export class CanvasEngine {
         else popupPointerLeave(this.core, this.state);
     };
 
-    private readonly handleDocumentKeyDown = (event: KeyboardEvent): void => {
+    private readonly handleDocumentKeyDown = (
+        event: Pick<KeyboardEvent, 'key' | 'preventDefault' | 'stopPropagation'>,
+    ): void => {
         if (event.key !== 'Escape' || !this.state.activePopupKeys.size) return;
         const focusedLayer = this.core.inputBridge.focusedPopupLayer?.();
         let trigger: SceneNode | null = null;

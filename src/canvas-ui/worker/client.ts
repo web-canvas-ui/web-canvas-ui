@@ -1,0 +1,1267 @@
+import { invertPoint } from '../engine/transform';
+import { bindFormController, unbindFormController } from '../components/Form/form';
+import type { FormController, FormValues } from '../components/Form/form';
+import { createCanvasVideo } from '../video-assets';
+import type { ManagedVideo } from '../video-assets';
+import { WebInputBridge } from '../input-bridge';
+import type {
+    AccessibilitySnapshot,
+    CanvasFrameContext,
+    CanvasFrameHandler,
+    CanvasFrameNode,
+    CanvasPointerEvent,
+    CanvasUIEvent,
+    CanvasWheelEvent,
+    InputEvents,
+    InputLayout,
+    TextControlProps,
+    VNode,
+} from '../types';
+import type {
+    CustomHitDescriptor,
+    WorkerCallbackReference,
+    WorkerPointer,
+    WorkerRequest,
+    WorkerResponse,
+    WorkerFormControllerReference,
+    WorkerVNode,
+    WorkerVideoState,
+} from './protocol';
+import type { HitSnapshot, HitSnapshotEntry } from '../engine/hit-test';
+
+interface WorkerCanvasOptions {
+    canvas: HTMLCanvasElement;
+    overlay: HTMLDivElement;
+    width: number;
+    height: number;
+    pixelRatio: number;
+    onFrame?: CanvasFrameHandler;
+    onEvent?: (event: CanvasUIEvent) => void;
+}
+
+interface RegisteredCallback {
+    callback: (...args: unknown[]) => unknown;
+    restoreArgs?: (args: unknown[]) => unknown[];
+}
+
+type SerializableCallback = (...args: never[]) => unknown;
+const HIT_BUCKET_SIZE = 128;
+const MAX_HIT_BUCKETS_PER_ENTRY = 64;
+
+interface HostVideo {
+    managed: ManagedVideo;
+    video: HTMLVideoElement;
+    framePending: boolean;
+    frameHandle: number | null;
+    usesVideoFrameCallback: boolean;
+    fullscreenCleanup?: () => void;
+    detach: () => void;
+}
+
+export class WorkerCanvasEngine {
+    private readonly worker: Worker;
+    private readonly bitmapContext: ImageBitmapRenderingContext;
+    private readonly inputBridge: WebInputBridge;
+    private readonly callbacks = new Map<number, RegisteredCallback>();
+    private readonly callbackIds = new WeakMap<SerializableCallback, number>();
+    private readonly callbackOccurrences = new WeakMap<
+        SerializableCallback,
+        WeakMap<VNode, Map<string, number>>
+    >();
+    private readonly inputUnmounts = new Map<string, () => void>();
+    private readonly videos = new Map<string, HostVideo>();
+    private readonly formControllerIds = new WeakMap<object, string>();
+    private readonly formControllers = new Map<string, FormController>();
+    private readonly formValues = new Map<string, FormValues>();
+    private readonly treeNodes = new Map<string, VNode>();
+    private customHitDescriptors: CustomHitDescriptor[] = [];
+    private nextCallbackId = 1;
+    private nextFormControllerId = 1;
+    private updateQueue = Promise.resolve();
+    private currentTree: VNode[] = [];
+    private disposed = false;
+    private readonly options: WorkerCanvasOptions;
+    private themeObserver: MutationObserver | null = null;
+    private popupListenerDocument: Document | null = null;
+    private readonly feedbackElement: HTMLDivElement;
+    private readonly originalCursor: string;
+    private hitSnapshot: HitSnapshot = { revision: -1, entries: [] };
+    private hitBuckets = new Map<number, HitSnapshotEntry[]>();
+    private largeHitEntries: HitSnapshotEntry[] = [];
+    private hitRowCount = 1;
+    private lastPointer: { x: number; y: number } | null = null;
+    private hoveredHit: HitSnapshotEntry | null = null;
+    private pressedHit: HitSnapshotEntry | null = null;
+    private pressedPointerId: number | null = null;
+
+    constructor(options: WorkerCanvasOptions) {
+        this.options = options;
+        const bitmapContext = options.canvas.getContext('bitmaprenderer');
+        if (!bitmapContext) {
+            throw new Error('Canvas bitmaprenderer context is not available.');
+        }
+        this.bitmapContext = bitmapContext;
+        this.inputBridge = new WebInputBridge(options.overlay);
+        this.feedbackElement = options.overlay.ownerDocument.createElement('div');
+        Object.assign(this.feedbackElement.style, {
+            position: 'absolute',
+            display: 'none',
+            pointerEvents: 'none',
+            boxSizing: 'border-box',
+            border: '2px solid rgba(22, 119, 255, 0.72)',
+            borderRadius: '3px',
+            background: 'rgba(22, 119, 255, 0.08)',
+            zIndex: '2147483000',
+            transition: 'none',
+        });
+        options.overlay.appendChild(this.feedbackElement);
+        this.originalCursor = options.canvas.style.cursor;
+        this.worker = new Worker(new URL('./runtime.ts', import.meta.url), { type: 'module' });
+        this.worker.addEventListener('message', this.handleMessage);
+        this.worker.addEventListener('error', this.handleError);
+        this.post({
+            type: 'init',
+            width: options.width,
+            height: options.height,
+            pixelRatio: options.pixelRatio,
+            tree: [],
+        });
+        this.syncThemeColors();
+        this.observeThemeChanges();
+    }
+
+    update(tree: VNode[]): void {
+        this.currentTree = tree;
+        this.rebuildNodeIndex(tree);
+        this.updateQueue = this.updateQueue
+            .then(async () => {
+                if (this.disposed) return;
+                const transfer: Transferable[] = [];
+                const workerTree = await this.serializeTree(tree, transfer);
+                if (this.disposed) {
+                    transfer.forEach((item) => {
+                        if (item instanceof ImageBitmap) item.close();
+                    });
+                    return;
+                }
+                this.post({ type: 'update', tree: workerTree }, transfer);
+            })
+            .catch((error: unknown) => this.reportError(error));
+    }
+
+    start(): void {
+        // The Worker runtime owns its frame loop and starts it after initialization.
+    }
+
+    requestRender(): void {
+        this.update(this.currentTree);
+        this.post({ type: 'request-render' });
+    }
+
+    setStaticCacheEnabled(enabled: boolean): void {
+        this.post({ type: 'set-static-cache', enabled });
+    }
+
+    pointerDown(event: CanvasPointerEvent): void {
+        this.sendPointer('down', event);
+    }
+
+    pointerMove(event: CanvasPointerEvent): void {
+        this.sendPointer('move', event);
+    }
+
+    pointerLeave(pointerType: string): void {
+        this.lastPointer = null;
+        this.hoveredHit = null;
+        this.updateInstantFeedback();
+        this.post({
+            type: 'pointer',
+            action: 'leave',
+            event: { ...this.emptyPointer(), pointerType },
+        });
+    }
+
+    pointerUp(event: CanvasPointerEvent, cancelled = false): void {
+        this.sendPointer(cancelled ? 'cancel' : 'up', event);
+    }
+
+    wheel(event: CanvasWheelEvent): void {
+        const point = this.canvasPoint(event.clientX, event.clientY);
+        if (!point) return;
+        if (this.scrollViewContains(point.x, point.y)) event.preventDefault();
+        this.post({ type: 'wheel', ...point, deltaY: event.deltaY });
+    }
+
+    renderTo(context: CanvasRenderingContext2D, scaleX: number, scaleY: number): void {
+        const { canvas, pixelRatio } = this.options;
+        context.drawImage(
+            canvas,
+            0,
+            0,
+            (canvas.width / pixelRatio) * scaleX,
+            (canvas.height / pixelRatio) * scaleY,
+        );
+    }
+
+    destroy(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.post({ type: 'dispose' });
+        this.worker.removeEventListener('message', this.handleMessage);
+        this.worker.removeEventListener('error', this.handleError);
+        this.themeObserver?.disconnect();
+        this.themeObserver = null;
+        this.syncPopupListeners(false);
+        this.worker.terminate();
+        this.inputBridge.destroy();
+        this.feedbackElement.remove();
+        this.options.canvas.style.cursor = this.originalCursor;
+        for (const id of this.videos.keys()) this.disposeVideo(id);
+        for (const [id, controller] of this.formControllers) {
+            unbindFormController(controller, this);
+            this.formValues.delete(id);
+        }
+        this.formControllers.clear();
+        this.callbacks.clear();
+        this.treeNodes.clear();
+    }
+
+    private sendPointer(
+        action: 'down' | 'move' | 'up' | 'cancel',
+        event: CanvasPointerEvent,
+    ): void {
+        const point = this.canvasPoint(event.clientX, event.clientY);
+        if (!point) return;
+        if (event.pointerType === 'touch' && event.preventDefault) event.preventDefault();
+        const customHitResults = this.getCustomHitResults(point.x, point.y);
+        const hit = this.hitSnapshotAt(point.x, point.y, customHitResults);
+        this.lastPointer = point;
+        if (action === 'down') {
+            this.pressedHit = hit;
+            this.pressedPointerId = event.pointerId;
+        } else if (action === 'up' || action === 'cancel') {
+            if (this.pressedPointerId === event.pointerId) {
+                this.pressedHit = null;
+                this.pressedPointerId = null;
+            }
+        }
+        this.hoveredHit = hit;
+        this.updateInstantFeedback();
+        this.post({
+            type: 'pointer',
+            action,
+            event: {
+                ...point,
+                pointerId: event.pointerId,
+                pointerType: event.pointerType,
+                pressure: event.pressure,
+                isPrimary: event.isPrimary,
+                button: event.button,
+                buttons: event.buttons,
+                hitSnapshotRevision: this.hitSnapshot.revision,
+                ...(hit ? { hitTargetKey: hit.key } : {}),
+                customHitResults,
+            },
+        });
+    }
+
+    private setHitSnapshot(snapshot: HitSnapshot): void {
+        if (snapshot.revision < this.hitSnapshot.revision) return;
+        this.hitSnapshot = snapshot;
+        this.hitBuckets = new Map();
+        this.largeHitEntries = [];
+        this.hitRowCount = Math.max(1, Math.ceil(this.options.height / HIT_BUCKET_SIZE) + 1);
+        for (const entry of snapshot.entries) {
+            const [left, top, right, bottom] = entry.bounds;
+            if (right < 0 || bottom < 0 || left > this.options.width || top > this.options.height)
+                continue;
+            const minColumn = Math.floor(Math.max(0, left) / HIT_BUCKET_SIZE);
+            const maxColumn = Math.floor(Math.min(this.options.width, right) / HIT_BUCKET_SIZE);
+            const minRow = Math.floor(Math.max(0, top) / HIT_BUCKET_SIZE);
+            const maxRow = Math.floor(Math.min(this.options.height, bottom) / HIT_BUCKET_SIZE);
+            const bucketCount = (maxColumn - minColumn + 1) * (maxRow - minRow + 1);
+            if (bucketCount > MAX_HIT_BUCKETS_PER_ENTRY) {
+                this.largeHitEntries.push(entry);
+                continue;
+            }
+            for (let column = minColumn; column <= maxColumn; column++) {
+                for (let row = minRow; row <= maxRow; row++) {
+                    const index = column * this.hitRowCount + row;
+                    const bucket = this.hitBuckets.get(index);
+                    if (bucket) bucket.push(entry);
+                    else this.hitBuckets.set(index, [entry]);
+                }
+            }
+        }
+        for (const bucket of this.hitBuckets.values()) bucket.sort((a, b) => b.order - a.order);
+        this.largeHitEntries.sort((a, b) => b.order - a.order);
+        this.hoveredHit = this.lastPointer
+            ? this.hitSnapshotAt(this.lastPointer.x, this.lastPointer.y)
+            : null;
+        if (
+            this.pressedHit &&
+            !snapshot.entries.some((entry) => entry.key === this.pressedHit?.key)
+        ) {
+            this.pressedHit = null;
+            this.pressedPointerId = null;
+        }
+        this.updateInstantFeedback();
+    }
+
+    private hitSnapshotAt(
+        x: number,
+        y: number,
+        customHitResults?: Record<number, boolean>,
+    ): HitSnapshotEntry | null {
+        if (x < 0 || y < 0 || x > this.options.width || y > this.options.height) return null;
+        const column = Math.floor(x / HIT_BUCKET_SIZE);
+        const row = Math.floor(y / HIT_BUCKET_SIZE);
+        const bucket = this.hitBuckets.get(column * this.hitRowCount + row) ?? [];
+        const hitIn = (entries: HitSnapshotEntry[]): HitSnapshotEntry | null => {
+            for (const entry of entries) {
+                const [left, top, right, bottom] = entry.bounds;
+                if (x < left || x > right || y < top || y > bottom) continue;
+                if (entry.hitTestId !== undefined && customHitResults?.[entry.hitTestId] !== true)
+                    continue;
+                return entry;
+            }
+            return null;
+        };
+        const bucketHit = hitIn(bucket);
+        const largeHit = hitIn(this.largeHitEntries);
+        if (!bucketHit) return largeHit;
+        if (!largeHit) return bucketHit;
+        return bucketHit.order >= largeHit.order ? bucketHit : largeHit;
+    }
+
+    private updateInstantFeedback(): void {
+        const canvas = this.options.canvas;
+        const cursorEntry = this.hoveredHit;
+        canvas.style.cursor = cursorEntry?.cursor ?? this.originalCursor;
+        const feedback =
+            this.pressedHit &&
+            this.lastPointer &&
+            this.pressedPointerId !== null &&
+            this.hoveredHit?.key === this.pressedHit.key
+                ? this.pressedHit
+                : this.hoveredHit?.feedback
+                  ? this.hoveredHit
+                  : null;
+        if (!feedback || !this.lastPointer) {
+            this.feedbackElement.style.display = 'none';
+            return;
+        }
+        const rect = canvas.getBoundingClientRect();
+        const overlayRect = this.options.overlay.getBoundingClientRect();
+        const scaleX = rect.width / this.options.width;
+        const scaleY = rect.height / this.options.height;
+        const [left, top, right, bottom] = feedback.bounds;
+        Object.assign(this.feedbackElement.style, {
+            display: 'block',
+            left: `${rect.left - overlayRect.left + left * scaleX}px`,
+            top: `${rect.top - overlayRect.top + top * scaleY}px`,
+            width: `${Math.max(0, (right - left) * scaleX)}px`,
+            height: `${Math.max(0, (bottom - top) * scaleY)}px`,
+            background:
+                feedback === this.pressedHit
+                    ? 'rgba(22, 119, 255, 0.16)'
+                    : 'rgba(22, 119, 255, 0.06)',
+        });
+    }
+
+    private readonly handlePopupDocumentPointerDown = (event: PointerEvent): void => {
+        const canvas = this.options.canvas;
+        const target = event.target;
+        if (target === canvas || this.isPopupCover(target)) return;
+        if (target instanceof Node && canvas.parentElement?.contains(target)) {
+            const point = this.canvasPoint(event.clientX, event.clientY);
+            if (!point) return;
+            this.post({
+                type: 'popup-event',
+                action: 'down',
+                event: {
+                    ...point,
+                    pointerId: event.pointerId,
+                    pointerType: event.pointerType,
+                    pressure: event.pressure,
+                    isPrimary: event.isPrimary,
+                    button: event.button,
+                    buttons: event.buttons,
+                    customHitResults: this.getCustomHitResults(point.x, point.y),
+                },
+            });
+        } else this.post({ type: 'popup-event', action: 'outside-down' });
+    };
+
+    private readonly handlePopupDocumentPointerMove = (event: PointerEvent): void => {
+        const canvas = this.options.canvas;
+        const target = event.target;
+        if (target === canvas || this.isPopupCover(target)) return;
+        if (target instanceof Node && canvas.parentElement?.contains(target)) {
+            const point = this.canvasPoint(event.clientX, event.clientY);
+            if (!point) return;
+            this.post({
+                type: 'popup-event',
+                action: 'move',
+                event: {
+                    ...point,
+                    pointerId: event.pointerId,
+                    pointerType: event.pointerType,
+                    pressure: event.pressure,
+                    isPrimary: event.isPrimary,
+                    button: event.button,
+                    buttons: event.buttons,
+                    customHitResults: this.getCustomHitResults(point.x, point.y),
+                },
+            });
+        } else this.post({ type: 'popup-event', action: 'leave' });
+    };
+
+    private readonly handlePopupDocumentKeyDown = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.post({ type: 'popup-event', action: 'escape' });
+    };
+
+    private isPopupCover(target: EventTarget | null): boolean {
+        return target instanceof Element && target.closest('[data-canvas-ui-popup-cover]') !== null;
+    }
+
+    private syncPopupListeners(enabled: boolean): void {
+        if (enabled === (this.popupListenerDocument !== null)) return;
+        if (enabled) {
+            const document = this.options.canvas.ownerDocument;
+            document.addEventListener('pointerdown', this.handlePopupDocumentPointerDown, true);
+            document.addEventListener('pointermove', this.handlePopupDocumentPointerMove, true);
+            document.addEventListener('keydown', this.handlePopupDocumentKeyDown, true);
+            this.popupListenerDocument = document;
+        } else if (this.popupListenerDocument) {
+            this.popupListenerDocument.removeEventListener(
+                'pointerdown',
+                this.handlePopupDocumentPointerDown,
+                true,
+            );
+            this.popupListenerDocument.removeEventListener(
+                'pointermove',
+                this.handlePopupDocumentPointerMove,
+                true,
+            );
+            this.popupListenerDocument.removeEventListener(
+                'keydown',
+                this.handlePopupDocumentKeyDown,
+                true,
+            );
+            this.popupListenerDocument = null;
+        }
+    }
+
+    private syncThemeColors = (): void => {
+        this.post({
+            type: 'set-theme-colors',
+            colors: collectWorkerThemeColors(this.options.canvas),
+        });
+    };
+
+    private observeThemeChanges(): void {
+        const canvas = this.options.canvas;
+        const Observer = canvas.ownerDocument.defaultView?.MutationObserver;
+        if (!Observer) return;
+        this.themeObserver = new Observer(this.syncThemeColors);
+        let element: Element | null = canvas;
+        while (element) {
+            this.themeObserver.observe(element, {
+                attributes: true,
+                attributeFilter: ['class', 'style', 'data-theme'],
+            });
+            element = element.parentElement;
+        }
+    }
+
+    private canvasPoint(clientX: number, clientY: number): { x: number; y: number } | null {
+        const rect = this.options.canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        return {
+            x: ((clientX - rect.left) * this.options.width) / rect.width,
+            y: ((clientY - rect.top) * this.options.height) / rect.height,
+        };
+    }
+
+    private emptyPointer(): WorkerPointer {
+        return {
+            x: 0,
+            y: 0,
+            pointerId: 0,
+            customHitResults: {},
+        };
+    }
+
+    private getCustomHitResults(x: number, y: number): Record<number, boolean> {
+        const results: Record<number, boolean> = {};
+        for (const descriptor of this.customHitDescriptors) {
+            const callback = this.callbacks.get(descriptor.callbackId)?.callback;
+            if (!callback) continue;
+            const point = invertPoint(x, y, descriptor.transform);
+            if (!point) {
+                results[descriptor.callbackId] = false;
+                continue;
+            }
+            if (
+                point.x < 0 ||
+                point.x > descriptor.width ||
+                point.y < 0 ||
+                point.y > descriptor.height
+            ) {
+                results[descriptor.callbackId] = false;
+                continue;
+            }
+            try {
+                results[descriptor.callbackId] =
+                    callback(point.x, point.y, {
+                        width: descriptor.width,
+                        height: descriptor.height,
+                    }) === true;
+            } catch (error) {
+                this.reportError(error);
+                results[descriptor.callbackId] = false;
+            }
+        }
+        return results;
+    }
+
+    private scrollViewContains(x: number, y: number): boolean {
+        // Wheel default handling is synchronous on the DOM side; the Worker hit test is not.
+        // Scroll regions are mirrored as custom-hit descriptors with a reserved callback id.
+        return this.customHitDescriptors.some(
+            (descriptor) =>
+                descriptor.callbackId < 0 &&
+                !!invertPoint(x, y, descriptor.transform) &&
+                (invertPoint(x, y, descriptor.transform)?.x ?? -1) >= 0 &&
+                (invertPoint(x, y, descriptor.transform)?.x ?? -1) <= descriptor.width &&
+                (invertPoint(x, y, descriptor.transform)?.y ?? -1) >= 0 &&
+                (invertPoint(x, y, descriptor.transform)?.y ?? -1) <= descriptor.height,
+        );
+    }
+
+    private async serializeTree(tree: VNode[], transfer: Transferable[]): Promise<WorkerVNode[]> {
+        const activeFormControllerIds = new Set<string>();
+        const encodeValue = async (
+            value: unknown,
+            path: string,
+            owner?: VNode,
+            property?: string,
+            ancestors = new Set<object>(),
+        ): Promise<unknown> => {
+            if (typeof value === 'function') {
+                const kind =
+                    owner?.type === 'customDraw' && property === 'hitTest'
+                        ? 'custom-hit-test'
+                        : undefined;
+                const unique =
+                    kind === 'custom-hit-test' ||
+                    (owner?.type === 'canvasView' && property === 'onPointerEvent');
+                const id = this.registerCallback(
+                    value as SerializableCallback,
+                    owner,
+                    property,
+                    unique,
+                );
+                return {
+                    __canvasWorkerCallback: id,
+                    ...(kind ? { kind } : {}),
+                } satisfies WorkerCallbackReference;
+            }
+            if (
+                value === null ||
+                typeof value === 'string' ||
+                typeof value === 'number' ||
+                typeof value === 'boolean' ||
+                typeof value === 'undefined'
+            )
+                return value;
+            if (typeof value !== 'object') {
+                throw new TypeError(`Canvas Worker cannot serialize ${path}.`);
+            }
+            if (value instanceof ImageBitmap) {
+                transfer.push(value);
+                return value;
+            }
+            if (value instanceof Date || value instanceof File || value instanceof Blob)
+                return value;
+            if (ancestors.has(value)) {
+                throw new TypeError(`Canvas Worker cannot serialize cyclic data at ${path}.`);
+            }
+            ancestors.add(value);
+            if (Array.isArray(value)) {
+                const result = await Promise.all(
+                    value.map((item, index) =>
+                        encodeValue(item, `${path}[${index}]`, owner, property, ancestors),
+                    ),
+                );
+                ancestors.delete(value);
+                return result;
+            }
+            if (owner?.type === 'canvasView' && property === 'source' && isHTMLCanvas(value)) {
+                const bitmap = await createImageBitmap(value);
+                transfer.push(bitmap);
+                ancestors.delete(value);
+                return bitmap;
+            }
+            const prototype = Object.getPrototypeOf(value);
+            if (prototype !== Object.prototype && prototype !== null) {
+                throw new TypeError(`Canvas Worker cannot serialize non-plain object at ${path}.`);
+            }
+            const result: Record<string, unknown> = {};
+            for (const [key, item] of Object.entries(value)) {
+                result[key] = await encodeValue(item, `${path}.${key}`, owner, key, ancestors);
+            }
+            ancestors.delete(value);
+            return result;
+        };
+
+        const encodeNode = async (node: VNode, path: string): Promise<WorkerVNode> => {
+            const props = { ...node.props };
+            if (node.type === 'form' && isFormController(props.controller)) {
+                const controllerId = this.registerFormController(
+                    props.controller,
+                    isFormValues(props.initialValues) ? props.initialValues : {},
+                );
+                activeFormControllerIds.add(controllerId);
+                props.controller = {
+                    __canvasWorkerFormController: controllerId,
+                } satisfies WorkerFormControllerReference;
+                props._workerFormControllerId = controllerId;
+            }
+            if (node.type === 'customDraw') {
+                const draw = props.draw;
+                if (typeof draw !== 'function') {
+                    throw new TypeError('<CustomDraw> requires a draw(context, size) function.');
+                }
+                const width = finiteDimension(props.width, `${path}.width`);
+                const height = finiteDimension(props.height, `${path}.height`);
+                const drawCanvas = document.createElement('canvas');
+                drawCanvas.width = Math.max(1, Math.ceil(width));
+                drawCanvas.height = Math.max(1, Math.ceil(height));
+                const drawContext = drawCanvas.getContext('2d');
+                if (!drawContext) throw new Error('CustomDraw Canvas 2D context is unavailable.');
+                (
+                    draw as (
+                        context: CanvasRenderingContext2D,
+                        size: { width: number; height: number },
+                    ) => void
+                )(drawContext, { width, height });
+                const bitmap = await createImageBitmap(drawCanvas);
+                props._workerDrawBitmap = bitmap;
+                delete props.draw;
+                if (typeof props.hitTest === 'function') {
+                    props._workerHitTestId = this.registerCallback(
+                        props.hitTest as SerializableCallback,
+                        node,
+                        'hitTest',
+                        true,
+                    );
+                }
+            }
+            if (node.type === 'canvasView' && isHTMLCanvas(props.source)) {
+                props.source = await createImageBitmap(props.source);
+            }
+            const encodedProps: Record<string, unknown> = {};
+            for (const [key, value] of Object.entries(props)) {
+                encodedProps[key] = await encodeValue(value, `${path}.${key}`, node, key);
+            }
+            const children = await Promise.all(
+                node.children.map((child, index) => encodeNode(child, `${path}.${index}`)),
+            );
+            return { type: node.type, key: node.key, props: encodedProps, children };
+        };
+
+        const workerTree = await Promise.all(
+            tree.map((node, index) => encodeNode(node, `root.${index}`)),
+        );
+        for (const [id, controller] of this.formControllers) {
+            if (activeFormControllerIds.has(id)) continue;
+            unbindFormController(controller, this);
+            this.formControllers.delete(id);
+            this.formValues.delete(id);
+        }
+        return workerTree;
+    }
+
+    private registerCallback(
+        callback: SerializableCallback,
+        owner?: VNode,
+        property?: string,
+        unique = false,
+    ): number {
+        if (unique && owner && property) {
+            let owners = this.callbackOccurrences.get(callback);
+            if (!owners) {
+                owners = new WeakMap();
+                this.callbackOccurrences.set(callback, owners);
+            }
+
+            let properties = owners.get(owner);
+            if (!properties) {
+                properties = new Map();
+                owners.set(owner, properties);
+            }
+            const existing = properties.get(property);
+            if (existing !== undefined) return existing;
+        } else {
+            const existing = this.callbackIds.get(callback);
+            if (existing !== undefined) return existing;
+        }
+        const id = this.nextCallbackId++;
+        const restoreArgs =
+            owner?.type === 'canvasView' &&
+            property === 'onPointerEvent' &&
+            isHTMLCanvas(owner.props.source)
+                ? (args: unknown[]) => {
+                      const event = args[0];
+                      if (typeof event !== 'object' || event === null) return args;
+                      return [{ ...event, source: owner.props.source }];
+                  }
+                : undefined;
+        if (unique && owner && property) {
+            this.callbackOccurrences.get(callback)?.get(owner)?.set(property, id);
+        } else {
+            this.callbackIds.set(callback, id);
+        }
+        this.callbacks.set(id, {
+            callback: callback as (...args: unknown[]) => unknown,
+            restoreArgs,
+        });
+        return id;
+    }
+
+    private registerFormController(controller: FormController, initialValues: FormValues): string {
+        let id = this.formControllerIds.get(controller);
+        if (!id) {
+            id = `form-${this.nextFormControllerId++}`;
+            this.formControllerIds.set(controller, id);
+            this.formControllers.set(id, controller);
+        }
+        if (!this.formValues.has(id)) this.formValues.set(id, { ...initialValues });
+        bindFormController(controller, {
+            owner: this,
+            getValues: () => ({ ...(this.formValues.get(id) ?? {}) }),
+            getFieldValue: (name) => this.formValues.get(id)?.[name] ?? null,
+            setFieldValue: (name, value) => {
+                void this.updateQueue
+                    .then(() => this.post({ type: 'form-set-field', id, name, value }))
+                    .catch((error: unknown) => this.reportError(error));
+            },
+        });
+        return id;
+    }
+
+    private rebuildNodeIndex(nodes: VNode[]): void {
+        this.treeNodes.clear();
+        const visit = (items: VNode[]) => {
+            for (const node of items) {
+                if (node.key !== null) this.treeNodes.set(node.key, node);
+                visit(node.children);
+            }
+        };
+        visit(nodes);
+    }
+
+    private readonly handleMessage = (event: MessageEvent<WorkerResponse>): void => {
+        const message = event.data;
+        if (message.type === 'hit-snapshot') {
+            this.setHitSnapshot(message.snapshot);
+            return;
+        }
+        if (message.type === 'bitmap') {
+            this.bitmapContext.transferFromImageBitmap(message.bitmap);
+            return;
+        }
+        if (message.type === 'error') {
+            this.reportError(new Error(message.message));
+            return;
+        }
+        if (message.type === 'custom-hit-descriptors') {
+            this.customHitDescriptors = message.descriptors;
+            return;
+        }
+        if (message.type === 'form-state') {
+            this.formValues.set(message.id, message.values as FormValues);
+            return;
+        }
+        if (message.type === 'callback') {
+            void this.invokeCallback(message.requestId, message.callbackId, message.args);
+            return;
+        }
+        if (message.type === 'frame') {
+            this.options.onFrame?.(message.time, this.createFrameContext(message.deltaTime));
+            return;
+        }
+        if (message.type === 'event') {
+            this.options.onEvent?.(message.event as CanvasUIEvent);
+            return;
+        }
+        if (message.type === 'bridge') this.handleBridge(message);
+    };
+
+    private async invokeCallback(
+        requestId: number,
+        callbackId: number,
+        args: unknown[],
+    ): Promise<void> {
+        const registered = this.callbacks.get(callbackId);
+        if (!registered) {
+            this.post({
+                type: 'callback-result',
+                requestId,
+                error: `Canvas Worker callback ${callbackId} is no longer available.`,
+            });
+            return;
+        }
+        try {
+            const result = registered.callback(...(registered.restoreArgs?.(args) ?? args));
+            const value = await result;
+            this.post({ type: 'callback-result', requestId, value });
+        } catch (error) {
+            this.post({
+                type: 'callback-result',
+                requestId,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
+    }
+
+    private handleBridge(message: Extract<WorkerResponse, { type: 'bridge' }>): void {
+        if (message.method === 'pointer-capture') {
+            const pointerId = message.pointerId;
+            if (message.captured) this.options.canvas.setPointerCapture(pointerId);
+            else if (this.options.canvas.hasPointerCapture(pointerId))
+                this.options.canvas.releasePointerCapture(pointerId);
+            return;
+        }
+        const id = 'id' in message ? message.id : '';
+        if (message.method === 'mount') {
+            const props = message.props as TextControlProps;
+            const layout = message.layout as InputLayout;
+            const events: InputEvents = {
+                input: (value, cursor) => this.sendBridgeEvent(id, 'input', { value, cursor }),
+                selection: (cursor, selectionEnd) =>
+                    this.sendBridgeEvent(id, 'selection', { cursor, selectionEnd }),
+                focus: () => this.sendBridgeEvent(id, 'focus'),
+                blur: () => this.sendBridgeEvent(id, 'blur'),
+                keyDown: (key) => this.sendBridgeEvent(id, 'keyDown', key),
+                nativeCaret: (enabled) => this.sendBridgeEvent(id, 'nativeCaret', enabled),
+                horizontalScroll: (scrollLeft) =>
+                    this.sendBridgeEvent(id, 'horizontalScroll', scrollLeft),
+                scroll: (scrollTop, scrollHeight, clientHeight, clientWidth) =>
+                    this.sendBridgeEvent(id, 'scroll', {
+                        scrollTop,
+                        scrollHeight,
+                        clientHeight,
+                        clientWidth,
+                    }),
+            };
+            this.inputUnmounts.get(id)?.();
+            this.inputUnmounts.set(id, this.inputBridge.mount(id, props, layout, events));
+        } else if (message.method === 'update') {
+            this.inputBridge.update(
+                id,
+                message.props as TextControlProps,
+                message.layout as InputLayout,
+            );
+        } else if (message.method === 'unmount') {
+            this.inputUnmounts.get(id)?.();
+            this.inputUnmounts.delete(id);
+        } else if (message.method === 'focus') {
+            this.inputBridge.focus?.(id);
+        } else if (message.method === 'pick-files') {
+            const requestId = Number(message.requestId);
+            this.inputBridge.pickFiles(
+                message.accept as string | undefined,
+                message.multiple === true,
+                (files) => this.post({ type: 'file-result', requestId, files }),
+            );
+        } else if (message.method === 'overlay-visible') {
+            this.inputBridge.setOverlayVisible(message.visible === true);
+        } else if (message.method === 'prepare-accessibility') {
+            this.inputBridge.prepareAccessibility?.(message.dialogId as string | undefined);
+        } else if (message.method === 'sync-accessibility') {
+            this.inputBridge.syncAccessibility?.(
+                this.restoreAccessibility(message.snapshot as AccessibilitySnapshot),
+            );
+        } else if (message.method === 'sync-popup-overlays') {
+            const overlays = message.overlays as Array<{
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+                layer: number;
+            }>;
+            this.inputBridge.syncPopupOverlays?.(overlays, (type, event) => {
+                if (type !== 'leave')
+                    this.sendPointer(type, event as unknown as CanvasPointerEvent);
+                else
+                    this.post({
+                        type: 'pointer',
+                        action: 'leave',
+                        event: { ...this.emptyPointer(), pointerType: event.pointerType },
+                    });
+            });
+            this.syncPopupListeners(overlays.length > 0);
+        } else if (message.method === 'mount-video') {
+            this.mountVideo(message.id, message.src);
+        } else if (message.method === 'video-command') {
+            this.handleVideoCommand(message.id, message.command, message.value);
+        } else if (message.method === 'unmount-video') {
+            this.disposeVideo(message.id);
+        }
+    }
+
+    private mountVideo(id: string, src: string): void {
+        this.disposeVideo(id);
+        const managed = createCanvasVideo(
+            src,
+            (error) => this.sendVideoState(id, error),
+            () => this.sendVideoState(id),
+            () => this.captureVideoFrame(id),
+        );
+        const video = managed.nativeElement;
+        if (!video) {
+            managed.dispose();
+            throw new Error('Canvas Worker video bridge did not create an HTMLVideoElement.');
+        }
+        const host: HostVideo = {
+            managed,
+            video,
+            framePending: false,
+            frameHandle: null,
+            usesVideoFrameCallback: false,
+            detach: () => {},
+        };
+        const onPlay = () => {
+            this.sendVideoState(id);
+            this.scheduleVideoFrame(id);
+        };
+        const onPause = () => this.sendVideoState(id);
+        const onLoadedData = () => {
+            this.sendVideoState(id);
+            this.captureVideoFrame(id);
+        };
+        const onTimeUpdate = () => this.sendVideoState(id);
+        video.addEventListener('play', onPlay);
+        video.addEventListener('pause', onPause);
+        video.addEventListener('loadeddata', onLoadedData);
+        video.addEventListener('timeupdate', onTimeUpdate);
+        host.detach = () => {
+            video.removeEventListener('play', onPlay);
+            video.removeEventListener('pause', onPause);
+            video.removeEventListener('loadeddata', onLoadedData);
+            video.removeEventListener('timeupdate', onTimeUpdate);
+        };
+        this.videos.set(id, host);
+        this.sendVideoState(id);
+    }
+
+    private handleVideoCommand(
+        id: string,
+        command: Extract<WorkerResponse, { type: 'bridge'; method: 'video-command' }>['command'],
+        value?: number | boolean,
+    ): void {
+        const host = this.videos.get(id);
+        if (!host) return;
+        const { video } = host;
+        if (command === 'play') {
+            void video.play().then(
+                () => this.sendVideoState(id),
+                (error: unknown) => this.sendVideoState(id, error),
+            );
+        } else if (command === 'pause') video.pause();
+        else if (command === 'seek' && typeof value === 'number' && Number.isFinite(value))
+            video.currentTime = Math.max(0, value);
+        else if (command === 'muted' && typeof value === 'boolean') video.muted = value;
+        else if (command === 'loop' && typeof value === 'boolean') video.loop = value;
+        else if (command === 'capture') this.captureVideoFrame(id);
+        else if (command === 'fullscreen') this.setVideoFullscreen(id, value === true);
+    }
+
+    private scheduleVideoFrame(id: string): void {
+        const host = this.videos.get(id);
+        if (!host || host.video.paused || host.frameHandle !== null) return;
+        const requestVideoFrame = host.video.requestVideoFrameCallback;
+        if (typeof requestVideoFrame === 'function') {
+            host.usesVideoFrameCallback = true;
+            host.frameHandle = requestVideoFrame.call(host.video, () => {
+                host.frameHandle = null;
+                this.captureVideoFrame(id);
+                this.scheduleVideoFrame(id);
+            });
+        } else {
+            host.usesVideoFrameCallback = false;
+            host.frameHandle = requestAnimationFrame(() => {
+                host.frameHandle = null;
+                this.captureVideoFrame(id);
+                this.scheduleVideoFrame(id);
+            });
+        }
+    }
+
+    private captureVideoFrame(id: string): void {
+        const host = this.videos.get(id);
+        if (!host || host.framePending || host.video.readyState < 2) return;
+        host.framePending = true;
+        void createImageBitmap(host.video).then(
+            (frame) => {
+                host.framePending = false;
+                if (this.disposed || !this.videos.has(id)) {
+                    frame.close();
+                    return;
+                }
+                this.post(
+                    {
+                        type: 'video-frame',
+                        id,
+                        frame,
+                        state: this.readVideoState(host.video, Boolean(host.fullscreenCleanup)),
+                    },
+                    [frame],
+                );
+            },
+            (error: unknown) => {
+                host.framePending = false;
+                this.reportError(error);
+            },
+        );
+    }
+
+    private sendVideoState(id: string, error?: unknown): void {
+        const host = this.videos.get(id);
+        if (!host) return;
+        const state = this.readVideoState(host.video, Boolean(host.fullscreenCleanup));
+        if (error !== undefined)
+            state.error = error instanceof Error ? error.message : String(error);
+        this.post({ type: 'video-state', id, state });
+    }
+
+    private readVideoState(video: HTMLVideoElement, fullscreen: boolean): WorkerVideoState {
+        return {
+            readyState: video.readyState,
+            seeking: video.seeking,
+            videoWidth: video.videoWidth,
+            videoHeight: video.videoHeight,
+            currentTime: video.currentTime,
+            duration: Number.isFinite(video.duration) ? video.duration : 0,
+            paused: video.paused,
+            ended: video.ended,
+            muted: video.muted,
+            loop: video.loop,
+            fullscreen,
+        };
+    }
+
+    private setVideoFullscreen(id: string, enabled: boolean): void {
+        const host = this.videos.get(id);
+        if (!host) return;
+        const { video } = host;
+        if (!enabled) {
+            host.fullscreenCleanup?.();
+            return;
+        }
+        if (host.fullscreenCleanup) return;
+        const document = video.ownerDocument;
+        if (!document.body) {
+            this.sendVideoState(id, new Error('Video fullscreen requires a document body.'));
+            return;
+        }
+        const previousStyle = video.getAttribute('style');
+        const previousControls = video.controls;
+        const cleanup = () => {
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            video.controls = previousControls;
+            if (previousStyle === null) video.removeAttribute('style');
+            else video.setAttribute('style', previousStyle);
+            video.remove();
+            host.fullscreenCleanup = undefined;
+            host.managed.fullscreenCleanup = undefined;
+            this.sendVideoState(id);
+        };
+        const handleFullscreenChange = () => {
+            if (document.fullscreenElement !== video) cleanup();
+        };
+        host.fullscreenCleanup = cleanup;
+        host.managed.fullscreenCleanup = cleanup;
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        video.controls = true;
+        video.style.cssText =
+            'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2147483647';
+        document.body.appendChild(video);
+        this.sendVideoState(id);
+        if (typeof video.requestFullscreen === 'function') {
+            void video.requestFullscreen().catch((error: unknown) => {
+                cleanup();
+                this.sendVideoState(id, error);
+            });
+        } else {
+            cleanup();
+            this.sendVideoState(
+                id,
+                new Error('Native video fullscreen is not supported by this browser.'),
+            );
+        }
+    }
+
+    private disposeVideo(id: string): void {
+        const host = this.videos.get(id);
+        if (!host) return;
+        host.fullscreenCleanup?.();
+        if (host.frameHandle !== null) {
+            if (host.usesVideoFrameCallback && host.video.cancelVideoFrameCallback)
+                host.video.cancelVideoFrameCallback(host.frameHandle);
+            else cancelAnimationFrame(host.frameHandle);
+        }
+        host.detach();
+        host.managed.dispose();
+        this.videos.delete(id);
+    }
+
+    private restoreAccessibility(snapshot: AccessibilitySnapshot): AccessibilitySnapshot {
+        const restoreAction = (value: unknown): unknown => {
+            if (typeof value !== 'object' || value === null) return value;
+            if ('__canvasWorkerCallback' in value) {
+                const callbackId = Number(value.__canvasWorkerCallback);
+                return (...args: unknown[]) =>
+                    this.post({
+                        type: 'bridge-event',
+                        id: 'accessibility',
+                        event: String(callbackId),
+                        value: args,
+                    });
+            }
+            if (Array.isArray(value)) return value.map(restoreAction);
+            return Object.fromEntries(
+                Object.entries(value).map(([key, item]) => [key, restoreAction(item)]),
+            );
+        };
+        return restoreAction(snapshot) as AccessibilitySnapshot;
+    }
+
+    private sendBridgeEvent(id: string, event: string, value?: unknown): void {
+        this.post({ type: 'bridge-event', id, event, value });
+    }
+
+    private createFrameContext(deltaTime: number): CanvasFrameContext {
+        return {
+            deltaTime,
+            getNode: (key): CanvasFrameNode | undefined => this.treeNodes.get(key),
+            setNodeTransform: (key, transform) => {
+                if (!this.treeNodes.has(key)) return false;
+                this.post({ type: 'set-transform', key, transform: { ...transform } });
+                return true;
+            },
+            setNodeTransforms: (updates) => {
+                this.post({
+                    type: 'set-transforms',
+                    updates: Object.fromEntries(
+                        Object.entries(updates).map(([key, transform]) => [key, { ...transform }]),
+                    ),
+                });
+            },
+            clearNodeTransform: (key) => {
+                if (!this.treeNodes.has(key)) return false;
+                this.post({ type: 'clear-transform', key });
+                return true;
+            },
+            requestRender: () => this.requestRender(),
+        };
+    }
+
+    private post(request: WorkerRequest, transfer: Transferable[] = []): void {
+        if (this.disposed) return;
+        try {
+            this.worker.postMessage(request, transfer);
+        } catch (error) {
+            this.reportError(error);
+        }
+    }
+
+    private readonly handleError = (event: ErrorEvent): void => {
+        this.reportError(event.error ?? new Error(event.message));
+    };
+
+    private reportError(error: unknown): void {
+        console.error('[canvas-ui] Worker renderer failed:', error);
+    }
+}
+
+function isHTMLCanvas(value: unknown): value is HTMLCanvasElement {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'nodeName' in value &&
+        value.nodeName === 'CANVAS' &&
+        'width' in value &&
+        'height' in value &&
+        typeof value.width === 'number' &&
+        typeof value.height === 'number' &&
+        'getContext' in value &&
+        typeof value.getContext === 'function'
+    );
+}
+
+function collectCustomProperties(style: CSSStyleDeclaration, tokens: Set<string>): void {
+    for (let index = 0; index < style.length; index++) {
+        const token = style.item(index);
+        if (token.startsWith('--canvas-ui-')) tokens.add(token);
+    }
+}
+
+function collectRuleProperties(rules: CSSRuleList, tokens: Set<string>): void {
+    for (const rule of Array.from(rules)) {
+        if ('style' in rule) collectCustomProperties((rule as CSSStyleRule).style, tokens);
+        if ('cssRules' in rule) collectRuleProperties((rule as CSSGroupingRule).cssRules, tokens);
+    }
+}
+
+function collectWorkerThemeColors(canvas: HTMLCanvasElement): Record<string, string> {
+    const document = canvas.ownerDocument;
+    const view = document.defaultView;
+    if (!view) return {};
+    const tokens = new Set<string>();
+    for (let element: Element | null = canvas; element; element = element.parentElement) {
+        if ('style' in element) collectCustomProperties((element as HTMLElement).style, tokens);
+    }
+    for (const sheet of Array.from(document.styleSheets)) {
+        if (sheet.href && new URL(sheet.href, document.baseURI).origin !== document.location.origin)
+            continue;
+        collectRuleProperties(sheet.cssRules, tokens);
+    }
+    const computed = view.getComputedStyle(canvas);
+    const colors: Record<string, string> = {};
+    for (const token of tokens) {
+        const value = computed.getPropertyValue(token).trim();
+        if (value) colors[token] = value;
+    }
+    return colors;
+}
+
+function finiteDimension(value: unknown, name: string): number {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        throw new RangeError(`<CustomDraw> ${name} must be a non-negative finite number.`);
+    }
+    return value;
+}
+
+function isFormController(value: unknown): value is FormController {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'getValues' in value &&
+        typeof value.getValues === 'function' &&
+        'getFieldValue' in value &&
+        typeof value.getFieldValue === 'function' &&
+        'setFieldValue' in value &&
+        typeof value.setFieldValue === 'function'
+    );
+}
+
+function isFormValues(value: unknown): value is FormValues {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

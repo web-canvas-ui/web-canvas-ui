@@ -6,7 +6,7 @@ import type {
     OnDestroy,
     SimpleChanges,
 } from '@angular/core';
-import { CanvasEngine } from '../engine';
+import { WorkerCanvasEngine } from '../worker/client';
 import {
     createExportCanvas,
     exportCanvasBlob,
@@ -15,7 +15,6 @@ import {
     normalizeExportOptions,
 } from '../canvas-handle';
 import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
-import { WebInputBridge } from '../input-bridge';
 import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent, VNode } from '../types';
 import { readCanvasNode } from './node-directives';
 
@@ -71,7 +70,7 @@ export class Canvas
     @ViewChild('overlay') private overlayRef?: ElementRef<HTMLDivElement>;
     @ViewChild('source') private sourceRef?: ElementRef<HTMLDivElement>;
 
-    private engine: CanvasEngine | null = null;
+    private engine: WorkerCanvasEngine | null = null;
     private ratio = 1;
     private initialized = false;
     private appliedStyleKeys = new Set<string>();
@@ -179,16 +178,15 @@ export class Canvas
         this.ratio = getDevicePixelRatio();
         canvas.width = Math.round(this.width * this.ratio);
         canvas.height = Math.round(this.height * this.ratio);
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Canvas 2D context is not available.');
-        context.scale(this.ratio, this.ratio);
-        this.engine = new CanvasEngine(
-            context,
-            new WebInputBridge(overlay),
-            (time, frameContext) => this.onFrame?.(time, frameContext),
-            this.ratio,
-            (event) => this.onEvent?.(event),
-        );
+        this.engine = new WorkerCanvasEngine({
+            canvas,
+            overlay,
+            width: this.width,
+            height: this.height,
+            pixelRatio: this.ratio,
+            onFrame: (time, frameContext) => this.onFrame?.(time, frameContext),
+            onEvent: (event) => this.onEvent?.(event),
+        });
         this.engine.setStaticCacheEnabled(this.staticCache);
         this.engine.update(this.compileChildren());
         this.engine.start();

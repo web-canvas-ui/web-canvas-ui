@@ -22,6 +22,10 @@ title: 首页
 <a class="card" href="{{ '/zh-CN/guide/development.html' | relative_url }}"><strong>参与开发 →</strong>了解共享引擎与组件接入流程。</a>
 </div>
 
+## 渲染对比
+
+<img src="{{ '/assets/generated-image-312d89cb277b.png' | relative_url }}" width="1440" height="760" style="max-width: 100%; height: auto" />
+
 ## 选择框架
 
 使用与宿主应用一致的适配器；不要在同一个 Canvas 树里混用不同框架的组件。

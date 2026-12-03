@@ -1,7 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { compileChildren } from './components';
-import { CanvasEngine } from '../engine';
-import { WebInputBridge } from '../input-bridge';
+import { WorkerCanvasEngine } from '../worker/client';
 import {
     createExportCanvas,
     exportCanvasBlob,
@@ -31,7 +30,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const overlayRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const engineRef = useRef<CanvasEngine | null>(null);
+    const engineRef = useRef<WorkerCanvasEngine | null>(null);
     const pixelRatioRef = useRef(1);
     const tree = useMemo(() => compileChildren(children), [children]);
     const onFrameRef = useRef(onFrame);
@@ -87,17 +86,15 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         pixelRatioRef.current = ratio;
         canvas.width = Math.round(width * ratio);
         canvas.height = Math.round(height * ratio);
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('Canvas 2D context is not available.');
-        context.scale(ratio, ratio);
-
-        const engine = new CanvasEngine(
-            context,
-            new WebInputBridge(overlay),
-            (time, frameContext) => onFrameRef.current?.(time, frameContext),
-            ratio,
-            (event) => onEventRef.current?.(event),
-        );
+        const engine = new WorkerCanvasEngine({
+            canvas,
+            overlay,
+            width,
+            height,
+            pixelRatio: ratio,
+            onFrame: (time, frameContext) => onFrameRef.current?.(time, frameContext),
+            onEvent: (event) => onEventRef.current?.(event),
+        });
         engineRef.current = engine;
         engine.setStaticCacheEnabled(staticCache);
         engine.update(tree);

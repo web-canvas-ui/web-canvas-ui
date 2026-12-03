@@ -10,6 +10,24 @@
 
 Canvas 2D ベースの宣言的コンポーネントライブラリで、**React**、**Vue 3**、**Svelte 5+**、**Angular 17+** のアダプターを提供します。各フレームワークは専用のエントリからインポートし、ネイティブのコンポーネント／テンプレート構文を使用します。内部の Canvas エンジンとコントロール描画ロジックは共通で、コントロールの外観は Canvas が描画します。
 
+![仮想 DOM・実 DOM・Canvas UI の描画性能比較](./docs/assets/performance-comparison-chart.ja.png)
+
+| 指標 | 実 DOM | 仮想 DOM | Canvas UI | 優位性 |
+| ---- | ------ | -------- | --------- | ------ |
+| 初回描画 (10k 要素) | 139.2 ms | 418.3 ms | 143.5 ms | Canvas はネイティブ DOM とほぼ同等、仮想 DOM は約 3 倍遅い |
+| アイドル時 FPS (1k ノード) | 58.2 | 55.8 | 59.5 | 3 方式とも 60 FPS の上限に近い |
+| アイドル時 FPS (10k ノード) | 42.5 | 28.3 | 58.7 | DOM の FPS が大きく低下する一方、Canvas は高い FPS を維持 |
+| アニメーション時 FPS (1k ノード) | 56.8 | 52.1 | 58.9 | Canvas がわずかに優位 |
+| アニメーション時 FPS (10k ノード) | 35.2 | 18.7 | 55.3 | Canvas が大幅に優位：仮想 DOM の約 3 倍 |
+
+Canvas UI の主な利点は一目瞭然です：
+<ol>
+    <li>初回描画：ネイティブ DOM と同等で、仮想 DOM のオーバーヘッドなし</li>
+    <li>大量ノードへの拡張性：10k ノードでも約 55～59 FPS を維持し、DOM は 18～42 FPS に低下</li>
+    <li>アニメーション性能：レイアウト／リフローのオーバーヘッドがなく、GPU に適した即時モード描画</li>
+    <li>メモリ効率：仮想 DOM ツリー、Fiber ノード、コンポジットレイヤーのオーバーヘッドなし</li>
+</ol>
+
 > **アダプターについて：** React、Vue、Svelte、Angular は、それぞれ `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` からインポートします。ホスト Canvas プロジェクトのフレームワークに合ったエントリを選び、アダプター間でコンポーネントを混在させないでください。各アダプターは同じエンジンとコントロール描画実装を共有します。
 
 ### プロジェクトのクローン
@@ -34,16 +52,6 @@ npm run dev
 ## 環境とインポート
 
 `web-canvas-ui` は「コアエンジン + フレームワークアダプター」のアーキテクチャを採用しています。最適なパフォーマンスとネイティブな開発体験のため、ホスト Canvas プロジェクトが対応するフレームワーク（React 19+、Vue 3、Svelte 5+、Angular 17+）用に設定されていることを確認してください。
-
-```
-npm install @web-canvas-ui/react
-
-npm install @web-canvas-ui/vue
-
-npm install @web-canvas-ui/svelte
-
-npm install @web-canvas-ui/angular
-```
 
 | フレームワーク | エントリ                 |
 | -------------- | ------------------------ |

@@ -1,4 +1,6 @@
-import type { CanvasEngine } from './engine';
+interface CanvasRendererLike {
+    renderTo(context: CanvasRenderingContext2D, scaleX: number, scaleY: number): void;
+}
 
 export interface CanvasExportOptions {
     /** Output dimensions in logical pixels; pixelRatio determines the bitmap resolution. */
@@ -67,7 +69,7 @@ export function exportCanvasBlob(
 
 export function createExportCanvas(
     source: HTMLCanvasElement,
-    engine: CanvasEngine | null,
+    engine: CanvasRendererLike | null,
     options: CanvasExportOptions,
     defaultPixelRatio: number,
 ): HTMLCanvasElement {

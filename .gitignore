@@ -17,6 +17,7 @@ tools/angular-build/.stage
 .vscode/*
 !.vscode/extensions.json
 .idea
+.kilo
 .DS_Store
 *.suo
 *.ntvs*

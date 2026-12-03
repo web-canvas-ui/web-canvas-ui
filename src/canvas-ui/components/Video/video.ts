@@ -1,4 +1,4 @@
-import type { TransformProps } from '../../types';
+import type { CanvasVideoState, TransformProps } from '../../types';
 import { createComponent } from '../shared';
 import { acquireCanvasVideoElement, peekCanvasVideo } from '../../video-assets';
 import {
@@ -50,8 +50,8 @@ export const Video = createComponent<VideoProps>('video');
  * `drawVideo` runs outside the engine, which then falls back to the shared src pool.
  */
 export interface VideoDrawProps extends VideoProps {
-    _videoElement?: HTMLVideoElement;
-    _videoFrame?: HTMLCanvasElement;
+    _videoElement?: CanvasVideoState;
+    _videoFrame?: CanvasImageSource;
     _videoControlsVisible?: boolean;
     /** Pending seek ratio while the user drags the track: the bar previews this position and
      *  the element is only seeked once, on pointer release. Written by the engine's seek
@@ -65,7 +65,7 @@ export interface VideoDrawProps extends VideoProps {
  * so painting (including image export through `renderTo`) cannot mutate playback state.
  */
 export function applyVideoControl(
-    video: HTMLVideoElement,
+    video: CanvasVideoState,
     props: VideoProps,
     beforeSeek?: () => void,
 ): void {
@@ -102,15 +102,21 @@ export function drawVideo(context: CanvasRenderingContext2D, props: VideoDrawPro
     // `videoWidth` is 0 until metadata arrives; painting then would throw IndexSizeError. The
     // save/restore pair only wraps the media paint so an unready video with no controls leaves
     // the context untouched.
-    const source =
-        video.readyState >= 2 && !video.seeking && video.videoWidth > 0 ? video : props._videoFrame;
+    const workerProxy = 'workerProxy' in video && video.workerProxy === true;
+    const useVideoElement =
+        !workerProxy && video.readyState >= 2 && !video.seeking && video.videoWidth > 0;
+    const source: CanvasImageSource | undefined = useVideoElement
+        ? (video as unknown as CanvasImageSource)
+        : props._videoFrame;
     if (source) {
+        const sourceWidth = useVideoElement ? video.videoWidth : mediaDimension(source, 'width');
+        const sourceHeight = useVideoElement ? video.videoHeight : mediaDimension(source, 'height');
         context.save();
         drawFitMedia(
             context,
             source,
-            source === video ? video.videoWidth : source.width,
-            source === video ? video.videoHeight : source.height,
+            sourceWidth,
+            sourceHeight,
             width,
             height,
             props.objectFit ?? 'contain',
@@ -134,7 +140,7 @@ const VIDEO_CONTROLS_TRACK = 'rgba(255, 255, 255, 0.35)';
 function drawVideoControls(
     context: CanvasRenderingContext2D,
     props: VideoDrawProps,
-    video: HTMLVideoElement,
+    video: CanvasVideoState,
     width: number,
     height: number,
 ): void {
@@ -177,6 +183,7 @@ function drawVideoControls(
             centerY,
         );
     }
+
     if (layout.track.width <= 0) return;
     context.fillStyle = string(
         props.controlsTrackColor,
@@ -206,6 +213,10 @@ function drawVideoControls(
     context.textBaseline = 'middle';
     context.textAlign = 'left';
     context.fillText(timeText, width - 36 - textWidth, centerY);
+}
+
+function mediaDimension(source: CanvasImageSource, key: 'width' | 'height'): number {
+    return Number(Reflect.get(source, key) ?? 0);
 }
 
 function drawVideoFullscreenIcon(

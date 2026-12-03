@@ -17,8 +17,7 @@ import {
     normalizeExportOptions,
 } from '../canvas-handle';
 import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
-import { CanvasEngine } from '../engine';
-import { WebInputBridge } from '../input-bridge';
+import { WorkerCanvasEngine } from '../worker/client';
 import { compileVueChildren } from './compile';
 import type { CanvasFrameHandler, CanvasUIEvent } from '../types';
 
@@ -48,7 +47,7 @@ export const Canvas = defineComponent({
     setup(props, { slots, expose }) {
         const canvasRef = ref<HTMLCanvasElement | null>(null);
         const overlayRef = ref<HTMLDivElement | null>(null);
-        let engine: CanvasEngine | null = null;
+        let engine: WorkerCanvasEngine | null = null;
         let pixelRatio = 1;
         let mounted = false;
         let wheelTarget: HTMLElement | null = null;
@@ -68,16 +67,15 @@ export const Canvas = defineComponent({
             pixelRatio = getDevicePixelRatio();
             canvas.width = Math.round(props.width * pixelRatio);
             canvas.height = Math.round(props.height * pixelRatio);
-            const context = canvas.getContext('2d');
-            if (!context) throw new Error('Canvas 2D context is not available.');
-            context.scale(pixelRatio, pixelRatio);
-            engine = new CanvasEngine(
-                context,
-                new WebInputBridge(overlay),
-                (time, frameContext) => props.onFrame?.(time, frameContext),
+            engine = new WorkerCanvasEngine({
+                canvas,
+                overlay,
+                width: props.width,
+                height: props.height,
                 pixelRatio,
-                (event) => props.onEvent?.(event),
-            );
+                onFrame: (time, frameContext) => props.onFrame?.(time, frameContext),
+                onEvent: (event) => props.onEvent?.(event),
+            });
             engine.setStaticCacheEnabled(props.staticCache);
             engine.update(renderedTree);
             engine.start();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SceneNode } from '../../scene';
 import {
     canvasPoint,
+    createHitSnapshot,
     findCarouselControlHit,
     findGridScrollbarHit,
     findHit,
@@ -325,6 +326,59 @@ describe('findHit', () => {
             scene.markDirty();
             expect(findHit(core, canvas, x, y)).toEqual(incremental);
         }
+    });
+});
+
+describe('createHitSnapshot', () => {
+    it('exports keyed interactive bounds in draw order and clips to the viewport', () => {
+        const scene = root();
+        const grid = new SceneNode('grid', { x: 10, width: 40, height: 30 });
+        const button = new SceneNode('button', {
+            x: 25,
+            width: 30,
+            height: 20,
+            _key: 'clipped-button',
+        });
+        const decorative = new SceneNode('rect', {
+            width: 20,
+            height: 20,
+            _key: 'decorative',
+        });
+        link(scene, grid);
+        link(grid, decorative, button);
+
+        const snapshot = createHitSnapshot(scene);
+
+        expect(snapshot.entries).toHaveLength(1);
+        expect(snapshot.entries[0]).toMatchObject({
+            key: 'clipped-button',
+            kind: 'button',
+            order: expect.any(Number),
+            cursor: 'pointer',
+            feedback: true,
+        });
+        expect(snapshot.entries[0].bounds[0]).toBeCloseTo(35);
+        expect(snapshot.entries[0].bounds[1]).toBeCloseTo(0);
+        expect(snapshot.entries[0].bounds[2]).toBeCloseTo(50);
+        expect(snapshot.entries[0].bounds[3]).toBeCloseTo(20);
+    });
+
+    it('omits candidates hidden behind a modal dialog', () => {
+        const scene = root();
+        const button = new SceneNode('button', {
+            width: 100,
+            height: 40,
+            _key: 'outside',
+        });
+        const dialog = new SceneNode('dialog', {
+            width: 100,
+            height: 100,
+            open: true,
+            _key: 'dialog',
+        });
+        link(scene, button, dialog);
+
+        expect(createHitSnapshot(scene).entries.map((entry) => entry.key)).not.toContain('outside');
     });
 });
 

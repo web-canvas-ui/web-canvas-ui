@@ -100,8 +100,17 @@ export interface TransformProps {
     ariaLabel?: string;
 }
 
+export interface CanvasEventTarget {
+    readonly width: number;
+    readonly height: number;
+    getBoundingClientRect(): Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+    setPointerCapture(pointerId: number): void;
+    hasPointerCapture(pointerId: number): boolean;
+    releasePointerCapture(pointerId: number): void;
+}
+
 export interface CanvasWheelEvent {
-    currentTarget: HTMLCanvasElement;
+    currentTarget: CanvasEventTarget;
     clientX: number;
     clientY: number;
     deltaY: number;
@@ -325,7 +334,40 @@ export interface WebInputBridge {
             event: PointerEvent,
         ) => void,
     ): void;
+    mountVideo?(
+        id: string,
+        src: string,
+        onLoad: (error: Error | null) => void,
+        onTime: (currentTime: number, duration: number) => void,
+        onFrame: (frame: CanvasImageSource, state: CanvasVideoState) => void,
+    ): CanvasVideoResource;
     destroy(): void;
+}
+
+export interface CanvasVideoState {
+    readonly workerProxy?: boolean;
+    readyState: number;
+    seeking: boolean;
+    videoWidth: number;
+    videoHeight: number;
+    currentTime: number;
+    duration: number;
+    paused: boolean;
+    ended: boolean;
+    muted: boolean;
+    loop: boolean;
+    play(): Promise<void>;
+    pause(): void;
+}
+
+export interface CanvasVideoResource {
+    src: string;
+    video: CanvasVideoState;
+    frame: CanvasImageSource | undefined;
+    captureFrame(): void;
+    enterFullscreen?(): void;
+    fullscreenCleanup?: () => void;
+    dispose(): void;
 }
 
 export interface CanvasFrameNodeTransform {
@@ -399,7 +441,7 @@ export type CanvasUIWheelEvent = CanvasUIEventPosition & {
 export type CanvasUIEvent = CanvasUIPointerEvent | CanvasUIWheelEvent;
 
 export interface CanvasPointerEvent {
-    currentTarget: HTMLCanvasElement;
+    currentTarget: CanvasEventTarget;
     clientX: number;
     clientY: number;
     pointerId: number;

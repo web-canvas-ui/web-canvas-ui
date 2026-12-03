@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
 import { createFormController } from '../components/Form';
 import { drawText } from '../components/Text';
+import { setWorkerThemeColors } from '../components/draw-utils';
 import { validateFormField } from '../engine/forms';
 import { Button, Form, FormItem, Input, compileChildren } from '../react/components';
 import { compileVueChildren } from '../vue/compile';
@@ -16,7 +17,10 @@ import type {
     WebInputBridge,
 } from '../types';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    setWorkerThemeColors({});
+});
 
 function node(
     type: VNode['type'],
@@ -130,6 +134,16 @@ function setup() {
 }
 
 describe('form validation', () => {
+    it('uses the main-thread theme snapshot without DOM access', () => {
+        setWorkerThemeColors({ '--canvas-ui-form-error-color': '#aa1122' });
+        const context = {
+            canvas: {},
+            fillText: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        drawText(context, { text: 'Required', _formErrorText: true });
+        expect(context.fillStyle).toBe('#aa1122');
+    });
+
     it('uses the form error theme while honoring explicit errorColor', () => {
         const form = setup();
         form.click(10, 230);
@@ -144,7 +158,7 @@ describe('form validation', () => {
                 token === '--canvas-ui-form-error-color' ? '#aa1122' : '#123456',
         }));
         const context = {
-            canvas: {},
+            canvas: { ownerDocument: {} },
             fillText: vi.fn(),
         } as unknown as CanvasRenderingContext2D;
         drawText(context, { text: 'Required', _formErrorText: true });

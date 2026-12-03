@@ -1,0 +1,112 @@
+.compare-viewport {
+    width: 1000px;
+    max-width: 100%;
+    height: 8000;
+    overflow: auto;
+    border: 1px solid #cbd5e1;
+    background: white;
+}
+
+.compare-content {
+    position: relative;
+    width: 1000px;
+}
+
+.compare-card {
+    position: absolute;
+    width: 250px;
+    height: 250px;
+    font:
+        12.5px system-ui,
+        sans-serif;
+}
+
+.compare-card > * {
+    position: absolute;
+    box-sizing: border-box;
+}
+
+.compare-background {
+    width: 243.75px;
+    height: 243.75px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7.5px;
+}
+
+.compare-title {
+    left: 10px;
+    top: 12.5px;
+}
+
+.compare-button {
+    left: 10px;
+    top: 36.25px;
+    width: 82.5px;
+    height: 23.75px;
+}
+
+.compare-switch {
+    left: 112.5px;
+    top: 40px;
+}
+
+.compare-slider {
+    left: 10px;
+    top: 67.5px;
+    width: 218.75px;
+    margin: 0;
+}
+
+.compare-progress {
+    left: 10px;
+    top: 103.125px;
+    width: 218.75px;
+    height: 10px;
+}
+
+.compare-input {
+    left: 10px;
+    top: 134.375px;
+    width: 218.75px;
+}
+
+.compare-checkbox {
+    left: 10px;
+    top: 171.875px;
+}
+
+.compare-indicator {
+    top: 12.5px;
+    width: 12.5px;
+    height: 12.5px;
+    border-radius: 50%;
+}
+
+.compare-chart {
+    display: grid;
+    gap: 8px;
+    margin: 16px 0;
+}
+
+.compare-chart-row {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 160px;
+    gap: 10px;
+    align-items: center;
+}
+
+.compare-chart-track {
+    height: 18px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.compare-chart-bar {
+    height: 100%;
+    background: #2563eb;
+}
+
+.compare-chart-row[data-renderer='canvas'] .compare-chart-bar {
+    background: #0d9488;
+}

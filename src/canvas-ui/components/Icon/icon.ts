@@ -661,8 +661,8 @@ function drawSolidGlyph(
 ): void {
     const paths = (solid.paths ?? glyph.paths).flatMap((path) => path.split(/(?=M)/));
     const hasCutouts = (solid.cut?.length ?? 0) > 0 || (solid.cutCircles?.length ?? 0) > 0;
-    let target = context;
-    let layer: HTMLCanvasElement | undefined;
+    let target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D = context;
+    let layer: HTMLCanvasElement | OffscreenCanvas | undefined;
     let padding = 0;
     if (hasCutouts) {
         // Isolate destination-out so the holes reveal, rather than erase, the underlying canvas.
@@ -673,7 +673,11 @@ function drawSolidGlyph(
         );
         padding = Math.max(2, context.lineWidth / 2 + 1);
         const extent = 24 + padding * 2;
-        layer = context.canvas.ownerDocument.createElement('canvas');
+        const ownerDocument = context.canvas.ownerDocument;
+        if (ownerDocument) layer = ownerDocument.createElement('canvas');
+        else if (typeof OffscreenCanvas !== 'undefined')
+            layer = new OffscreenCanvas(1, 1);
+        else throw new Error('Unable to create a canvas for solid icon cutouts.');
         layer.width = Math.max(1, Math.ceil(extent * resolution));
         layer.height = layer.width;
         const layerContext = layer.getContext('2d');
@@ -733,7 +737,10 @@ function drawSolidGlyph(
     }
 }
 
-function tracePath(context: CanvasRenderingContext2D, path: string): void {
+function tracePath(
+    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    path: string,
+): void {
     const tokens = path.match(/[A-Z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [];
     let x = 0;
     let y = 0;
@@ -806,7 +813,7 @@ function tracePath(context: CanvasRenderingContext2D, path: string): void {
 }
 
 function traceArc(
-    context: CanvasRenderingContext2D,
+    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     startX: number,
     startY: number,
     radiusX: number,

@@ -199,6 +199,9 @@ function PerformanceDemo() {
         <main className="performance-demo">
             <h1>Canvas 渲染性能测试</h1>
             <p>
+                <a href="/performance-compare.html">对比真实 DOM、React 与 Canvas UI</a>
+            </p>
+            <p>
                 每张混合卡片包含 Group、Rect、Text、Button、Switch、Slider、Progress、Input、
                 Checkbox 和 Circle，共 10 个节点；除第一张卡片的橙色圆点外，其余节点均保持静态。
             </p>

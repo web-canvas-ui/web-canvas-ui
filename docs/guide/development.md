@@ -17,6 +17,7 @@ Framework component -> VNode -> prepare layout -> SceneNode reconciliation -> Ca
 
 - Framework components are only responsible for converting declarations into the shared `VNode`. Drawing and interaction logic belong in the shared code under `src/canvas-ui`. Do not mix components from different frameworks in the same Canvas.
 - `src/canvas-ui/types.ts` is the public contract for component kinds and props; `src/canvas-ui/scene.ts` reuses nodes by type and key; `src/canvas-ui/renderer.ts` selects drawing functions by kind.
+- All four adapters use the Worker renderer: VNodes are prepared on the main thread, then the Worker owns `CanvasEngine`, scene state, hit testing, and drawing on `OffscreenCanvas`. The main thread handles DOM events and native input overlays, and presents transferred `ImageBitmap`s through `bitmaprenderer`. Worker callbacks are asynchronous bridges; browsers must support `Worker`, `OffscreenCanvas`, and `bitmaprenderer` (there is no main-thread rendering fallback).
 - The renderer already handles node translation, rotation, scaling, visibility, and disabled-state opacity. Drawing functions start drawing at `(0, 0)` in the node's local coordinate system; do not apply transforms such as `x` and `y` again.
 - The example below is a `Badge` with **no children and no interaction**. Containers, interactive components, and components that use browser resources also require the conditional steps in later sections.
 

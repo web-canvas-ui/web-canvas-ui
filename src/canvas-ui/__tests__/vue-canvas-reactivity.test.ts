@@ -6,15 +6,14 @@ import { compileVueChildren } from '../vue/compile';
 
 const update = vi.hoisted(() => vi.fn());
 const setStaticCacheEnabled = vi.hoisted(() => vi.fn());
-vi.mock('../engine', () => ({
-    CanvasEngine: class {
+vi.mock('../worker/client', () => ({
+    WorkerCanvasEngine: class {
         update = update;
         setStaticCacheEnabled = setStaticCacheEnabled;
         start() {}
         destroy() {}
     },
 }));
-vi.mock('../input-bridge', () => ({ WebInputBridge: class {} }));
 
 interface HostNode {
     parent: HostNode | null;

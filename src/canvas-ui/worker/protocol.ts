@@ -1,0 +1,128 @@
+import type { AccessibilitySnapshot, InputLayout, TextControlProps, VNode } from '../types';
+import type { HitSnapshot } from '../engine/hit-test';
+
+export interface WorkerVideoState {
+    readyState: number;
+    seeking: boolean;
+    videoWidth: number;
+    videoHeight: number;
+    currentTime: number;
+    duration: number;
+    paused: boolean;
+    ended: boolean;
+    muted: boolean;
+    loop: boolean;
+    fullscreen?: boolean;
+    error?: string;
+}
+
+export interface WorkerCallbackReference {
+    __canvasWorkerCallback: number;
+    kind?: 'custom-hit-test';
+}
+
+export interface WorkerFormControllerReference {
+    __canvasWorkerFormController: string;
+}
+
+export interface WorkerVNode {
+    type: VNode['type'];
+    key: VNode['key'];
+    props: Record<string, unknown>;
+    children: WorkerVNode[];
+}
+
+export type WorkerRequest =
+    | {
+          type: 'init';
+          width: number;
+          height: number;
+          pixelRatio: number;
+          tree: WorkerVNode[];
+      }
+    | { type: 'update'; tree: WorkerVNode[] }
+    | { type: 'pointer'; action: 'down' | 'move' | 'up' | 'cancel' | 'leave'; event: WorkerPointer }
+    | {
+          type: 'popup-event';
+          action: 'down' | 'move' | 'leave' | 'outside-down' | 'escape';
+          event?: WorkerPointer;
+      }
+    | { type: 'wheel'; x: number; y: number; deltaY: number }
+    | { type: 'callback-result'; requestId: number; value?: unknown; error?: string }
+    | { type: 'bridge-event'; id: string; event: string; value?: unknown }
+    | { type: 'file-result'; requestId: number; files: File[] }
+    | { type: 'video-state'; id: string; state: WorkerVideoState }
+    | { type: 'video-frame'; id: string; frame: ImageBitmap; state: WorkerVideoState }
+    | { type: 'form-set-field'; id: string; name: string; value: unknown }
+    | { type: 'set-theme-colors'; colors: Record<string, string> }
+    | { type: 'set-static-cache'; enabled: boolean }
+    | { type: 'request-render' }
+    | { type: 'set-transform'; key: string; transform: Record<string, unknown> }
+    | { type: 'set-transforms'; updates: Record<string, Record<string, unknown>> }
+    | { type: 'clear-transform'; key: string }
+    | { type: 'pointer-capture'; pointerId: number; captured: boolean }
+    | { type: 'dispose' }
+    | WorkerBridgeRequest;
+
+export interface WorkerPointer {
+    x: number;
+    y: number;
+    pointerId: number;
+    pointerType?: string;
+    pressure?: number;
+    isPrimary?: boolean;
+    button?: number;
+    buttons?: number;
+    hitSnapshotRevision?: number;
+    hitTargetKey?: string;
+    customHitResults: Record<number, boolean>;
+}
+
+export type WorkerBridgeRequest =
+    | { type: 'bridge'; method: 'mount'; id: string; props: TextControlProps; layout: InputLayout }
+    | { type: 'bridge'; method: 'update'; id: string; props: TextControlProps; layout: InputLayout }
+    | { type: 'bridge'; method: 'unmount'; id: string }
+    | { type: 'bridge'; method: 'focus'; id: string }
+    | {
+          type: 'bridge';
+          method: 'pick-files';
+          requestId: number;
+          accept: string | undefined;
+          multiple: boolean;
+      }
+    | { type: 'bridge'; method: 'overlay-visible'; visible: boolean }
+    | { type: 'bridge'; method: 'prepare-accessibility'; dialogId: string | undefined }
+    | { type: 'bridge'; method: 'sync-accessibility'; snapshot: AccessibilitySnapshot }
+    | {
+          type: 'bridge';
+          method: 'sync-popup-overlays';
+          overlays: Array<{ x: number; y: number; width: number; height: number; layer: number }>;
+      }
+    | { type: 'bridge'; method: 'mount-video'; id: string; src: string }
+    | {
+          type: 'bridge';
+          method: 'video-command';
+          id: string;
+          command: 'play' | 'pause' | 'seek' | 'muted' | 'loop' | 'capture' | 'fullscreen';
+          value?: number | boolean;
+      }
+    | { type: 'bridge'; method: 'unmount-video'; id: string };
+
+export type WorkerResponse =
+    | { type: 'bitmap'; bitmap: ImageBitmap }
+    | { type: 'error'; message: string }
+    | { type: 'callback'; requestId: number; callbackId: number; args: unknown[] }
+    | { type: 'frame'; time: number; deltaTime: number }
+    | { type: 'event'; event: unknown }
+    | { type: 'form-state'; id: string; values: Record<string, unknown> }
+    | { type: 'hit-snapshot'; snapshot: HitSnapshot }
+    | WorkerBridgeRequest
+    | { type: 'bridge'; method: 'pointer-capture'; pointerId: number; captured: boolean }
+    | { type: 'custom-hit-descriptors'; descriptors: CustomHitDescriptor[] };
+
+export interface CustomHitDescriptor {
+    callbackId: number;
+    transform: readonly [number, number, number, number, number, number];
+    width: number;
+    height: number;
+}

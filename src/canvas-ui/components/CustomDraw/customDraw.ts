@@ -27,6 +27,14 @@ export interface CustomDrawProps extends TransformProps {
 export const CustomDraw = createComponent<CustomDrawProps>('customDraw');
 
 export function drawCustomDraw(context: CanvasRenderingContext2D, props: CustomDrawProps): void {
+    const workerBitmap = (props as CustomDrawProps & { _workerDrawBitmap?: CanvasImageSource })
+        ._workerDrawBitmap;
+    if (workerBitmap) {
+        const width = finiteDimension(props.width, 'width');
+        const height = finiteDimension(props.height, 'height');
+        context.drawImage(workerBitmap, 0, 0, width, height);
+        return;
+    }
     const draw = props.draw;
     if (typeof draw !== 'function') {
         throw new TypeError('<CustomDraw> requires a draw(context, size) function.');

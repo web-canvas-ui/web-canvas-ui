@@ -22,6 +22,10 @@ title: Home
 <a class="card" href="{{ '/guide/development.html' | relative_url }}"><strong>Contribute →</strong>Learn about the shared engine and component development.</a>
 </div>
 
+## Rendering comparison
+
+<img src="{{ '/assets/generated-image-312d89cb277b.png' | relative_url }}" width="1440" height="760" style="max-width: 100%; height: auto" />
+
 ## Choose your framework
 
 Use the adapter that matches your application. Do not mix components from different adapters in a Canvas tree.

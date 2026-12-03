@@ -1,5 +1,5 @@
 import { sceneNodesByType, type SceneNode } from '../scene';
-import type { Transform } from '../types';
+import type { CanvasEventTarget, Transform } from '../types';
 import { IDENTITY_TRANSFORM } from '../types';
 import { number } from '../components/draw-utils';
 import { alertCloseBounds } from '../components/Alert';
@@ -9,7 +9,6 @@ import {
     activeDialog,
     controlSize,
     hasVisibleAncestors,
-    isCanvasElement,
     isDescendantOf,
     isInteractive,
 } from './nodes';
@@ -45,7 +44,7 @@ export function popupLayer(node: SceneNode): number {
 
 export function canvasPoint(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
 ): { x: number; y: number } | null {
@@ -59,7 +58,7 @@ export function canvasPoint(
 
 export function localPoint(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
     target: SceneNode,
@@ -75,7 +74,7 @@ export function localPoint(
 
 export function isWithinClip(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
     node: SceneNode,
@@ -127,6 +126,21 @@ interface HitIndex {
     modal: HitCandidate | undefined;
     byNode: Map<SceneNode, HitCandidate>;
     changed: Map<SceneNode, { candidate: HitCandidate; bounds: Bounds | null }>;
+}
+
+export interface HitSnapshotEntry {
+    key: string;
+    kind: string;
+    bounds: readonly [number, number, number, number];
+    order: number;
+    cursor: 'pointer' | 'ew-resize' | null;
+    feedback: boolean;
+    hitTestId?: number;
+}
+
+export interface HitSnapshot {
+    revision: number;
+    entries: HitSnapshotEntry[];
 }
 
 const hitIndexes = new WeakMap<SceneNode, HitIndex>();
@@ -246,9 +260,108 @@ function getHitIndex(scene: SceneNode): HitIndex {
     return result;
 }
 
+function intersectBounds(left: Bounds, right: Bounds): Bounds | null {
+    const bounds = {
+        left: Math.max(left.left, right.left),
+        top: Math.max(left.top, right.top),
+        right: Math.min(left.right, right.right),
+        bottom: Math.min(left.bottom, right.bottom),
+    };
+    return bounds.left <= bounds.right && bounds.top <= bounds.bottom ? bounds : null;
+}
+
+function clipBounds(node: SceneNode): Bounds | null {
+    let width: number;
+    let height: number;
+    if (node.type === 'popoverContent') {
+        width = number(node.props.width, 0);
+        height = number(node.props.height, 0);
+    } else if (node.type === 'scrollView' || node.type === 'grid') {
+        if (node.type === 'grid' && typeof node.props.height !== 'number') return null;
+        width = number(node.props._gridWidth, number(node.props.width, 0));
+        height = number(node.props.height, 0);
+    } else if (node.type === 'carousel') {
+        width = number(node.props.width, 300);
+        height = number(node.props.height, 180);
+    } else return null;
+    return transformBounds(nodeTransform(node), 0, 0, width, height);
+}
+
+function visibleCandidateBounds(candidate: HitCandidate): Bounds | null {
+    let bounds = candidateBounds(candidate);
+    if (!bounds) return null;
+    if (candidate.node.type === 'popoverContent') return bounds;
+    let parent = candidate.node.parent;
+    while (parent) {
+        if (parent.type === 'dialog') break;
+        const clip = clipBounds(parent);
+        if (clip) {
+            bounds = intersectBounds(bounds, clip);
+            if (!bounds) return null;
+        }
+        if (parent.type === 'popoverContent') break;
+        parent = parent.parent;
+    }
+    return bounds;
+}
+
+function hitCursor(node: SceneNode): HitSnapshotEntry['cursor'] {
+    if (node.props.disabled === true) return null;
+    if (node.type === 'slider') return 'ew-resize';
+    if (
+        node.type === 'button' ||
+        node.type === 'upload' ||
+        node.type === 'switch' ||
+        node.type === 'dropdown' ||
+        node.type === 'tabs' ||
+        node.type === 'collapse' ||
+        node.type === 'radio' ||
+        node.type === 'checkbox' ||
+        node.type === 'carousel' ||
+        node.type === 'customDraw' ||
+        node.type === 'canvasView' ||
+        (['text', 'image', 'icon'].includes(node.type) && typeof node.props.onClick === 'function')
+    )
+        return 'pointer';
+    return null;
+}
+
+export function createHitSnapshot(scene: SceneNode): HitSnapshot {
+    const hitIndex = getHitIndex(scene);
+    const entries: HitSnapshotEntry[] = [];
+    for (const candidate of hitIndex.byNode.values()) {
+        if (
+            hitIndex.modal &&
+            candidate.node !== hitIndex.modal.node &&
+            !isDescendantOf(candidate.node, hitIndex.modal.node)
+        )
+            continue;
+        const key = candidate.node.props._key;
+        const bounds = visibleCandidateBounds(candidate);
+        if (typeof key !== 'string' || !bounds) continue;
+        const cursor = hitCursor(candidate.node);
+        entries.push({
+            key,
+            kind: candidate.node.type,
+            bounds: [bounds.left, bounds.top, bounds.right, bounds.bottom],
+            order: candidate.order,
+            cursor,
+            feedback:
+                cursor !== null &&
+                candidate.node.props.disabled !== true &&
+                candidate.node.type !== 'customDraw' &&
+                candidate.node.type !== 'canvasView',
+            ...(typeof candidate.node.props._workerHitTestId === 'number'
+                ? { hitTestId: candidate.node.props._workerHitTestId }
+                : {}),
+        });
+    }
+    return { revision: hitIndex.revision, entries };
+}
+
 export function findHit(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
 ): HitResult | null {
@@ -347,14 +460,22 @@ export function findHit(
         }
         if (candidate.node.type === 'canvasView') {
             const source = candidate.node.props.source;
-            if (!isCanvasElement(source) || !source.width || !source.height) continue;
+            const sourceWidth =
+                typeof source === 'object' && source !== null && 'width' in source
+                    ? number(source.width, 0)
+                    : 0;
+            const sourceHeight =
+                typeof source === 'object' && source !== null && 'height' in source
+                    ? number(source.height, 0)
+                    : 0;
+            if (!sourceWidth || !sourceHeight) continue;
             const { width, height } = controlSize(candidate.node);
             if (local.x < 0 || local.x > width || local.y < 0 || local.y > height) continue;
             const fit = candidate.node.props.fit ?? 'contain';
             if (fit === 'contain') {
-                const scale = Math.min(width / source.width, height / source.height);
-                const drawnWidth = source.width * scale;
-                const drawnHeight = source.height * scale;
+                const scale = Math.min(width / sourceWidth, height / sourceHeight);
+                const drawnWidth = sourceWidth * scale;
+                const drawnHeight = sourceHeight * scale;
                 const offsetX = (width - drawnWidth) / 2;
                 const offsetY = (height - drawnHeight) / 2;
                 if (
@@ -436,7 +557,7 @@ export function findHit(
 
 export function findCarouselControlHit(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
 ): { node: SceneNode; index: number } | null {
@@ -471,7 +592,7 @@ export function findCarouselControlHit(
 
 export function findGridScrollbarHit(
     core: EngineCore,
-    canvas: HTMLCanvasElement,
+    canvas: CanvasEventTarget,
     clientX: number,
     clientY: number,
 ): { node: SceneNode; pointerY: number; scrollTop: number } | null {

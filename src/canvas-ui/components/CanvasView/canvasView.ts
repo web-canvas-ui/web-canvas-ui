@@ -34,8 +34,8 @@ export interface CanvasViewProps extends TransformProps {
 export const CanvasView = createComponent<CanvasViewProps>('canvasView');
 
 export function drawCanvasView(context: CanvasRenderingContext2D, props: CanvasViewProps): void {
-    const source = props.source;
-    if (!isHTMLCanvasElement(source)) {
+    const source = props.source as HTMLCanvasElement | ImageBitmap;
+    if (!isHTMLCanvasElement(source) && !isImageBitmap(source)) {
         throw new TypeError('<CanvasView> requires an HTMLCanvasElement source.');
     }
     if (source === context.canvas) {
@@ -99,5 +99,14 @@ function isHTMLCanvasElement(value: unknown): value is HTMLCanvasElement {
         typeof value.height === 'number' &&
         'getContext' in value &&
         typeof value.getContext === 'function'
+    );
+}
+
+function isImageBitmap(value: unknown): value is ImageBitmap {
+    return (
+        typeof ImageBitmap !== 'undefined' &&
+        value instanceof ImageBitmap &&
+        value.width > 0 &&
+        value.height > 0
     );
 }

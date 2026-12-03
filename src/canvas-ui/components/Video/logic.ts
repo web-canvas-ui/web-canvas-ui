@@ -5,6 +5,7 @@
  */
 
 import { number } from '../draw-utils';
+import type { CanvasVideoState } from '../../types';
 
 /** Font of the controls bar's time text; every pass that measures it must share this string so
  *  the text width (and therefore the seek track extent) is identical in draw and hit-test. */
@@ -113,7 +114,7 @@ export function videoSeekRatio(layout: VideoControlsLayout, x: number): number {
  * leaves the element paused and is swallowed like in {@link applyVideoControl}.
  */
 export function toggleVideoPlayback(
-    video: HTMLVideoElement,
+    video: CanvasVideoState,
     onPausedChange?: (paused: boolean) => void,
 ): void {
     if (video.paused) void video.play().catch(() => undefined);
@@ -123,7 +124,7 @@ export function toggleVideoPlayback(
 
 /** Seeks an element to `ratio` of its duration and reports the resulting time. */
 export function seekVideoTime(
-    video: HTMLVideoElement,
+    video: CanvasVideoState,
     ratio: number,
     onSeek?: (currentTime: number) => void,
     beforeSeek?: () => void,

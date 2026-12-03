@@ -330,7 +330,7 @@ describe('drawVideo controls bar', () => {
             getPropertyValue: (token: string) => colors[token] ?? '',
         }));
         const context = mockContext();
-        Object.assign(context, { canvas: {} });
+        Object.assign(context, { canvas: { ownerDocument: {} } });
         const barColors: string[] = [];
         const fillColors: string[] = [];
         vi.mocked(context.fillRect).mockImplementation(() =>

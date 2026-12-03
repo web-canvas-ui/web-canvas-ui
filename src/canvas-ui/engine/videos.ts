@@ -6,10 +6,18 @@ import type { VideoProps } from '../components/Video';
 import type { EngineCore, EngineState } from './state';
 
 type NativeFullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+const remoteVideoIds = new WeakMap<SceneNode, string>();
+let nextRemoteVideoId = 1;
 
 export function enterVideoFullscreen(managed: ManagedVideo, node: SceneNode): void {
     if (managed.fullscreenCleanup) return;
-    const video: NativeFullscreenVideo = managed.video;
+    if (managed.enterFullscreen) {
+        managed.enterFullscreen();
+        return;
+    }
+    const nativeElement = managed.nativeElement ?? (managed.video as HTMLVideoElement);
+    if (!nativeElement) throw new Error('Canvas video fullscreen requires a native video element.');
+    const video: NativeFullscreenVideo = nativeElement;
     const document = video.ownerDocument;
     const reportError = (reason: unknown) => {
         const error =
@@ -129,6 +137,49 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
             managed.dispose();
             state.videoElements.delete(node);
         }
+    }
+    if (typeof document === 'undefined') {
+        if (!nodes.length) return;
+        const mountVideo = core.inputBridge.mountVideo;
+        if (!mountVideo && nodes.length) {
+            throw new Error('Worker Canvas requires a main-thread video bridge for <Video>.');
+        }
+        for (const node of nodes) {
+            const src = node.props.src as string;
+            let managed = state.videoElements.get(node);
+            if (!managed || managed.src !== src) {
+                let id = remoteVideoIds.get(node);
+                if (!id) {
+                    id = `canvas-ui-video-${nextRemoteVideoId++}`;
+                    remoteVideoIds.set(node, id);
+                }
+                managed = mountVideo!(
+                    id,
+                    src,
+                    (error) => {
+                        core.scene.markDirty();
+                        if (error)
+                            (node.props.onError as ((error: Error) => void) | undefined)?.(error);
+                    },
+                    (currentTime, duration) => {
+                        (
+                            node.props.onTimeUpdate as
+                                | ((currentTime: number, duration: number) => void)
+                                | undefined
+                        )?.(currentTime, duration);
+                    },
+                    (frame) => {
+                        node.props._videoFrame = frame;
+                        core.scene.markPaintDirty();
+                    },
+                );
+                state.videoElements.set(node, managed);
+            }
+            node.props._videoElement = managed.video;
+            node.props._videoFrame = managed.frame;
+            node.props._videoControlsVisible = state.hoveredVideo === node;
+        }
+        return;
     }
     for (const node of nodes) {
         const src = node.props.src as string;

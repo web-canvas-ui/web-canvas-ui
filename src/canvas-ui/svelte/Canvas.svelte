@@ -2,8 +2,7 @@
     import { setContext, untrack, type Snippet } from 'svelte';
     import { createExportCanvas, getDevicePixelRatio, normalizeExportOptions } from '../canvas-handle';
     import type { CanvasExportOptions } from '../canvas-handle';
-    import { CanvasEngine } from '../engine';
-    import { WebInputBridge } from '../input-bridge';
+    import { WorkerCanvasEngine } from '../worker/client';
     import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent } from '../types';
     import { buildTree, canvasScopeKey, createRootScope } from './registry';
 
@@ -36,7 +35,7 @@
     let canvasElement: HTMLCanvasElement;
     let containerElement: HTMLDivElement;
     let overlayElement: HTMLDivElement;
-    let engine: CanvasEngine | null = null;
+    let engine: WorkerCanvasEngine | null = null;
     let actualPixelRatio = 1;
     const scope = createRootScope(() => engine?.update(buildTree(scope)));
     setContext(canvasScopeKey, scope);
@@ -98,16 +97,15 @@
         actualPixelRatio = getDevicePixelRatio();
         canvasElement.width = Math.round(width * actualPixelRatio);
         canvasElement.height = Math.round(height * actualPixelRatio);
-        const context = canvasElement.getContext('2d');
-        if (!context) throw new Error('Canvas 2D context is not available.');
-        context.scale(actualPixelRatio, actualPixelRatio);
-        engine = new CanvasEngine(
-            context,
-            new WebInputBridge(overlayElement),
-            (time, frameContext) => onFrame?.(time, frameContext),
-            actualPixelRatio,
-            event => onEvent?.(event),
-        );
+        engine = new WorkerCanvasEngine({
+            canvas: canvasElement,
+            overlay: overlayElement,
+            width,
+            height,
+            pixelRatio: actualPixelRatio,
+            onFrame: (time, frameContext) => onFrame?.(time, frameContext),
+            onEvent: event => onEvent?.(event),
+        });
         engine.setStaticCacheEnabled(untrack(() => staticCache));
         engine.update(buildTree(scope));
         engine.start();
