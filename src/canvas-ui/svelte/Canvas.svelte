@@ -93,8 +93,13 @@
     }
 
     function initialize(): void {
-        engine?.destroy();
-        actualPixelRatio = getDevicePixelRatio();
+        const ratio = getDevicePixelRatio();
+        if (engine) {
+            actualPixelRatio = ratio;
+            engine.resize(width, height, ratio);
+            return;
+        }
+        actualPixelRatio = ratio;
         canvasElement.width = Math.round(width * actualPixelRatio);
         canvasElement.height = Math.round(height * actualPixelRatio);
         engine = new WorkerCanvasEngine({
@@ -148,14 +153,18 @@
     });
 
     $effect(() => {
-        width;
-        height;
         if (!canvasElement || !overlayElement) return;
-        initialize();
+        untrack(() => initialize());
         return () => {
             engine?.destroy();
             engine = null;
         };
+    });
+
+    $effect(() => {
+        width;
+        height;
+        if (engine) initialize();
     });
 
     $effect(() => {

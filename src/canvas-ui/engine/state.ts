@@ -53,6 +53,7 @@ export interface PointerSequence {
 
 export interface GridScrollGesture {
     node: SceneNode;
+    pointerId: number;
     pointerY: number;
     scrollTop: number;
 }
@@ -74,7 +75,7 @@ export interface EngineCore {
     readonly renderer: CanvasRenderer;
     readonly context: CanvasRenderingContext2D;
     readonly inputBridge: WebInputBridge;
-    readonly pixelRatio: number;
+    pixelRatio: number;
     readonly onFrame?: CanvasFrameHandler;
     readonly onEvent?: (event: CanvasUIEvent) => void;
     readonly refreshVirtualGrids: () => void;

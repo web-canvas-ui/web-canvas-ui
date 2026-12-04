@@ -6,10 +6,12 @@ import { compileVueChildren } from '../vue/compile';
 
 const update = vi.hoisted(() => vi.fn());
 const setStaticCacheEnabled = vi.hoisted(() => vi.fn());
+const resize = vi.hoisted(() => vi.fn());
 vi.mock('../worker/client', () => ({
     WorkerCanvasEngine: class {
         update = update;
         setStaticCacheEnabled = setStaticCacheEnabled;
+        resize = resize;
         start() {}
         destroy() {}
     },
@@ -58,6 +60,7 @@ const renderer = createRenderer<HostNode, HostNode>({
 afterEach(() => {
     update.mockClear();
     setStaticCacheEnabled.mockClear();
+    resize.mockClear();
     vi.unstubAllGlobals();
 });
 
@@ -136,6 +139,19 @@ describe('Vue Canvas', () => {
         enabled.value = true;
         await nextTick();
         expect(setStaticCacheEnabled).toHaveBeenLastCalledWith(true);
+        app.unmount();
+    });
+
+    it('resizes the transferred canvas without recreating the worker', async () => {
+        vi.stubGlobal('window', { devicePixelRatio: 2 });
+        const width = ref(400);
+        const app = renderer.createApp({
+            setup: () => () => h(Canvas, { width: width.value, height: 300 }),
+        });
+        app.mount(hostNode());
+        width.value = 500;
+        await nextTick();
+        expect(resize).toHaveBeenCalledWith(500, 300, 2);
         app.unmount();
     });
 });

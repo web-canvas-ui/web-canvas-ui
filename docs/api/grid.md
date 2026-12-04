@@ -47,6 +47,8 @@ Once a Grid has a `height`, content beyond the visible area is scrollable via th
 </Grid>
 ```
 
+During a scrollbar drag, the Worker may coalesce intermediate pointer moves when rendering falls behind. Pointer events and `onScroll` report positions actually processed, including the final position, rather than every mouse movement.
+
 For large data sets, use `<Grid ... height={180} virtual>` (Angular: `[virtual]="true"`). Only items within the viewport and approximately one row above and below it are mounted; the window updates as you scroll, and row and column spans still affect layout. Offscreen items are unmounted, so store uncontrolled input and other state externally using controlled values and stable keys. Visibility is based on the cell area, not overflow caused by drawing, rotation, or scaling. Initial layout and framework child creation still process all supplied items.
 
 Where possible, unchanged static virtual grids reuse their drawing when other components repaint. Scrolling, content changes, and theme changes invalidate it. Grids containing videos, images, `CustomDraw`, or `CanvasView` are drawn normally to keep dynamic content current. In React, memoize the whole Grid element with `useMemo` to avoid recreating and compiling its children when unrelated state changes; include the data and all values affecting the list in the dependency array:

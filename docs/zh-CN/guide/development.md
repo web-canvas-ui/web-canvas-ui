@@ -17,7 +17,7 @@ title: '组件开发指南'
 
 - 各框架组件只负责把声明转换成共享的 `VNode`，绘制和交互逻辑放在 `src/canvas-ui` 的共享代码中。不要在同一个 Canvas 中混用不同框架的组件。
 - `src/canvas-ui/types.ts` 是组件种类和属性映射的公共契约；`src/canvas-ui/scene.ts` 负责按类型和 key 复用节点；`src/canvas-ui/renderer.ts` 按种类选择绘制函数。
-- 四个适配器统一使用 Worker 渲染：主线程准备 VNode，再交给 Worker；Worker 在 `OffscreenCanvas` 上运行 `CanvasEngine`，管理场景状态、命中测试和绘制。主线程负责 DOM 事件和原生输入覆盖层，并通过 `bitmaprenderer` 显示传回的 `ImageBitmap`。Worker 回调通过异步消息桥接；浏览器必须支持 `Worker`、`OffscreenCanvas` 和 `bitmaprenderer`，不提供主线程渲染回退。
+- 四个适配器统一使用 Worker 渲染：主线程准备 VNode，再交给 Worker；Worker 在通过 `transferControlToOffscreen()` 转交的画布上运行 `CanvasEngine`，管理场景状态、命中测试和绘制。主线程负责 DOM 事件和原生输入覆盖层。Worker 回调通过异步消息桥接；浏览器必须支持 `Worker` 和 `transferControlToOffscreen()`，不提供主线程渲染回退。
 - 渲染器已经处理节点的平移、旋转、缩放、可见性和禁用态透明度。绘制函数在节点局部坐标系中从 `(0, 0)` 开始绘制，不要重复应用 `x`、`y` 等变换。
 - 下面的示例是**无子节点、无交互**的 `Badge`。容器、可交互组件及浏览器资源型组件还需要后续章节中的条件步骤。
 

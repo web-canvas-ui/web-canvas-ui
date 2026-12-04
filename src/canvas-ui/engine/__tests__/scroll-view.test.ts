@@ -75,7 +75,17 @@ function setup() {
         engine.pointerMove(pointer(x, toY));
         engine.pointerUp(pointer(x, toY));
     };
-    return { engine, layouts, events, snapshot: () => snapshot, wheel, click, drag, bridge };
+    return {
+        engine,
+        layouts,
+        events,
+        snapshot: () => snapshot,
+        wheel,
+        click,
+        drag,
+        pointer,
+        bridge,
+    };
 }
 
 describe('ScrollView', () => {
@@ -217,7 +227,7 @@ describe('ScrollView', () => {
     });
 
     it('drags the scrollbar and updates content height when an uncontrolled upload changes', () => {
-        const { engine, bridge, drag, click } = setup();
+        const { engine, bridge, drag, click, pointer } = setup();
         engine.update([
             node('scrollView', { width: 200, height: 100 }, [
                 node('upload', { y: 120, width: 160 }),
@@ -225,7 +235,12 @@ describe('ScrollView', () => {
         ]);
         const view = engine.scene.children[0];
         expect(view.props._gridContentHeight).toBe(160);
-        drag(197, 10, 30);
+        engine.pointerDown(pointer(197, 10));
+        expect(engine.isScrollbarDragging(1)).toBe(true);
+        expect(engine.isScrollbarDragging(2)).toBe(false);
+        engine.pointerMove(pointer(197, 30));
+        engine.pointerUp(pointer(197, 30));
+        expect(engine.isScrollbarDragging(1)).toBe(false);
         expect(view.props._scrollTop).toBeGreaterThan(0);
         drag(197, 40, 100);
         click(20, 70);

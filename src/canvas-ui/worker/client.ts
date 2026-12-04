@@ -73,9 +73,18 @@ interface GridCacheCandidate {
     cacheable: boolean;
 }
 
+type PointerRequest = Extract<WorkerRequest, { type: 'pointer' }>;
+
+interface PointerGesture {
+    id: number;
+    status: 'pending' | 'scrollbar';
+    buffered: PointerRequest[];
+    inFlight: boolean;
+    latest: PointerRequest | null;
+}
+
 export class WorkerCanvasEngine {
     private readonly worker: Worker;
-    private readonly bitmapContext: ImageBitmapRenderingContext;
     private readonly inputBridge: WebInputBridge;
     private readonly callbacks = new Map<number, RegisteredCallback>();
     private readonly callbackIds = new WeakMap<SerializableCallback, number>();
@@ -98,6 +107,9 @@ export class WorkerCanvasEngine {
     private nextCallbackId = 1;
     private nextFormControllerId = 1;
     private updateQueue = Promise.resolve();
+    private nextRefreshId = 1;
+    private activeRefreshId: number | null = null;
+    private refreshPending = false;
     private currentTree: VNode[] = [];
     private disposed = false;
     private readonly options: WorkerCanvasOptions;
@@ -113,14 +125,12 @@ export class WorkerCanvasEngine {
     private hoveredHit: HitSnapshotEntry | null = null;
     private pressedHit: HitSnapshotEntry | null = null;
     private pressedPointerId: number | null = null;
+    private nextGestureId = 1;
+    private readonly pointerGestures = new Map<number, PointerGesture>();
 
     constructor(options: WorkerCanvasOptions) {
         this.options = options;
-        const bitmapContext = options.canvas.getContext('bitmaprenderer');
-        if (!bitmapContext) {
-            throw new Error('Canvas bitmaprenderer context is not available.');
-        }
-        this.bitmapContext = bitmapContext;
+        const surface = options.canvas.transferControlToOffscreen();
         this.inputBridge = new WebInputBridge(options.overlay);
         this.feedbackElement = options.overlay.ownerDocument.createElement('div');
         Object.assign(this.feedbackElement.style, {
@@ -139,13 +149,17 @@ export class WorkerCanvasEngine {
         this.worker = new Worker(new URL('./runtime.ts', import.meta.url), { type: 'module' });
         this.worker.addEventListener('message', this.handleMessage);
         this.worker.addEventListener('error', this.handleError);
-        this.post({
-            type: 'init',
-            width: options.width,
-            height: options.height,
-            pixelRatio: options.pixelRatio,
-            tree: [],
-        });
+        this.post(
+            {
+                type: 'init',
+                width: options.width,
+                height: options.height,
+                pixelRatio: options.pixelRatio,
+                canvas: surface,
+                tree: [],
+            },
+            [surface],
+        );
         this.syncThemeColors();
         this.observeThemeChanges();
     }
@@ -154,7 +168,7 @@ export class WorkerCanvasEngine {
         this.enqueueUpdate(tree, false);
     }
 
-    private enqueueUpdate(tree: VNode[], force: boolean): void {
+    private enqueueUpdate(tree: VNode[], force: boolean, refreshId?: number): void {
         this.currentTree = tree;
         this.rebuildNodeIndex(tree);
         this.updateQueue = this.updateQueue
@@ -172,19 +186,64 @@ export class WorkerCanvasEngine {
                     });
                     return;
                 }
-                this.post({ type: 'update', tree: workerTree }, transfer);
-                this.activeVirtualGridIds = activeGridIds;
+                if (
+                    this.post(
+                        {
+                            type: 'update',
+                            tree: workerTree,
+                            ...(refreshId === undefined ? {} : { refreshId }),
+                        },
+                        transfer,
+                    )
+                ) {
+                    this.activeVirtualGridIds = activeGridIds;
+                } else if (refreshId !== undefined) {
+                    this.finishRefresh(refreshId);
+                }
             })
-            .catch((error: unknown) => this.reportError(error));
+            .catch((error: unknown) => {
+                this.reportError(error);
+                if (refreshId !== undefined) this.finishRefresh(refreshId);
+            });
     }
 
     start(): void {
         // The Worker runtime owns its frame loop and starts it after initialization.
     }
 
-    requestRender(): void {
+    resize(width: number, height: number, pixelRatio: number): void {
+        if (
+            this.options.width === width &&
+            this.options.height === height &&
+            this.options.pixelRatio === pixelRatio
+        )
+            return;
+        this.options.width = width;
+        this.options.height = height;
+        this.options.pixelRatio = pixelRatio;
+        this.post({ type: 'resize', width, height, pixelRatio });
         this.enqueueUpdate(this.currentTree, true);
+    }
+
+    requestRender(): void {
+        if (this.activeRefreshId !== null) this.refreshPending = true;
+        else this.startRefresh();
+    }
+
+    private startRefresh(): void {
+        const id = this.nextRefreshId++;
+        this.activeRefreshId = id;
+        this.enqueueUpdate(this.currentTree, true, id);
         this.post({ type: 'request-render' });
+    }
+
+    private finishRefresh(id: number): void {
+        if (this.activeRefreshId !== id) return;
+        this.activeRefreshId = null;
+        if (this.refreshPending && !this.disposed) {
+            this.refreshPending = false;
+            this.startRefresh();
+        }
     }
 
     setStaticCacheEnabled(enabled: boolean): void {
@@ -260,6 +319,7 @@ export class WorkerCanvasEngine {
         this.callbacks.clear();
         this.treeNodes.clear();
         this.activeVirtualGridIds.clear();
+        this.pointerGestures.clear();
     }
 
     private sendPointer(
@@ -283,7 +343,7 @@ export class WorkerCanvasEngine {
         }
         this.hoveredHit = hit;
         this.updateInstantFeedback();
-        this.post({
+        const request: PointerRequest = {
             type: 'pointer',
             action,
             event: {
@@ -298,7 +358,91 @@ export class WorkerCanvasEngine {
                 ...(hit ? { hitTargetKey: hit.key } : {}),
                 customHitResults,
             },
-        });
+        };
+        this.postPointer(request);
+    }
+
+    private postPointer(request: PointerRequest): void {
+        const pointerId = request.event.pointerId;
+        if (request.action === 'down') {
+            const previous = this.pointerGestures.get(pointerId);
+            if (previous) {
+                for (const buffered of previous.buffered) this.post(buffered);
+                if (previous.latest) this.post(previous.latest);
+            }
+            const gesture: PointerGesture = {
+                id: this.nextGestureId++,
+                status: 'pending',
+                buffered: [],
+                inFlight: false,
+                latest: null,
+            };
+            this.pointerGestures.set(pointerId, gesture);
+            this.post({ ...request, gestureId: gesture.id });
+            return;
+        }
+        const gesture = this.pointerGestures.get(pointerId);
+        if (!gesture) {
+            this.post(request);
+        } else if (gesture.status === 'pending') {
+            gesture.buffered.push(request);
+        } else if (request.action === 'move') {
+            if (gesture.inFlight) gesture.latest = request;
+            else this.postScrollbarMove(gesture, request);
+        } else {
+            if (gesture.latest) this.post(gesture.latest);
+            this.post(request);
+            this.pointerGestures.delete(pointerId);
+        }
+    }
+
+    private postScrollbarMove(gesture: PointerGesture, request: PointerRequest): void {
+        gesture.inFlight = true;
+        this.post({ ...request, gestureId: gesture.id });
+    }
+
+    private handlePointerDownResult(
+        message: Extract<WorkerResponse, { type: 'pointer-down-result' }>,
+    ): void {
+        const gesture = this.pointerGestures.get(message.pointerId);
+        if (!gesture || gesture.id !== message.gestureId || gesture.status !== 'pending') return;
+        if (!message.scrollbar) {
+            this.pointerGestures.delete(message.pointerId);
+            for (const request of gesture.buffered) this.post(request);
+            return;
+        }
+        gesture.status = 'scrollbar';
+        const buffered = gesture.buffered;
+        gesture.buffered = [];
+        for (const request of buffered) {
+            if (request.action === 'move') gesture.latest = request;
+            else {
+                if (gesture.latest) this.post(gesture.latest);
+                this.post(request);
+                this.pointerGestures.delete(message.pointerId);
+                const remaining = buffered.slice(buffered.indexOf(request) + 1);
+                for (const next of remaining) this.post(next);
+                return;
+            }
+        }
+        if (gesture.latest) {
+            const latest = gesture.latest;
+            gesture.latest = null;
+            this.postScrollbarMove(gesture, latest);
+        }
+    }
+
+    private handlePointerMoveResult(
+        message: Extract<WorkerResponse, { type: 'pointer-move-result' }>,
+    ): void {
+        const gesture = this.pointerGestures.get(message.pointerId);
+        if (!gesture || gesture.id !== message.gestureId || gesture.status !== 'scrollbar') return;
+        gesture.inFlight = false;
+        if (gesture.latest) {
+            const latest = gesture.latest;
+            gesture.latest = null;
+            this.postScrollbarMove(gesture, latest);
+        }
     }
 
     private setHitSnapshot(snapshot: HitSnapshot): void {
@@ -880,6 +1024,18 @@ export class WorkerCanvasEngine {
 
     private readonly handleMessage = (event: MessageEvent<WorkerResponse>): void => {
         const message = event.data;
+        if (message.type === 'refresh-complete') {
+            this.finishRefresh(message.id);
+            return;
+        }
+        if (message.type === 'pointer-down-result') {
+            this.handlePointerDownResult(message);
+            return;
+        }
+        if (message.type === 'pointer-move-result') {
+            this.handlePointerMoveResult(message);
+            return;
+        }
         if (message.type === 'hit-snapshot') {
             this.setHitSnapshot(message.snapshot);
             return;
@@ -887,10 +1043,6 @@ export class WorkerCanvasEngine {
         if (message.type === 'media-layout') {
             this.mediaLayouts = message.items;
             this.syncMedia();
-            return;
-        }
-        if (message.type === 'bitmap') {
-            this.bitmapContext.transferFromImageBitmap(message.bitmap);
             return;
         }
         if (message.type === 'error') {
@@ -1380,12 +1532,14 @@ export class WorkerCanvasEngine {
         };
     }
 
-    private post(request: WorkerRequest, transfer: Transferable[] = []): void {
-        if (this.disposed) return;
+    private post(request: WorkerRequest, transfer: Transferable[] = []): boolean {
+        if (this.disposed) return false;
         try {
             this.worker.postMessage(request, transfer);
+            return true;
         } catch (error) {
             this.reportError(error);
+            return false;
         }
     }
 
@@ -1447,9 +1601,19 @@ function collectWorkerThemeColors(canvas: HTMLCanvasElement): Record<string, str
         if ('style' in element) collectCustomProperties((element as HTMLElement).style, tokens);
     }
     for (const sheet of Array.from(document.styleSheets)) {
-        if (sheet.href && new URL(sheet.href, document.baseURI).origin !== document.location.origin)
-            continue;
-        collectRuleProperties(sheet.cssRules, tokens);
+        if (sheet.href) {
+            try {
+                if (new URL(sheet.href, document.baseURI).origin !== document.location.origin)
+                    continue;
+            } catch {
+                continue;
+            }
+        }
+        try {
+            collectRuleProperties(sheet.cssRules, tokens);
+        } catch {
+            // Cross-origin or inaccessible stylesheet; skip.
+        }
     }
     const computed = view.getComputedStyle(canvas);
     const colors: Record<string, string> = {};

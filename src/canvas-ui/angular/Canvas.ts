@@ -174,8 +174,13 @@ export class Canvas
         const overlay = this.overlayRef?.nativeElement;
         if (!canvas || !overlay) return;
 
-        this.disposeEngine();
-        this.ratio = getDevicePixelRatio();
+        const ratio = getDevicePixelRatio();
+        if (this.engine) {
+            this.ratio = ratio;
+            this.engine.resize(this.width, this.height, ratio);
+            return;
+        }
+        this.ratio = ratio;
         canvas.width = Math.round(this.width * this.ratio);
         canvas.height = Math.round(this.height * this.ratio);
         this.engine = new WorkerCanvasEngine({

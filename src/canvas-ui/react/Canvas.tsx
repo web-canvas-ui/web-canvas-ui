@@ -31,6 +31,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const overlayRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const engineRef = useRef<WorkerCanvasEngine | null>(null);
+    const cancelDestroyRef = useRef<(() => void) | null>(null);
     const pixelRatioRef = useRef(1);
     const tree = useMemo(() => compileChildren(children), [children]);
     const onFrameRef = useRef(onFrame);
@@ -82,25 +83,31 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const container = containerRef.current;
         if (!canvas || !overlay || !container) return;
 
-        const ratio = getDevicePixelRatio();
-        pixelRatioRef.current = ratio;
-        canvas.width = Math.round(width * ratio);
-        canvas.height = Math.round(height * ratio);
-        const engine = new WorkerCanvasEngine({
-            canvas,
-            overlay,
-            width,
-            height,
-            pixelRatio: ratio,
-            onFrame: (time, frameContext) => onFrameRef.current?.(time, frameContext),
-            onEvent: (event) => onEventRef.current?.(event),
-        });
-        engineRef.current = engine;
-        engine.setStaticCacheEnabled(staticCache);
-        engine.update(tree);
-        engine.start();
+        cancelDestroyRef.current?.();
+        cancelDestroyRef.current = null;
+        let engine = engineRef.current;
+        if (!engine) {
+            const ratio = getDevicePixelRatio();
+            pixelRatioRef.current = ratio;
+            canvas.width = Math.round(width * ratio);
+            canvas.height = Math.round(height * ratio);
+            engine = new WorkerCanvasEngine({
+                canvas,
+                overlay,
+                width,
+                height,
+                pixelRatio: ratio,
+                onFrame: (time, frameContext) => onFrameRef.current?.(time, frameContext),
+                onEvent: (event) => onEventRef.current?.(event),
+            });
+            engineRef.current = engine;
+            engine.setStaticCacheEnabled(staticCache);
+            engine.update(tree);
+            engine.start();
+        }
+        const activeEngine = engine;
         const wheel = (event: WheelEvent) => {
-            engine.wheel({
+            activeEngine.wheel({
                 currentTarget: canvas,
                 clientX: event.clientX,
                 clientY: event.clientY,
@@ -112,9 +119,24 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
         return () => {
             container.removeEventListener('wheel', wheel);
-            engine.destroy();
-            engineRef.current = null;
+            let cancelled = false;
+            const cancel = () => {
+                cancelled = true;
+            };
+            cancelDestroyRef.current = cancel;
+            queueMicrotask(() => {
+                if (cancelled) return;
+                activeEngine.destroy();
+                if (engineRef.current === activeEngine) engineRef.current = null;
+                if (cancelDestroyRef.current === cancel) cancelDestroyRef.current = null;
+            });
         };
+    }, []);
+
+    useEffect(() => {
+        const ratio = getDevicePixelRatio();
+        pixelRatioRef.current = ratio;
+        engineRef.current?.resize(width, height, ratio);
     }, [width, height]);
 
     useEffect(() => {

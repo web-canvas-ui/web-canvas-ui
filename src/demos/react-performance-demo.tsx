@@ -21,12 +21,12 @@ import './react-performance-demo.css';
 const COLUMNS = 25;
 const ROWS = 40;
 const CARD_SIZE = 400;
-const CARD_SCALE = 0.625;
+const CARD_SCALE = 0.125;
 const CANVAS_WIDTH = COLUMNS * CARD_SIZE * CARD_SCALE;
 const CANVAS_HEIGHT = ROWS * CARD_SIZE * CARD_SCALE;
 const VIEWPORT_WIDTH = 1000;
 const VIEWPORT_HEIGHT = 800;
-const SCROLL_COLUMNS = VIEWPORT_WIDTH / (CARD_SIZE * CARD_SCALE);
+const SCROLL_COLUMNS = VIEWPORT_WIDTH / (CARD_SIZE * 0.625);
 const CARD_NODES = 10;
 const CARD_COLORS = ['#f8fafc', '#eff6ff', '#f0fdfa', '#f5f3ff'];
 const CHECKBOX_OPTIONS = ['订阅'];
@@ -73,17 +73,17 @@ function PerformanceDemo() {
                             ? 0
                             : (index % (layout === 'direct' ? COLUMNS : SCROLL_COLUMNS)) *
                               CARD_SIZE *
-                              CARD_SCALE
+                              (layout === 'direct' ? CARD_SCALE : 0.625)
                     }
                     y={
                         layout === 'virtual-grid'
                             ? 0
                             : Math.floor(index / (layout === 'direct' ? COLUMNS : SCROLL_COLUMNS)) *
                               CARD_SIZE *
-                              CARD_SCALE
+                              (layout === 'direct' ? CARD_SCALE : 0.625)
                     }
-                    scaleX={CARD_SCALE}
-                    scaleY={CARD_SCALE}
+                    scaleX={layout === 'direct' ? CARD_SCALE : 0.625}
+                    scaleY={layout === 'direct' ? CARD_SCALE : 0.625}
                 >
                     <Rect
                         width={390}
@@ -118,7 +118,7 @@ function PerformanceDemo() {
                     width={VIEWPORT_WIDTH}
                     height={VIEWPORT_HEIGHT}
                     contentHeight={
-                        Math.ceil(count / CARD_NODES / SCROLL_COLUMNS) * CARD_SIZE * CARD_SCALE
+                        Math.ceil(count / CARD_NODES / SCROLL_COLUMNS) * CARD_SIZE * 0.625
                     }
                 >
                     {nodes}
@@ -131,8 +131,8 @@ function PerformanceDemo() {
                     width={VIEWPORT_WIDTH}
                     height={VIEWPORT_HEIGHT}
                     columns={SCROLL_COLUMNS}
-                    cellWidth={CARD_SIZE * CARD_SCALE}
-                    cellHeight={CARD_SIZE * CARD_SCALE}
+                    cellWidth={CARD_SIZE * 0.625}
+                    cellHeight={CARD_SIZE * 0.625}
                     virtual
                 >
                     {nodes}
@@ -273,15 +273,15 @@ function PerformanceDemo() {
             <div className="performance-canvas">
                 <div
                     style={{
-                        width: layout === 'direct' ? CANVAS_WIDTH : VIEWPORT_WIDTH + 2,
-                        height: layout === 'direct' ? CANVAS_HEIGHT : VIEWPORT_HEIGHT + 2,
+                        width: layout === 'direct' ? CANVAS_WIDTH : (VIEWPORT_WIDTH + 2),
+                        height: layout === 'direct' ? CANVAS_HEIGHT : (VIEWPORT_HEIGHT + 2),
                         overflow: 'hidden',
                     }}
                 >
                     <Canvas
                         key={layout}
-                        width={layout === 'direct' ? CANVAS_WIDTH : VIEWPORT_WIDTH + 2}
-                        height={layout === 'direct' ? CANVAS_HEIGHT : VIEWPORT_HEIGHT + 2}
+                        width={ layout === 'direct' ? CANVAS_WIDTH : (VIEWPORT_WIDTH + 2)}
+                        height={ layout === 'direct' ? CANVAS_HEIGHT : (VIEWPORT_HEIGHT + 2)}
                         ariaLabel="混合组件性能测试画布"
                         staticCache={staticCache}
                         onFrame={onFrame}

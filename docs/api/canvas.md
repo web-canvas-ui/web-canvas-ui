@@ -8,6 +8,8 @@ title: 'Canvas'
 
 Creates a Canvas scene. Sizes are in logical pixels; the underlying bitmap is multiplied by the pixel ratio.
 
+The visible canvas is transferred to a Worker. `getCanvas()` returns its HTML element for events and image export, but its rendering context and bitmap dimensions cannot be changed directly on the main thread. Change `width` and `height` through the Canvas props; resizing retains the existing scene state.
+
 The engine maintains a spatial index for hit testing. Paint-only changes reuse it; individual leaf geometry changes are updated incrementally, while structural or more complex changes trigger a rebuild. Canvas rendering does not skip nodes based on the bitmap viewport; the bitmap still clips pixels outside its dimensions. [ScrollView](scroll-view.html) can skip known offscreen content within its own viewport.
 
 `staticCache` opts into caching unchanged consecutive top-level subtrees as offscreen layers when other subtrees change. It is off by default. Retained layers are limited to 32 MiB of RGBA pixels in total, excluding temporary and GPU overhead. They only support Group, Rect, Circle, Text, Button, Switch, Slider, Progress, Input, Checkbox and Radio scenes; other scenes fall back to normal drawing. Resizing, font changes, theme changes and explicit `requestRender()` invalidate the cache; exports use normal drawing. Do not enable it when external code modifies the Canvas context, especially its clipping region. Compositing can produce minor pixel-rounding differences. The main canvas is still cleared and composited on every repaint.

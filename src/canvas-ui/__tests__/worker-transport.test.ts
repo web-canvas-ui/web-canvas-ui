@@ -2,13 +2,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasWheelEvent, VNode } from '../types';
 import type { WorkerMediaLayout, WorkerRequest, WorkerResponse } from '../worker/protocol';
 
-const mocks = vi.hoisted(() => ({ update: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    update: vi.fn(),
+    pointerDown: vi.fn(),
+    pointerMove: vi.fn(),
+    isScrollbarDragging: vi.fn(),
+    setPixelRatio: vi.fn(),
+    requestRender: vi.fn(),
+    start: vi.fn(),
+}));
 
 vi.mock('../engine', () => ({
     CanvasEngine: class {
-        scene = { traverse: () => {}, hitRevision: -1 };
+        scene = { traverse: () => {}, hitRevision: -1, structureRevision: 0 };
         update = mocks.update;
-        start() {}
+        pointerDown = mocks.pointerDown;
+        pointerMove = mocks.pointerMove;
+        isScrollbarDragging = mocks.isScrollbarDragging;
+        setPixelRatio = mocks.setPixelRatio;
+        requestRender = mocks.requestRender;
+        start = mocks.start;
     },
 }));
 
@@ -33,9 +46,11 @@ class MockBitmap {
 
 class MockWorker {
     messages: WorkerRequest[] = [];
+    transfers: Transferable[][] = [];
     listener?: (event: { data: WorkerResponse }) => void;
-    postMessage(message: WorkerRequest) {
+    postMessage(message: WorkerRequest, transfer: Transferable[] = []) {
         this.messages.push(message);
+        this.transfers.push(transfer);
     }
     addEventListener(type: string, listener: (event: { data: WorkerResponse }) => void) {
         if (type === 'message') this.listener = listener;
@@ -117,6 +132,7 @@ function mediaFixture() {
         },
     };
     const overlay = Object.assign(new MockElement(), { ownerDocument: document });
+    const surface = { width: 100, height: 100, getContext: () => ({ setTransform: vi.fn() }) };
     const canvas = {
         width: 100,
         height: 100,
@@ -129,6 +145,7 @@ function mediaFixture() {
             height: 100,
         }),
         getContext: () => ({}),
+        transferControlToOffscreen: () => surface,
     };
     vi.stubGlobal('document', document);
     vi.stubGlobal('HTMLImageElement', MockImage);
@@ -147,7 +164,7 @@ function mediaFixture() {
         height: 100,
         pixelRatio: 1,
     });
-    return { worker, overlay, engine, videos, canvas };
+    return { worker, overlay, engine, videos, canvas, surface };
 }
 
 function mediaLayout(type: 'image' | 'video', id: string, src: string): WorkerMediaLayout {
@@ -213,9 +230,228 @@ afterEach(() => {
     vi.restoreAllMocks();
     vi.resetModules();
     mocks.update.mockReset();
+    mocks.pointerDown.mockReset();
+    mocks.pointerMove.mockReset();
+    mocks.isScrollbarDragging.mockReset();
+    mocks.setPixelRatio.mockReset();
+    mocks.requestRender.mockReset();
+    mocks.start.mockReset();
 });
 
 describe('worker component transport', () => {
+    it('transfers the visible canvas once and resizes it through the worker', () => {
+        const { worker, engine, surface } = mediaFixture();
+        expect(worker.messages[0]).toMatchObject({ type: 'init', canvas: surface });
+        expect(worker.transfers[0]).toEqual([surface]);
+        engine.resize(200, 150, 2);
+        expect(worker.messages).toContainEqual({
+            type: 'resize',
+            width: 200,
+            height: 150,
+            pixelRatio: 2,
+        });
+        engine.resize(200, 150, 2);
+        expect(worker.messages.filter((message) => message.type === 'resize')).toHaveLength(1);
+        engine.destroy();
+    });
+
+    it('draws directly to the transferred surface and resizes it in the worker', async () => {
+        const { worker, surface, scope } = await workerRuntimeFixture();
+        expect(
+            scope.postMessage.mock.calls.filter(([message]) => message.type === 'error'),
+        ).toEqual([]);
+        const afterRender = mocks.start.mock.calls[0][0] as () => void;
+        afterRender();
+        expect(scope.postMessage.mock.calls.some(([message]) => message.type === 'bitmap')).toBe(
+            false,
+        );
+        scope.onmessage?.({
+            data: { type: 'resize', width: 200, height: 150, pixelRatio: 2 },
+        });
+        expect([surface.width, surface.height]).toEqual([400, 300]);
+        expect(mocks.setPixelRatio).toHaveBeenCalledWith(2);
+        expect(mocks.requestRender).toHaveBeenCalled();
+        expect(worker.messages[0].type).toBe('init');
+    });
+
+    it('coalesces repeated redraw tree updates until the worker acknowledges them', async () => {
+        const { worker, engine } = mediaFixture();
+        engine.requestRender();
+        engine.requestRender();
+        engine.requestRender();
+        await vi.waitFor(() =>
+            expect(worker.messages.filter((message) => message.type === 'update')).toHaveLength(1),
+        );
+        expect(worker.messages.filter((message) => message.type === 'request-render')).toHaveLength(
+            1,
+        );
+        const first = worker.messages.find((message) => message.type === 'update');
+        if (!first || first.type !== 'update' || first.refreshId === undefined)
+            throw new Error('Missing refresh update.');
+        worker.emit({ type: 'refresh-complete', id: first.refreshId });
+        await vi.waitFor(() =>
+            expect(worker.messages.filter((message) => message.type === 'update')).toHaveLength(2),
+        );
+        expect(worker.messages.filter((message) => message.type === 'request-render')).toHaveLength(
+            2,
+        );
+        const second = worker.messages.filter((message) => message.type === 'update')[1];
+        if (second.type !== 'update' || second.refreshId === undefined)
+            throw new Error('Missing pending refresh update.');
+        worker.emit({ type: 'refresh-complete', id: second.refreshId });
+        await Promise.resolve();
+        expect(worker.messages.filter((message) => message.type === 'update')).toHaveLength(2);
+        engine.destroy();
+    });
+
+    it('acknowledges pointer handling and reports scrollbar detection from the engine', async () => {
+        const { worker, engine, scope, canvas } = await workerRuntimeFixture();
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 97,
+            clientY: 5,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        mocks.isScrollbarDragging.mockReturnValue(true);
+        engine.pointerDown(pointer);
+        const down = worker.messages.find(
+            (message) => message.type === 'pointer' && message.action === 'down',
+        );
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        scope.onmessage?.({ data: down });
+        expect(scope.postMessage).toHaveBeenCalledWith({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            scrollbar: true,
+        });
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            scrollbar: true,
+        });
+        engine.pointerMove({ ...pointer, clientY: 30 });
+        const move = worker.messages.at(-1);
+        if (!move || move.type !== 'pointer') throw new Error('Missing pointer move.');
+        scope.onmessage?.({ data: move });
+        expect(scope.postMessage).toHaveBeenCalledWith({
+            type: 'pointer-move-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+        });
+        expect(mocks.pointerMove).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
+    it('coalesces scrollbar moves while preserving the last position and release', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        const pointer = (y: number) => ({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 97,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        engine.pointerDown(pointer(5));
+        engine.pointerMove(pointer(10));
+        engine.pointerMove(pointer(20));
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(1);
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            scrollbar: true,
+        });
+        engine.pointerMove(pointer(30));
+        engine.pointerMove(pointer(40));
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(2);
+        worker.emit({ type: 'pointer-move-result', gestureId: down.gestureId, pointerId: 1 });
+        engine.pointerMove(pointer(50));
+        engine.pointerMove(pointer(60));
+        engine.pointerUp(pointer(60));
+        const messages = worker.messages.filter((message) => message.type === 'pointer');
+        expect(messages.map((message) => [message.action, message.event.y])).toEqual([
+            ['down', 5],
+            ['move', 20],
+            ['move', 40],
+            ['move', 60],
+            ['up', 60],
+        ]);
+        worker.emit({ type: 'pointer-move-result', gestureId: down.gestureId, pointerId: 1 });
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(5);
+        engine.destroy();
+    });
+
+    it('preserves ordinary pointer events and handles a release before drag detection', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        const pointer = (y: number) => ({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        engine.pointerDown(pointer(5));
+        engine.pointerMove(pointer(10));
+        engine.pointerMove(pointer(20));
+        engine.pointerUp(pointer(20));
+        let down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            scrollbar: false,
+        });
+        expect(
+            worker.messages
+                .filter((message) => message.type === 'pointer')
+                .map((message) => [message.action, message.event.y]),
+        ).toEqual([
+            ['down', 5],
+            ['move', 10],
+            ['move', 20],
+            ['up', 20],
+        ]);
+
+        engine.pointerDown(pointer(5));
+        engine.pointerMove(pointer(10));
+        engine.pointerMove(pointer(20));
+        engine.pointerUp(pointer(20));
+        engine.pointerMove(pointer(30));
+        down = worker.messages.filter((message) => message.type === 'pointer').at(-1);
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing second pointer down.');
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            scrollbar: true,
+        });
+        expect(
+            worker.messages
+                .filter((message) => message.type === 'pointer')
+                .slice(4)
+                .map((message) => [message.action, message.event.y]),
+        ).toEqual([
+            ['down', 5],
+            ['move', 20],
+            ['up', 20],
+            ['move', 30],
+        ]);
+        engine.destroy();
+    });
+
     it('forwards CanvasView pointer coordinates and restores the original source for each callback', async () => {
         const { worker, engine, scope, update, canvas } = await workerRuntimeFixture();
         const callback = vi.fn();
@@ -702,6 +938,7 @@ describe('worker component transport', () => {
             style: { cursor: '' },
             ownerDocument: document,
             getContext: () => ({}),
+            transferControlToOffscreen: () => ({ getContext: () => context }),
         };
         const overlay = { ownerDocument: document, appendChild: vi.fn() };
         vi.stubGlobal('self', scope);

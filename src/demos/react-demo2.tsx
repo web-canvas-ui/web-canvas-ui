@@ -252,7 +252,6 @@ function DemoApp() {
                     width={320}
                     height={180}
                     objectFit="cover"
-                    muted
                     paused={paused}
                     onPausedChange={setPaused}
                     controls

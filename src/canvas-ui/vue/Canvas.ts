@@ -63,8 +63,13 @@ export const Canvas = defineComponent({
             const overlay = overlayRef.value;
             if (!canvas || !overlay) return;
 
-            disposeEngine();
-            pixelRatio = getDevicePixelRatio();
+            const ratio = getDevicePixelRatio();
+            if (engine) {
+                pixelRatio = ratio;
+                engine.resize(props.width, props.height, ratio);
+                return;
+            }
+            pixelRatio = ratio;
             canvas.width = Math.round(props.width * pixelRatio);
             canvas.height = Math.round(props.height * pixelRatio);
             engine = new WorkerCanvasEngine({

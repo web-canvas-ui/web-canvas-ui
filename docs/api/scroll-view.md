@@ -34,5 +34,7 @@ Measurement uses component bounds, not pixel inspection. In particular, drawing 
 
 Use the mouse wheel, drag the scrollbar thumb, or focus the scroll control and use Up/Down. Nested ScrollViews pass wheel movement to an outer ScrollView at their boundary. Touch dragging on the scrollbar is supported; swiping the content is not yet supported. Children remain mounted; this is not virtual scrolling. For large uniform lists, consider [Grid virtualization](grid.html).
 
+During a scrollbar drag, the Worker may coalesce intermediate pointer moves when rendering falls behind. Pointer events and `onScroll` report positions actually processed, including the final position, rather than every mouse movement.
+
 Vue uses `<ScrollView :width="280" :height="180" :content-height="400">`. Angular imports `ScrollView` and uses `<canvas-scroll-view [width]="280" [height]="180" [contentHeight]="400">`; use `[onScroll]` for the callback. Svelte exports `ScrollView` from its framework entry.
 {% endraw %}

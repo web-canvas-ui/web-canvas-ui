@@ -181,12 +181,14 @@ describe('virtual grid scrolling', () => {
             preventDefault: vi.fn(),
         };
         engine.pointerDown(event);
+        expect(engine.isScrollbarDragging(1)).toBe(true);
         engine.pointerMove({ ...event, clientY: 87 });
         const grid = engine.scene.children[0];
         expect(grid.props._scrollTop).toBe(199_900);
         expect(grid.children.length).toBeLessThan(10);
         expect(grid.children.at(-1)?.props._key).toBe('gridItem:9999');
         engine.pointerUp({ ...event, clientY: 87 });
+        expect(engine.isScrollbarDragging(1)).toBe(false);
         engine.destroy();
     });
 

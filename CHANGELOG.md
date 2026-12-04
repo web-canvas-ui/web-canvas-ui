@@ -1,5 +1,26 @@
 # Changelog
 
+## Released — 1.0.2
+
+### Changed
+
+- Canvas adapters (React, Vue, Svelte, Angular) reuse the existing engine and call `resize()` on size changes instead of destroying and rebuilding, retaining scene state.
+- Canvas transfers the canvas to the Worker via `transferControlToOffscreen()`, and the Worker draws directly on it; the `bitmaprenderer` / `transferToImageBitmap` approach is removed. Browser requirements changed to support `Worker` and `transferControlToOffscreen()` (no main-thread rendering fallback).
+- Worker introduces pointer gesture merging: during scrollbar drags, intermediate pointer moves may be coalesced when rendering falls behind; pointer events report positions actually processed, including the final position, rather than every mouse movement.
+- Added the `requestRender` refresh mechanism with `refreshId` request-response synchronization and the `refresh-complete` response type.
+- `Input` text areas only draw the scrollbar when `contentHeight > height + 4`.
+- Cross-origin or inaccessible stylesheets are skipped during style color collection instead of throwing an error.
+
+### Docs
+
+- Canvas API documentation adds notes on offscreen canvas transfer and scene state retention on resize.
+- Grid and ScrollView documentation adds notes on pointer move coalescing during scrollbar drags.
+- Development guide updates the Worker renderer description to use `transferControlToOffscreen()`.
+
+### Tests
+
+- Updated Worker transport, ScrollView, virtual Grid, and Vue Canvas reactivity tests.
+
 ## Released — 1.0.1
 
 ### Improved

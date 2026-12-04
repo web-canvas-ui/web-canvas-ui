@@ -41,10 +41,17 @@ export type WorkerRequest =
           width: number;
           height: number;
           pixelRatio: number;
+          canvas: OffscreenCanvas;
           tree: WorkerVNode[];
       }
-    | { type: 'update'; tree: WorkerVNode[] }
-    | { type: 'pointer'; action: 'down' | 'move' | 'up' | 'cancel' | 'leave'; event: WorkerPointer }
+    | { type: 'resize'; width: number; height: number; pixelRatio: number }
+    | { type: 'update'; tree: WorkerVNode[]; refreshId?: number }
+    | {
+          type: 'pointer';
+          action: 'down' | 'move' | 'up' | 'cancel' | 'leave';
+          event: WorkerPointer;
+          gestureId?: number;
+      }
     | {
           type: 'popup-event';
           action: 'down' | 'move' | 'leave' | 'outside-down' | 'escape';
@@ -113,8 +120,10 @@ export type WorkerBridgeRequest =
     | { type: 'bridge'; method: 'unmount-video'; id: string };
 
 export type WorkerResponse =
-    | { type: 'bitmap'; bitmap: ImageBitmap }
     | { type: 'error'; message: string }
+    | { type: 'refresh-complete'; id: number }
+    | { type: 'pointer-down-result'; gestureId: number; pointerId: number; scrollbar: boolean }
+    | { type: 'pointer-move-result'; gestureId: number; pointerId: number }
     | { type: 'callback'; requestId: number; callbackId: number; args: unknown[] }
     | { type: 'frame'; time: number; deltaTime: number }
     | { type: 'event'; event: unknown }

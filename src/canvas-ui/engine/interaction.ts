@@ -110,7 +110,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     }
     if (scrollbar && specialNode === scrollbar.node) {
-        state.activeGridScroll = scrollbar;
+        state.activeGridScroll = { ...scrollbar, pointerId: event.pointerId };
         event.currentTarget.setPointerCapture(event.pointerId);
         event.preventDefault();
         return;

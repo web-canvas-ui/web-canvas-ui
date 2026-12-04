@@ -138,6 +138,10 @@ export class CanvasEngine {
         this.reconcile();
     }
 
+    setPixelRatio(pixelRatio: number): void {
+        this.core.pixelRatio = pixelRatio;
+    }
+
     private reconcile(): void {
         const descriptions: TextControlDescription[] = [];
         this.state.activeVirtualGridKeys.clear();
@@ -453,6 +457,10 @@ export class CanvasEngine {
             );
         pointerDown(this.core, this.state, event);
         if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
+    }
+
+    isScrollbarDragging(pointerId: number): boolean {
+        return this.state.activeGridScroll?.pointerId === pointerId;
     }
 
     pointerMove(event: CanvasPointerEvent): void {

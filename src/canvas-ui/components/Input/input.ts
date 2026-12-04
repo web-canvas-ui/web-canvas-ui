@@ -140,7 +140,7 @@ export function drawInput(
                 context.fillText(line, padding, padding + index * lineHeight - scrollTop);
             });
         }
-        if (contentHeight > height)
+        if (contentHeight > height + 4)
             drawTextareaScrollbar(context, width, height, contentHeight, scrollTop);
     } else {
         context.fillText(

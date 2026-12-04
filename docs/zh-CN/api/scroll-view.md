@@ -34,5 +34,7 @@ title: 'ScrollView 滚动容器'
 
 可使用鼠标滚轮、拖动滚动条滑块，或聚焦滚动控件后使用上下方向键。嵌套 ScrollView 到达边界时，滚轮会交给外层 ScrollView。触屏可拖动滚动条，但暂不支持在内容区域滑动。子组件始终保持挂载；该组件不提供虚拟滚动，大量等高列表可考虑 [Grid 虚拟化](grid.html)。
 
+拖动滚动条时，如果 Worker 处理速度跟不上，可能合并中间的指针移动事件。指针事件和 `onScroll` 报告实际处理的位置，包括最终位置，而不是每一次鼠标移动。
+
 Vue 使用 `<ScrollView :width="280" :height="180" :content-height="400">`。Angular 导入 `ScrollView`，使用 `<canvas-scroll-view [width]="280" [height]="180" [contentHeight]="400">`，滚动回调使用 `[onScroll]`。Svelte 从对应框架入口导入 `ScrollView`。
 {% endraw %}

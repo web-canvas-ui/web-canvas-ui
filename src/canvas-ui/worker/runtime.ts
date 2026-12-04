@@ -301,15 +301,10 @@ function postMediaLayout(): void {
 }
 
 function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
-    if (typeof OffscreenCanvas === 'undefined')
-        throw new Error('OffscreenCanvas is not supported in this browser.');
     canvasWidth = request.width;
     canvasHeight = request.height;
     pixelRatio = request.pixelRatio;
-    surface = new OffscreenCanvas(
-        Math.round(canvasWidth * pixelRatio),
-        Math.round(canvasHeight * pixelRatio),
-    );
+    surface = request.canvas;
     const context = surface.getContext('2d');
     if (!context) throw new Error('Worker Canvas 2D context is not available.');
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
@@ -331,8 +326,6 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
     engine.start(() => {
         if (!engine || !surface) return;
         inputBridge.afterRender();
-        const bitmap = surface.transferToImageBitmap();
-        scope.postMessage({ type: 'bitmap', bitmap }, [bitmap]);
         postHitDescriptors();
         postHitSnapshot();
         postMediaLayout();
@@ -394,14 +387,50 @@ scope.onmessage = ({ data }) => {
     try {
         if (data.type === 'init') initialize(data);
         else if (!engine && data.type !== 'dispose') return;
-        else if (data.type === 'update') {
-            engine?.update(decodeTree(data.tree));
-            postHitDescriptors();
-            postFormStates();
-            postHitSnapshot();
-            postMediaLayout();
-        } else if (data.type === 'pointer') handlePointer(data.action, data.event);
-        else if (data.type === 'popup-event') handlePopupEvent(data.action, data.event);
+        else if (data.type === 'resize') {
+            if (!surface || !engine) return;
+            canvasWidth = data.width;
+            canvasHeight = data.height;
+            pixelRatio = data.pixelRatio;
+            surface.width = Math.round(canvasWidth * pixelRatio);
+            surface.height = Math.round(canvasHeight * pixelRatio);
+            const context = surface.getContext('2d');
+            if (!context) throw new Error('Worker Canvas 2D context is not available.');
+            context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+            canvasTarget = createCanvasTarget(canvasWidth, canvasHeight, pixelRatio);
+            engine.setPixelRatio(pixelRatio);
+            engine.requestRender();
+        } else if (data.type === 'update') {
+            try {
+                engine?.update(decodeTree(data.tree));
+                postHitDescriptors();
+                postFormStates();
+                postHitSnapshot();
+                postMediaLayout();
+            } finally {
+                if (data.refreshId !== undefined)
+                    scope.postMessage({ type: 'refresh-complete', id: data.refreshId });
+            }
+        } else if (data.type === 'pointer') {
+            try {
+                handlePointer(data.action, data.event);
+            } finally {
+                if (data.gestureId !== undefined && data.action === 'down') {
+                    scope.postMessage({
+                        type: 'pointer-down-result',
+                        gestureId: data.gestureId,
+                        pointerId: data.event.pointerId,
+                        scrollbar: engine?.isScrollbarDragging(data.event.pointerId) ?? false,
+                    });
+                } else if (data.gestureId !== undefined && data.action === 'move') {
+                    scope.postMessage({
+                        type: 'pointer-move-result',
+                        gestureId: data.gestureId,
+                        pointerId: data.event.pointerId,
+                    });
+                }
+            }
+        } else if (data.type === 'popup-event') handlePopupEvent(data.action, data.event);
         else if (data.type === 'wheel') {
             if (!engine || !canvasTarget) return;
             const event: CanvasWheelEvent = {

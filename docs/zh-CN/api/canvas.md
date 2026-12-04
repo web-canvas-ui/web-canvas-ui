@@ -8,6 +8,8 @@ title: 'Canvas'
 
 创建 Canvas 场景。尺寸为逻辑像素，实际位图会乘以像素比。
 
+可见画布会移交给 Worker。`getCanvas()` 返回的 HTML 元素仍可用于事件和图像导出，但不能在主线程直接获取绘图上下文或修改位图尺寸。请通过 Canvas 的 `width`、`height` 属性调整尺寸；调整时会保留现有场景状态。
+
 引擎为命中测试维护空间索引：纯绘制变化可复用索引，少量叶节点的几何变化会增量更新，结构或更复杂的变化则按需重建。Canvas 不再根据位图视口跳过节点绘制，但位图尺寸外的像素仍然不可见。[ScrollView](scroll-view.html) 可在自己的视口内跳过部分已知边界的离屏内容。
 
 `staticCache` 可选择启用静态层缓存，其他子树变化时复用连续、未变化的顶层子树，默认关闭。保留的离屏层 RGBA 像素合计最多 32 MiB，不包括临时缓冲和 GPU 额外开销。仅支持由 Group、Rect、Circle、Text、Button、Switch、Slider、Progress、Input、Checkbox 和 Radio 组成的场景；其他场景回退普通绘制。尺寸、字体、主题变化及显式 `requestRender()` 会使缓存失效，导出始终使用普通绘制。外部代码修改 Canvas 上下文（尤其是裁剪区域）时不要启用此功能。合成时可能产生轻微像素取整差异；每次重绘仍会清空并合成主画布。
