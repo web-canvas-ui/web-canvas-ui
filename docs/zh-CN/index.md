@@ -24,7 +24,7 @@ title: 首页
 
 ## 渲染对比
 
-<img src="{{ '/assets/generated-image-312d89cb277b.png' | relative_url }}" width="1440" height="760" style="max-width: 100%; height: auto" />
+<img src="{{ '/assets/generated-image-312d89cb277b.jpg' | relative_url }}" width="1440" height="760" style="max-width: 100%; height: auto" />
 
 ## 选择框架
 

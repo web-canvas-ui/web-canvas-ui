@@ -67,3 +67,5 @@ OR
 | Angular 17+ | `@web-canvas-ui/angular` |
 
 组件必须放在对应适配器的 Canvas 容器内，并使用该框架入口导出的场景组件。不要在 Canvas 场景里放普通 DOM 元素。
+
+React 和 Vue 包使用内联 Worker。如果站点配置了内容安全策略（CSP），请在 `worker-src` 中允许 `blob:`。这些包仍为 ESM，需要支持 ESM 的打包工具。

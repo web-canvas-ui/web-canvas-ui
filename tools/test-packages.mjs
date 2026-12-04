@@ -6,6 +6,8 @@ import { delimiter, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { runInNewContext, Script } from 'node:vm';
+import { build } from 'vite';
 
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(join(root, 'tools', 'angular-build', 'package.json'));
@@ -68,13 +70,16 @@ for (const framework of frameworks) {
             client.includes("new URL('./runtime.js', import.meta.url)"),
             'svelte: Worker entry does not reference the packaged runtime',
         );
-    } else {
+    } else if (framework === 'angular') {
         const entry = readFileSync(join(directory, 'index.js'), 'utf8');
         const worker = entry.match(
             /new URL\(["'](assets\/runtime-[^"']+\.js)["'],\s*import\.meta\.url\)/,
         );
         assert(worker, `${framework}: missing relative Worker runtime URL`);
         assert(files.has(worker[1]), `${framework}: missing Worker runtime ${worker[1]}`);
+    } else {
+        const entry = readFileSync(join(directory, 'index.js'), 'utf8');
+        assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
     }
     for (const other of frameworks.filter((name) => name !== framework)) {
         assert(
@@ -90,6 +95,52 @@ for (const framework of ['react', 'vue']) {
     const entry = join(root, 'dist', 'packages', framework, 'index.js');
     const exports = await import(pathToFileURL(entry));
     assert(exports.Canvas && exports.Video, `${framework}: missing public exports`);
+
+    const result = await build({
+        configFile: false,
+        logLevel: 'silent',
+        build: {
+            write: false,
+            lib: { entry, formats: ['cjs'], fileName: () => 'index.cjs' },
+            rollupOptions: {
+                external: (id) => id === 'react' || id.startsWith('react/') || id === 'vue',
+            },
+        },
+    });
+    const output = Array.isArray(result) ? result[0].output : result.output;
+    const chunk = output.find((item) => item.type === 'chunk');
+    assert(chunk, `${framework}: missing CommonJS consumer output`);
+    new Script(chunk.code, { filename: `${framework}-consumer.cjs` });
+
+    const blobs = [];
+    const OriginalBlob = globalThis.Blob;
+    const originalSelf = globalThis.self;
+    try {
+        globalThis.Blob = class extends OriginalBlob {
+            constructor(...args) {
+                super(...args);
+                blobs.push(this);
+            }
+        };
+        globalThis.self = { Blob: globalThis.Blob };
+        await import(`${pathToFileURL(entry).href}?worker-test`);
+    } finally {
+        globalThis.Blob = OriginalBlob;
+        if (originalSelf === undefined) delete globalThis.self;
+        else globalThis.self = originalSelf;
+    }
+    assert.equal(blobs.length, 1, `${framework}: missing inline Worker`);
+    const messages = [];
+    const scope = {
+        URL: { revokeObjectURL() {} },
+        location: { href: 'blob:test' },
+        postMessage: (message) => messages.push(message),
+    };
+    runInNewContext(await blobs[0].text(), { self: scope });
+    assert.equal(typeof scope.onmessage, 'function', `${framework}: Worker did not initialize`);
+    scope.onmessage({ data: { type: 'init', width: 1, height: 1, pixelRatio: 1, tree: [] } });
+    assert.equal(messages[0]?.type, 'error');
+    assert.match(messages[0]?.message, /OffscreenCanvas/);
 }
 
 const babel = require('@babel/core');

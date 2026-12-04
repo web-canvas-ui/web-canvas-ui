@@ -168,6 +168,22 @@ try {
                 : join(root, 'node_modules', 'typescript', 'bin', 'tsc');
             const compiled = angular ? join(stage, 'angular-compiled') : join(out, 'types');
             run(compiler, ['-p', config, '--outDir', compiled]);
+            if (!angular) {
+                const client = join(input, 'worker', 'client.ts');
+                const clientSource = readFileSync(client, 'utf8');
+                const worker =
+                    "new Worker(new URL('./runtime.ts', import.meta.url), { type: 'module' })";
+                if (!clientSource.includes(worker)) {
+                    throw new Error(
+                        `${framework}: Worker entry was not found in the staged client.`,
+                    );
+                }
+                writeFileSync(
+                    client,
+                    `import CanvasWorker from './runtime.ts?worker&inline';\n` +
+                        clientSource.replace(worker, 'new CanvasWorker()'),
+                );
+            }
             const entry = angular
                 ? join(compiled, 'angular', 'index.js')
                 : join(input, framework, 'index.ts');

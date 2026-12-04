@@ -65,3 +65,6 @@ OR
 | Angular 17+ | `@web-canvas-ui/angular`  |
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.
+
+The React and Vue packages use an inline Worker. If your site uses a Content Security Policy,
+allow `blob:` in `worker-src`. The packages are ESM and still require an ESM-aware bundler.

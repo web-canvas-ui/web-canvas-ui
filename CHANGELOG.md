@@ -1,5 +1,11 @@
 # Changelog
 
+## Released — 1.0.1
+
+### Improved
+
+- Fix the bug：Cannot use 'import.meta' outside a module.
+
 ## Released — 1.0.0
 
 ### Added
