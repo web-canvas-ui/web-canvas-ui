@@ -281,6 +281,7 @@ export interface AccessibleControl {
     label: string;
     layout: InputLayout;
     disabled: boolean;
+    hidePointerFocusRing?: boolean;
     checked?: boolean;
     expanded?: boolean;
     group?: string;
@@ -308,6 +309,7 @@ export interface AccessibilitySnapshot {
 }
 
 export interface WebInputBridge {
+    readonly deferImageErrors?: boolean;
     readonly nativeEmailCaret?: boolean;
     mount(
         id: string,

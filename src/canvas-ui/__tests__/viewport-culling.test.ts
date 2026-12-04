@@ -71,20 +71,41 @@ function node(type: VNode['type'], props: Record<string, unknown>, children: VNo
     return { type, props, children, key: null };
 }
 
-describe('viewport culling', () => {
+function scrollView(children: VNode[], props: Record<string, unknown> = {}): VNode {
+    return node('scrollView', { width: 100, height: 100, ...props }, children);
+}
+
+describe('ScrollView culling', () => {
+    it('does not skip drawing nodes outside the Canvas without a ScrollView', () => {
+        const { ctx, fill } = context();
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                node('rect', { x: 200 }),
+                node('group', { x: 200 }, [node('text', { text: 'Outside' })]),
+            ],
+            () => {},
+        );
+        new CanvasRenderer().render(ctx, root);
+        expect(fill).toHaveBeenCalledOnce();
+        expect(ctx.fillText).toHaveBeenCalledOnce();
+    });
+
     it('skips offscreen shapes without skipping visible descendants or custom callbacks', () => {
         const { ctx, fill } = context();
         const draw = vi.fn();
         const root = new SceneNode('root');
         root.syncChildren(
             [
-                node('rect', { x: 200 }),
-                node('rect', { x: 99 }),
-                node('circle', { x: 200, radius: 110 }),
-                node('switch', { x: 200 }),
-                node('progress', { x: 200 }),
-                node('group', { x: 200 }, [node('rect', { x: -200 })]),
-                node('customDraw', { x: 200, width: 10, height: 10, draw }),
+                scrollView([
+                    node('rect', { x: 200 }),
+                    node('rect', { x: 99 }),
+                    node('circle', { x: 200, radius: 110 }),
+                    node('switch', { x: 200 }),
+                    node('progress', { x: 200 }),
+                    node('group', { x: 200 }, [node('rect', { x: -200 })]),
+                    node('customDraw', { x: 200, width: 10, height: 10, draw }),
+                ]),
             ],
             () => {},
         );
@@ -99,9 +120,20 @@ describe('viewport culling', () => {
         const root = new SceneNode('root');
         root.syncChildren(
             [
-                node('rect', { x: 55, width: 10, height: 10, stroke: 'red', strokeWidth: 12 }),
-                node('rect', { x: 80, width: 10, height: 10 }),
-                node('rect', { x: 60, rotation: Math.PI / 2, width: 10, height: 20 }),
+                scrollView(
+                    [
+                        node('rect', {
+                            x: 55,
+                            width: 10,
+                            height: 10,
+                            stroke: 'red',
+                            strokeWidth: 12,
+                        }),
+                        node('rect', { x: 80, width: 10, height: 10 }),
+                        node('rect', { x: 60, rotation: Math.PI / 2, width: 10, height: 20 }),
+                    ],
+                    { width: 50, height: 50 },
+                ),
             ],
             () => {},
         );
@@ -113,7 +145,7 @@ describe('viewport culling', () => {
         const { ctx, fill } = context();
         ctx.shadowBlur = 20;
         const root = new SceneNode('root');
-        root.syncChildren([node('rect', { x: 200 })], () => {});
+        root.syncChildren([scrollView([node('rect', { x: 200 })])], () => {});
         new CanvasRenderer().render(ctx, root);
         expect(fill).toHaveBeenCalledOnce();
     });
@@ -133,11 +165,13 @@ describe('viewport culling', () => {
         const root = new SceneNode('root');
         root.syncChildren(
             [
-                card(200),
-                card(10),
-                node('group', { x: 200 }, [node('text', { x: -200, text: 'Visible' })]),
-                node('group', { x: 200 }, [
-                    node('customDraw', { draw: custom, width: 10, height: 10 }),
+                scrollView([
+                    card(200),
+                    card(10),
+                    node('group', { x: 200 }, [node('text', { x: -200, text: 'Visible' })]),
+                    node('group', { x: 200 }, [
+                        node('customDraw', { draw: custom, width: 10, height: 10 }),
+                    ]),
                 ]),
             ],
             () => {},
@@ -160,8 +194,12 @@ describe('viewport culling', () => {
         const root = new SceneNode('root');
         root.syncChildren(
             [
-                node('group', { x: 200 }, [node('text', { text: 'Overhang' })]),
-                node('group', { x: 200 }, [node('text', { text: 'Aligned', textAlign: 'right' })]),
+                scrollView([
+                    node('group', { x: 200 }, [node('text', { text: 'Overhang' })]),
+                    node('group', { x: 200 }, [
+                        node('text', { text: 'Aligned', textAlign: 'right' }),
+                    ]),
+                ]),
             ],
             () => {},
         );
@@ -174,10 +212,12 @@ describe('viewport culling', () => {
         const root = new SceneNode('root');
         root.syncChildren(
             [
-                node('group', { x: 200, rotation: Math.PI / 2 }, [
-                    node('text', { y: 150, text: 'Visible' }),
+                scrollView([
+                    node('group', { x: 200, rotation: Math.PI / 2 }, [
+                        node('text', { y: 150, text: 'Visible' }),
+                    ]),
+                    node('group', { x: 200 }, [node('text', { text: 'Offscreen' })]),
                 ]),
-                node('group', { x: 200 }, [node('text', { text: 'Offscreen' })]),
             ],
             () => {},
         );
@@ -193,7 +233,10 @@ describe('viewport culling', () => {
         const { ctx } = context();
         const options = ['Away'];
         const root = new SceneNode('root');
-        root.syncChildren([node('group', { x: 200 }, [node('checkbox', { options })])], () => {});
+        root.syncChildren(
+            [scrollView([node('group', { x: 200 }, [node('checkbox', { options })])])],
+            () => {},
+        );
         const renderer = new CanvasRenderer();
         renderer.render(ctx, root);
         expect(ctx.fillText).not.toHaveBeenCalled();
@@ -213,6 +256,69 @@ describe('viewport culling', () => {
         root.markDirty();
         renderer.render(ctx, root);
         expect(ctx.fillText).toHaveBeenCalledTimes(2);
+    });
+
+    it('uses the ScrollView bounds even for nodes still inside the Canvas', () => {
+        const { ctx, fill } = context();
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                scrollView(
+                    [
+                        node('rect', { x: 35, width: 10, height: 10 }),
+                        node('rect', { x: 25, width: 10, height: 10 }),
+                    ],
+                    { x: 10, y: 10, width: 30, height: 30 },
+                ),
+            ],
+            () => {},
+        );
+        new CanvasRenderer().render(ctx, root);
+        expect(fill).toHaveBeenCalledOnce();
+    });
+
+    it('uses the transformed ScrollView bounds', () => {
+        const { ctx, fill } = context();
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                scrollView(
+                    [
+                        node('rect', { x: 5, y: 5, width: 5, height: 5 }),
+                        node('rect', { x: 40, y: 5, width: 5, height: 5 }),
+                    ],
+                    { x: 70, y: 20, width: 30, height: 30, rotation: Math.PI / 2 },
+                ),
+            ],
+            () => {},
+        );
+        new CanvasRenderer().render(ctx, root);
+        expect(fill).toHaveBeenCalledOnce();
+    });
+
+    it('intersects nested viewports and reevaluates nodes when they scroll into view', () => {
+        const { ctx, fill } = context();
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                scrollView([
+                    scrollView(
+                        [
+                            node('rect', { x: 30, width: 5, height: 5 }),
+                            node('rect', { x: 10, width: 5, height: 5 }),
+                        ],
+                        { x: 80 },
+                    ),
+                ]),
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.render(ctx, root);
+        expect(fill).toHaveBeenCalledOnce();
+        root.children[0].children[0].children[0].setProps({ x: 5 });
+        renderer.render(ctx, root);
+        expect(fill).toHaveBeenCalledTimes(3);
     });
 
     it('updates dropdown overlay traversal after a dropdown opens and closes', () => {

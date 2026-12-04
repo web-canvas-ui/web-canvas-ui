@@ -330,6 +330,31 @@ describe('findHit', () => {
 });
 
 describe('createHitSnapshot', () => {
+    it('exports scrollable dropdown popup bounds for synchronous wheel handling', () => {
+        const scene = root();
+        const dropdown = new SceneNode('dropdown', {
+            x: 10,
+            y: 15,
+            width: 100,
+            height: 20,
+            searchable: true,
+            options: ['A', 'B', 'C'],
+            maxVisibleOptions: 1,
+            open: true,
+        });
+        link(scene, dropdown);
+
+        const scrollRegion = createHitSnapshot(scene).scrollRegions?.[0];
+        expect(scrollRegion).toBeDefined();
+        expect(scrollRegion?.[0]).toBeCloseTo(10);
+        expect(scrollRegion?.[1]).toBeCloseTo(55);
+        expect(scrollRegion?.[2]).toBeCloseTo(110);
+        expect(scrollRegion?.[3]).toBeCloseTo(75);
+
+        dropdown.setProps({ maxVisibleOptions: 3 });
+        expect(createHitSnapshot(scene).scrollRegions).toEqual([]);
+    });
+
     it('exports keyed interactive bounds in draw order and clips to the viewport', () => {
         const scene = root();
         const grid = new SceneNode('grid', { x: 10, width: 40, height: 30 });

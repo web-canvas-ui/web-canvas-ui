@@ -35,7 +35,7 @@ Canvas-drawn dropdown select. Supports [Common Props](common.html).
 | `value`    | `string`  | Option value.                   |
 | `disabled` | `boolean` | Whether the option is disabled. |
 
-Select search results with a mouse or touch, or use the arrow keys and Enter in the search input; Escape closes it. The native select remains available for keyboard selection. A limited list can be scrolled with the wheel or touch gestures. Clearing uses `''`, so do not use an empty string as an option value when clearing is enabled. Controlled values must be updated in `onChange`. Search and clear accessible names currently use English prefixes.
+Select search results with a mouse or touch, or use the arrow keys and Enter in the search input; Escape closes it. The native select remains available for keyboard selection. A limited list can be scrolled with the wheel or by dragging with a mouse or touch; enabled options under the pointer are highlighted. Clearing uses `''`, so do not use an empty string as an option value when clearing is enabled. Controlled values must be updated in `onChange`. Search and clear accessible names currently use English prefixes.
 
 ```tsx
 <Dropdown options={['Apple', 'Banana', 'Cherry']} searchable clearable maxVisibleOptions={4} />

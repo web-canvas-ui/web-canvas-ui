@@ -42,6 +42,17 @@ export { CanvasView } from '../components/CanvasView';
 export { Video } from '../components/Video';
 
 const compiledElements = new WeakMap<React.ReactElement, VNode[]>();
+const gridCacheTokenIds = new WeakMap<React.ReactElement, number>();
+let nextGridCacheTokenId = 1;
+
+function gridCacheTokenId(element: React.ReactElement): number {
+    let id = gridCacheTokenIds.get(element);
+    if (id === undefined) {
+        id = nextGridCacheTokenId++;
+        gridCacheTokenIds.set(element, id);
+    }
+    return id;
+}
 
 function compileChild(child: unknown, path: string): VNode[] {
     if (child === null || child === undefined || typeof child === 'boolean') return [];
@@ -72,7 +83,7 @@ function compileChild(child: unknown, path: string): VNode[] {
     delete props.children;
     const key = child.key ?? (typeof props.key === 'string' ? props.key : null);
     delete props.key;
-    if (kind === 'grid' && props.virtual === true) props._gridCacheToken = child;
+    if (kind === 'grid' && props.virtual === true) props._gridCacheToken = gridCacheTokenId(child);
 
     const hasChildren =
         kind === 'group' ||

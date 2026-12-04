@@ -57,7 +57,15 @@ function setup(props: Record<string, unknown>) {
         engine.wheel(event);
         return event.preventDefault;
     };
-    return { engine, click, wheel, pointer, snapshot: () => snapshot };
+    return {
+        engine,
+        click,
+        wheel,
+        pointer,
+        snapshot: () => snapshot,
+        scroll: () => engine.scene.children[0].props._optionScroll,
+        hoverOption: () => engine.scene.children[0].props._hoverOption,
+    };
 }
 
 describe('Dropdown search, clearing and scrolling', () => {
@@ -82,6 +90,26 @@ describe('Dropdown search, clearing and scrolling', () => {
         });
         expect(strokeRect).toHaveBeenCalledOnce();
         expect(strokeRect).toHaveBeenCalledWith(0.5, 36.5, 199, 107);
+    });
+
+    it('draws the hover highlight on the hovered option', () => {
+        const fills: string[] = [];
+        const context = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            fillStyle: '#000',
+            fillRect(this: { fillStyle: string }) {
+                fills.push(this.fillStyle);
+            },
+            fillText: vi.fn(),
+            measureText: (text: string) => ({ width: text.length * 5 }),
+            strokeRect: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        drawDropdownOptions(context, { options: ['A', 'B'], _hoverOption: 1 });
+        expect(fills).toContain('rgba(22, 119, 255, 0.1)');
     });
 
     it('filters labels without exposing list rows as keyboard buttons', () => {
@@ -150,8 +178,33 @@ describe('Dropdown search, clearing and scrolling', () => {
         });
         test.click(10, 10);
         expect(test.wheel(50, 72)).toHaveBeenCalled();
+        expect(test.scroll()).toBe(72);
         test.click(10, 50);
         expect(changed).toHaveBeenCalledWith('C');
+    });
+
+    it('highlights the option under the mouse and clears the highlight outside the popup', () => {
+        const test = setup({ maxVisibleOptions: 2, options: ['A', 'B', 'C'] });
+        test.click(10, 10);
+        test.engine.pointerMove(test.pointer(10, 50));
+        expect(test.hoverOption()).toBe(0);
+        test.engine.pointerMove(test.pointer(300, 300));
+        expect(test.hoverOption()).toBe(-1);
+    });
+
+    it('scrolls the option list by dragging with the mouse without selecting', () => {
+        const changed = vi.fn();
+        const test = setup({
+            maxVisibleOptions: 2,
+            options: ['A', 'B', 'C', 'D'],
+            onChange: changed,
+        });
+        test.click(10, 10);
+        test.engine.pointerDown(test.pointer(10, 90));
+        test.engine.pointerMove(test.pointer(10, 40));
+        test.engine.pointerUp(test.pointer(10, 40));
+        expect(test.scroll()).toBe(50);
+        expect(changed).not.toHaveBeenCalled();
     });
 
     it('clears with pointer or keyboard and retains the single-value contract', () => {

@@ -29,6 +29,7 @@ export function syncImages(core: EngineCore, state: EngineState, tree: VNode[]):
         const dispose = subscribeCanvasImage(source, (error) => {
             core.scene.markDirty();
             if (error) {
+                if (core.inputBridge.deferImageErrors) return;
                 core.scene.traverse((node) => {
                     if (node.type === 'image' && node.props.src === source) {
                         (node.props.onError as ((error: Error) => void) | undefined)?.(error);

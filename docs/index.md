@@ -22,10 +22,6 @@ title: Home
 <a class="card" href="{{ '/guide/development.html' | relative_url }}"><strong>Contribute →</strong>Learn about the shared engine and component development.</a>
 </div>
 
-## Rendering comparison
-
-<img src="{{ '/assets/generated-image-312d89cb277b.png' | relative_url }}" width="1440" height="760" style="max-width: 100%; height: auto" />
-
 ## Choose your framework
 
 Use the adapter that matches your application. Do not mix components from different adapters in a Canvas tree.
@@ -34,4 +30,4 @@ Use the adapter that matches your application. Do not mix components from differ
 
 ## Live examples
 
-[Component demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) · [Form demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk) · [ECharts demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) · [GitHub repository](https://github.com/web-canvas-ui/web-canvas-ui)
+[Component demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) · [Form demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk) · [ECharts demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) · [table demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) · [Box2D-physics demo](https://codesandbox.io/p/sandbox/22x9m6) · [GitHub repository](https://github.com/web-canvas-ui/web-canvas-ui)

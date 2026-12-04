@@ -163,9 +163,14 @@ export function syncTextControls(
     }
 }
 
-export function updateTextControlVisibility(core: EngineCore, state: EngineState): void {
+export function updateTextControlVisibility(
+    core: EngineCore,
+    state: EngineState,
+    skipStillHidden = false,
+): void {
     const modal = activeDialog(core.scene);
     for (const mounted of state.textControls.values()) {
+        const wasVisible = mounted.layout.visible;
         mounted.layout = textControlLayout(
             mounted.node,
             {
@@ -182,6 +187,7 @@ export function updateTextControlVisibility(core: EngineCore, state: EngineState
             },
             modal,
         );
+        if (skipStillHidden && !wasVisible && !mounted.layout.visible) continue;
         core.inputBridge.update(
             String(mounted.node.props._canvasInputId),
             mounted.node.props as unknown as TextControlProps,

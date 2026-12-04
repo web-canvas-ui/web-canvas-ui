@@ -584,7 +584,10 @@ export class WebInputBridge implements WebInputBridgeContract {
             element.addEventListener('focus', () => {
                 if (item.control.kind === 'search')
                     item.element.style.boxShadow = 'inset 0 -2px #91baff';
-                else if (item.control.kind !== 'select' || !this.suppressSelectRing)
+                else if (
+                    (item.control.kind !== 'select' || !this.suppressSelectRing) &&
+                    (!item.control.hidePointerFocusRing || !this.pointerInteraction)
+                )
                     item.ring.style.display = 'block';
                 item.control.focus?.();
             });
@@ -846,7 +849,8 @@ export class WebInputBridge implements WebInputBridgeContract {
     private readonly handlePointerModality = () => {
         this.pointerInteraction = true;
         for (const item of this.accessible.values()) {
-            if (item.control.kind === 'select') item.ring.style.display = 'none';
+            if (item.control.kind === 'select' || item.control.hidePointerFocusRing)
+                item.ring.style.display = 'none';
         }
     };
 
@@ -854,7 +858,11 @@ export class WebInputBridge implements WebInputBridgeContract {
         this.pointerInteraction = false;
         const active = this.overlay.ownerDocument.activeElement;
         for (const item of this.accessible.values()) {
-            if (item.control.kind === 'select' && item.element === active)
+            if (
+                item.element === active &&
+                (item.control.kind === 'select' ||
+                    (item.control.kind !== 'search' && item.control.hidePointerFocusRing))
+            )
                 item.ring.style.display = 'block';
         }
     };

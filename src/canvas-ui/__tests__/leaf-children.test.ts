@@ -1,7 +1,17 @@
 import React from 'react';
 import { Comment, Fragment, Text as VueText, createVNode, h } from 'vue';
 import { describe, expect, it } from 'vitest';
-import { Button, Group, Icon, Image, Rect, Text, compileChildren } from '../react/components';
+import {
+    Button,
+    Grid,
+    GridItem,
+    Group,
+    Icon,
+    Image,
+    Rect,
+    Text,
+    compileChildren,
+} from '../react/components';
 import { compileVueChildren } from '../vue/compile';
 import {
     Button as VueButton,
@@ -50,6 +60,21 @@ describe('leaf click callback forwarding', () => {
 });
 
 describe('React leaf children', () => {
+    it('uses stable serializable cache tokens for virtual grids', () => {
+        const grid = (text: string) =>
+            React.createElement(
+                Grid,
+                { columns: 1, cellHeight: 20, virtual: true },
+                React.createElement(GridItem, null, React.createElement(Text, { text })),
+            );
+        const firstGrid = grid('first');
+        const firstToken = compileChildren(firstGrid)[0].props._gridCacheToken;
+
+        expect(typeof firstToken).toBe('number');
+        expect(compileChildren(firstGrid)[0].props._gridCacheToken).toBe(firstToken);
+        expect(compileChildren(grid('second'))[0].props._gridCacheToken).not.toBe(firstToken);
+    });
+
     it('uses the text property and rejects text and component children on Text', () => {
         expect(compileChildren(React.createElement(Text, { text: 'hello' }))[0].props.text).toBe(
             'hello',

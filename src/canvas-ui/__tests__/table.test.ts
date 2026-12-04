@@ -93,6 +93,7 @@ describe('Table', () => {
                 ariaLabel: 'Select row a, Name: Alpha, Count: 0',
                 value: ['a'],
                 disabled: false,
+                _hidePointerFocusRing: true,
                 _controlledValue: true,
             },
         });
@@ -112,6 +113,7 @@ describe('Table', () => {
         const [header] = createTableChildren({ ...props, selectable: true }, selected, change);
         const selectAll = header.children.find((child) => child.key === 'select-all');
         if (!selectAll) throw new Error('Missing select-all checkbox');
+        expect(selectAll.props._hidePointerFocusRing).toBe(true);
         (selectAll.props.onChange as (value: string[]) => void)(['__select_all__']);
         expect(change).toHaveBeenLastCalledWith(['off-page', 'a', 'b', 'c']);
         const [selectedHeader] = createTableChildren(

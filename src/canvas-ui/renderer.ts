@@ -54,6 +54,7 @@ import type { CollapseItemDrawProps } from './components/Collapse';
 import { fitText, setThemeCanvasSource } from './components/draw-utils';
 import { textInputHeight } from './components/Input/size';
 import { transformBounds } from './engine/spatial-index';
+import type { Bounds } from './engine/spatial-index';
 import { multiplyTransform } from './engine/transform';
 
 /** Maps every drawable component kind to the exact props type its draw function consumes. */
@@ -433,6 +434,7 @@ export class CanvasRenderer {
         context: CanvasRenderingContext2D,
         node: SceneNode,
         parentTransform?: Transform,
+        viewport?: Bounds,
     ): void {
         if (node.props.visible === false) return;
         if (node.type === 'dialog' || node.type === 'popoverContent') return;
@@ -441,10 +443,12 @@ export class CanvasRenderer {
         if (
             node.type === 'group' &&
             transform &&
-            subtreeOutsideViewport(context, node, transform, this.paintMetrics)
+            viewport &&
+            subtreeOutsideViewport(context, node, transform, viewport, this.paintMetrics)
         )
             return;
-        const culled = transform ? outsideViewport(context, node, transform) : false;
+        const culled =
+            transform && viewport ? outsideViewport(context, node, transform, viewport) : false;
         if (culled && node.children.length === 0) return;
         context.save();
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
@@ -462,7 +466,7 @@ export class CanvasRenderer {
             (node.type === 'grid' && typeof node.props.height === 'number')
         ) {
             if (node.type === 'scrollView' || !this.drawCachedGrid(context, node))
-                this.drawGrid(context, node, transform);
+                this.drawGrid(context, node, transform, viewport);
         } else if (node.type === 'tabs') {
             const width = number(node.props.width, 300);
             const height = number(node.props.height, 200);
@@ -471,18 +475,18 @@ export class CanvasRenderer {
             context.beginPath();
             context.rect(0, headerHeight, width, Math.max(0, height - headerHeight));
             context.clip();
-            node.children.forEach((child) => this.drawNode(context, child, transform));
+            node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
             context.restore();
         } else if (node.type === 'carousel') {
             context.save();
             context.beginPath();
             context.rect(0, 0, number(node.props.width, 300), number(node.props.height, 180));
             context.clip();
-            node.children.forEach((child) => this.drawNode(context, child, transform));
+            node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
             context.restore();
             this.safeDraw(context, eraseDraw(drawCarouselControls), node);
         } else {
-            node.children.forEach((child) => this.drawNode(context, child, transform));
+            node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
         }
         context.restore();
     }
@@ -491,6 +495,7 @@ export class CanvasRenderer {
         context: CanvasRenderingContext2D,
         node: SceneNode,
         parentTransform?: Transform,
+        parentViewport?: Bounds,
     ): void {
         context.save();
         context.beginPath();
@@ -502,7 +507,26 @@ export class CanvasRenderer {
         );
         context.clip();
         const transform = parentTransform ?? contextTransform(context);
-        node.children.forEach((child) => this.drawNode(context, child, transform));
+        const scrollViewport =
+            node.type === 'scrollView' && transform
+                ? transformBounds(
+                      transform,
+                      0,
+                      0,
+                      number(node.props._gridWidth, number(node.props.width, 0)),
+                      number(node.props.height, 0),
+                  )
+                : null;
+        const viewport =
+            scrollViewport && parentViewport
+                ? {
+                      left: Math.max(scrollViewport.left, parentViewport.left),
+                      top: Math.max(scrollViewport.top, parentViewport.top),
+                      right: Math.min(scrollViewport.right, parentViewport.right),
+                      bottom: Math.min(scrollViewport.bottom, parentViewport.bottom),
+                  }
+                : (scrollViewport ?? parentViewport);
+        node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
         context.restore();
         drawGridScrollbar(context, node);
     }
@@ -711,7 +735,7 @@ function contextTransform(context: CanvasRenderingContext2D): Transform | undefi
 }
 
 function boundsOutsideViewport(
-    context: CanvasRenderingContext2D,
+    viewport: Bounds,
     transform: Transform,
     x: number,
     y: number,
@@ -721,16 +745,17 @@ function boundsOutsideViewport(
     const bounds = transformBounds(transform, x, y, width, height);
     if (!bounds) return false;
     return (
-        bounds.right < -1 ||
-        bounds.bottom < -1 ||
-        bounds.left > context.canvas.width + 1 ||
-        bounds.top > context.canvas.height + 1
+        bounds.right < viewport.left - 1 ||
+        bounds.bottom < viewport.top - 1 ||
+        bounds.left > viewport.right + 1 ||
+        bounds.top > viewport.bottom + 1
     );
 }
 
 function textOutsideViewport(
     context: CanvasRenderingContext2D,
     transform: Transform,
+    viewport: Bounds,
     text: string,
     font: string,
     align: CanvasTextAlign,
@@ -747,7 +772,7 @@ function textOutsideViewport(
     const descent = metrics.actualBoundingBoxDescent;
     if (![left, right, ascent, descent].every(Number.isFinite)) return false;
     return boundsOutsideViewport(
-        context,
+        viewport,
         transform,
         x - left,
         y - ascent,
@@ -804,6 +829,7 @@ function subtreeOutsideViewport(
     context: CanvasRenderingContext2D,
     node: SceneNode,
     transform: Transform,
+    viewport: Bounds,
     cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
 ): boolean {
     if (
@@ -819,9 +845,9 @@ function subtreeOutsideViewport(
         if (child.props.visible === false) continue;
         const childTransform = multiplyTransform(transform, child.props);
         if (
-            !nodeOutsideViewport(context, child, childTransform, cache) ||
+            !nodeOutsideViewport(context, child, childTransform, viewport, cache) ||
             (child.children.length > 0 &&
-                !subtreeOutsideViewport(context, child, childTransform, cache))
+                !subtreeOutsideViewport(context, child, childTransform, viewport, cache))
         )
             return false;
     }
@@ -832,6 +858,7 @@ function nodeOutsideViewport(
     context: CanvasRenderingContext2D,
     node: SceneNode,
     transform: Transform,
+    viewport: Bounds,
     cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
 ): boolean {
     const props = node.props;
@@ -842,7 +869,7 @@ function nodeOutsideViewport(
         node.type === 'switch' ||
         node.type === 'progress'
     )
-        return outsideViewport(context, node, transform);
+        return outsideViewport(context, node, transform, viewport);
     if (node.type === 'text') {
         if (
             typeof props.text !== 'string' ||
@@ -861,6 +888,7 @@ function nodeOutsideViewport(
         return textOutsideViewport(
             context,
             transform,
+            viewport,
             props.text,
             `${fontSize}px ${fontFamily}`,
             'left',
@@ -885,7 +913,7 @@ function nodeOutsideViewport(
         const stroke = props.borderColor ? context.lineWidth / 2 : 0;
         if (
             !boundsOutsideViewport(
-                context,
+                viewport,
                 transform,
                 -stroke,
                 -stroke,
@@ -920,6 +948,7 @@ function nodeOutsideViewport(
         return textOutsideViewport(
             context,
             transform,
+            viewport,
             text,
             font,
             'center',
@@ -938,7 +967,7 @@ function nodeOutsideViewport(
         const top = Math.min(-stroke, height / 2 - 3);
         const bottom = Math.max(height + stroke, height / 2 + 3);
         return boundsOutsideViewport(
-            context,
+            viewport,
             transform,
             -stroke,
             top,
@@ -963,7 +992,7 @@ function nodeOutsideViewport(
         const width = number(props.width, 200);
         const height = textInputHeight(props, false);
         if (width <= 0 || height <= 0) return false;
-        return boundsOutsideViewport(context, transform, -0.5, -0.5, width + 1, height + 1);
+        return boundsOutsideViewport(viewport, transform, -0.5, -0.5, width + 1, height + 1);
     }
     if (node.type === 'checkbox') {
         if (
@@ -980,10 +1009,11 @@ function nodeOutsideViewport(
         )
             return false;
         return (
-            boundsOutsideViewport(context, transform, 0.5, 5.5, 17, 17) &&
+            boundsOutsideViewport(viewport, transform, 0.5, 5.5, 17, 17) &&
             textOutsideViewport(
                 context,
                 transform,
+                viewport,
                 props.options[0],
                 '14px sans-serif',
                 context.textAlign,
@@ -1001,6 +1031,7 @@ function outsideViewport(
     context: CanvasRenderingContext2D,
     node: SceneNode,
     transform: Transform,
+    viewport: Bounds,
 ): boolean {
     if (
         (node.type !== 'rect' &&
@@ -1052,7 +1083,7 @@ function outsideViewport(
             height += 2 * stroke;
         }
     }
-    return boundsOutsideViewport(context, transform, x, y, width, height);
+    return boundsOutsideViewport(viewport, transform, x, y, width, height);
 }
 
 function hasDynamicGridContent(node: SceneNode): boolean {

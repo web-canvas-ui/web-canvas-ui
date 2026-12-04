@@ -20,5 +20,5 @@ title: 'Image'
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
 ```
 
-远程图片可正常绘制，但浏览器的 CORS 规则仍适用于 Canvas 导出：若图片服务器未授权跨域，包含该图片的 Canvas 可能无法导出为 PNG。
+Worker 对同源或允许跨域的图片使用 Canvas 渲染。加载失败时会尝试使用无 CORS 的原生图片覆盖层；仅重试也失败时调用 `onError`，浏览器仍可能输出首次 CORS 错误。覆盖层图片不包含在 Canvas 导出中，其层级和裁剪也可能与 Canvas 内容不同。
 {% endraw %}

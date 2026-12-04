@@ -580,6 +580,7 @@ export class CanvasEngine {
         this.state.activeButton = null;
         this.state.activeGridScroll = null;
         this.state.activeDropdownScroll = null;
+        this.state.hoveredDropdown = null;
         this.state.activeVideo = null;
         this.state.hoveredVideo = null;
         this.core.inputBridge.destroy();

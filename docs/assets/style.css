@@ -803,7 +803,7 @@ footer {
     touch-action: manipulation;
     user-select: none;
 }
-.demo-canvas:focus-visible {
+.demo-canvas:focus-visible:not(.pointer-focused) {
     outline: 2px solid rgba(22, 104, 220, 0.35);
     outline-offset: 3px;
 }

@@ -37,6 +37,7 @@ export type DropdownDrawProps = DropdownProps & {
     focused?: boolean;
     open?: boolean;
     _activeOption?: number;
+    _hoverOption?: number;
 };
 
 export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownDrawProps): void {
@@ -105,12 +106,16 @@ export function drawDropdownOptions(
         metrics.options.length,
         Math.ceil((metrics.scroll + metrics.listHeight) / height),
     );
+    const highlightedOption =
+        props._hoverOption !== undefined && props._hoverOption >= 0
+            ? props._hoverOption
+            : props._activeOption;
     metrics.options.slice(start, end).forEach((option, offset) => {
         const index = start + offset;
         const y = top + height * index - metrics.scroll;
         context.fillStyle = themeColor(context, '--canvas-ui-dropdown-option-background', '#fff');
         context.fillRect(0, y, width, height);
-        if (index === props._activeOption) {
+        if (index === highlightedOption) {
             context.fillStyle = 'rgba(22, 119, 255, 0.1)';
             context.fillRect(0, y, width, height);
         }

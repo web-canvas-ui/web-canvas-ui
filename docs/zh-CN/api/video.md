@@ -49,5 +49,5 @@ title: 'Video'
 
 全屏按钮使用浏览器原生播放器全屏显示当前视频；全屏失败通过 `onError` 报告，未设置回调时输出到控制台。
 
-浏览器自动播放策略仍然适用：未设置 `muted` 时，需用户手势后才能开始播放。视频先以 CORS 模式加载；失败时会尝试普通模式，浏览器可能仍在控制台报告首次跨域错误。普通模式的跨域视频可以播放，但绘制后会污染 Canvas，使像素读取和 PNG 导出失败。如需导出，请使用同源视频，或让视频服务器返回允许当前站点的 `Access-Control-Allow-Origin` 响应头。Angular 使用 `<canvas-video>`，事件绑定包括 `(videoError)`、`(timeUpdate)`、`(pausedChange)` 和 `(seek)`。
+浏览器自动播放策略仍然适用：未设置 `muted` 时，需用户手势后才能开始播放。Worker 对同源或允许跨域的视频使用 Canvas 渲染。加载失败后会尝试使用无 CORS 的原生视频覆盖层；最终加载失败时通过 `onError` 报告，未设置回调时输出到控制台。浏览器仍可能输出首次 CORS 错误。覆盖层视频不包含在 Canvas 导出中，其层级和裁剪也可能与 Canvas 内容不同。Angular 使用 `<canvas-video>`，事件绑定包括 `(videoError)`、`(timeUpdate)`、`(pausedChange)` 和 `(seek)`。
 {% endraw %}

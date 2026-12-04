@@ -51,6 +51,8 @@ Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]
 
 条件允许时，静态虚拟 Grid 在其他组件重绘时复用缓存；滚动、内容或主题变化时重新绘制。包含视频、图片、`CustomDraw` 或 `CanvasView` 的 Grid 不使用该绘制缓存，以保持动态内容更新。React 中还可用 `useMemo` 缓存整个 Grid 元素，避免其他状态变化时重新创建和编译大量子项；依赖项应包含数据及所有影响列表内容的值：
 
+Worker 也可复用未变化的 React 虚拟 Grid，避免重复传输子项。包含表单、`CustomDraw`、`CanvasView` 或可转移位图的 Grid 仍会重新传输，以保持原有行为。
+
 ```tsx
 const grid = useMemo(
     () => (

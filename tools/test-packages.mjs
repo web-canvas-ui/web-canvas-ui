@@ -1,27 +1,55 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { delimiter, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(join(root, 'tools', 'angular-build', 'package.json'));
 const frameworks = ['react', 'vue', 'svelte', 'angular'];
+const npmExecPath = process.env.npm_execpath;
+const npmCli =
+    npmExecPath && /(?:^|[\\/])npm-cli\.js$/i.test(npmExecPath)
+        ? resolve(npmExecPath)
+        : process.env.PATH.split(delimiter)
+              .map((directory) =>
+                  process.platform === 'win32'
+                      ? join(directory, 'node_modules', 'npm', 'bin', 'npm-cli.js')
+                      : join(directory, 'npm'),
+              )
+              .find((path) => existsSync(path));
+if (!npmCli) throw new Error('Could not locate the npm CLI to inspect package contents.');
+
 for (const framework of frameworks) {
     const directory = join(root, 'dist', 'packages', framework);
     const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-    const result = JSON.parse(
-        execFileSync(
-            process.execPath,
-            [process.env.npm_execpath, 'pack', '--dry-run', '--json', directory],
-            {
-                cwd: root,
-                encoding: 'utf8',
-            },
-        ),
-    )[0];
+    const packDestination = mkdtempSync(join(tmpdir(), 'web-canvas-ui-packages-'));
+    let result;
+    try {
+        result = JSON.parse(
+            execFileSync(
+                process.execPath,
+                [
+                    npmCli,
+                    'pack',
+                    '--dry-run',
+                    '--json',
+                    '--pack-destination',
+                    packDestination,
+                    directory,
+                ],
+                {
+                    cwd: packDestination,
+                    encoding: 'utf8',
+                },
+            ),
+        )[0];
+    } finally {
+        rmSync(packDestination, { recursive: true, force: true });
+    }
     const files = new Set(result.files.map((file) => file.path));
     assert.equal(result.name, `@web-canvas-ui/${framework}`);
     assert(![...files].some((file) => file.includes('__tests__/')), `${framework} includes tests`);
@@ -31,6 +59,22 @@ for (const framework of frameworks) {
         manifest.exports['./theme.css'],
     ]) {
         assert(files.has(entry.replace(/^\.\//, '')), `${framework}: missing ${entry}`);
+    }
+    if (framework === 'svelte') {
+        assert(files.has('worker/client.js'), 'svelte: missing Worker client');
+        assert(files.has('worker/runtime.js'), 'svelte: missing Worker runtime');
+        const client = readFileSync(join(directory, 'worker', 'client.js'), 'utf8');
+        assert(
+            client.includes("new URL('./runtime.js', import.meta.url)"),
+            'svelte: Worker entry does not reference the packaged runtime',
+        );
+    } else {
+        const entry = readFileSync(join(directory, 'index.js'), 'utf8');
+        const worker = entry.match(
+            /new URL\(["'](assets\/runtime-[^"']+\.js)["'],\s*import\.meta\.url\)/,
+        );
+        assert(worker, `${framework}: missing relative Worker runtime URL`);
+        assert(files.has(worker[1]), `${framework}: missing Worker runtime ${worker[1]}`);
     }
     for (const other of frameworks.filter((name) => name !== framework)) {
         assert(

@@ -36,7 +36,9 @@ export function emitCanvasViewPointerEvent(
     event: CanvasPointerEvent,
 ): void {
     const source = node.props.source;
-    if (!isCanvasElement(source)) return;
+    const canvasSource = isCanvasElement(source);
+    if (!canvasSource && !(typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap))
+        return;
     const { width, height } = controlSize(node);
     if (!width || !height || !source.width || !source.height) return;
     const fit = node.props.fit ?? 'contain';
@@ -54,9 +56,8 @@ export function emitCanvasViewPointerEvent(
     const sourceY = scale === null ? (y * source.height) / height : (y - offsetY) / scale;
     const callback = node.props.onPointerEvent;
     if (typeof callback !== 'function') return;
-    (callback as (pointerEvent: CanvasViewPointerEvent) => void)({
+    const pointerEvent: Omit<CanvasViewPointerEvent, 'source'> = {
         type,
-        source,
         x,
         y,
         sourceX,
@@ -69,5 +70,10 @@ export function emitCanvasViewPointerEvent(
         isPrimary: event.isPrimary,
         button: event.button,
         buttons: event.buttons,
-    });
+    };
+    if (canvasSource) {
+        (callback as (pointerEvent: CanvasViewPointerEvent) => void)({ ...pointerEvent, source });
+    } else {
+        (callback as (pointerEvent: Omit<CanvasViewPointerEvent, 'source'>) => void)(pointerEvent);
+    }
 }

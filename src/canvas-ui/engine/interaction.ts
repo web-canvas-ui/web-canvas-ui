@@ -115,7 +115,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         event.preventDefault();
         return;
     }
-    closeOpenDropdowns(core.scene, hit?.node);
+    closeOpenDropdowns(core.scene, hit?.node, state);
     if (!hit || hit.node.props.disabled) return;
 
     const { node, x, y } = hit;
@@ -194,17 +194,13 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
             x < width - 24
         ) {
             clearDropdown(node);
+            clearDropdownHover(state, node);
         } else if (node.props.open) {
             const metrics = dropdownMetrics(node.props);
             const offset = y - height - metrics.search;
             const row = Math.floor((offset + metrics.scroll) / metrics.rowHeight);
             const option = metrics.options[row];
-            if (
-                event.pointerType === 'touch' &&
-                metrics.maxScroll > 0 &&
-                offset >= 0 &&
-                offset < metrics.listHeight
-            ) {
+            if (metrics.maxScroll > 0 && offset >= 0 && offset < metrics.listHeight) {
                 state.activeDropdownScroll = {
                     node,
                     pointerId: event.pointerId,
@@ -214,11 +210,25 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
                 };
             } else if (offset >= 0 && offset < metrics.listHeight && option && !option.disabled) {
                 selectDropdownOption(node, option);
+                clearDropdownHover(state, node);
             } else if (y < height) {
-                node.setProps({ open: false, _search: '', _optionScroll: 0, _activeOption: -1 });
+                node.setProps({
+                    open: false,
+                    _search: '',
+                    _optionScroll: 0,
+                    _activeOption: -1,
+                    _hoverOption: -1,
+                });
+                clearDropdownHover(state, node);
             }
         } else {
-            node.setProps({ open: true, _search: '', _optionScroll: 0, _activeOption: -1 });
+            node.setProps({
+                open: true,
+                _search: '',
+                _optionScroll: 0,
+                _activeOption: -1,
+                _hoverOption: -1,
+            });
         }
     } else if (
         node.type !== 'customDraw' &&
@@ -236,6 +246,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
 
 export function pointerMove(core: EngineCore, state: EngineState, event: CanvasPointerEvent): void {
     const hit = findHit(core, event.currentTarget, event.clientX, event.clientY);
+    if (event.pointerType !== 'touch') updateDropdownHover(state, hit);
     if (event.pointerType !== 'touch' && !state.activeVideo)
         updateVideoHover(state, hit?.node ?? null);
     const canvasPosition = canvasPoint(core, event.currentTarget, event.clientX, event.clientY);
@@ -345,8 +356,10 @@ export function pointerUp(
             const offset = hit.y - metrics.rowHeight - metrics.search;
             const option =
                 metrics.options[Math.floor((offset + metrics.scroll) / metrics.rowHeight)];
-            if (offset >= 0 && offset < metrics.listHeight && option && !option.disabled)
+            if (offset >= 0 && offset < metrics.listHeight && option && !option.disabled) {
                 selectDropdownOption(dropdownScroll.node, option);
+                clearDropdownHover(state, dropdownScroll.node);
+            }
         }
     }
     if (point) {
@@ -468,8 +481,40 @@ function updateVideoHover(state: EngineState, node: SceneNode | null): void {
     );
 }
 
+function updateDropdownHover(
+    state: EngineState,
+    hit: { node: SceneNode; x: number; y: number } | null,
+): void {
+    const node = hit?.node.type === 'dropdown' && hit.node.props.open ? hit.node : null;
+    let hoverOption = -1;
+    if (node && hit) {
+        const metrics = dropdownMetrics(node.props);
+        const offset = hit.y - metrics.rowHeight - metrics.search;
+        if (offset >= 0 && offset < metrics.listHeight) {
+            const index = Math.floor((offset + metrics.scroll) / metrics.rowHeight);
+            if (metrics.options[index] && !metrics.options[index].disabled) hoverOption = index;
+        }
+    }
+
+    if (state.hoveredDropdown && state.hoveredDropdown !== node) {
+        clearDropdownHover(state, state.hoveredDropdown);
+    }
+    if (node && node.props._hoverOption !== hoverOption)
+        node.setProps({ _hoverOption: hoverOption });
+    state.hoveredDropdown = node && hoverOption >= 0 ? node : null;
+}
+
+function clearDropdownHover(state: EngineState, node = state.hoveredDropdown): void {
+    if (!node) return;
+    if (node.props._hoverOption !== -1) node.setProps({ _hoverOption: -1 });
+    if (state.hoveredDropdown === node) state.hoveredDropdown = null;
+}
+
 export function pointerLeave(state: EngineState, pointerType: string): void {
-    if (pointerType !== 'touch' && !state.activeVideo) setHoveredVideo(state, null);
+    if (pointerType !== 'touch') {
+        clearDropdownHover(state);
+        if (!state.activeVideo) setHoveredVideo(state, null);
+    }
 }
 
 export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEvent): void {
@@ -507,6 +552,7 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
                         Math.min(metrics.maxScroll, metrics.scroll + (delta * a) / determinant),
                     ),
                 });
+                updateDropdownHover(state, hit);
                 event.preventDefault();
                 return;
             }
@@ -575,7 +621,7 @@ export function setGridScroll(
         if (!isDescendantOf(mounted.node, grid)) continue;
         mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
     }
-    updateTextControlVisibility(core, state);
+    updateTextControlVisibility(core, state, true);
     (grid.props.onScroll as ((scrollTop: number) => void) | undefined)?.(scrollTop);
     return true;
 }
@@ -650,9 +696,16 @@ function handleDialogPointer(node: SceneNode, x: number, y: number): void {
     }
 }
 
-function closeOpenDropdowns(scene: SceneNode, except?: SceneNode): void {
+function closeOpenDropdowns(
+    scene: SceneNode,
+    except: SceneNode | undefined,
+    state: EngineState,
+): void {
     sceneNodesByType(scene, 'dropdown').forEach((node) => {
-        if (node !== except && node.props.open) node.setProps({ open: false });
+        if (node !== except && node.props.open) {
+            node.setProps({ open: false, _hoverOption: -1 });
+            if (state.hoveredDropdown === node) state.hoveredDropdown = null;
+        }
     });
 }
 

@@ -51,6 +51,8 @@ For large data sets, use `<Grid ... height={180} virtual>` (Angular: `[virtual]=
 
 Where possible, unchanged static virtual grids reuse their drawing when other components repaint. Scrolling, content changes, and theme changes invalidate it. Grids containing videos, images, `CustomDraw`, or `CanvasView` are drawn normally to keep dynamic content current. In React, memoize the whole Grid element with `useMemo` to avoid recreating and compiling its children when unrelated state changes; include the data and all values affecting the list in the dependency array:
 
+The Worker can also reuse an unchanged memoized React virtual Grid instead of retransmitting its children. Grids containing forms, `CustomDraw`, `CanvasView`, or transferable bitmaps are retransmitted to preserve their behavior.
+
 ```tsx
 const grid = useMemo(
     () => (

@@ -138,10 +138,13 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
             state.videoElements.delete(node);
         }
     }
+    // Recycle trackers when nodes leave in either the main thread or a worker.
+    for (const node of state.videoFrames.keys()) {
+        if (!nodes.includes(node)) state.videoFrames.delete(node);
+    }
     if (typeof document === 'undefined') {
         if (!nodes.length) return;
-        const mountVideo = core.inputBridge.mountVideo;
-        if (!mountVideo && nodes.length) {
+        if (!core.inputBridge.mountVideo) {
             throw new Error('Worker Canvas requires a main-thread video bridge for <Video>.');
         }
         for (const node of nodes) {
@@ -153,19 +156,22 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                     id = `canvas-ui-video-${nextRemoteVideoId++}`;
                     remoteVideoIds.set(node, id);
                 }
-                managed = mountVideo!(
+                managed = core.inputBridge.mountVideo(
                     id,
                     src,
                     (error) => {
                         core.scene.markDirty();
-                        if (error)
-                            (node.props.onError as ((error: Error) => void) | undefined)?.(error);
+                        if (error) {
+                            const onError = node.props.onError as
+                                ((error: Error) => void) | undefined;
+                            if (onError) onError(error);
+                            else console.error('[canvas-ui] Video failed to load:', error);
+                        }
                     },
                     (currentTime, duration) => {
                         (
                             node.props.onTimeUpdate as
-                                | ((currentTime: number, duration: number) => void)
-                                | undefined
+                                ((currentTime: number, duration: number) => void) | undefined
                         )?.(currentTime, duration);
                     },
                     (frame) => {
@@ -177,6 +183,7 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
             }
             node.props._videoElement = managed.video;
             node.props._videoFrame = managed.frame;
+            node.props._workerVideoId = remoteVideoIds.get(node);
             node.props._videoControlsVisible = state.hoveredVideo === node;
         }
         return;
@@ -211,11 +218,6 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
         node.props._videoElement = managed.video;
         node.props._videoFrame = managed.frame;
         node.props._videoControlsVisible = state.hoveredVideo === node;
-    }
-    // Recycle trackers of video nodes that left the scene since the last pass; the list is
-    // small, so an includes() scan per tracker beats allocating a Set every reconcile.
-    for (const node of state.videoFrames.keys()) {
-        if (!nodes.includes(node)) state.videoFrames.delete(node);
     }
 }
 

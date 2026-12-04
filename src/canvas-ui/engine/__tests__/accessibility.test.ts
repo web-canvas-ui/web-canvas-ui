@@ -48,6 +48,27 @@ function setup() {
 }
 
 describe('accessible control descriptors', () => {
+    it('marks table checkboxes and number steppers to hide pointer focus rings', () => {
+        const { engine, snapshot } = setup();
+        engine.update([
+            node('checkbox', {
+                options: [{ label: '', value: 'row' }],
+                _hidePointerFocusRing: true,
+            }),
+            node('inputNumber', { placeholder: 'Quantity' }),
+        ]);
+        const steppers = snapshot().controls.filter((control) =>
+            control.label.includes('Quantity'),
+        );
+        expect(steppers).toHaveLength(2);
+        expect(steppers.every((control) => control.hidePointerFocusRing)).toBe(true);
+        expect(
+            snapshot().controls.find((control) => control.kind === 'checkbox')
+                ?.hidePointerFocusRing,
+        ).toBe(true);
+        engine.destroy();
+    });
+
     it('skips unchanged pointer and wheel snapshots but syncs pending scene changes', () => {
         const syncAccessibility = vi.fn<(snapshot: AccessibilitySnapshot) => void>();
         const onEvent = vi.fn();

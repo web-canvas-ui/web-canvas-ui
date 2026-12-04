@@ -1,10 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { peekCanvasVideo, releaseCanvasVideo, subscribeCanvasVideo } from '../video-assets';
+import {
+    createCanvasVideo,
+    peekCanvasVideo,
+    releaseCanvasVideo,
+    subscribeCanvasVideo,
+} from '../video-assets';
 import { drawVideo } from '../components/Video';
 import { SceneNode } from '../scene';
 import { syncVideos, advanceVideos } from '../engine/videos';
 import { EngineState } from '../engine/state';
 import type { EngineCore } from '../engine/state';
+import { WorkerInputBridge } from '../worker/input-bridge';
+import { CanvasRenderer } from '../renderer';
 
 class MockVideo extends EventTarget {
     preload = '';
@@ -33,6 +40,56 @@ afterEach(() => {
 });
 
 describe('advanceVideos node cache', () => {
+    it('reports a video load failure without retrying without CORS in worker mode', () => {
+        const video = new MockVideo();
+        vi.stubGlobal('document', { createElement: () => video });
+        const onLoad = vi.fn();
+        const managed = createCanvasVideo('worker.mp4', onLoad, vi.fn(), undefined, false);
+
+        video.dispatchEvent(new Event('error'));
+        expect(video.crossOrigin).toBe('anonymous');
+        expect(video.load).not.toHaveBeenCalled();
+        expect(onLoad).toHaveBeenCalledWith(expect.any(Error));
+        managed.dispose();
+    });
+
+    it('mounts and releases videos through the worker bridge with its receiver intact', () => {
+        vi.stubGlobal('document', undefined);
+        const post = vi.fn();
+        const inputBridge = new WorkerInputBridge(post);
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core: EngineCore = {
+            scene,
+            inputBridge,
+            renderer: new CanvasRenderer(),
+            context: {} as CanvasRenderingContext2D,
+            pixelRatio: 1,
+            refreshVirtualGrids: () => {},
+        };
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'worker.mp4' }, children: [] }],
+            () => {},
+        );
+
+        syncVideos(core, state);
+        expect(post).toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'mount-video', src: 'worker.mp4' }),
+        );
+        expect(scene.children[0].props._videoElement).toBe(
+            state.videoElements.get(scene.children[0])?.video,
+        );
+        advanceVideos(core, state);
+        expect(state.videoFrames.size).toBe(1);
+
+        scene.syncChildren([], () => {});
+        syncVideos(core, state);
+        expect(state.videoElements.size).toBe(0);
+        expect(state.videoFrames.size).toBe(0);
+        expect(post).toHaveBeenCalledWith(expect.objectContaining({ method: 'unmount-video' }));
+        inputBridge.destroy();
+    });
+
     it('advances cached nodes per frame and recycles trackers when syncVideos rebuilds the cache', () => {
         const video = new MockVideo();
         vi.stubGlobal('document', { createElement: () => video });

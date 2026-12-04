@@ -30,6 +30,7 @@ function stageSource(framework) {
         'video-assets.ts',
         'components',
         'engine',
+        'worker',
         framework,
     ]) {
         cpSync(join(source, name), join(target, name), {
@@ -110,7 +111,9 @@ function manifest(framework) {
             'index.js',
             'types',
             'theme.css',
-            ...(svelte ? ['svelte', 'components', 'engine', '*.js', '*.d.ts'] : []),
+            ...(svelte
+                ? ['svelte', 'components', 'engine', 'worker', '*.js', '*.d.ts']
+                : ['assets']),
         ],
         sideEffects: ['*.css'],
         peerDependencies: peers[framework],
@@ -132,6 +135,18 @@ try {
         mkdirSync(out, { recursive: true });
 
         if (framework === 'svelte') {
+            const client = join(input, 'worker', 'client.ts');
+            const clientSource = readFileSync(client, 'utf8');
+            if (!clientSource.includes("new URL('./runtime.ts', import.meta.url)")) {
+                throw new Error('Svelte Worker entry was not found in the staged client.');
+            }
+            writeFileSync(
+                client,
+                clientSource.replace(
+                    "new URL('./runtime.ts', import.meta.url)",
+                    "new URL('./runtime.js', import.meta.url)",
+                ),
+            );
             writeFileSync(join(input, 'package.json'), JSON.stringify(manifest(framework)));
             run(
                 join(root, 'node_modules', '@sveltejs', 'package', 'svelte-package.js'),
@@ -156,8 +171,14 @@ try {
             const entry = angular
                 ? join(compiled, 'angular', 'index.js')
                 : join(input, framework, 'index.ts');
+            if (angular) {
+                for (const name of ['runtime.ts', 'input-bridge.ts']) {
+                    cpSync(join(source, 'worker', name), join(compiled, 'worker', name));
+                }
+            }
             await build({
                 configFile: false,
+                base: './',
                 build: {
                     outDir: out,
                     emptyOutDir: false,

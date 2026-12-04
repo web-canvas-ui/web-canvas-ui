@@ -58,6 +58,15 @@
             }
         }
 
+    document.addEventListener(
+        'keydown',
+        () => {
+            document
+                .querySelectorAll('.demo-canvas.pointer-focused')
+                .forEach((canvas) => canvas.classList.remove('pointer-focused'));
+        },
+        true,
+    );
     document.querySelectorAll('.demo-canvas').forEach(setupDemo);
 
     function setupDemo(canvas) {
@@ -3388,6 +3397,7 @@
         }
 
         canvas.addEventListener('pointerdown', (event) => {
+            canvas.classList.add('pointer-focused');
             const point = getCanvasPoint(event);
             const hit = findHit(point);
             if (!hit) {

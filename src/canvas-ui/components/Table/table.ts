@@ -124,9 +124,10 @@ export function validateTableProps(
         }
     }
     for (const name of ['borderWidth'] as const) {
+        const value = props[name];
         if (
-            props[name] !== undefined &&
-            (typeof props[name] !== 'number' || !Number.isFinite(props[name]) || props[name] < 0)
+            value !== undefined &&
+            (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
         ) {
             throw new TypeError(`Table ${name} must be a non-negative finite number.`);
         }
@@ -229,6 +230,7 @@ export function createTableChildren(
                 options: [{ label: '', value: '__select_all__' }],
                 ariaLabel: allRowsSelected ? 'Deselect all rows' : 'Select all rows',
                 disabled: props.disabled === true || props.rows.length === 0,
+                _hidePointerFocusRing: true,
                 value: allRowsSelected ? ['__select_all__'] : [],
                 _controlledValue: true,
                 onChange: (value: string[]) => {
@@ -314,6 +316,7 @@ export function createTableChildren(
                     options: [{ label: '', value: row.key }],
                     ariaLabel: `Select row ${row.key}${description ? `, ${description}` : ''}`,
                     disabled: props.disabled === true,
+                    _hidePointerFocusRing: true,
                     value: selected.has(row.key) ? [row.key] : [],
                     _controlledValue: true,
                     onChange: (value: string[]) => {

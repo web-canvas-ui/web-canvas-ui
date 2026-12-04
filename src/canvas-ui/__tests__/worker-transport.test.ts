@@ -1,0 +1,768 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CanvasWheelEvent, VNode } from '../types';
+import type { WorkerMediaLayout, WorkerRequest, WorkerResponse } from '../worker/protocol';
+
+const mocks = vi.hoisted(() => ({ update: vi.fn() }));
+
+vi.mock('../engine', () => ({
+    CanvasEngine: class {
+        scene = { traverse: () => {}, hitRevision: -1 };
+        update = mocks.update;
+        start() {}
+    },
+}));
+
+vi.mock('../input-bridge', () => ({
+    WebInputBridge: class {
+        destroy() {}
+    },
+}));
+
+import { WorkerCanvasEngine } from '../worker/client';
+import { createFormController } from '../components/Form/form';
+import { SceneNode } from '../scene';
+import { textControlLayout } from '../engine/nodes';
+import { nodeTransform } from '../engine/transform';
+import { emitCanvasViewPointerEvent } from '../engine/events';
+
+class MockBitmap {
+    width = 10;
+    height = 10;
+    close() {}
+}
+
+class MockWorker {
+    messages: WorkerRequest[] = [];
+    listener?: (event: { data: WorkerResponse }) => void;
+    postMessage(message: WorkerRequest) {
+        this.messages.push(message);
+    }
+    addEventListener(type: string, listener: (event: { data: WorkerResponse }) => void) {
+        if (type === 'message') this.listener = listener;
+    }
+    removeEventListener() {}
+    terminate() {}
+    emit(message: WorkerResponse) {
+        this.listener?.({ data: message });
+    }
+}
+
+class MockElement extends EventTarget {
+    style: Record<string, string> = {};
+    dataset: Record<string, string> = {};
+    parentElement: MockElement | null = null;
+    children: MockElement[] = [];
+    setAttribute() {}
+    appendChild(child: MockElement) {
+        child.remove();
+        child.parentElement = this;
+        this.children.push(child);
+        return child;
+    }
+    remove() {
+        if (!this.parentElement) return;
+        this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+        this.parentElement = null;
+    }
+}
+
+class MockImage extends MockElement {
+    src = '';
+    onerror: (() => void) | null = null;
+}
+
+class MockVideo extends MockElement {
+    src = '';
+    preload = '';
+    playsInline = false;
+    crossOrigin: string | null = null;
+    readyState = 0;
+    videoWidth = 100;
+    videoHeight = 80;
+    currentTime = 0;
+    duration = 10;
+    paused = true;
+    ended = false;
+    muted = false;
+    loop = false;
+    seeking = false;
+    load = vi.fn();
+    play = vi.fn(async () => {});
+    pause = vi.fn();
+    removeAttribute(name: string) {
+        if (name === 'crossorigin') this.crossOrigin = null;
+        if (name === 'src') this.src = '';
+    }
+}
+
+function mediaFixture() {
+    const worker = new MockWorker();
+    const videos: MockVideo[] = [];
+    const document = {
+        defaultView: null,
+        createElement: (tag: string) => {
+            if (tag === 'img') return new MockImage();
+            if (tag === 'canvas')
+                return Object.assign(new MockElement(), {
+                    width: 0,
+                    height: 0,
+                    getContext: () => ({}),
+                });
+            if (tag === 'video') {
+                const video = new MockVideo();
+                videos.push(video);
+                return video;
+            }
+            return new MockElement();
+        },
+    };
+    const overlay = Object.assign(new MockElement(), { ownerDocument: document });
+    const canvas = {
+        width: 100,
+        height: 100,
+        style: { cursor: '' },
+        ownerDocument: document,
+        getBoundingClientRect: () => ({
+            left: 0,
+            top: 0,
+            width: 100,
+            height: 100,
+        }),
+        getContext: () => ({}),
+    };
+    vi.stubGlobal('document', document);
+    vi.stubGlobal('HTMLImageElement', MockImage);
+    vi.stubGlobal(
+        'Worker',
+        class {
+            constructor() {
+                return worker;
+            }
+        },
+    );
+    const engine = new WorkerCanvasEngine({
+        canvas: canvas as unknown as HTMLCanvasElement,
+        overlay: overlay as unknown as HTMLDivElement,
+        width: 100,
+        height: 100,
+        pixelRatio: 1,
+    });
+    return { worker, overlay, engine, videos, canvas };
+}
+
+function mediaLayout(type: 'image' | 'video', id: string, src: string): WorkerMediaLayout {
+    return {
+        type,
+        id,
+        src,
+        layout: {
+            width: 100,
+            height: 80,
+            transform: [1, 0, 0, 1, 15, 20],
+            visible: true,
+            clipPath: 'inset(5px)',
+        },
+        objectFit: 'cover',
+        opacity: 1,
+        controlsVisible: true,
+    };
+}
+
+async function workerRuntimeFixture() {
+    const scope: {
+        onmessage?: (event: { data: WorkerRequest }) => void;
+        postMessage: ReturnType<typeof vi.fn>;
+    } = { postMessage: vi.fn() };
+    vi.stubGlobal('self', scope);
+    vi.stubGlobal('ImageBitmap', MockBitmap);
+    vi.stubGlobal(
+        'createImageBitmap',
+        vi.fn(async () => new MockBitmap()),
+    );
+    vi.stubGlobal(
+        'OffscreenCanvas',
+        class {
+            getContext() {
+                return { setTransform: vi.fn() };
+            }
+        },
+    );
+    const fixture = mediaFixture();
+    await import('../worker/runtime');
+    scope.onmessage?.({ data: fixture.worker.messages[0] });
+    const update = async (tree: VNode[]) => {
+        const previous = fixture.worker.messages.filter(
+            (message) => message.type === 'update',
+        ).length;
+        fixture.engine.update(tree);
+        await vi.waitFor(() =>
+            expect(
+                fixture.worker.messages.filter((message) => message.type === 'update'),
+            ).toHaveLength(previous + 1),
+        );
+        const message = fixture.worker.messages.filter((item) => item.type === 'update')[previous];
+        if (message.type !== 'update') throw new Error('Missing worker update.');
+        scope.onmessage?.({ data: message });
+        return message;
+    };
+    return { ...fixture, scope, update };
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.resetModules();
+    mocks.update.mockReset();
+});
+
+describe('worker component transport', () => {
+    it('forwards CanvasView pointer coordinates and restores the original source for each callback', async () => {
+        const { worker, engine, scope, update, canvas } = await workerRuntimeFixture();
+        const callback = vi.fn();
+        const source = () => ({
+            nodeName: 'CANVAS',
+            width: 10,
+            height: 10,
+            getContext: () => ({}),
+        });
+        const sources = [source(), source()];
+        await update(
+            sources.map((item) => ({
+                type: 'canvasView',
+                key: null,
+                props: { source: item, width: 40, height: 20, onPointerEvent: callback },
+                children: [],
+            })),
+        );
+        const decoded = mocks.update.mock.lastCall?.[0] as VNode[];
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 10,
+            pointerId: 7,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        for (const [index, item] of decoded.entries()) {
+            emitCanvasViewPointerEvent(
+                'pointermove',
+                new SceneNode('canvasView', item.props),
+                20,
+                10,
+                pointer,
+            );
+            const message = scope.postMessage.mock.lastCall?.[0] as WorkerResponse;
+            expect(message.type).toBe('callback');
+            if (message.type !== 'callback') throw new Error('Missing pointer callback.');
+            expect(message.args[0]).not.toHaveProperty('source');
+            expect(() => structuredClone(message)).not.toThrow();
+            worker.emit(message);
+            expect(callback).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    type: 'pointermove',
+                    source: sources[index],
+                    sourceX: 5,
+                    sourceY: 5,
+                    sourceWidth: 10,
+                    sourceHeight: 10,
+                    pointerId: 7,
+                }),
+            );
+        }
+        emitCanvasViewPointerEvent(
+            'pointermove',
+            new SceneNode('canvasView', {
+                source: sources[0],
+                width: 40,
+                height: 20,
+                onPointerEvent: callback,
+            }),
+            20,
+            10,
+            pointer,
+        );
+        expect(callback).toHaveBeenLastCalledWith(
+            expect.objectContaining({ source: sources[0], sourceX: 5, sourceY: 5 }),
+        );
+        engine.destroy();
+    });
+
+    it('prevents page scrolling while the pointer is over a scrollable dropdown popup', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        worker.emit({
+            type: 'hit-snapshot',
+            snapshot: {
+                revision: 1,
+                entries: [],
+                scrollRegions: [[10, 20, 90, 80]],
+            },
+        });
+        const preventDefault = vi.fn();
+        engine.wheel({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 30,
+            deltaY: 10,
+            preventDefault,
+        } as CanvasWheelEvent);
+        expect(preventDefault).toHaveBeenCalledOnce();
+        expect(worker.messages.at(-1)).toMatchObject({
+            type: 'wheel',
+            x: 20,
+            y: 30,
+            deltaY: 10,
+        });
+        const outsidePreventDefault = vi.fn();
+        engine.wheel({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 5,
+            clientY: 5,
+            deltaY: 10,
+            preventDefault: outsidePreventDefault,
+        } as CanvasWheelEvent);
+        expect(outsidePreventDefault).not.toHaveBeenCalled();
+        engine.destroy();
+    });
+
+    it('reuses unchanged virtual grids, but resends changed, removed, or explicitly refreshed grids', async () => {
+        const { worker, engine, scope, update } = await workerRuntimeFixture();
+        const makeGrid = (token: number, label: string): VNode => ({
+            type: 'grid',
+            key: 'grid',
+            props: { virtual: true, _gridCacheToken: token },
+            children: [
+                {
+                    type: 'button',
+                    key: 'item',
+                    props: { text: label, onClick: vi.fn() },
+                    children: [],
+                },
+            ],
+        });
+        const grid = makeGrid(1, 'first');
+        const sibling: VNode = { type: 'text', key: null, props: { text: 'one' }, children: [] };
+        const first = await update([grid, sibling]);
+        expect(first.tree[0].type).toBe('grid');
+        expect(first.tree[0]).toHaveProperty('gridCacheId');
+        const decoded = mocks.update.mock.lastCall?.[0] as VNode[];
+        const original = decoded[0];
+
+        const second = await update([grid, { ...sibling, props: { text: 'two' } }]);
+        expect(second.tree[0]).toEqual({
+            type: 'grid-reference',
+            gridCacheId: expect.any(Number),
+        });
+        const reused = mocks.update.mock.lastCall?.[0] as VNode[];
+        expect(reused[0]).toBe(original);
+        expect(reused[0].children[0].props.onClick).toBe(original.children[0].props.onClick);
+        expect(reused[1].props.text).toBe('two');
+
+        const replacement = makeGrid(2, 'changed');
+        const changed = await update([replacement]);
+        expect(changed.tree[0].type).toBe('grid');
+        expect((mocks.update.mock.lastCall?.[0] as VNode[])[0].children[0].props.text).toBe(
+            'changed',
+        );
+
+        await update([]);
+        const restored = await update([grid]);
+        expect(restored.tree[0].type).toBe('grid');
+        const previous = worker.messages.filter((message) => message.type === 'update').length;
+        engine.requestRender();
+        await vi.waitFor(() =>
+            expect(worker.messages.filter((message) => message.type === 'update')).toHaveLength(
+                previous + 1,
+            ),
+        );
+        const refreshed = worker.messages.filter((message) => message.type === 'update')[previous];
+        if (refreshed.type !== 'update') throw new Error('Missing refreshed update.');
+        expect(refreshed.tree[0].type).toBe('grid');
+        scope.onmessage?.({ data: refreshed });
+        expect((await update([grid])).tree[0].type).toBe('grid-reference');
+        engine.destroy();
+    });
+
+    it('does not cache grids with forms, dynamic drawing, or transferable bitmaps', async () => {
+        const { engine, update } = await workerRuntimeFixture();
+        const controller = createFormController();
+        const children: VNode[] = [
+            { type: 'form', key: null, props: { controller }, children: [] },
+            { type: 'canvasView', key: null, props: { source: new MockBitmap() }, children: [] },
+            {
+                type: 'customDraw',
+                key: null,
+                props: { width: 10, height: 10, draw: vi.fn() },
+                children: [],
+            },
+            {
+                type: 'text',
+                key: null,
+                props: { data: { image: new MockBitmap() } },
+                children: [],
+            },
+        ];
+        for (const [index, child] of children.entries()) {
+            const grid: VNode = {
+                type: 'grid',
+                key: 'grid',
+                props: { virtual: true, _gridCacheToken: index + 1 },
+                children: [child],
+            };
+            const first = await update([grid]);
+            const second = await update([grid]);
+            expect(first.tree[0].type).toBe('grid');
+            expect(first.tree[0]).not.toHaveProperty('gridCacheId');
+            expect(second.tree[0].type).toBe('grid');
+            expect(second.tree[0]).not.toHaveProperty('gridCacheId');
+        }
+        engine.destroy();
+    });
+
+    it('reuses a nested static grid while updating its dynamic parent', async () => {
+        const { engine, update } = await workerRuntimeFixture();
+        const nested: VNode = {
+            type: 'grid',
+            key: 'nested',
+            props: { virtual: true, _gridCacheToken: 2 },
+            children: [{ type: 'text', key: null, props: { text: 'nested' }, children: [] }],
+        };
+        const parent: VNode = {
+            type: 'grid',
+            key: 'parent',
+            props: { virtual: true, _gridCacheToken: 1 },
+            children: [
+                {
+                    type: 'form',
+                    key: null,
+                    props: { controller: createFormController() },
+                    children: [],
+                },
+                nested,
+            ],
+        };
+        await update([parent]);
+        const next = await update([parent]);
+        const outer = next.tree[0];
+        if (outer.type === 'grid-reference') throw new Error('Parent must not be cached.');
+        expect(outer.children[1]).toEqual({
+            type: 'grid-reference',
+            gridCacheId: expect.any(Number),
+        });
+        const decoded = mocks.update.mock.lastCall?.[0] as VNode[];
+        expect(decoded[0].children[1].children[0].props.text).toBe('nested');
+        expect(decoded[0].children[0].props.controller).toEqual(
+            expect.objectContaining({ getValues: expect.any(Function) }),
+        );
+        engine.destroy();
+    });
+
+    it('reports an invalid grid cache reference instead of using stale content', async () => {
+        const { scope, engine } = await workerRuntimeFixture();
+        scope.onmessage?.({
+            data: { type: 'update', tree: [{ type: 'grid-reference', gridCacheId: 999 }] },
+        });
+        expect(scope.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'error',
+                message: expect.stringContaining('Unknown Worker Grid cache 999'),
+            }),
+        );
+        engine.destroy();
+    });
+
+    it('retries failed images without CORS and ignores stale errors after a source change', () => {
+        const { worker, overlay, engine } = mediaFixture();
+        const image = mediaLayout('image', 'image-1', 'first.png');
+        worker.emit({ type: 'media-layout', items: [image] });
+        const wrapper = overlay.children.find((element) => element.dataset.canvasUiMedia);
+        expect(wrapper?.style.transform).toBe('matrix(1,0,0,1,15,20)');
+        expect(wrapper?.style.clipPath).toBe('inset(5px)');
+        const first = wrapper?.children[0] as MockImage;
+        expect(first.src).toBe('first.png');
+        worker.emit({ type: 'media-layout', items: [{ ...image, src: 'second.png' }] });
+        first.onerror?.();
+        expect(worker.messages.some((message) => message.type === 'image-fallback-error')).toBe(
+            false,
+        );
+        const second = overlay.children.find((element) => element.dataset.canvasUiMedia)
+            ?.children[0] as MockImage;
+        second.onerror?.();
+        expect(worker.messages).toContainEqual({
+            type: 'image-fallback-error',
+            id: 'image-1',
+            src: 'second.png',
+        });
+        worker.emit({ type: 'media-layout', items: [] });
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia)).toBe(false);
+        engine.destroy();
+    });
+
+    it('uses the native video only after CORS failure and preserves worker playback commands', () => {
+        const { worker, overlay, engine, videos } = mediaFixture();
+        const bitmap = vi.fn();
+        vi.stubGlobal('createImageBitmap', bitmap);
+        worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-1', src: 'movie.webm' });
+        worker.emit({
+            type: 'media-layout',
+            items: [mediaLayout('video', 'video-1', 'movie.webm')],
+        });
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia)).toBe(false);
+        const video = videos[0];
+        if (!video) throw new Error('Missing video.');
+        expect(video.crossOrigin).toBe('anonymous');
+        video.dispatchEvent(new Event('error'));
+        expect(video.crossOrigin).toBeNull();
+        expect(video.load).toHaveBeenCalledOnce();
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia === 'video')).toBe(
+            true,
+        );
+        video.readyState = 2;
+        video.dispatchEvent(new Event('loadeddata'));
+        expect(bitmap).not.toHaveBeenCalled();
+        const states = worker.messages.filter((message) => message.type === 'video-state');
+        expect(
+            states.every((message) => message.type !== 'video-state' || !message.state.error),
+        ).toBe(true);
+        worker.emit({ type: 'bridge', method: 'video-command', id: 'video-1', command: 'play' });
+        worker.emit({
+            type: 'bridge',
+            method: 'video-command',
+            id: 'video-1',
+            command: 'seek',
+            value: 3,
+        });
+        expect(video.play).toHaveBeenCalledOnce();
+        expect(video.currentTime).toBe(3);
+        worker.emit({ type: 'bridge', method: 'video-command', id: 'video-1', command: 'pause' });
+        expect(video.pause).toHaveBeenCalledOnce();
+        video.dispatchEvent(new Event('error'));
+        expect(worker.messages).toContainEqual(
+            expect.objectContaining({
+                type: 'video-state',
+                state: expect.objectContaining({ error: expect.stringContaining('movie.webm') }),
+            }),
+        );
+        worker.emit({ type: 'bridge', method: 'unmount-video', id: 'video-1' });
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia)).toBe(false);
+        engine.destroy();
+    });
+
+    it('keeps CORS-authorized video frames on the worker path', async () => {
+        const { worker, overlay, engine, videos } = mediaFixture();
+        const frame = new MockBitmap();
+        const bitmap = vi.fn(async () => frame);
+        vi.stubGlobal('createImageBitmap', bitmap);
+        worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-2', src: 'cors.webm' });
+        worker.emit({
+            type: 'media-layout',
+            items: [mediaLayout('video', 'video-2', 'cors.webm')],
+        });
+        const video = videos[0];
+        video.readyState = 2;
+        video.dispatchEvent(new Event('loadeddata'));
+        await vi.waitFor(() =>
+            expect(worker.messages).toContainEqual(
+                expect.objectContaining({ type: 'video-frame', id: 'video-2', frame }),
+            ),
+        );
+        expect(bitmap).toHaveBeenCalledWith(video);
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia)).toBe(false);
+        expect(
+            worker.messages.some(
+                (message) => message.type === 'video-state' && Boolean(message.state.error),
+            ),
+        ).toBe(false);
+        engine.destroy();
+    });
+
+    it('does not report a stale playback rejection to a replacement video', async () => {
+        const { worker, engine, videos } = mediaFixture();
+        worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-3', src: 'first.mp4' });
+        let rejectPlay: ((error: Error) => void) | undefined;
+        videos[0].play.mockImplementation(
+            () =>
+                new Promise<void>((_resolve, reject) => {
+                    rejectPlay = reject;
+                }),
+        );
+        worker.emit({ type: 'bridge', method: 'video-command', id: 'video-3', command: 'play' });
+        worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-3', src: 'second.mp4' });
+        rejectPlay?.(new Error('old video failed'));
+        await Promise.resolve();
+        expect(
+            worker.messages.some(
+                (message) => message.type === 'video-state' && Boolean(message.state.error),
+            ),
+        ).toBe(false);
+        engine.destroy();
+    });
+
+    it('clips partially visible media to grids without changing text control visibility', () => {
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'grid',
+                    key: 'grid',
+                    props: { width: 100, height: 100 },
+                    children: [
+                        {
+                            type: 'image',
+                            key: 'image',
+                            props: { src: 'image.png', x: 90, y: 20, width: 30, height: 30 },
+                            children: [],
+                        },
+                    ],
+                },
+            ],
+            () => {},
+        );
+        const node = root.children[0].children[0];
+        const layout = { width: 30, height: 30, transform: nodeTransform(node), visible: true };
+        expect(textControlLayout(node, layout, null).visible).toBe(false);
+        const clipped = textControlLayout(node, layout, null, true);
+        expect(clipped.visible).toBe(true);
+        expect(clipped.clipPath).toContain('10px');
+        root.children[0].setProps({ visible: false });
+        expect(textControlLayout(node, layout, null, true).visible).toBe(false);
+    });
+
+    it('preserves browser objects, shared data, and user fields across the worker boundary', async () => {
+        const scope: {
+            onmessage?: (event: { data: WorkerRequest }) => void;
+            postMessage: () => void;
+        } = {
+            postMessage: vi.fn(),
+        };
+        const worker = new MockWorker();
+        const context = { setTransform: vi.fn() };
+        const document = {
+            defaultView: null,
+            createElement: (tag: string) =>
+                tag === 'canvas'
+                    ? { width: 0, height: 0, getContext: () => context }
+                    : { style: {}, remove() {} },
+        };
+        const canvas = {
+            style: { cursor: '' },
+            ownerDocument: document,
+            getContext: () => ({}),
+        };
+        const overlay = { ownerDocument: document, appendChild: vi.fn() };
+        vi.stubGlobal('self', scope);
+        vi.stubGlobal('ImageBitmap', MockBitmap);
+        vi.stubGlobal(
+            'createImageBitmap',
+            vi.fn(async () => new MockBitmap()),
+        );
+        vi.stubGlobal(
+            'Worker',
+            class {
+                constructor() {
+                    return worker;
+                }
+            },
+        );
+        vi.stubGlobal(
+            'OffscreenCanvas',
+            class {
+                getContext() {
+                    return context;
+                }
+            },
+        );
+        vi.stubGlobal('document', document);
+
+        await import('../worker/runtime');
+        const engine = new WorkerCanvasEngine({
+            canvas: canvas as unknown as HTMLCanvasElement,
+            overlay: overlay as unknown as HTMLDivElement,
+            width: 100,
+            height: 100,
+            pixelRatio: 1,
+        });
+        scope.onmessage?.({ data: worker.messages[0] });
+
+        const shared = { label: 'reused' };
+        const userData = {
+            __canvasWorkerCallback: 'user data',
+            nested: { __canvasWorkerFormController: 'not a controller' },
+            escaped: { __canvasWorkerPlainObject: 'user data' },
+        };
+        const date = new Date('2024-01-02T00:00:00Z');
+        const blob = new Blob(['content']);
+        const pattern = /^[a-z]+$/i;
+        const controller = createFormController();
+        const source = { nodeName: 'CANVAS', width: 10, height: 10, getContext: () => context };
+        const tree: VNode[] = [
+            {
+                type: 'grid',
+                key: null,
+                props: {
+                    shared: [shared, shared],
+                    userData,
+                    date,
+                    blob,
+                    __canvasWorkerCallback: 'prop',
+                },
+                children: [],
+            },
+            {
+                type: 'customDraw',
+                key: null,
+                props: { width: 10, height: 10, draw: () => {} },
+                children: [],
+            },
+            {
+                type: 'canvasView',
+                key: null,
+                props: { width: 10, height: 10, source },
+                children: [],
+            },
+            {
+                type: 'form',
+                key: null,
+                props: { controller },
+                children: [
+                    {
+                        type: 'formItem',
+                        key: null,
+                        props: { name: 'name', rules: [{ pattern }] },
+                        children: [],
+                    },
+                ],
+            },
+        ];
+        engine.update(tree);
+        await vi.waitFor(() =>
+            expect(worker.messages.some((message) => message.type === 'update')).toBe(true),
+        );
+        const update = worker.messages.find((message) => message.type === 'update');
+        if (!update || update.type !== 'update') throw new Error('Missing worker update.');
+        scope.onmessage?.({ data: update });
+        const decoded = mocks.update.mock.lastCall?.[0] as VNode[];
+        expect(decoded[0].props.shared).toEqual([shared, shared]);
+        expect(decoded[0].props.userData).toEqual(userData);
+        expect(decoded[0].props.date).toBe(date);
+        expect(decoded[0].props.blob).toBe(blob);
+        expect(decoded[0].props.__canvasWorkerCallback).toBe('prop');
+        expect(decoded[1].props._workerDrawBitmap).toBeInstanceOf(MockBitmap);
+        expect(decoded[2].props.source).toBeInstanceOf(MockBitmap);
+        expect(decoded[3].props.controller).toEqual(
+            expect.objectContaining({ getValues: expect.any(Function) }),
+        );
+        expect(decoded[3].children[0].props.rules).toEqual([{ pattern }]);
+
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const cyclic: { self?: unknown } = {};
+        cyclic.self = cyclic;
+        engine.update([{ type: 'grid', key: null, props: { cyclic }, children: [] }]);
+        await vi.waitFor(() =>
+            expect(error).toHaveBeenCalledWith(
+                '[canvas-ui] Worker renderer failed:',
+                expect.objectContaining({ message: expect.stringContaining('cyclic data') }),
+            ),
+        );
+        engine.destroy();
+    });
+});

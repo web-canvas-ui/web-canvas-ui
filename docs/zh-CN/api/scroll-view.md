@@ -8,6 +8,10 @@ title: 'ScrollView 滚动容器'
 
 `ScrollView` 将子组件裁剪在固定视口内并支持纵向滚动。子组件继续使用相对于容器的 `x`、`y` 定位；容器不会自动排列它们。
 
+绘制边界可确定时，会跳过视口外的 Rect、Circle、Switch、不显示文字的 Progress 以及符合条件的 Group 子树。变换或嵌套的 ScrollView 使用保守的视口边界；自定义绘制、边界不确定或继承绘制特效时仍正常绘制。该优化不会卸载子组件，也不能替代 Grid 虚拟化。
+
+滚动时，持续隐藏的文本控件覆盖层不会重复更新；重新进入视口时会同步。所有子组件仍保持挂载，因此首次更新 Worker 时仍会传输完整子树。
+
 ```tsx
 <ScrollView x={20} y={20} width={280} height={180} onScroll={(top) => console.log(top)}>
     <Text x={12} y={12} text="联系方式" />

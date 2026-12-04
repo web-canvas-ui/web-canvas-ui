@@ -8,6 +8,10 @@ title: 'ScrollView'
 
 `ScrollView` clips its children to a fixed viewport and scrolls vertically. Children keep their own `x` and `y` positions relative to the container; it does not arrange them.
 
+When their paint bounds are known, offscreen Rect, Circle, Switch, Progress without text, and eligible Group subtrees are skipped during drawing. Transformed and nested ScrollViews use conservative viewport bounds. Custom drawing, uncertain bounds, and inherited effects fall back to normal drawing; this optimization does not unmount children or replace Grid virtualization.
+
+During scrolling, text overlays that remain hidden do not receive redundant updates; they are synchronized when they re-enter the viewport. All children are still mounted, so initial Worker updates include the full subtree.
+
 ```tsx
 <ScrollView x={20} y={20} width={280} height={180} onScroll={(top) => console.log(top)}>
     <Text x={12} y={12} text="Contact details" />

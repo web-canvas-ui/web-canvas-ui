@@ -12,6 +12,7 @@ import type { WorkerBridgeRequest, WorkerVideoState } from './protocol';
 type BridgeEventHandler = (...args: unknown[]) => void;
 
 export class WorkerInputBridge implements WebInputBridge {
+    readonly deferImageErrors = true;
     readonly nativeEmailCaret = true;
     private readonly inputEvents = new Map<string, InputEvents>();
     private readonly fileCallbacks = new Map<number, (files: File[]) => void>();
@@ -54,7 +55,13 @@ export class WorkerInputBridge implements WebInputBridge {
     }
 
     update(id: string, props: TextControlProps, layout: InputLayout): void {
-        this.post({ type: 'bridge', method: 'update', id, props: serializableProps(props), layout });
+        this.post({
+            type: 'bridge',
+            method: 'update',
+            id,
+            props: serializableProps(props),
+            layout,
+        });
     }
 
     focus(id: string): void {
@@ -135,12 +142,13 @@ export class WorkerInputBridge implements WebInputBridge {
             src,
             video: state,
             frame: undefined,
-            captureFrame: () => this.post({
-                type: 'bridge',
-                method: 'video-command',
-                id,
-                command: 'capture',
-            }),
+            captureFrame: () =>
+                this.post({
+                    type: 'bridge',
+                    method: 'video-command',
+                    id,
+                    command: 'capture',
+                }),
             enterFullscreen: () => {
                 if (resource.fullscreenCleanup) return;
                 resource.fullscreenCleanup = () => {

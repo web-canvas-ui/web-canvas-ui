@@ -6,6 +6,10 @@ import { setWorkerThemeColors } from '../components/draw-utils';
 import { createHitSnapshot } from '../engine/hit-test';
 import type { CanvasEventTarget, CanvasPointerEvent, CanvasWheelEvent, VNode } from '../types';
 import { WorkerInputBridge } from './input-bridge';
+import { getCanvasImageError } from '../image-assets';
+import { activeDialog, textControlLayout } from '../engine/nodes';
+import { number } from '../components/draw-utils';
+import { sceneNodesByType, type SceneNode } from '../scene';
 import type {
     CustomHitDescriptor,
     WorkerCallbackReference,
@@ -14,6 +18,7 @@ import type {
     WorkerRequest,
     WorkerResponse,
     WorkerVNode,
+    WorkerMediaLayout,
 } from './protocol';
 
 interface WorkerScope {
@@ -30,6 +35,7 @@ const scope = self as unknown as WorkerScope;
 const pendingCallbacks = new Map<number, PendingCallback>();
 const formControllers = new Map<string, FormController>();
 const activeFormControllerIds = new Set<string>();
+const virtualGridCache = new Map<number, VNode>();
 const pointerCaptures = new Set<number>();
 const hitResults = new Map<number, boolean>();
 const inputBridge = new WorkerInputBridge((message) => scope.postMessage(message));
@@ -41,6 +47,10 @@ let canvasWidth = 0;
 let canvasHeight = 0;
 let pixelRatio = 1;
 let postedHitSnapshotRevision = -1;
+const mediaIds = new WeakMap<SceneNode, string>();
+const mediaNodes = new Map<string, SceneNode>();
+let nextMediaId = 1;
+let postedMediaLayout = '';
 
 function sendError(error: unknown): void {
     scope.postMessage({
@@ -59,7 +69,21 @@ function callMain(callbackId: number, args: unknown[]): Promise<unknown> {
 
 function decodeValue(value: unknown): unknown {
     if (typeof value !== 'object' || value === null) return value;
-    if ('__canvasWorkerFormController' in value) {
+    if (
+        value instanceof Date ||
+        value instanceof RegExp ||
+        value instanceof Blob ||
+        (typeof ImageBitmap !== 'undefined' && value instanceof ImageBitmap)
+    )
+        return value;
+    if (Object.hasOwn(value, '__canvasWorkerPlainObject')) {
+        const plain = (value as { __canvasWorkerPlainObject: Record<string, unknown> })
+            .__canvasWorkerPlainObject;
+        return Object.fromEntries(
+            Object.entries(plain).map(([key, item]) => [key, decodeValue(item)]),
+        );
+    }
+    if (Object.hasOwn(value, '__canvasWorkerFormController')) {
         const id = (value as WorkerFormControllerReference).__canvasWorkerFormController;
         activeFormControllerIds.add(id);
         let controller = formControllers.get(id);
@@ -69,7 +93,7 @@ function decodeValue(value: unknown): unknown {
         }
         return controller;
     }
-    if ('__canvasWorkerCallback' in value) {
+    if (Object.hasOwn(value, '__canvasWorkerCallback')) {
         const marker = value as WorkerCallbackReference;
         if (marker.kind === 'custom-hit-test') {
             return () => hitResults.get(marker.__canvasWorkerCallback) === true;
@@ -82,14 +106,27 @@ function decodeValue(value: unknown): unknown {
 
 function decodeTree(tree: WorkerVNode[]): VNode[] {
     activeFormControllerIds.clear();
+    const nextGridCache = new Map<number, VNode>();
     const decodeNodes = (nodes: WorkerVNode[]): VNode[] =>
-        nodes.map((node) => ({
-            type: node.type,
-            key: node.key,
-            props: decodeValue(node.props) as Record<string, unknown>,
-            children: decodeNodes(node.children),
-        }));
+        nodes.map((node) => {
+            if (node.type === 'grid-reference') {
+                const cached = virtualGridCache.get(node.gridCacheId);
+                if (!cached) throw new Error(`Unknown Worker Grid cache ${node.gridCacheId}.`);
+                nextGridCache.set(node.gridCacheId, cached);
+                return cached;
+            }
+            const decoded: VNode = {
+                type: node.type,
+                key: node.key,
+                props: decodeValue(node.props) as Record<string, unknown>,
+                children: decodeNodes(node.children),
+            };
+            if (node.gridCacheId !== undefined) nextGridCache.set(node.gridCacheId, decoded);
+            return decoded;
+        });
     const decoded = decodeNodes(tree);
+    virtualGridCache.clear();
+    for (const [id, grid] of nextGridCache) virtualGridCache.set(id, grid);
     for (const id of formControllers.keys()) {
         if (!activeFormControllerIds.has(id)) formControllers.delete(id);
     }
@@ -198,6 +235,71 @@ function postHitSnapshot(): void {
     scope.postMessage({ type: 'hit-snapshot', snapshot });
 }
 
+function postMediaLayout(): void {
+    if (!engine) return;
+    const items: WorkerMediaLayout[] = [];
+    mediaNodes.clear();
+    const modal = activeDialog(engine.scene);
+    for (const node of sceneNodesByType(engine.scene, 'image', 'video')) {
+        const src = node.props.src;
+        if (typeof src !== 'string' || !src) continue;
+        if (node.type !== 'video' && (node.type !== 'image' || !getCanvasImageError(src))) continue;
+        let id = node.type === 'video' ? node.props._workerVideoId : mediaIds.get(node);
+        if (node.type === 'image' && typeof id !== 'string') {
+            const imageId = `canvas-ui-image-${nextMediaId++}`;
+            mediaIds.set(node, imageId);
+            id = imageId;
+        }
+        if (typeof id !== 'string') continue;
+        const video = node.props._videoElement;
+        const width = number(
+            node.props.width,
+            typeof video === 'object' && video !== null && 'videoWidth' in video
+                ? number(video.videoWidth, 0)
+                : 0,
+        );
+        const height = number(
+            node.props.height,
+            typeof video === 'object' && video !== null && 'videoHeight' in video
+                ? number(video.videoHeight, 0)
+                : 0,
+        );
+        const layout = textControlLayout(
+            node,
+            { width, height, transform: nodeTransform(node), visible: true },
+            modal,
+            true,
+        );
+        let opacity = 1;
+        for (let ancestor: SceneNode | null = node; ancestor; ancestor = ancestor.parent) {
+            if (ancestor.props.disabled === true) opacity *= 0.5;
+        }
+        const fit = node.props.objectFit;
+        const objectFit =
+            fit === 'cover' || fit === 'fill' || fit === 'none' || fit === 'scale-down'
+                ? fit
+                : 'contain';
+        items.push({
+            id,
+            type: node.type,
+            src,
+            layout,
+            objectFit,
+            opacity,
+            controlsVisible:
+                node.type === 'video' &&
+                node.props.controls === true &&
+                (node.props.controlsOnHover !== true || node.props._videoControlsVisible === true),
+        });
+        mediaNodes.set(id, node);
+    }
+    const serialized = JSON.stringify(items);
+    if (serialized !== postedMediaLayout) {
+        postedMediaLayout = serialized;
+        scope.postMessage({ type: 'media-layout', items });
+    }
+}
+
 function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
     if (typeof OffscreenCanvas === 'undefined')
         throw new Error('OffscreenCanvas is not supported in this browser.');
@@ -225,6 +327,7 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
     postHitDescriptors();
     postFormStates();
     postHitSnapshot();
+    postMediaLayout();
     engine.start(() => {
         if (!engine || !surface) return;
         inputBridge.afterRender();
@@ -232,6 +335,7 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
         scope.postMessage({ type: 'bitmap', bitmap }, [bitmap]);
         postHitDescriptors();
         postHitSnapshot();
+        postMediaLayout();
     });
 }
 
@@ -276,11 +380,14 @@ function dispose(): void {
     hitResults.clear();
     formControllers.clear();
     activeFormControllerIds.clear();
+    virtualGridCache.clear();
     for (const callback of pendingCallbacks.values())
         callback.reject(new Error('Canvas Worker was disposed.'));
     pendingCallbacks.clear();
     surface = null;
     canvasTarget = null;
+    mediaNodes.clear();
+    postedMediaLayout = '';
 }
 
 scope.onmessage = ({ data }) => {
@@ -292,6 +399,7 @@ scope.onmessage = ({ data }) => {
             postHitDescriptors();
             postFormStates();
             postHitSnapshot();
+            postMediaLayout();
         } else if (data.type === 'pointer') handlePointer(data.action, data.event);
         else if (data.type === 'popup-event') handlePopupEvent(data.action, data.event);
         else if (data.type === 'wheel') {
@@ -319,6 +427,13 @@ scope.onmessage = ({ data }) => {
             inputBridge.handleVideoState(data.id, data.state);
         } else if (data.type === 'video-frame') {
             inputBridge.handleVideoFrame(data.id, data.frame, data.state);
+        } else if (data.type === 'image-fallback-error') {
+            const node = mediaNodes.get(data.id);
+            if (node?.type === 'image' && node.props.src === data.src) {
+                const error = new Error(`Canvas image failed to load: ${data.src}`);
+                if (typeof node.props.onError === 'function') node.props.onError(error);
+                else console.error('[canvas-ui] Image failed to load:', error);
+            }
         } else if (data.type === 'set-static-cache') engine?.setStaticCacheEnabled(data.enabled);
         else if (data.type === 'request-render') engine?.requestRender();
         else if (data.type === 'set-transform') engine?.setNodeTransform(data.key, data.transform);

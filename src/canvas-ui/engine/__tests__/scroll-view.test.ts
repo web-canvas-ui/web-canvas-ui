@@ -8,6 +8,7 @@ import { Rect as VueRect, ScrollView as VueScrollView } from '../../vue/componen
 import type {
     AccessibilitySnapshot,
     CanvasPointerEvent,
+    InputEvents,
     InputLayout,
     VNode,
     WebInputBridge,
@@ -23,15 +24,17 @@ function node(
 
 function setup() {
     const layouts = new Map<string, InputLayout>();
+    const events = new Map<string, InputEvents>();
     let snapshot: AccessibilitySnapshot = { controls: [], order: [] };
     const bridge: WebInputBridge = {
-        mount: (_id, props, layout) => {
+        mount: (_id, props, layout, handlers) => {
             layouts.set(props.placeholder ?? '', layout);
+            events.set(props.placeholder ?? '', handlers);
             return () => {};
         },
-        update: (_id, props, layout) => {
+        update: vi.fn((_id, props, layout) => {
             layouts.set(props.placeholder ?? '', layout);
-        },
+        }),
         pickFiles: vi.fn(),
         setOverlayVisible: vi.fn(),
         syncAccessibility: (next) => {
@@ -72,7 +75,7 @@ function setup() {
         engine.pointerMove(pointer(x, toY));
         engine.pointerUp(pointer(x, toY));
     };
-    return { engine, layouts, snapshot: () => snapshot, wheel, click, drag, bridge };
+    return { engine, layouts, events, snapshot: () => snapshot, wheel, click, drag, bridge };
 }
 
 describe('ScrollView', () => {
@@ -144,6 +147,37 @@ describe('ScrollView', () => {
         expect(layouts.get('Partial')?.transform[5]).toBe(50);
         wheel(20, 20, 100);
         expect(layouts.get('Partial')?.clipPath).toContain('10px');
+    });
+
+    it('updates inputs entering or leaving the viewport without updating still-hidden inputs', () => {
+        const { engine, layouts, events, wheel, bridge } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100, contentHeight: 800 }, [
+                node('input', { y: 10, placeholder: 'First' }),
+                node('input', { y: 160, placeholder: 'Next' }),
+                node('input', { y: 600, placeholder: 'Far' }),
+            ]),
+        ]);
+        events.get('First')?.input('saved', 5);
+        const update = vi.mocked(bridge.update);
+        update.mockClear();
+        wheel(20, 20, 100);
+        expect(update.mock.calls.map(([, props]) => props.placeholder)).toEqual(['First', 'Next']);
+        expect(layouts.get('First')?.visible).toBe(false);
+        expect(layouts.get('Next')?.visible).toBe(true);
+        expect(layouts.get('Next')?.transform[5]).toBe(60);
+
+        update.mockClear();
+        wheel(20, 20, 100);
+        expect(update.mock.calls.map(([, props]) => props.placeholder)).toEqual(['Next']);
+        expect(layouts.get('Next')?.visible).toBe(false);
+
+        update.mockClear();
+        wheel(20, 20, -200);
+        expect(update.mock.calls.map(([, props]) => props.placeholder)).toEqual(['First']);
+        expect(update.mock.calls[0][1].value).toBe('saved');
+        expect(layouts.get('First')?.visible).toBe(true);
+        expect(engine.scene.children[0].children).toHaveLength(3);
     });
 
     it('combines scroll and dialog clipping for partially visible inputs', () => {

@@ -31,13 +31,18 @@ interface VideoHandlers {
  * anonymous CORS first with a single non-CORS retry, and dispatch of load/time events to the
  * handlers. Returns a detach function removing the listeners.
  */
-function configureVideoElement(video: HTMLVideoElement, handlers: VideoHandlers): () => void {
+function configureVideoElement(
+    video: HTMLVideoElement,
+    handlers: VideoHandlers,
+    allowNonCorsRetry = true,
+    onNonCorsRetry?: () => void,
+): () => void {
     // Autoplay is never implied by loading: playback starts only when a drawing node declares
     // `autoplay` or `paused: false`, so simply mounting a <Video> cannot trigger policy errors.
     video.preload = 'auto';
     video.playsInline = true; // required for inline playback on mobile
     video.crossOrigin = 'anonymous'; // keep the destination canvas untainted
-    let canRetryWithoutCors = true;
+    let canRetryWithoutCors = allowNonCorsRetry;
     const onLoadedData = () => {
         canRetryWithoutCors = false;
         handlers.onReady();
@@ -45,6 +50,7 @@ function configureVideoElement(video: HTMLVideoElement, handlers: VideoHandlers)
     const onError = () => {
         if (canRetryWithoutCors) {
             canRetryWithoutCors = false;
+            onNonCorsRetry?.();
             video.removeAttribute('crossorigin');
             video.load();
             return;
@@ -161,14 +167,21 @@ export function createCanvasVideo(
     onLoad: VideoLoadListener,
     onTime: VideoTimeListener,
     onSeeked?: () => void,
+    allowNonCorsRetry = true,
+    onNonCorsRetry?: () => void,
 ): ManagedVideo {
     const video = document.createElement('video');
-    const detach = configureVideoElement(video, {
-        onReady: () => onLoad(null),
-        onFail: (error) => onLoad(error),
-        onTime: (currentTime, duration) => onTime(currentTime, duration),
-        onSeeked,
-    });
+    const detach = configureVideoElement(
+        video,
+        {
+            onReady: () => onLoad(null),
+            onFail: (error) => onLoad(error),
+            onTime: (currentTime, duration) => onTime(currentTime, duration),
+            onSeeked,
+        },
+        allowNonCorsRetry,
+        onNonCorsRetry,
+    );
     video.src = src;
     const managed: ManagedVideo = {
         src,
@@ -178,10 +191,9 @@ export function createCanvasVideo(
         captureFrame: () => {
             if (video.readyState < 2 || video.seeking || !video.videoWidth || !video.videoHeight)
                 return;
-            const canvas =
-                isCanvasElement(managed.frame)
-                    ? managed.frame
-                    : document.createElement('canvas');
+            const canvas = isCanvasElement(managed.frame)
+                ? managed.frame
+                : document.createElement('canvas');
             const context = canvas.getContext('2d');
             if (!context) throw new Error('Canvas 2D context is not available for video seeking.');
             if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;

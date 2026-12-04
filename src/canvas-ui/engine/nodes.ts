@@ -186,6 +186,7 @@ export function isTextControlVisible(
     node: SceneNode,
     layout: InputLayout,
     modal: SceneNode | null = null,
+    clipMedia = false,
 ): boolean {
     if (modal && !isDescendantOf(node, modal)) return false;
     let current: SceneNode | null = node;
@@ -196,7 +197,7 @@ export function isTextControlVisible(
             if (current !== modal || current.props.open !== true) return false;
             return true;
         }
-        if (current.type === 'grid' && typeof current.props.height === 'number') {
+        if (!clipMedia && current.type === 'grid' && typeof current.props.height === 'number') {
             const [a, b, c, d, e, f] = layout.transform;
             const centerX = (a * layout.width) / 2 + (c * layout.height) / 2 + e;
             const centerY = (b * layout.width) / 2 + (d * layout.height) / 2 + f;
@@ -248,8 +249,9 @@ export function textControlLayout(
     node: SceneNode,
     layout: InputLayout,
     modal: SceneNode | null,
+    clipMedia = false,
 ): InputLayout {
-    if (!isTextControlVisible(node, layout, modal)) return { ...layout, visible: false };
+    if (!isTextControlVisible(node, layout, modal, clipMedia)) return { ...layout, visible: false };
     let popupLayer = 0;
     let description: string | undefined;
     let expanded: boolean | undefined;
@@ -283,7 +285,10 @@ export function textControlLayout(
         if (
             ancestor.type === 'scrollView' ||
             ancestor === modal ||
-            ancestor.type === 'popoverContent'
+            ancestor.type === 'popoverContent' ||
+            (clipMedia &&
+                ((ancestor.type === 'grid' && typeof ancestor.props.height === 'number') ||
+                    ancestor.type === 'carousel'))
         ) {
             const transform = nodeTransform(ancestor);
             const dialog = ancestor === modal;
@@ -291,10 +296,24 @@ export function textControlLayout(
             const top = dialog ? number(ancestor.props._dialogPanelY, 0) + 56 : 0;
             const right =
                 left +
-                Math.max(0, number(ancestor.props.width, dialog ? 420 : 0) - (dialog ? 24 : 0));
+                Math.max(
+                    0,
+                    (clipMedia && ancestor.type === 'grid'
+                        ? number(ancestor.props._gridWidth, number(ancestor.props.width, 0))
+                        : number(
+                              ancestor.props.width,
+                              dialog ? 420 : ancestor.type === 'carousel' ? 300 : 0,
+                          )) - (dialog ? 24 : 0),
+                );
             const bottom =
                 top +
-                Math.max(0, number(ancestor.props.height, dialog ? 240 : 0) - (dialog ? 112 : 0));
+                Math.max(
+                    0,
+                    number(
+                        ancestor.props.height,
+                        dialog ? 240 : ancestor.type === 'carousel' ? 180 : 0,
+                    ) - (dialog ? 112 : 0),
+                );
             const points = polygon.map((point) => {
                 const world = transformPoint(point, layout.transform);
                 return invertPoint(world.x, world.y, transform);

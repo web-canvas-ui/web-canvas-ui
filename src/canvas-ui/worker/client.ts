@@ -4,6 +4,7 @@ import type { FormController, FormValues } from '../components/Form/form';
 import { createCanvasVideo } from '../video-assets';
 import type { ManagedVideo } from '../video-assets';
 import { WebInputBridge } from '../input-bridge';
+import { videoControlsLayout } from '../components/Video/logic';
 import type {
     AccessibilitySnapshot,
     CanvasFrameContext,
@@ -26,6 +27,7 @@ import type {
     WorkerFormControllerReference,
     WorkerVNode,
     WorkerVideoState,
+    WorkerMediaLayout,
 } from './protocol';
 import type { HitSnapshot, HitSnapshotEntry } from '../engine/hit-test';
 
@@ -54,8 +56,21 @@ interface HostVideo {
     framePending: boolean;
     frameHandle: number | null;
     usesVideoFrameCallback: boolean;
+    fallback: boolean;
     fullscreenCleanup?: () => void;
     detach: () => void;
+}
+
+interface HostMedia {
+    src: string;
+    type: 'image' | 'video';
+    wrapper: HTMLDivElement;
+    element: HTMLImageElement | HTMLVideoElement;
+}
+
+interface GridCacheCandidate {
+    id: number;
+    cacheable: boolean;
 }
 
 export class WorkerCanvasEngine {
@@ -70,10 +85,15 @@ export class WorkerCanvasEngine {
     >();
     private readonly inputUnmounts = new Map<string, () => void>();
     private readonly videos = new Map<string, HostVideo>();
+    private readonly media = new Map<string, HostMedia>();
+    private mediaLayouts: WorkerMediaLayout[] = [];
     private readonly formControllerIds = new WeakMap<object, string>();
     private readonly formControllers = new Map<string, FormController>();
     private readonly formValues = new Map<string, FormValues>();
     private readonly treeNodes = new Map<string, VNode>();
+    private readonly virtualGridIds = new WeakMap<VNode, number>();
+    private activeVirtualGridIds = new Set<number>();
+    private nextVirtualGridId = 1;
     private customHitDescriptors: CustomHitDescriptor[] = [];
     private nextCallbackId = 1;
     private nextFormControllerId = 1;
@@ -131,13 +151,21 @@ export class WorkerCanvasEngine {
     }
 
     update(tree: VNode[]): void {
+        this.enqueueUpdate(tree, false);
+    }
+
+    private enqueueUpdate(tree: VNode[], force: boolean): void {
         this.currentTree = tree;
         this.rebuildNodeIndex(tree);
         this.updateQueue = this.updateQueue
             .then(async () => {
                 if (this.disposed) return;
                 const transfer: Transferable[] = [];
-                const workerTree = await this.serializeTree(tree, transfer);
+                const { workerTree, activeGridIds } = await this.serializeTree(
+                    tree,
+                    transfer,
+                    force,
+                );
                 if (this.disposed) {
                     transfer.forEach((item) => {
                         if (item instanceof ImageBitmap) item.close();
@@ -145,6 +173,7 @@ export class WorkerCanvasEngine {
                     return;
                 }
                 this.post({ type: 'update', tree: workerTree }, transfer);
+                this.activeVirtualGridIds = activeGridIds;
             })
             .catch((error: unknown) => this.reportError(error));
     }
@@ -154,7 +183,7 @@ export class WorkerCanvasEngine {
     }
 
     requestRender(): void {
-        this.update(this.currentTree);
+        this.enqueueUpdate(this.currentTree, true);
         this.post({ type: 'request-render' });
     }
 
@@ -188,7 +217,11 @@ export class WorkerCanvasEngine {
     wheel(event: CanvasWheelEvent): void {
         const point = this.canvasPoint(event.clientX, event.clientY);
         if (!point) return;
-        if (this.scrollViewContains(point.x, point.y)) event.preventDefault();
+        const dropdownScroll = this.hitSnapshot.scrollRegions?.some(
+            ([left, top, right, bottom]) =>
+                point.x >= left && point.x <= right && point.y >= top && point.y <= bottom,
+        );
+        if (this.scrollViewContains(point.x, point.y) || dropdownScroll) event.preventDefault();
         this.post({ type: 'wheel', ...point, deltaY: event.deltaY });
     }
 
@@ -217,6 +250,8 @@ export class WorkerCanvasEngine {
         this.feedbackElement.remove();
         this.options.canvas.style.cursor = this.originalCursor;
         for (const id of this.videos.keys()) this.disposeVideo(id);
+        for (const media of this.media.values()) media.wrapper.remove();
+        this.media.clear();
         for (const [id, controller] of this.formControllers) {
             unbindFormController(controller, this);
             this.formValues.delete(id);
@@ -224,6 +259,7 @@ export class WorkerCanvasEngine {
         this.formControllers.clear();
         this.callbacks.clear();
         this.treeNodes.clear();
+        this.activeVirtualGridIds.clear();
     }
 
     private sendPointer(
@@ -338,11 +374,14 @@ export class WorkerCanvasEngine {
         const canvas = this.options.canvas;
         const cursorEntry = this.hoveredHit;
         canvas.style.cursor = cursorEntry?.cursor ?? this.originalCursor;
+        const isCustomDrawOrCanvasView = (entry: HitSnapshotEntry | null) =>
+            entry?.kind === 'customDraw' || entry?.kind === 'canvasView';
         const feedback =
             this.pressedHit &&
             this.lastPointer &&
             this.pressedPointerId !== null &&
-            this.hoveredHit?.key === this.pressedHit.key
+            this.hoveredHit?.key === this.pressedHit.key &&
+            !isCustomDrawOrCanvasView(this.pressedHit)
                 ? this.pressedHit
                 : this.hoveredHit?.feedback
                   ? this.hoveredHit
@@ -543,14 +582,20 @@ export class WorkerCanvasEngine {
         );
     }
 
-    private async serializeTree(tree: VNode[], transfer: Transferable[]): Promise<WorkerVNode[]> {
+    private async serializeTree(
+        tree: VNode[],
+        transfer: Transferable[],
+        force: boolean,
+    ): Promise<{ workerTree: WorkerVNode[]; activeGridIds: Set<number> }> {
         const activeFormControllerIds = new Set<string>();
+        const activeGridIds = new Set<number>();
         const encodeValue = async (
             value: unknown,
             path: string,
             owner?: VNode,
             property?: string,
             ancestors = new Set<object>(),
+            gridCandidates: GridCacheCandidate[] = [],
         ): Promise<unknown> => {
             if (typeof value === 'function') {
                 const kind =
@@ -583,10 +628,16 @@ export class WorkerCanvasEngine {
                 throw new TypeError(`Canvas Worker cannot serialize ${path}.`);
             }
             if (value instanceof ImageBitmap) {
+                for (const candidate of gridCandidates) candidate.cacheable = false;
                 transfer.push(value);
                 return value;
             }
-            if (value instanceof Date || value instanceof File || value instanceof Blob)
+            if (
+                value instanceof Date ||
+                value instanceof RegExp ||
+                value instanceof File ||
+                value instanceof Blob
+            )
                 return value;
             if (ancestors.has(value)) {
                 throw new TypeError(`Canvas Worker cannot serialize cyclic data at ${path}.`);
@@ -595,7 +646,14 @@ export class WorkerCanvasEngine {
             if (Array.isArray(value)) {
                 const result = await Promise.all(
                     value.map((item, index) =>
-                        encodeValue(item, `${path}[${index}]`, owner, property, ancestors),
+                        encodeValue(
+                            item,
+                            `${path}[${index}]`,
+                            owner,
+                            property,
+                            new Set(ancestors),
+                            gridCandidates,
+                        ),
                     ),
                 );
                 ancestors.delete(value);
@@ -611,25 +669,59 @@ export class WorkerCanvasEngine {
             if (prototype !== Object.prototype && prototype !== null) {
                 throw new TypeError(`Canvas Worker cannot serialize non-plain object at ${path}.`);
             }
-            const result: Record<string, unknown> = {};
+            const result: Record<string, unknown> = Object.create(null);
             for (const [key, item] of Object.entries(value)) {
-                result[key] = await encodeValue(item, `${path}.${key}`, owner, key, ancestors);
+                result[key] = await encodeValue(
+                    item,
+                    `${path}.${key}`,
+                    owner,
+                    key,
+                    ancestors,
+                    gridCandidates,
+                );
             }
             ancestors.delete(value);
-            return result;
+            return escapeWorkerObject(result);
         };
 
-        const encodeNode = async (node: VNode, path: string): Promise<WorkerVNode> => {
+        const encodeNode = async (
+            node: VNode,
+            path: string,
+            parentCandidates: GridCacheCandidate[] = [],
+        ): Promise<WorkerVNode> => {
+            let candidate: GridCacheCandidate | undefined;
+            if (
+                node.type === 'grid' &&
+                node.props.virtual === true &&
+                typeof node.props._gridCacheToken === 'number'
+            ) {
+                let id = this.virtualGridIds.get(node);
+                if (id === undefined) {
+                    id = this.nextVirtualGridId++;
+                    this.virtualGridIds.set(node, id);
+                }
+                if (!force && this.activeVirtualGridIds.has(id)) {
+                    activeGridIds.add(id);
+                    return { type: 'grid-reference', gridCacheId: id };
+                }
+                candidate = { id, cacheable: true };
+            }
+            const gridCandidates = candidate ? [...parentCandidates, candidate] : parentCandidates;
+            if (node.type === 'form' || node.type === 'customDraw' || node.type === 'canvasView') {
+                for (const ancestor of gridCandidates) ancestor.cacheable = false;
+            }
             const props = { ...node.props };
+            let controllerReference: WorkerFormControllerReference | undefined;
             if (node.type === 'form' && isFormController(props.controller)) {
                 const controllerId = this.registerFormController(
                     props.controller,
                     isFormValues(props.initialValues) ? props.initialValues : {},
                 );
                 activeFormControllerIds.add(controllerId);
-                props.controller = {
+                controllerReference = {
                     __canvasWorkerFormController: controllerId,
-                } satisfies WorkerFormControllerReference;
+                };
+                props.controller = controllerReference;
                 props._workerFormControllerId = controllerId;
             }
             if (node.type === 'customDraw') {
@@ -667,12 +759,31 @@ export class WorkerCanvasEngine {
             }
             const encodedProps: Record<string, unknown> = {};
             for (const [key, value] of Object.entries(props)) {
-                encodedProps[key] = await encodeValue(value, `${path}.${key}`, node, key);
+                encodedProps[key] =
+                    key === 'controller' && controllerReference
+                        ? controllerReference
+                        : await encodeValue(
+                              value,
+                              `${path}.${key}`,
+                              node,
+                              key,
+                              new Set<object>(),
+                              gridCandidates,
+                          );
             }
             const children = await Promise.all(
-                node.children.map((child, index) => encodeNode(child, `${path}.${index}`)),
+                node.children.map((child, index) =>
+                    encodeNode(child, `${path}.${index}`, gridCandidates),
+                ),
             );
-            return { type: node.type, key: node.key, props: encodedProps, children };
+            if (candidate?.cacheable) activeGridIds.add(candidate.id);
+            return {
+                type: node.type,
+                key: node.key,
+                props: escapeWorkerObject(encodedProps),
+                children,
+                ...(candidate?.cacheable ? { gridCacheId: candidate.id } : {}),
+            };
         };
 
         const workerTree = await Promise.all(
@@ -684,7 +795,7 @@ export class WorkerCanvasEngine {
             this.formControllers.delete(id);
             this.formValues.delete(id);
         }
-        return workerTree;
+        return { workerTree, activeGridIds };
     }
 
     private registerCallback(
@@ -770,6 +881,11 @@ export class WorkerCanvasEngine {
         const message = event.data;
         if (message.type === 'hit-snapshot') {
             this.setHitSnapshot(message.snapshot);
+            return;
+        }
+        if (message.type === 'media-layout') {
+            this.mediaLayouts = message.items;
+            this.syncMedia();
             return;
         }
         if (message.type === 'bitmap') {
@@ -923,6 +1039,13 @@ export class WorkerCanvasEngine {
             (error) => this.sendVideoState(id, error),
             () => this.sendVideoState(id),
             () => this.captureVideoFrame(id),
+            true,
+            () => {
+                const host = this.videos.get(id);
+                if (!host) return;
+                host.fallback = true;
+                this.syncMedia();
+            },
         );
         const video = managed.nativeElement;
         if (!video) {
@@ -935,6 +1058,7 @@ export class WorkerCanvasEngine {
             framePending: false,
             frameHandle: null,
             usesVideoFrameCallback: false,
+            fallback: false,
             detach: () => {},
         };
         const onPlay = () => {
@@ -971,8 +1095,12 @@ export class WorkerCanvasEngine {
         const { video } = host;
         if (command === 'play') {
             void video.play().then(
-                () => this.sendVideoState(id),
-                (error: unknown) => this.sendVideoState(id, error),
+                () => {
+                    if (this.videos.get(id) === host) this.sendVideoState(id);
+                },
+                (error: unknown) => {
+                    if (this.videos.get(id) === host) this.sendVideoState(id, error);
+                },
             );
         } else if (command === 'pause') video.pause();
         else if (command === 'seek' && typeof value === 'number' && Number.isFinite(value))
@@ -985,7 +1113,7 @@ export class WorkerCanvasEngine {
 
     private scheduleVideoFrame(id: string): void {
         const host = this.videos.get(id);
-        if (!host || host.video.paused || host.frameHandle !== null) return;
+        if (!host || host.fallback || host.video.paused || host.frameHandle !== null) return;
         const requestVideoFrame = host.video.requestVideoFrameCallback;
         if (typeof requestVideoFrame === 'function') {
             host.usesVideoFrameCallback = true;
@@ -1006,12 +1134,12 @@ export class WorkerCanvasEngine {
 
     private captureVideoFrame(id: string): void {
         const host = this.videos.get(id);
-        if (!host || host.framePending || host.video.readyState < 2) return;
+        if (!host || host.fallback || host.framePending || host.video.readyState < 2) return;
         host.framePending = true;
         void createImageBitmap(host.video).then(
             (frame) => {
                 host.framePending = false;
-                if (this.disposed || !this.videos.has(id)) {
+                if (this.disposed || this.videos.get(id) !== host || host.fallback) {
                     frame.close();
                     return;
                 }
@@ -1036,7 +1164,7 @@ export class WorkerCanvasEngine {
         const host = this.videos.get(id);
         if (!host) return;
         const state = this.readVideoState(host.video, Boolean(host.fullscreenCleanup));
-        if (error !== undefined)
+        if (error !== undefined && error !== null)
             state.error = error instanceof Error ? error.message : String(error);
         this.post({ type: 'video-state', id, state });
     }
@@ -1081,6 +1209,7 @@ export class WorkerCanvasEngine {
             video.remove();
             host.fullscreenCleanup = undefined;
             host.managed.fullscreenCleanup = undefined;
+            this.syncMedia();
             this.sendVideoState(id);
         };
         const handleFullscreenChange = () => {
@@ -1120,6 +1249,83 @@ export class WorkerCanvasEngine {
         host.detach();
         host.managed.dispose();
         this.videos.delete(id);
+        this.media.get(id)?.wrapper.remove();
+        this.media.delete(id);
+    }
+
+    private syncMedia(): void {
+        const active = new Set<string>();
+        for (const item of this.mediaLayouts) {
+            const host = item.type === 'video' ? this.videos.get(item.id) : undefined;
+            if (item.type === 'video' && (!host || !host.fallback || host.managed.src !== item.src))
+                continue;
+            active.add(item.id);
+            let media = this.media.get(item.id);
+            if (media && (media.src !== item.src || media.type !== item.type)) {
+                media.wrapper.remove();
+                this.media.delete(item.id);
+                media = undefined;
+            }
+            if (!media) {
+                const document = this.options.overlay.ownerDocument;
+                const wrapper = document.createElement('div');
+                const image = item.type === 'image' ? document.createElement('img') : undefined;
+                const element = image ?? host?.video;
+                if (!element) throw new Error('Canvas Worker media element is unavailable.');
+                media = { src: item.src, type: item.type, wrapper, element };
+                const created = media;
+                wrapper.setAttribute('aria-hidden', 'true');
+                wrapper.dataset.canvasUiMedia = item.type;
+                Object.assign(wrapper.style, {
+                    position: 'absolute',
+                    left: '0',
+                    top: '0',
+                    transformOrigin: '0 0',
+                    overflow: 'hidden',
+                    pointerEvents: 'none',
+                });
+                Object.assign(element.style, {
+                    display: 'block',
+                    width: '100%',
+                    height: '100%',
+                    pointerEvents: 'none',
+                });
+                if (image) {
+                    image.onerror = () => {
+                        if (this.media.get(item.id) !== created) return;
+                        this.post({ type: 'image-fallback-error', id: item.id, src: item.src });
+                    };
+                    image.src = item.src;
+                }
+                wrapper.appendChild(element);
+                this.options.overlay.appendChild(wrapper);
+                this.media.set(item.id, media);
+            }
+            const { layout } = item;
+            Object.assign(media.wrapper.style, {
+                display: layout.visible ? 'block' : 'none',
+                width: `${layout.width}px`,
+                height: `${layout.height}px`,
+                transform: `matrix(${layout.transform.join(',')})`,
+                clipPath: layout.clipPath ?? '',
+                zIndex: String(layout.popupLayer ?? 0),
+                opacity: String(item.opacity),
+            });
+            if (!host?.fullscreenCleanup) {
+                if (media.element.parentElement !== media.wrapper)
+                    media.wrapper.appendChild(media.element);
+                media.element.style.objectFit = item.objectFit;
+                const barHeight = item.controlsVisible
+                    ? videoControlsLayout(layout.width, layout.height, 0).bar.height
+                    : 0;
+                media.element.style.clipPath = barHeight ? `inset(0 0 ${barHeight}px 0)` : '';
+            }
+        }
+        for (const [id, media] of this.media) {
+            if (active.has(id)) continue;
+            media.wrapper.remove();
+            this.media.delete(id);
+        }
     }
 
     private restoreAccessibility(snapshot: AccessibilitySnapshot): AccessibilitySnapshot {
@@ -1189,6 +1395,17 @@ export class WorkerCanvasEngine {
     private reportError(error: unknown): void {
         console.error('[canvas-ui] Worker renderer failed:', error);
     }
+}
+
+function escapeWorkerObject(value: Record<string, unknown>): Record<string, unknown> {
+    if (
+        Object.hasOwn(value, '__canvasWorkerCallback') ||
+        Object.hasOwn(value, '__canvasWorkerFormController') ||
+        Object.hasOwn(value, '__canvasWorkerPlainObject')
+    ) {
+        return { __canvasWorkerPlainObject: value };
+    }
+    return value;
 }
 
 function isHTMLCanvas(value: unknown): value is HTMLCanvasElement {

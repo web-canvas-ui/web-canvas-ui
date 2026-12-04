@@ -134,6 +134,7 @@ export class EngineState {
         scrollTop: number;
         moved: boolean;
     } | null = null;
+    hoveredDropdown: SceneNode | null = null;
     /** The video node whose seek track is being scrubbed, mirroring the slider drag gesture. */
     activeVideo: SceneNode | null = null;
     hoveredVideo: SceneNode | null = null;

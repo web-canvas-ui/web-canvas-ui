@@ -49,6 +49,10 @@ OR
 
 [▶️ echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg)
 
+[▶️ table-demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx)
+
+[▶️ Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6)
+
 ## Environment and Imports
 
 `web-canvas-ui` uses a “core engine + framework adapters” architecture. For the best performance and native development experience, make sure your host Canvas project is configured for the corresponding framework: React 19+, Vue 3, Svelte 5+, or Angular 17+.

@@ -25,12 +25,15 @@ export interface WorkerFormControllerReference {
     __canvasWorkerFormController: string;
 }
 
-export interface WorkerVNode {
+export interface WorkerSerializedVNode {
     type: VNode['type'];
     key: VNode['key'];
     props: Record<string, unknown>;
     children: WorkerVNode[];
+    gridCacheId?: number;
 }
+
+export type WorkerVNode = WorkerSerializedVNode | { type: 'grid-reference'; gridCacheId: number };
 
 export type WorkerRequest =
     | {
@@ -53,6 +56,7 @@ export type WorkerRequest =
     | { type: 'file-result'; requestId: number; files: File[] }
     | { type: 'video-state'; id: string; state: WorkerVideoState }
     | { type: 'video-frame'; id: string; frame: ImageBitmap; state: WorkerVideoState }
+    | { type: 'image-fallback-error'; id: string; src: string }
     | { type: 'form-set-field'; id: string; name: string; value: unknown }
     | { type: 'set-theme-colors'; colors: Record<string, string> }
     | { type: 'set-static-cache'; enabled: boolean }
@@ -116,9 +120,20 @@ export type WorkerResponse =
     | { type: 'event'; event: unknown }
     | { type: 'form-state'; id: string; values: Record<string, unknown> }
     | { type: 'hit-snapshot'; snapshot: HitSnapshot }
+    | { type: 'media-layout'; items: WorkerMediaLayout[] }
     | WorkerBridgeRequest
     | { type: 'bridge'; method: 'pointer-capture'; pointerId: number; captured: boolean }
     | { type: 'custom-hit-descriptors'; descriptors: CustomHitDescriptor[] };
+
+export interface WorkerMediaLayout {
+    id: string;
+    type: 'image' | 'video';
+    src: string;
+    layout: InputLayout;
+    objectFit: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
+    opacity: number;
+    controlsVisible: boolean;
+}
 
 export interface CustomHitDescriptor {
     callbackId: number;

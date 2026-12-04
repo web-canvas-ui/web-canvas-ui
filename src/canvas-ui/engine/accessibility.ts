@@ -154,6 +154,7 @@ export function accessibilitySnapshot(
                             (typeof value === 'number' &&
                                 typeof bound === 'number' &&
                                 (direction === 1 ? value >= bound : value <= bound)),
+                        hidePointerFocusRing: true,
                         pointerInteractive: true,
                         layout: textControlLayout(
                             node,
@@ -387,6 +388,9 @@ export function accessibilitySnapshot(
                         ? selected.includes(option.value)
                         : selected === option.value,
                     group: id,
+                    ...(node.props._hidePointerFocusRing === true
+                        ? { hidePointerFocusRing: true }
+                        : {}),
                     error: error(node),
                     blur,
                     activate: action(() => {
@@ -510,7 +514,13 @@ export function accessibilitySnapshot(
                             modal,
                         ),
                         change: (value) => {
-                            node.setProps({ _search: value, _optionScroll: 0, _activeOption: -1 });
+                            node.setProps({
+                                _search: value,
+                                _optionScroll: 0,
+                                _activeOption: -1,
+                                _hoverOption: -1,
+                            });
+                            if (state.hoveredDropdown === node) state.hoveredDropdown = null;
                             changed();
                         },
                         keyDown: (key) => {
@@ -547,17 +557,24 @@ export function accessibilitySnapshot(
                                     ),
                                 ),
                             );
-                            node.setProps({ _activeOption: next, _optionScroll: scroll });
+                            node.setProps({
+                                _activeOption: next,
+                                _optionScroll: scroll,
+                                _hoverOption: -1,
+                            });
+                            if (state.hoveredDropdown === node) state.hoveredDropdown = null;
                             changed();
                         },
-                        close: action(() =>
+                        close: action(() => {
+                            if (state.hoveredDropdown === node) state.hoveredDropdown = null;
                             node.setProps({
                                 open: false,
                                 _search: '',
                                 _optionScroll: 0,
                                 _activeOption: -1,
-                            }),
-                        ),
+                                _hoverOption: -1,
+                            });
+                        }),
                     });
                 }
             }

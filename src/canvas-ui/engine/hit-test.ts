@@ -141,6 +141,7 @@ export interface HitSnapshotEntry {
 export interface HitSnapshot {
     revision: number;
     entries: HitSnapshotEntry[];
+    scrollRegions?: Array<readonly [number, number, number, number]>;
 }
 
 const hitIndexes = new WeakMap<SceneNode, HitIndex>();
@@ -287,8 +288,11 @@ function clipBounds(node: SceneNode): Bounds | null {
     return transformBounds(nodeTransform(node), 0, 0, width, height);
 }
 
-function visibleCandidateBounds(candidate: HitCandidate): Bounds | null {
-    let bounds = candidateBounds(candidate);
+function visibleCandidateBounds(
+    candidate: HitCandidate,
+    initialBounds: Bounds | null = candidateBounds(candidate),
+): Bounds | null {
+    let bounds = initialBounds;
     if (!bounds) return null;
     if (candidate.node.type === 'popoverContent') return bounds;
     let parent = candidate.node.parent;
@@ -329,6 +333,7 @@ function hitCursor(node: SceneNode): HitSnapshotEntry['cursor'] {
 export function createHitSnapshot(scene: SceneNode): HitSnapshot {
     const hitIndex = getHitIndex(scene);
     const entries: HitSnapshotEntry[] = [];
+    const scrollRegions: Array<readonly [number, number, number, number]> = [];
     for (const candidate of hitIndex.byNode.values()) {
         if (
             hitIndex.modal &&
@@ -336,6 +341,28 @@ export function createHitSnapshot(scene: SceneNode): HitSnapshot {
             !isDescendantOf(candidate.node, hitIndex.modal.node)
         )
             continue;
+        if (
+            candidate.node.type === 'dropdown' &&
+            candidate.node.props.open === true &&
+            candidate.node.props.disabled !== true
+        ) {
+            const metrics = dropdownMetrics(candidate.node.props);
+            if (metrics.maxScroll > 0) {
+                const { width } = controlSize(candidate.node);
+                const bounds = visibleCandidateBounds(
+                    candidate,
+                    transformBounds(
+                        candidate.transform,
+                        0,
+                        metrics.rowHeight + metrics.search,
+                        width,
+                        metrics.listHeight,
+                    ),
+                );
+                if (bounds)
+                    scrollRegions.push([bounds.left, bounds.top, bounds.right, bounds.bottom]);
+            }
+        }
         const key = candidate.node.props._key;
         const bounds = visibleCandidateBounds(candidate);
         if (typeof key !== 'string' || !bounds) continue;
@@ -356,7 +383,7 @@ export function createHitSnapshot(scene: SceneNode): HitSnapshot {
                 : {}),
         });
     }
-    return { revision: hitIndex.revision, entries };
+    return { revision: hitIndex.revision, entries, scrollRegions };
 }
 
 export function findHit(

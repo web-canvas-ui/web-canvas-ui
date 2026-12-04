@@ -34,4 +34,4 @@ title: 首页
 
 ## 在线示例
 
-[组件演示](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) · [表单演示](https://codesandbox.io/p/sandbox/form-demo-drvqqk) · [ECharts 演示](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) · [GitHub 仓库](https://github.com/web-canvas-ui/web-canvas-ui)
+[组件演示](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) · [表单演示](https://codesandbox.io/p/sandbox/form-demo-drvqqk) · [ECharts演示](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) · [table演示](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) · [2D-游戏演示](https://codesandbox.io/p/sandbox/22x9m6) · [GitHub 仓库](https://github.com/web-canvas-ui/web-canvas-ui)

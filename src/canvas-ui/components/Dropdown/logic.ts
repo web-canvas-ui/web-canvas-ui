@@ -30,6 +30,7 @@ export function selectDropdownOption(node: SceneNode, option: DropdownOption): v
         _search: '',
         _optionScroll: 0,
         _activeOption: -1,
+        _hoverOption: -1,
     });
     const onChange = node.props.onChange;
     if (typeof onChange === 'function') onChange(option.value);
@@ -37,7 +38,14 @@ export function selectDropdownOption(node: SceneNode, option: DropdownOption): v
 
 export function clearDropdown(node: SceneNode): void {
     if (node.props.disabled || node.props.value === '') return;
-    node.setProps({ value: '', open: false, _search: '', _optionScroll: 0, _activeOption: -1 });
+    node.setProps({
+        value: '',
+        open: false,
+        _search: '',
+        _optionScroll: 0,
+        _activeOption: -1,
+        _hoverOption: -1,
+    });
     const onChange = node.props.onChange;
     if (typeof onChange === 'function') onChange('');
 }

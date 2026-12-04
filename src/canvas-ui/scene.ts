@@ -178,6 +178,7 @@ export class SceneNode {
                     props._search = matched?.props._search ?? '';
                     props._optionScroll = matched?.props._optionScroll ?? 0;
                     props._activeOption = matched?.props._activeOption ?? -1;
+                    props._hoverOption = matched?.props._hoverOption ?? -1;
                 }
             }
             if (vnode.type === 'switch') {

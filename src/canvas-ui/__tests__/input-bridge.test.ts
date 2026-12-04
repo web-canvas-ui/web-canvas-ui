@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebInputBridge } from '../input-bridge';
-import type { InputEvents } from '../types';
+import type { AccessibilitySnapshot, InputEvents } from '../types';
 
 class TestInput extends EventTarget {
     style: Record<string, string> = {};
@@ -37,6 +37,98 @@ class TestInput extends EventTarget {
 
 describe('input bridge', () => {
     afterEach(() => vi.unstubAllGlobals());
+
+    it('hides pointer focus rings for controls that opt into it', () => {
+        class TestElement extends EventTarget {
+            style: Record<string, string> = {};
+            children: TestElement[] = [];
+            parentElement: TestElement | null = null;
+            attributes = new Map<string, string>();
+            type = '';
+
+            get nextElementSibling() {
+                return null;
+            }
+
+            appendChild(child: TestElement) {
+                child.parentElement = this;
+                this.children.push(child);
+                return child;
+            }
+
+            insertBefore(child: TestElement, _next: TestElement | null) {
+                return this.appendChild(child);
+            }
+
+            remove() {
+                this.parentElement?.children.splice(this.parentElement.children.indexOf(this), 1);
+                this.parentElement = null;
+            }
+
+            setAttribute(name: string, value: string) {
+                this.attributes.set(name, value);
+            }
+
+            getAttribute(name: string) {
+                return this.attributes.get(name) ?? null;
+            }
+
+            removeAttribute(name: string) {
+                this.attributes.delete(name);
+            }
+        }
+        class TestButton extends TestElement {}
+        class TestInput extends TestElement {}
+        class TestSelect extends TestElement {}
+        const document = Object.assign(new EventTarget(), {
+            activeElement: null as TestElement | null,
+            createElement: (tag: string) =>
+                tag === 'button' ? new TestButton() : new TestElement(),
+        });
+        const overlay = {
+            ownerDocument: document,
+            style: { display: '' },
+            children: [] as TestElement[],
+            appendChild(child: TestElement) {
+                child.parentElement = this as unknown as TestElement;
+                this.children.push(child);
+                return child;
+            },
+            insertBefore(child: TestElement, _next: TestElement | null) {
+                return this.appendChild(child);
+            },
+        };
+        vi.stubGlobal('HTMLButtonElement', TestButton);
+        vi.stubGlobal('HTMLInputElement', TestInput);
+        vi.stubGlobal('HTMLSelectElement', TestSelect);
+        vi.stubGlobal('HTMLElement', TestElement);
+        const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+        const snapshot: AccessibilitySnapshot = {
+            controls: [
+                {
+                    id: 'button',
+                    kind: 'button',
+                    label: 'Action',
+                    disabled: false,
+                    hidePointerFocusRing: true,
+                    layout: { width: 20, height: 20, visible: true, transform: [1, 0, 0, 1, 0, 0] },
+                },
+            ],
+            order: ['button'],
+        };
+        bridge.syncAccessibility(snapshot);
+        const ring = overlay.children[1];
+        const button = overlay.children[2];
+
+        document.dispatchEvent(new Event('pointerdown'));
+        document.activeElement = button;
+        button.dispatchEvent(new Event('focus'));
+        expect(ring.style.display).toBe('none');
+
+        document.dispatchEvent(new Event('keydown'));
+        expect(ring.style.display).toBe('block');
+        bridge.destroy();
+    });
 
     it('exposes native textarea selection and caret while keeping its text transparent', () => {
         class TestTextarea extends TestInput {

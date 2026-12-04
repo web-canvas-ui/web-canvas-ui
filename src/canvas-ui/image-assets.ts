@@ -50,6 +50,10 @@ export function getCanvasImage(src: string): CanvasImageSource | null {
     return source;
 }
 
+export function getCanvasImageError(src: string): Error | null {
+    return assets.get(src)?.error ?? null;
+}
+
 export function subscribeCanvasImage(
     src: string,
     listener: (error: Error | null) => void,
