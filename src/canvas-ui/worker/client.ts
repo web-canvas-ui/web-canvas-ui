@@ -381,6 +381,7 @@ export class WorkerCanvasEngine {
             this.lastPointer &&
             this.pressedPointerId !== null &&
             this.hoveredHit?.key === this.pressedHit.key &&
+            this.pressedHit.feedback &&
             !isCustomDrawOrCanvasView(this.pressedHit)
                 ? this.pressedHit
                 : this.hoveredHit?.feedback

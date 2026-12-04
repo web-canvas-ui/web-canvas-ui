@@ -374,6 +374,7 @@ export function createHitSnapshot(scene: SceneNode): HitSnapshot {
             order: candidate.order,
             cursor,
             feedback:
+                candidate.node.props._showPointerFeedback === true &&
                 cursor !== null &&
                 candidate.node.props.disabled !== true &&
                 candidate.node.type !== 'customDraw' &&

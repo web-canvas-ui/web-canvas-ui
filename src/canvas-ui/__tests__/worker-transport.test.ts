@@ -287,6 +287,61 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
+    it('does not show pointer feedback when clicking targets that have not opted in', () => {
+        const { worker, overlay, engine, canvas } = mediaFixture();
+        worker.emit({
+            type: 'hit-snapshot',
+            snapshot: {
+                revision: 1,
+                entries: [
+                    {
+                        key: 'table-cell',
+                        kind: 'text',
+                        bounds: [0, 0, 40, 40],
+                        order: 1,
+                        cursor: null,
+                        feedback: false,
+                    },
+                    {
+                        key: 'table-row-select',
+                        kind: 'checkbox',
+                        bounds: [50, 0, 90, 40],
+                        order: 2,
+                        cursor: 'pointer',
+                        feedback: false,
+                    },
+                    {
+                        key: 'custom-draw',
+                        kind: 'customDraw',
+                        bounds: [0, 50, 40, 90],
+                        order: 3,
+                        cursor: 'pointer',
+                        feedback: false,
+                    },
+                ],
+            },
+        });
+
+        for (const [clientX, clientY] of [
+            [20, 20],
+            [60, 20],
+            [20, 60],
+        ]) {
+            const pointerEvent = {
+                currentTarget: canvas as unknown as HTMLCanvasElement,
+                clientX,
+                clientY,
+                pointerId: 1,
+                pointerType: 'mouse',
+                preventDefault: vi.fn(),
+            };
+            engine.pointerDown(pointerEvent);
+            expect(overlay.children[0].style.display).toBe('none');
+            engine.pointerUp(pointerEvent);
+        }
+        engine.destroy();
+    });
+
     it('prevents page scrolling while the pointer is over a scrollable dropdown popup', () => {
         const { worker, engine, canvas } = mediaFixture();
         worker.emit({

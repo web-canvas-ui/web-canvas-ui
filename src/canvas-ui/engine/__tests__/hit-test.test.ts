@@ -362,6 +362,7 @@ describe('createHitSnapshot', () => {
             x: 25,
             width: 30,
             height: 20,
+            _showPointerFeedback: true,
             _key: 'clipped-button',
         });
         const decorative = new SceneNode('rect', {
@@ -386,6 +387,40 @@ describe('createHitSnapshot', () => {
         expect(snapshot.entries[0].bounds[1]).toBeCloseTo(0);
         expect(snapshot.entries[0].bounds[2]).toBeCloseTo(50);
         expect(snapshot.entries[0].bounds[3]).toBeCloseTo(20);
+    });
+
+    it('keeps pointer feedback opt-in without disabling interactive hit targets', () => {
+        const scene = root();
+        link(
+            scene,
+            new SceneNode('checkbox', {
+                width: 48,
+                height: 40,
+                _key: 'table-row-select',
+            }),
+        );
+
+        expect(createHitSnapshot(scene).entries[0]).toMatchObject({
+            key: 'table-row-select',
+            cursor: 'pointer',
+            feedback: false,
+        });
+
+        const optedIn = root();
+        link(
+            optedIn,
+            new SceneNode('checkbox', {
+                width: 48,
+                height: 40,
+                _showPointerFeedback: true,
+                _key: 'enabled-feedback',
+            }),
+        );
+        expect(createHitSnapshot(optedIn).entries[0]).toMatchObject({
+            key: 'enabled-feedback',
+            cursor: 'pointer',
+            feedback: true,
+        });
     });
 
     it('omits candidates hidden behind a modal dialog', () => {
