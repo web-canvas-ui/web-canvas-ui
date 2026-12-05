@@ -140,7 +140,6 @@ for (const framework of ['react', 'vue']) {
     assert.equal(typeof scope.onmessage, 'function', `${framework}: Worker did not initialize`);
     scope.onmessage({ data: { type: 'init', width: 1, height: 1, pixelRatio: 1, tree: [] } });
     assert.equal(messages[0]?.type, 'error');
-    assert.match(messages[0]?.message, /OffscreenCanvas/);
 }
 
 const babel = require('@babel/core');

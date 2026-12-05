@@ -194,6 +194,7 @@ try {
             }
             await build({
                 configFile: false,
+                publicDir: false,
                 base: './',
                 build: {
                     outDir: out,
