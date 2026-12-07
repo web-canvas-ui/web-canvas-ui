@@ -1,7 +1,3 @@
-<div align="center">
-  <img src="./src/assets/web-canvas-ui-logo-bright.svg" alt="Project Logo" />
-</div>
-
 # Web Canvas UI (React, Vue 3, Svelte, Angular)
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)

@@ -54,6 +54,11 @@ for (const framework of frameworks) {
     }
     const files = new Set(result.files.map((file) => file.path));
     assert.equal(result.name, `@web-canvas-ui/${framework}`);
+    const buttonTypes =
+        framework === 'svelte'
+            ? 'glass-components/GlassButton/glass-button.d.ts'
+            : 'types/glass-components/GlassButton/glass-button.d.ts';
+    assert(files.has(buttonTypes), `${framework}: missing GlassButton types`);
     assert(![...files].some((file) => file.includes('__tests__/')), `${framework} includes tests`);
     for (const entry of [
         manifest.types,
@@ -94,7 +99,10 @@ for (const framework of frameworks) {
 for (const framework of ['react', 'vue']) {
     const entry = join(root, 'dist', 'packages', framework, 'index.js');
     const exports = await import(pathToFileURL(entry));
-    assert(exports.Canvas && exports.Video, `${framework}: missing public exports`);
+    assert(
+        exports.Canvas && exports.Video && exports.GlassButton,
+        `${framework}: missing public exports`,
+    );
 
     const result = await build({
         configFile: false,

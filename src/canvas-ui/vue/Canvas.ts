@@ -28,6 +28,7 @@ export interface VueCanvasProps {
     style?: object | string;
     ariaLabel?: string;
     staticCache?: boolean;
+    onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
 }
@@ -41,6 +42,7 @@ export const Canvas = defineComponent({
         style: { type: [Object, String] as PropType<object | string>, default: undefined },
         ariaLabel: { type: String, default: 'Canvas' },
         staticCache: { type: Boolean, default: false },
+        onReady: { type: Function as PropType<() => void>, default: undefined },
         onFrame: { type: Function as PropType<CanvasFrameHandler>, default: undefined },
         onEvent: { type: Function as PropType<(event: CanvasUIEvent) => void>, default: undefined },
     },
@@ -78,6 +80,7 @@ export const Canvas = defineComponent({
                 width: props.width,
                 height: props.height,
                 pixelRatio,
+                onReady: () => props.onReady?.(),
                 onFrame: (time, frameContext) => props.onFrame?.(time, frameContext),
                 onEvent: (event) => props.onEvent?.(event),
             });

@@ -2,8 +2,13 @@ import React from 'react';
 import { h } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
-import { Button, Flex, Input, Stack, compileChildren } from '../react/components';
-import { Button as VueButton, Flex as VueFlex, Stack as VueStack } from '../vue/components';
+import { Button, Flex, GlassButton, Input, Stack, compileChildren } from '../react/components';
+import {
+    Button as VueButton,
+    Flex as VueFlex,
+    GlassButton as VueGlassButton,
+    Stack as VueStack,
+} from '../vue/components';
 import { compileVueChildren } from '../vue/compile';
 import type {
     AccessibilitySnapshot,
@@ -78,6 +83,44 @@ function setup() {
 }
 
 describe('Stack', () => {
+    it('compiles GlassButton text children in React and Vue and preserves stack layout', () => {
+        const react = compileChildren(
+            React.createElement(
+                Stack,
+                { gap: 8 },
+                React.createElement(GlassButton, {}, 'Save'),
+                React.createElement(GlassButton, { text: 'Override' }, 'Ignored'),
+            ),
+        );
+        const vue = compileVueChildren(h(VueGlassButton, {}, { default: () => ['Save'] }));
+        expect(react[0].children[0]).toMatchObject({
+            type: 'glassButton',
+            props: { text: 'Save' },
+        });
+        expect(react[0].children[1].props.text).toBe('Override');
+        expect(vue[0]).toMatchObject({
+            type: 'glassButton',
+            props: { text: 'Save' },
+        });
+        expect(() =>
+            compileChildren(React.createElement(GlassButton, {}, React.createElement(Button))),
+        ).toThrow('GlassButton');
+        expect(() =>
+            compileVueChildren(h(VueGlassButton, {}, { default: () => [h(VueButton)] })),
+        ).toThrow('GlassButton');
+        const { engine, click } = setup();
+        const onClick = vi.fn();
+        engine.update([
+            node('stack', { gap: 8 }, [
+                node('glassButton', { text: 'First' }),
+                node('glassButton', { text: 'Second', onClick }),
+            ]),
+        ]);
+        click(10, 58);
+        expect(onClick).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
     it('compiles React and Vue children and rejects invalid settings', () => {
         const react = compileChildren(
             React.createElement(

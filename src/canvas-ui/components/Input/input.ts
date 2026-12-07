@@ -38,6 +38,7 @@ export type InputDrawProps = InputProps & {
     _nativeEmailCaret?: boolean;
     _nativeCaret?: boolean;
     _selectionActive?: boolean;
+    _selectionEnd?: number;
     _scrollTop?: number;
     _scrollHeight?: number;
     _scrollClientWidth?: number;
@@ -124,6 +125,41 @@ export function drawInput(
     const scrollTop = multiline
         ? Math.max(0, Math.min(contentHeight - height, number(props._scrollTop, 0)))
         : 0;
+    if (multiline && props._selectionActive && props._selectionEnd !== undefined) {
+        const selectionStart = Math.min(cursorPosition, props._selectionEnd);
+        const selectionEnd = Math.max(cursorPosition, props._selectionEnd);
+        let searchFrom = 0;
+        const fallbackSelectionLines = lines.map((line, index) => {
+            const found = text.indexOf(line, searchFrom);
+            const start = found < 0 ? searchFrom : found;
+            searchFrom = start + line.length;
+            return {
+                y: index * lineHeight,
+                segments: line ? [{ text: line, x: 0, start }] : [],
+            };
+        });
+        const selectionLines = textareaLayout?.lines ?? fallbackSelectionLines;
+        context.fillStyle = 'rgba(22, 119, 255, 0.32)';
+        for (const line of selectionLines) {
+            for (const segment of line.segments) {
+                const segmentEnd = segment.start + segment.text.length;
+                const selectedStart = Math.max(selectionStart, segment.start);
+                const selectedEnd = Math.min(selectionEnd, segmentEnd);
+                if (selectedEnd <= selectedStart) continue;
+                const prefix = segment.text.slice(0, selectedStart - segment.start);
+                const selectedText = segment.text.slice(
+                    selectedStart - segment.start,
+                    selectedEnd - segment.start,
+                );
+                const x = padding + segment.x + context.measureText(prefix).width;
+                const y = padding + line.y - scrollTop + (lineHeight - fontSize) / 2;
+                context.fillRect(x, y, context.measureText(selectedText).width, fontSize);
+            }
+        }
+        context.fillStyle = value
+            ? string(props.color, themeColor(context, '--canvas-ui-input-color', '#333'))
+            : themeColor(context, '--canvas-ui-input-placeholder-color', '#999');
+    }
     if (multiline) {
         if (textareaLayout) {
             textareaLayout.lines.forEach((line) => {

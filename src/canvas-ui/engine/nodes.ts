@@ -69,11 +69,12 @@ export function isCanvasElement(value: unknown): value is HTMLCanvasElement {
 
 export function isInteractive(type: string): boolean {
     return (
-        type === 'button' ||
+        isButtonKind(type) ||
         type === 'upload' ||
         type === 'switch' ||
         type === 'slider' ||
         type === 'dropdown' ||
+        type === 'menu' ||
         type === 'tabs' ||
         type === 'collapse' ||
         type === 'grid' ||
@@ -114,6 +115,12 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
         const size = number(node.props.size, 24);
         return { width: size, height: size };
     }
+    if (node.type === 'menu') {
+        return {
+            width: number(node.props.width, 240),
+            height: number(node.props.height, 320),
+        };
+    }
     if (node.type === 'customDraw') {
         return {
             width: number(node.props.width, 0),
@@ -146,7 +153,7 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
               ? 44
               : node.type === 'slider'
                 ? 160
-                : node.type === 'button'
+                : isButtonKind(node.type)
                   ? 120
                   : 200;
     const heightFallback =
@@ -156,7 +163,7 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
               ? 24
               : node.type === 'slider'
                 ? 32
-                : node.type === 'button'
+                : isButtonKind(node.type)
                   ? 40
                   : 36;
     if (node.type === 'switch' || node.type === 'slider') {
@@ -170,7 +177,7 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
             width: number(node.props.width, widthFallback),
             height: uploadHeight(node.props),
         };
-    if (node.type === 'button' || node.type === 'dropdown' || node.type === 'datePicker') {
+    if (isButtonKind(node.type) || node.type === 'dropdown' || node.type === 'datePicker') {
         return {
             width: number(node.props.width, widthFallback),
             height: number(node.props.height, heightFallback),
@@ -360,3 +367,4 @@ export function textControlLayout(
             : undefined,
     };
 }
+import { isButtonKind } from '../components/shared';

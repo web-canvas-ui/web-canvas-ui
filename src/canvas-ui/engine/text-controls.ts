@@ -87,7 +87,12 @@ export function syncTextControls(
                 if (node.props.disabled || (node.type === 'input' && node.props.readOnly)) return;
                 if (node.props._controlledValue !== true)
                     state.inputValues.set(description.id, nextValue);
-                node.setProps({ value: nextValue, cursorPos: cursor, _selectionActive: false });
+                node.setProps({
+                    value: nextValue,
+                    cursorPos: cursor,
+                    _selectionActive: false,
+                    _selectionEnd: undefined,
+                });
                 const callback = node.props.onChange;
                 if (typeof callback === 'function') callback(nextValue);
                 if (node.type === 'input' && node.props.clearable) changed();
@@ -96,6 +101,7 @@ export function syncTextControls(
                 node.setProps({
                     cursorPos: cursor,
                     _selectionActive: selectionEnd !== undefined && selectionEnd > cursor,
+                    _selectionEnd: selectionEnd,
                 }),
             focus: () => {
                 node.setProps({ focused: true });

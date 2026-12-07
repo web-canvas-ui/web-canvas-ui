@@ -37,6 +37,7 @@ interface WorkerCanvasOptions {
     width: number;
     height: number;
     pixelRatio: number;
+    onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
 }
@@ -112,6 +113,7 @@ export class WorkerCanvasEngine {
     private refreshPending = false;
     private currentTree: VNode[] = [];
     private disposed = false;
+    private readyNotified = false;
     private readonly options: WorkerCanvasOptions;
     private themeObserver: MutationObserver | null = null;
     private popupListenerDocument: Document | null = null;
@@ -1047,6 +1049,12 @@ export class WorkerCanvasEngine {
         }
         if (message.type === 'error') {
             this.reportError(new Error(message.message));
+            return;
+        }
+        if (message.type === 'ready') {
+            if (this.readyNotified) return;
+            this.readyNotified = true;
+            this.options.onReady?.();
             return;
         }
         if (message.type === 'custom-hit-descriptors') {

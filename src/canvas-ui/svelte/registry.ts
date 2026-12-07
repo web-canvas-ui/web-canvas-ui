@@ -67,7 +67,7 @@ function validateLeafProps(
     props: Record<string, unknown>,
     hasChildren: boolean,
 ): void {
-    if (!hasChildren && kind !== 'button' && props.children != null) {
+    if (!hasChildren && !isButtonKind(kind) && props.children != null) {
         const name = kind[0].toUpperCase() + kind.slice(1);
         throw new Error(
             `<${name}> does not accept children.${kind === 'text' ? ' Use the text prop instead.' : ''}`,
@@ -115,3 +115,4 @@ export function buildTree(scope: NodeScope): VNode[] {
         children: entry.children ? buildTree(entry.children) : [],
     }));
 }
+import { isButtonKind } from '../components/shared';

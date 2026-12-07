@@ -12,6 +12,8 @@ interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
     events: InputEvents;
     previousValue: string;
+    composing: boolean;
+    compositionValue: string | null;
 }
 
 interface MountedAccessible {
@@ -46,12 +48,12 @@ export function overlayTextStyle(
         textRendering: 'auto',
         paddingLeft: `${padding}px`,
         paddingRight: `${padding}px`,
-        // A textarea also needs the vertical inset and the 1.35 leading the Canvas line box uses.
+        // Match the Canvas line box so native selection painting stays aligned with its text.
+        lineHeight: '1.35',
         ...(multiline
             ? {
                   paddingTop: `${padding}px`,
                   paddingBottom: `${padding}px`,
-                  lineHeight: '1.35',
                   overflowY: 'auto',
                   overflowX: 'hidden',
                   overflowWrap: 'break-word',
@@ -97,6 +99,9 @@ export class WebInputBridge implements WebInputBridgeContract {
                 -webkit-text-fill-color: transparent;
                 background: rgba(22, 119, 255, 0.32);
             }
+            [data-canvas-ui-textarea-overlay]::selection {
+                background: transparent;
+            }
             [data-canvas-ui-text-overlay]::-webkit-search-cancel-button {
                 display: none;
             }
@@ -121,6 +126,9 @@ export class WebInputBridge implements WebInputBridgeContract {
         ) {
             element.setAttribute('data-canvas-ui-text-overlay', '');
         }
+        if (id.startsWith('textarea:')) {
+            element.setAttribute('data-canvas-ui-textarea-overlay', '');
+        }
         if (element instanceof HTMLInputElement) element.autocomplete = 'off';
         Object.assign(element.style, {
             position: 'absolute',
@@ -139,6 +147,8 @@ export class WebInputBridge implements WebInputBridgeContract {
             pointerEvents: 'auto',
         });
         element.addEventListener('input', this.handleInput);
+        element.addEventListener('compositionstart', this.handleCompositionStart);
+        element.addEventListener('compositionend', this.handleCompositionEnd);
         element.addEventListener('select', this.handleSelection);
         element.addEventListener('focus', this.handleFocus);
         element.addEventListener('blur', this.handleBlur);
@@ -148,7 +158,13 @@ export class WebInputBridge implements WebInputBridgeContract {
             element.addEventListener('scroll', this.handleTextareaScroll);
         }
         this.trackSelections();
-        this.mounted.set(id, { element, events, previousValue: '' });
+        this.mounted.set(id, {
+            element,
+            events,
+            previousValue: '',
+            composing: false,
+            compositionValue: null,
+        });
         this.overlay.appendChild(element);
         this.update(id, props, layout);
         return () => this.unmount(id);
@@ -218,8 +234,10 @@ export class WebInputBridge implements WebInputBridgeContract {
         } else {
             element.removeAttribute('maxLength');
         }
-        if (element.value !== value) element.value = value;
-        mounted.previousValue = element.value;
+        if (!mounted.composing) {
+            if (element.value !== value) element.value = value;
+            mounted.previousValue = element.value;
+        }
         const multiline = element instanceof HTMLTextAreaElement;
         const singleLine =
             (id.startsWith('input:') || id.startsWith('inputNumber:')) &&
@@ -800,6 +818,8 @@ export class WebInputBridge implements WebInputBridgeContract {
         if (!mounted) return;
         const { element } = mounted;
         element.removeEventListener('input', this.handleInput);
+        element.removeEventListener('compositionstart', this.handleCompositionStart);
+        element.removeEventListener('compositionend', this.handleCompositionEnd);
         element.removeEventListener('select', this.handleSelection);
         element.removeEventListener('focus', this.handleFocus);
         element.removeEventListener('blur', this.handleBlur);
@@ -891,6 +911,12 @@ export class WebInputBridge implements WebInputBridgeContract {
     private readonly handleInput = (event: Event) => {
         const mounted = this.find(event.currentTarget);
         if (mounted) {
+            if (mounted.composing || ('isComposing' in event && event.isComposing === true)) return;
+            if (mounted.compositionValue !== null) {
+                const compositionValue = mounted.compositionValue;
+                mounted.compositionValue = null;
+                if (mounted.element.value === compositionValue) return;
+            }
             if (
                 mounted.element instanceof HTMLInputElement &&
                 mounted.element.type === 'date' &&
@@ -905,6 +931,26 @@ export class WebInputBridge implements WebInputBridgeContract {
                 mounted.element.selectionStart ?? mounted.element.value.length,
             );
         }
+    };
+
+    private readonly handleCompositionStart = (event: Event) => {
+        const mounted = this.find(event.currentTarget);
+        if (!mounted) return;
+        mounted.composing = true;
+        mounted.compositionValue = null;
+    };
+
+    private readonly handleCompositionEnd = (event: Event) => {
+        const mounted = this.find(event.currentTarget);
+        if (!mounted) return;
+        mounted.composing = false;
+        mounted.compositionValue = mounted.element.value;
+        if (mounted.previousValue === mounted.element.value) return;
+        mounted.previousValue = mounted.element.value;
+        mounted.events.input(
+            mounted.element.value,
+            mounted.element.selectionStart ?? mounted.element.value.length,
+        );
     };
 
     private readonly handleSelection = (event: Event) => {

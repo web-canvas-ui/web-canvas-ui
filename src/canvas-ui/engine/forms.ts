@@ -470,7 +470,7 @@ export function prepareForm(
             };
         }
         if (
-            node.type === 'button' &&
+            isButtonKind(node.type) &&
             (node.props.formAction === 'submit' || node.props.formAction === 'reset')
         ) {
             const click = node.props.onClick;
@@ -575,3 +575,4 @@ export function prepareForm(
             : undefined;
     return children;
 }
+import { isButtonKind } from '../components/shared';

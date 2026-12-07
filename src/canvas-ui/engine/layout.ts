@@ -25,6 +25,8 @@ import {
     pageCount,
     validatePaginationProps,
 } from '../components/Pagination';
+import { menuMetrics, validateMenuProps } from '../components/Menu/logic';
+import type { MenuDrawProps } from '../components/Menu';
 
 /**
  * The declarative-tree normalization pass. {@link prepare} walks the incoming VNode
@@ -662,6 +664,40 @@ export function prepare(
             });
             nextProps._stateKey = stateKey;
             nextProps._activeKeys = [...activeKeys];
+        } else if (vnode.type === 'menu') {
+            validateMenuProps(props);
+            const stateKey = `${path}:${keyForState(props, 'defaultExpandedKeys')}`;
+            const expandedKeys =
+                Array.isArray(props.expandedKeys)
+                    ? new Set(
+                          props.expandedKeys.filter(
+                              (key): key is string => typeof key === 'string',
+                          ),
+                      )
+                    : (state.menuExpandedKeys.get(stateKey) ??
+                      new Set(
+                          (props.defaultExpandedKeys as string[] | undefined) ?? [],
+                      ));
+            if (props.expandedKeys === undefined)
+                state.menuExpandedKeys.set(stateKey, expandedKeys);
+
+            const selectedKey =
+                typeof props.selectedKey === 'string'
+                    ? props.selectedKey
+                    : (state.menuSelectedKeys.get(stateKey) ??
+                      (typeof props.defaultSelectedKey === 'string'
+                          ? props.defaultSelectedKey
+                          : undefined));
+            if (props.selectedKey === undefined && selectedKey !== undefined)
+                state.menuSelectedKeys.set(stateKey, selectedKey);
+
+            nextProps._menuStateKey = stateKey;
+            nextProps._menuExpandedKeys = [...expandedKeys];
+            nextProps._menuSelectedKey = selectedKey;
+            nextProps._menuScrollTop = state.menuScrollPositions.get(stateKey) ?? 0;
+            const metrics = menuMetrics(nextProps as unknown as MenuDrawProps);
+            nextProps._menuScrollTop = metrics.scrollTop;
+            state.menuScrollPositions.set(stateKey, metrics.scrollTop);
         }
         return {
             ...vnode,

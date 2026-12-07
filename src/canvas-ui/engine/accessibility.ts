@@ -28,8 +28,10 @@ import { popupFocusChange, popupForNode, setPopupOpen } from './popup';
 import { multiplyTransform, nodeTransform } from './transform';
 import { chooseUploadFiles, removeUploadFile } from './uploads';
 import { UPLOAD_ROW_HEIGHT } from '../components/Upload';
-import { setGridScroll } from './interaction';
+import { activateMenuRow, setGridScroll } from './interaction';
 import { NUMBER_BUTTON_WIDTH } from '../components/InputNumber';
+import { menuMetrics } from '../components/Menu/logic';
+import type { MenuDrawProps } from '../components/Menu';
 
 const ids = new WeakMap<SceneNode, string>();
 let nextId = 0;
@@ -118,12 +120,14 @@ export function accessibilitySnapshot(
         'alert',
         'scrollView',
         'button',
+        'glassButton',
         'upload',
         'switch',
         'radio',
         'checkbox',
         'slider',
         'dropdown',
+        'menu',
     ).forEach((node) => {
         if (!hasVisibleAncestors(node)) return;
         currentNode = node;
@@ -286,7 +290,7 @@ export function accessibilitySnapshot(
                     },
                 });
             }
-        } else if (node.type === 'button') {
+        } else if (isButtonKind(node.type)) {
             add({
                 id,
                 kind: 'button',
@@ -578,6 +582,33 @@ export function accessibilitySnapshot(
                     });
                 }
             }
+        } else if (node.type === 'menu') {
+            const metrics = menuMetrics(node.props as unknown as MenuDrawProps);
+            const expandedKeys = new Set(node.props._menuExpandedKeys as string[] | undefined);
+            const transform = nodeTransform(node);
+            metrics.rows.forEach((row, index) => {
+                const y = index * metrics.itemHeight - metrics.scrollTop;
+                if (y < 0 || y + metrics.itemHeight > metrics.height) return;
+                add({
+                    id: `${id}:${row.item.key}`,
+                    kind: 'button',
+                    label: row.item.label,
+                    group: label(node, 'Menu'),
+                    layout: textControlLayout(
+                        node,
+                        {
+                            width: metrics.width,
+                            height: metrics.itemHeight,
+                            transform: multiplyTransform(transform, { y }),
+                            visible: true,
+                        },
+                        modal,
+                    ),
+                    disabled: disabled || row.item.disabled === true,
+                    ...(row.hasChildren ? { expanded: expandedKeys.has(row.item.key) } : {}),
+                    activate: action(() => activateMenuRow(state, node, row.item)),
+                });
+            });
         }
     });
 
@@ -638,3 +669,4 @@ export function accessibilitySnapshot(
             : undefined,
     };
 }
+import { isButtonKind } from '../components/shared';

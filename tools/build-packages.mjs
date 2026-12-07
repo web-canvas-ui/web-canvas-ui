@@ -29,6 +29,7 @@ function stageSource(framework) {
         'types.ts',
         'video-assets.ts',
         'components',
+        'glass-components',
         'engine',
         'worker',
         framework,
@@ -112,7 +113,7 @@ function manifest(framework) {
             'types',
             'theme.css',
             ...(svelte
-                ? ['svelte', 'components', 'engine', 'worker', '*.js', '*.d.ts']
+                ? ['svelte', 'components', 'glass-components', 'engine', 'worker', '*.js', '*.d.ts']
                 : ['assets']),
         ],
         sideEffects: ['*.css'],

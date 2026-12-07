@@ -9,6 +9,12 @@ title: 组件与 API
 
 先阅读[通用属性](common.html)，再选择组件查看属性、默认值和示例。
 
+原有控件归为普通组件。Glass 组件是独立的视觉系列，由同一个 Canvas 2D 引擎绘制，四个框架适配器均可使用。
+
+## Glass 组件
+
+- [GlassButton](glass-button.html) — 透明或着色玻璃风格按钮，支持按压反馈。
+
 ## 画布与自定义绘制
 
 - [Canvas](canvas.html) — 场景容器、事件和重绘。
@@ -31,7 +37,7 @@ title: 组件与 API
 - [Image](image.html) · [Video](video.html) · [Progress](progress.html)
 - [Alert](alert.html) · [Message](message.html)
 - [Carousel 与 CarouselItem](carousel.html) · [Tabs 与 TabItem](tabs.html)
-- [Collapse 与 CollapseItem](collapse.html) · [Dialog](dialog.html)
+- [Collapse 与 CollapseItem](collapse.html) · [Menu](menu.html) · [Dialog](dialog.html)
 - [Tooltip](tooltip.html) · [Popover](popover.html)
 
 更多主题配置和导出选项请参阅[主题指南](../guide/theme.html)和[图片导出](../guide/export.html)。

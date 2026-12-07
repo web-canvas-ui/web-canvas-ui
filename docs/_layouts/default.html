@@ -1,11 +1,13 @@
 {% assign lang = page.lang | default: site.lang %} {% assign prefix = '' %} {% if lang == 'zh-CN' %}
 {% assign prefix = '/zh-CN' %} {% assign english_url = page.url | remove_first: '/zh-CN' %} {%
 assign chinese_url = page.url %} {% else %} {% assign english_url = page.url %} {% assign
-chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
-{% assign page_name = page.path | split: '/' | last | remove: '.md' %}
-{% assign api_path = prefix | append: '/api/' %}
-{% assign is_api = false %}
-{% if page.url contains api_path %}{% assign is_api = true %}{% endif %}
+chinese_url = page.url | prepend: '/zh-CN' %} {% endif %} {% assign page_name = page.path | split:
+'/' | last | remove: '.md' %} {% assign api_path = prefix | append: '/api/' %} {% assign is_api =
+false %} {% if page.url contains api_path %}{% assign is_api = true %}{% endif %} {% assign is_home
+= false %} {% if page.url == '/' or page.url == '/zh-CN/' %}{% assign is_home = true %}{% endif %}
+{% assign open_component_menu = false %} {% if is_api and page_name != 'index' and page_name !=
+'common' %} {% assign open_component_menu = true %} {% endif %}
+{% assign is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true %}{% endif %}
 <!doctype html>
 <html lang="{{ lang }}">
     <head>
@@ -15,7 +17,10 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
         <meta name="description" content="{{ site.description }}" />
         <link rel="icon" type="image/png" href="{{ '/favicon.png' | relative_url }}" />
         <link rel="shortcut icon" type="image/png" href="{{ '/favicon.png' | relative_url }}" />
-        <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}" />
+        <link
+            rel="stylesheet"
+            href="{{ '/assets/style.css' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"
+        />
     </head>
     <body>
         <header class="site-header">
@@ -51,7 +56,8 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
                 </span>
             </nav>
         </header>
-        <div class="page">
+        <div class="page{% if is_home %} page-home{% endif %}">
+            {% unless is_home %}
             <aside class="sidebar">
                 <nav
                     aria-label="{% if lang == 'zh-CN' %}文档导航{% else %}Documentation navigation{% endif %}"
@@ -85,28 +91,53 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %}
                         >{% if lang == 'zh-CN' %}组件与 API 索引{% else %}Component and API index{%
                         endif %}</a
                     >
-                    <details class="component-menu" {% if is_api and page_name != 'index' and page_name != 'common' %}open{% endif %}>
-                        <summary>{% if lang == 'zh-CN' %}组件{% else %}Components{% endif %}</summary>
+                    <details class="component-menu" {% if open_component_menu and is_glass == false %}open{% endif %}>
+                        <summary>
+                            {% if lang == 'zh-CN' %}普通组件{% else %}Standard components{% endif %}
+                        </summary>
                         {% for group in site.data.components %}
+                        {% unless group.glass %}
+                        <div class="component-group">
+                            <h3>
+                                {% if lang == 'zh-CN' %}{{ group.zh }}{% else %}{{ group.en }}{%
+                                endif %}
+                            </h3>
+                            {% for item in group.items %} {% assign component_url = api_path |
+                            append: item.page | append: '.html' %}
+                            <a
+                                href="{{ component_url | relative_url }}"
+                                class="{% if is_api and item.page == page_name %}active{% endif %}"
+                                >{{ item.name }}</a
+                            >
+                            {% endfor %}
+                        </div>
+                        {% endunless %}
+                        {% endfor %}
+                    </details>
+                    <details class="component-menu" {% if is_glass %}open{% endif %}>
+                        <summary>
+                            {% if lang == 'zh-CN' %}Glass 组件{% else %}Glass components{% endif %}
+                        </summary>
+                        {% for group in site.data.components %}{% if group.glass %}
                         <div class="component-group">
                             <h3>{% if lang == 'zh-CN' %}{{ group.zh }}{% else %}{{ group.en }}{% endif %}</h3>
                             {% for item in group.items %}
                             {% assign component_url = api_path | append: item.page | append: '.html' %}
-                            <a href="{{ component_url | relative_url }}"{% if is_api and item.page == page_name %} class="active"{% endif %}>{{ item.name }}</a>
+                            <a href="{{ component_url | relative_url }}"
+                               class="{% if is_api and item.page == page_name %}active{% endif %}">{{ item.name }}</a>
                             {% endfor %}
                         </div>
-                        {% endfor %}
+                        {% endif %}{% endfor %}
                     </details>
                     <a href="{{ prefix | append: '/api/common.html' | relative_url }}"
                         >{% if lang == 'zh-CN' %}通用属性{% else %}Common props{% endif %}</a
                     >
                 </nav>
             </aside>
-            <main id="content" class="content">
-                {% if is_api and page_name != 'index' and page_name != 'common' %}
-                {% include component-demo.html component=page_name lang=lang %}
-                {% endif %}
-                {{ content }}
+            {% endunless %}
+            <main id="content" class="content{% if is_home %} home-content{% endif %}">
+                {% if is_api and page_name != 'index' and page_name != 'common' %} {% include
+                component-demo.html component=page_name lang=lang %} {% endif %} {{ content }}
             </main>
         </div>
         <footer>

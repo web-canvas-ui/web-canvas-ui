@@ -14,6 +14,7 @@
         style?: string | Record<string, string | number | undefined>;
         ariaLabel?: string;
         staticCache?: boolean;
+        onReady?: () => void;
         onFrame?: CanvasFrameHandler;
         onEvent?: (event: CanvasUIEvent) => void;
         children?: Snippet;
@@ -27,6 +28,7 @@
         style,
         ariaLabel = 'Canvas',
         staticCache = false,
+        onReady,
         onFrame,
         onEvent,
         children,
@@ -108,6 +110,7 @@
             width,
             height,
             pixelRatio: actualPixelRatio,
+            onReady: () => onReady?.(),
             onFrame: (time, frameContext) => onFrame?.(time, frameContext),
             onEvent: event => onEvent?.(event),
         });

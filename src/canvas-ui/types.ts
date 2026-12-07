@@ -1,6 +1,7 @@
 import type {
     AlertProps,
     ButtonProps,
+    GlassButtonProps,
     CarouselItemProps,
     CarouselProps,
     CheckboxProps,
@@ -24,6 +25,7 @@ import type {
     ImageProps,
     InputProps,
     InputNumberProps,
+    MenuProps,
     ProgressProps,
     TableProps,
     PaginationProps,
@@ -58,6 +60,7 @@ export type ComponentKind =
     | 'input'
     | 'inputNumber'
     | 'datePicker'
+    | 'menu'
     | 'radio'
     | 'checkbox'
     | 'upload'
@@ -68,6 +71,7 @@ export type ComponentKind =
     | 'slider'
     | 'switch'
     | 'button'
+    | 'glassButton'
     | 'image'
     | 'icon'
     | 'dialog'
@@ -121,6 +125,7 @@ export type {
     AlertProps,
     AlertType,
     ButtonProps,
+    GlassButtonProps,
     CarouselItemProps,
     CarouselProps,
     CheckboxProps,
@@ -160,6 +165,8 @@ export type {
     ImageProps,
     InputProps,
     InputNumberProps,
+    MenuItemData,
+    MenuProps,
     ProgressProps,
     TableColumn,
     TableProps,
@@ -199,6 +206,7 @@ export interface CanvasComponentProps {
     input: InputProps;
     inputNumber: InputNumberProps;
     datePicker: DatePickerProps;
+    menu: MenuProps;
     radio: RadioProps;
     checkbox: CheckboxProps;
     upload: UploadProps;
@@ -209,6 +217,7 @@ export interface CanvasComponentProps {
     slider: SliderProps;
     switch: SwitchProps;
     button: Omit<ButtonProps, 'children'>;
+    glassButton: Omit<GlassButtonProps, 'children'>;
     image: ImageProps;
     icon: IconProps;
     dialog: Omit<DialogProps, 'children'>;
@@ -412,6 +421,7 @@ export interface CanvasProps {
     className?: string;
     ariaLabel?: string;
     staticCache?: boolean;
+    onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
     children?: unknown;

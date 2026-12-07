@@ -122,6 +122,7 @@ describe('overlayTextStyle', () => {
         ).toMatchObject({
             fontFamily: 'monospace',
             fontSize: '20px',
+            lineHeight: '1.35',
             letterSpacing: '0px',
             fontKerning: 'auto',
             textRendering: 'auto',
@@ -141,9 +142,9 @@ describe('overlayTextStyle', () => {
 
     it('keeps the 1.35 leading and vertical padding for a textarea', () => {
         expect(overlayTextStyle({ padding: 6 }, true)).toMatchObject({
+            lineHeight: '1.35',
             paddingTop: '6px',
             paddingBottom: '6px',
-            lineHeight: '1.35',
         });
     });
 

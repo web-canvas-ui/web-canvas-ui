@@ -3,35 +3,85 @@ layout: default
 title: 首页
 ---
 
-<div class="hero">
+<section class="home-hero">
+    <div class="hero-copy">
+        <p class="eyebrow">Canvas UI · 支持四种框架</p>
+        <h1>一个 Canvas 引擎。<br /><span>熟悉的框架，随你选择。</span></h1>
+        <p class="hero-description">
+            使用熟悉的组件 API 构建响应式交互界面，并由共享的 Canvas 2D 引擎统一渲染。
+        </p>
+        <div class="hero-actions">
+            <a class="action-button action-primary" href="{{ '/zh-CN/guide/getting-started.html' | relative_url }}">快速开始</a>
+            <a class="action-button action-secondary" href="{{ '/zh-CN/api/index.html' | relative_url }}">浏览组件</a>
+        </div>
+        <div class="hero-tags" aria-label="项目特性">
+            <span>Canvas 2D</span>
+            <span>OffscreenCanvas</span>
+            <span>开源项目</span>
+        </div>
+    </div>
+    <div class="hero-preview">
+        <div class="preview-window">
+            <div class="preview-window-bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>实时组件体验</span>
+                <span class="preview-live"><i></i> LIVE</span>
+            </div>
+            <div class="home-demo-mount" data-live-component="showcase" data-lang="zh-CN"></div>
+        </div>
+        <p class="preview-caption">真实组件 · 共享渲染引擎</p>
+    </div>
+</section>
 
-                <img
-                    src="{{ '/assets/logo.svg' | relative_url}}"
-                    alt=""
-                    width="640"
-                    height="180"
-                />
-<p>用熟悉的框架语法，构建绘制在 Canvas 上的交互界面。</p>
-<p>一个共享的 Canvas 2D 引擎，支持 React、Vue 3、Svelte 5+ 和 Angular 17+。</p>
-</div>
+<section class="home-section">
+    <div class="section-heading">
+        <p class="eyebrow">为 Web 而构建</p>
+        <h2>熟悉的 API，不一样的画布。</h2>
+        <p>保留框架开发习惯，布局、绘制和输入交互交给共享引擎处理。</p>
+    </div>
+    <div class="feature-grid">
+        <article class="feature-card">
+            <span class="feature-number">01</span>
+            <h3>共享的渲染引擎</h3>
+            <p>所有适配器共用一致的 Canvas 渲染与交互逻辑。</p>
+        </article>
+        <article class="feature-card">
+            <span class="feature-number">02</span>
+            <h3>原生框架语法</h3>
+            <p>使用熟悉的 React、Vue、Svelte 或 Angular 方式构建场景。</p>
+        </article>
+        <article class="feature-card">
+            <span class="feature-number">03</span>
+            <h3>交互从设计之初就内置</h3>
+            <p>文本输入、指针事件、滚动和控件交互由共享运行时处理。</p>
+        </article>
+    </div>
+</section>
 
-<div class="cards">
-<a class="card" href="{{ '/zh-CN/guide/getting-started.html' | relative_url }}"><strong>快速开始 →</strong>安装适配器并创建第一个场景。</a>
-<a class="card" href="{{ '/zh-CN/api/index.html' | relative_url }}"><strong>组件与 API →</strong>按类别查找组件属性与事件。</a>
-<a class="card" href="{{ '/zh-CN/guide/theme.html' | relative_url }}"><strong>主题指南 →</strong>配置颜色、深色模式与 CSS 变量。</a>
-<a class="card" href="{{ '/zh-CN/guide/development.html' | relative_url }}"><strong>参与开发 →</strong>了解共享引擎与组件接入流程。</a>
-</div>
+<section class="home-section framework-section">
+    <div class="section-heading">
+        <p class="eyebrow">选择适配器</p>
+        <h2>适配你的技术栈。</h2>
+        <p>一个 Canvas 树中使用一种框架适配器，底层渲染引擎保持一致。</p>
+    </div>
+    <div class="framework-grid">
+        <a class="framework-card" href="{{ '/zh-CN/guide/react.html' | relative_url }}"><span class="framework-mark">R</span><span><strong>React</strong><small>React 18+</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/zh-CN/guide/vue.html' | relative_url }}"><span class="framework-mark vue-mark">V</span><span><strong>Vue</strong><small>Vue 3</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/zh-CN/guide/svelte.html' | relative_url }}"><span class="framework-mark svelte-mark">S</span><span><strong>Svelte</strong><small>Svelte 5+</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/zh-CN/guide/angular.html' | relative_url }}"><span class="framework-mark angular-mark">A</span><span><strong>Angular</strong><small>Angular 17+</small></span><span class="framework-arrow">→</span></a>
+    </div>
+</section>
 
-## 渲染对比
+<section class="home-cta">
+    <div>
+        <p class="eyebrow">开始构建</p>
+        <h2>从一个场景开始，而不是空白画布。</h2>
+        <p>安装适配器，渲染你的第一个交互组件。</p>
+    </div>
+    <a class="action-button action-primary" href="{{ '/zh-CN/guide/getting-started.html' | relative_url }}">阅读快速开始 <span aria-hidden="true">→</span></a>
+</section>
 
-<img src="{{ '/assets/generated-image-312d89cb277b.jpg' | relative_url }}" width="1440" height="760" style="max-width: 100%; height: auto" />
-
-## 选择框架
-
-使用与宿主应用一致的适配器；不要在同一个 Canvas 树里混用不同框架的组件。
-
-[React]({{ '/zh-CN/guide/react.html' | relative_url }}) · [Vue]({{ '/zh-CN/guide/vue.html' | relative_url }}) · [Svelte]({{ '/zh-CN/guide/svelte.html' | relative_url }}) · [Angular]({{ '/zh-CN/guide/angular.html' | relative_url }})
-
-## 在线示例
-
-[组件演示](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) · [表单演示](https://codesandbox.io/p/sandbox/form-demo-drvqqk) · [ECharts演示](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) · [table演示](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) · [2D-游戏演示](https://codesandbox.io/p/sandbox/22x9m6) · [GitHub 仓库](https://github.com/web-canvas-ui/web-canvas-ui)
+<script
+    type="module"
+    src="{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"
+></script>

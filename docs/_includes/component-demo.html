@@ -1,37 +1,26 @@
 {% assign zh = false %} {% if include.lang == 'zh-CN' %}{% assign zh = true %}{% endif %}
 <section class="component-demo" aria-labelledby="demo-heading">
-    <h2 id="demo-heading">{% if zh %}效果演示{% else %}Interactive preview{% endif %}</h2>
+    <div class="component-demo-heading">
+        <div>
+            <p class="eyebrow">{% if zh %}实时组件{% else %}LIVE COMPONENT{% endif %}</p>
+            <h2 id="demo-heading">{% if zh %}直接体验{% else %}Try it live{% endif %}</h2>
+        </div>
+        <span class="demo-engine-label">Canvas 2D</span>
+    </div>
     <p class="demo-note">
-        {% if include.component == 'icon' %}{% if zh %}图标使用组件库的绘制逻辑。{% else %}Icons use
-        the library's drawing logic.{% endif %}{% else %}{% if zh %}Canvas 2D
-        绘制的交互示意，并非组件库本身；数据型示例包含 10 条数据。{% else %}Interactive Canvas 2D
-        illustrations, not the library components. Data-driven examples include 10 sample items.{%
-        endif %}{% endif %}
+        {% if zh %}以下示例由 React 适配器和共享 Canvas 引擎实时渲染，可直接交互。{% else %}Rendered
+        by the React adapter and shared Canvas engine. Interact with the component directly.{% endif
+        %}
     </p>
     <div class="demo-stage">
-        <canvas
-            class="demo-canvas"
-            data-component="{{ include.component }}"
+        <div
+            class="component-demo-mount"
+            data-live-component="{{ include.component }}"
             data-lang="{{ include.lang }}"
-            tabindex="0"
-            role="img"
-            aria-label="{% if zh %}{{ include.component }} 组件 Canvas 交互演示{% else %}Interactive Canvas demo for {{ include.component }}{% endif %}"
-        >
-            {% if zh %}请使用支持 Canvas 的浏览器查看组件演示。{% else %}Please use a browser with
-            Canvas support to view this component demo.{% endif %}
-        </canvas>
+        ></div>
     </div>
-    <p class="demo-status" aria-live="polite">
-        {% if include.component == 'tooltip' %}{% if zh %}悬停按钮或聚焦画布查看提示。{% else
-        %}Hover over the button or focus the canvas to see the tooltip.{% endif %}{% elsif
-        include.component == 'popover' %}{% if zh %}点击按钮打开浮层；聚焦画布后可按 Enter 或
-        Esc。{% else %}Click the button to open the popover; focus the canvas and press Enter or
-        Esc.{% endif %}{% elsif include.component == 'scroll-view' %}{% if zh
-        %}在白色区域内使用滚轮、拖动滚动条，或聚焦画布后使用上下方向键。{% else %}Use the wheel
-        over the white area, drag the scrollbar, or focus the canvas and use the arrow keys.{% endif
-        %}{% else %}{% if zh %}点击画布中的组件进行交互。{% else %}Click a component in the canvas
-        to interact.{% endif %}{% endif %}
-    </p>
 </section>
-<script defer src="{{ '/assets/icon-demo.js' | relative_url }}"></script>
-<script defer src="{{ '/assets/component-demo.js' | relative_url }}"></script>
+<script
+    type="module"
+    src="{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"
+></script>

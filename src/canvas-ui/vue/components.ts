@@ -2,6 +2,7 @@ import { defineComponent, type DefineComponent } from 'vue';
 import type {
     AlertProps,
     ButtonProps,
+    GlassButtonProps,
     CircleProps,
     ComponentKind,
     DropdownProps,
@@ -20,6 +21,7 @@ import type {
     FlexProps,
     GridItemProps,
     IconProps,
+    MenuProps,
     InputProps,
     InputNumberProps,
     RectProps,
@@ -79,6 +81,7 @@ export const GridItem = createComponent<Omit<GridItemProps, 'children'>>('gridIt
 export const Rect = createComponent<RectProps>('rect');
 export const Circle = createComponent<CircleProps>('circle');
 export const Icon = createComponent<IconProps>('icon');
+export const Menu = createComponent<MenuProps>('menu');
 export const Text = createComponent<TextProps>('text');
 export const Input = createComponent<InputProps>('input');
 export const InputNumber = createComponent<InputNumberProps>('inputNumber');
@@ -93,6 +96,7 @@ export const Dropdown = createComponent<DropdownProps>('dropdown');
 export const Slider = createComponent<SliderProps>('slider');
 export const Switch = createComponent<SwitchProps>('switch');
 export const Button = createComponent<ButtonProps>('button');
+export const GlassButton = createComponent<GlassButtonProps>('glassButton');
 export const Image = createComponent<ImageProps>('image');
 export const Dialog = createComponent<DialogProps>('dialog');
 export const Progress = createComponent<ProgressProps>('progress');

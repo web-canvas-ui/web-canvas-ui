@@ -313,7 +313,7 @@ function hitCursor(node: SceneNode): HitSnapshotEntry['cursor'] {
     if (node.props.disabled === true) return null;
     if (node.type === 'slider') return 'ew-resize';
     if (
-        node.type === 'button' ||
+        isButtonKind(node.type) ||
         node.type === 'upload' ||
         node.type === 'switch' ||
         node.type === 'dropdown' ||
@@ -651,3 +651,4 @@ export function findGridScrollbarHit(
     }
     return null;
 }
+import { isButtonKind } from '../components/shared';
