@@ -44,6 +44,12 @@
       - { name: Carousel, page: carousel }
       - { name: Tabs, page: tabs }
       - { name: Collapse, page: collapse }
+      - { name: Menu, page: menu }
       - { name: Dialog, page: dialog }
       - { name: Tooltip, page: tooltip }
       - { name: Popover, page: popover }
+- en: Glass controls
+  zh: 玻璃控件
+  glass: true
+  items:
+      - { name: GlassButton, page: glass-button }

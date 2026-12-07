@@ -27,6 +27,7 @@ vi.mock('../engine', () => ({
 
 vi.mock('../input-bridge', () => ({
     WebInputBridge: class {
+        afterRender() {}
         destroy() {}
     },
 }));
@@ -110,7 +111,7 @@ class MockVideo extends MockElement {
     }
 }
 
-function mediaFixture() {
+function mediaFixture(onReady?: () => void) {
     const worker = new MockWorker();
     const videos: MockVideo[] = [];
     const document = {
@@ -163,6 +164,7 @@ function mediaFixture() {
         width: 100,
         height: 100,
         pixelRatio: 1,
+        onReady,
     });
     return { worker, overlay, engine, videos, canvas, surface };
 }
@@ -239,6 +241,30 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('notifies once after the worker completes its first render', () => {
+        const onReady = vi.fn();
+        const { worker } = mediaFixture(onReady);
+
+        worker.emit({ type: 'ready' });
+        worker.emit({ type: 'ready' });
+
+        expect(onReady).toHaveBeenCalledTimes(1);
+    });
+
+    it('posts ready after the worker completes its first render', async () => {
+        const { scope } = await workerRuntimeFixture();
+        const afterRender = mocks.start.mock.calls[0]?.[0] as (() => void) | undefined;
+        if (!afterRender) throw new Error('Worker render callback was not registered.');
+
+        expect(scope.postMessage).not.toHaveBeenCalledWith({ type: 'ready' });
+        afterRender();
+        afterRender();
+
+        expect(
+            scope.postMessage.mock.calls.filter(([message]) => message.type === 'ready'),
+        ).toHaveLength(1);
+    });
+
     it('transfers the visible canvas once and resizes it through the worker', () => {
         const { worker, engine, surface } = mediaFixture();
         expect(worker.messages[0]).toMatchObject({ type: 'init', canvas: surface });

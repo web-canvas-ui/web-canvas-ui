@@ -48,6 +48,41 @@ function setup() {
 }
 
 describe('accessible control descriptors', () => {
+    it('exposes GlassButton as a semantic button and routes keyboard submit/reset', () => {
+        const { engine, snapshot, text, textEvents } = setup();
+        const submit = vi.fn();
+        const onClick = vi.fn();
+        const tree = (disabled = false) => [
+            node('form', { initialValues: { name: 'Ada' }, onSubmit: submit }, [
+                node('formItem', { name: 'name' }, [node('input', { placeholder: 'Name' })]),
+                node('glassButton', { text: 'Submit', formAction: 'submit', onClick, disabled }),
+                node('glassButton', { text: 'Reset', formAction: 'reset' }),
+            ]),
+        ];
+        engine.update(tree());
+        expect(snapshot().controls.find((control) => control.label === 'Submit')).toMatchObject({
+            kind: 'button',
+            disabled: false,
+        });
+        textEvents.get('Name')?.input('Grace', 5);
+        snapshot()
+            .controls.find((control) => control.label === 'Submit')
+            ?.activate?.();
+        expect(submit).toHaveBeenCalledWith({ name: 'Grace' });
+        expect(onClick).toHaveBeenCalledOnce();
+        snapshot()
+            .controls.find((control) => control.label === 'Reset')
+            ?.activate?.();
+        expect(text.get('Name')?.value).toBe('Ada');
+        engine.update(tree(true));
+        snapshot()
+            .controls.find((control) => control.label === 'Submit')
+            ?.activate?.();
+        expect(submit).toHaveBeenCalledOnce();
+        expect(onClick).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
     it('marks table checkboxes and number steppers to hide pointer focus rings', () => {
         const { engine, snapshot } = setup();
         engine.update([

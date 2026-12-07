@@ -17,6 +17,7 @@ import {
 import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent, VNode } from '../types';
 import { readCanvasNode } from './node-directives';
+import { isButtonKind } from '../components/shared';
 
 @Component({
     selector: 'canvas-ui',
@@ -63,6 +64,7 @@ export class Canvas
     @Input() style?: Record<string, string | number | null | undefined>;
     @Input() ariaLabel = 'Canvas';
     @Input() staticCache = false;
+    @Input() onReady?: () => void;
     @Input() onFrame?: CanvasFrameHandler;
     @Input() onEvent?: (event: CanvasUIEvent) => void;
 
@@ -189,6 +191,7 @@ export class Canvas
             width: this.width,
             height: this.height,
             pixelRatio: this.ratio,
+            onReady: () => this.onReady?.(),
             onFrame: (time, frameContext) => this.onFrame?.(time, frameContext),
             onEvent: (event) => this.onEvent?.(event),
         });
@@ -247,19 +250,19 @@ export class Canvas
                     if (node.nodeType === Node.COMMENT_NODE) continue;
                     if (node.nodeType === Node.TEXT_NODE) {
                         const content = node.nodeValue ?? '';
-                        if (directive.kind === 'button') {
+                        if (isButtonKind(directive.kind)) {
                             text += content;
                             continue;
                         }
                         if (!content.trim()) continue;
                     }
                     throw new Error(
-                        directive.kind === 'button'
-                            ? '<Button> accepts only text children; components and elements are not supported.'
+                        isButtonKind(directive.kind)
+                            ? `<${directive.kind === 'button' ? 'Button' : 'GlassButton'}> accepts only text children; components and elements are not supported.`
                             : `<${directive.kind}> does not accept children.${directive.kind === 'text' ? ' Use the text prop instead.' : ''}`,
                     );
                 }
-                if (directive.kind === 'button' && props['text'] === undefined && text.trim()) {
+                if (isButtonKind(directive.kind) && props['text'] === undefined && text.trim()) {
                     props['text'] = text.trim();
                 }
             }

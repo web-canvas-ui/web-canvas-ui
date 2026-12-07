@@ -20,6 +20,8 @@
         "build": "npm run build:theme && tsc && vite build",
         "build:theme": "sass --no-source-map src/canvas-ui/theme.scss src/canvas-ui/theme.css",
         "build:docs-icon": "node tools/build-docs-icon.mjs",
+        "build:docs-demos": "node tools/build-docs-component-demo.mjs",
+        "check:docs-demos": "node tools/build-docs-component-demo.mjs --check",
         "build:packages": "npm run build:theme && node tools/build-packages.mjs",
         "test:packages": "node tools/test-packages.mjs",
         "typecheck": "tsc --noEmit",

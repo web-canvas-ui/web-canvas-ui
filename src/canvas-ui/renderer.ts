@@ -1,4 +1,6 @@
 import { drawButton } from './components/Button';
+import { drawGlassButton } from './glass-components/GlassButton';
+import type { GlassButtonDrawProps } from './glass-components/GlassButton';
 import { drawAlert } from './components/Alert';
 import { drawDialog } from './components/Dialog';
 import { drawCircle } from './components/Circle';
@@ -6,6 +8,7 @@ import { drawCustomDraw } from './components/CustomDraw';
 import { drawCanvasView } from './components/CanvasView';
 import { drawCollapseItem } from './components/Collapse';
 import { drawDropdown, drawDropdownOptions } from './components/Dropdown';
+import { drawMenu } from './components/Menu';
 import { drawImage } from './components/Image';
 import { drawProgress } from './components/Progress';
 import { drawPopupContent } from './components/Popup';
@@ -40,6 +43,7 @@ import type { UploadProps } from './components/Upload';
 import type { CarouselDrawProps } from './components/Carousel';
 import type { TextareaDrawProps } from './components/Textarea';
 import type { DropdownDrawProps } from './components/Dropdown';
+import type { MenuDrawProps } from './components/Menu';
 import type { SliderProps } from './components/Slider';
 import type { SwitchProps } from './components/Switch';
 import type { ButtonDrawProps } from './components/Button';
@@ -74,9 +78,11 @@ interface DrawPropsMap {
     carousel: CarouselDrawProps;
     textarea: TextareaDrawProps;
     dropdown: DropdownDrawProps;
+    menu: MenuDrawProps;
     slider: SliderProps;
     switch: SwitchProps;
     button: ButtonDrawProps;
+    glassButton: GlassButtonDrawProps;
     image: ImageProps;
     icon: IconProps;
     progress: ProgressProps;
@@ -108,9 +114,11 @@ const drawComponent: DrawRegistry = {
     carousel: drawCarousel,
     textarea: drawTextarea,
     dropdown: drawDropdown,
+    menu: drawMenu,
     slider: drawSlider,
     switch: drawSwitch,
     button: drawButton,
+    glassButton: drawGlassButton,
     image: drawImage,
     icon: drawIcon,
     progress: drawProgress,
@@ -1093,6 +1101,7 @@ function hasDynamicGridContent(node: SceneNode): boolean {
             child.type === 'image' ||
             child.type === 'customDraw' ||
             child.type === 'canvasView' ||
+            child.type === 'glassButton' ||
             hasDynamicGridContent(child)
         )
             return true;

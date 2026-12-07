@@ -1,6 +1,7 @@
 interface TextareaSegment {
     text: string;
     x: number;
+    start: number;
 }
 
 interface TextareaLine {
@@ -119,6 +120,7 @@ export function measureTextareaLayout(
                             lines[row].segments.push({
                                 text: text.slice(segmentStart, index),
                                 x: horizontalPosition(characterRect(segmentStart).left),
+                                start: segmentStart,
                             });
                         }
                         segmentStart = index + 1;

@@ -4,6 +4,7 @@ import type { CustomDrawClickEvent } from '../components/CustomDraw';
 import { number, measureTextWidth } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
 import { activateButton, setButtonPressed } from '../components/Button';
+import { isButtonKind } from '../components/shared';
 import { closeAlert } from '../components/Alert';
 import { choiceAt, checkboxSelection, radioSelection } from '../components/ChoiceGroup';
 import { tabKeyAt } from '../components/Tabs';
@@ -11,6 +12,13 @@ import { clearDropdown, dropdownMetrics, selectDropdownOption } from '../compone
 import { sliderValueAt } from '../components/Slider';
 import { chooseUploadFiles, removeUploadFile, uploadRowAt } from './uploads';
 import { toggleCollapseKeys } from '../components/Collapse';
+import {
+    menuItemAt,
+    menuMetrics,
+    menuScrollbarMetrics,
+    toggleMenuKeys,
+} from '../components/Menu/logic';
+import type { MenuDrawProps, MenuItemData } from '../components/Menu';
 import {
     formatVideoTime,
     seekVideoTime,
@@ -158,7 +166,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         const row = uploadRowAt(node, x, y);
         if (row !== undefined) removeUploadFile(node, core, row);
         else if (y <= number(node.props.height, 40)) chooseUploadFiles(node, core);
-    } else if (node.type === 'button') {
+    } else if (isButtonKind(node.type)) {
         state.activeButton = node;
         setButtonPressed(node, true);
     } else if (node.type === 'tabs') {
@@ -179,6 +187,36 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         } else {
             return;
         }
+    } else if (node.type === 'menu') {
+        const metrics = menuMetrics(node.props as unknown as MenuDrawProps);
+        const scrollbar = menuScrollbarMetrics(metrics);
+        const onScrollbar = !!scrollbar && x >= metrics.width - scrollbar.width;
+        const draggingThumb =
+            onScrollbar &&
+            y >= scrollbar.thumbTop &&
+            y <= scrollbar.thumbTop + scrollbar.thumbHeight;
+        const scrollRatio =
+            scrollbar && scrollbar.trackRange > 0 ? metrics.maxScroll / scrollbar.trackRange : 0;
+        let scrollTop = metrics.scrollTop;
+        if (onScrollbar && !draggingThumb && scrollbar?.trackRange) {
+            scrollTop = Math.max(
+                0,
+                Math.min(
+                    metrics.maxScroll,
+                    ((y - scrollbar.thumbHeight / 2) / scrollbar.trackRange) * metrics.maxScroll,
+                ),
+            );
+            setMenuScroll(state, node, scrollTop);
+        }
+        state.activeMenuScroll = {
+            node,
+            pointerId: event.pointerId,
+            pointerY: y,
+            scrollTop,
+            scrollRatio,
+            onScrollbar,
+            moved: onScrollbar && !draggingThumb,
+        };
     } else if (node.type === 'dialog') {
         handleDialogPointer(node, x, y);
         event.preventDefault();
@@ -246,7 +284,12 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
 
 export function pointerMove(core: EngineCore, state: EngineState, event: CanvasPointerEvent): void {
     const hit = findHit(core, event.currentTarget, event.clientX, event.clientY);
-    if (event.pointerType !== 'touch') updateDropdownHover(state, hit);
+    if (event.pointerType !== 'touch') {
+        updateDropdownHover(state, hit);
+        updateMenuHover(state, hit);
+    } else {
+        clearMenuHover(state);
+    }
     if (event.pointerType !== 'touch' && !state.activeVideo)
         updateVideoHover(state, hit?.node ?? null);
     const canvasPosition = canvasPoint(core, event.currentTarget, event.clientX, event.clientY);
@@ -266,6 +309,30 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         if (local) {
             emitCanvasViewPointerEvent('pointermove', canvasView, local.x, local.y, event);
         }
+    }
+    if (state.activeMenuScroll?.pointerId === event.pointerId) {
+        const active = state.activeMenuScroll;
+        const position = localPoint(
+            core,
+            event.currentTarget,
+            event.clientX,
+            event.clientY,
+            active.node,
+        );
+        if (position) {
+            const delta = position.y - active.pointerY;
+            if (Math.abs(delta) > 5) active.moved = true;
+            if (active.moved) {
+                setMenuScroll(
+                    state,
+                    active.node,
+                    active.onScrollbar
+                        ? active.scrollTop + delta * active.scrollRatio
+                        : active.scrollTop - delta,
+                );
+            }
+        }
+        return;
     }
     if (state.activeDropdownScroll && state.activeDropdownScroll.pointerId === event.pointerId) {
         const active = state.activeDropdownScroll;
@@ -360,6 +427,19 @@ export function pointerUp(
                 selectDropdownOption(dropdownScroll.node, option);
                 clearDropdownHover(state, dropdownScroll.node);
             }
+        }
+    }
+    const menuScroll = state.activeMenuScroll;
+    if (menuScroll && menuScroll.pointerId === event.pointerId) {
+        state.activeMenuScroll = null;
+        if (
+            !cancelled &&
+            !menuScroll.onScrollbar &&
+            !menuScroll.moved &&
+            hit?.node === menuScroll.node
+        ) {
+            const row = menuItemAt(menuScroll.node.props as unknown as MenuDrawProps, hit.x, hit.y);
+            if (row) activateMenuRow(state, menuScroll.node, row.item);
         }
     }
     if (point) {
@@ -510,9 +590,43 @@ function clearDropdownHover(state: EngineState, node = state.hoveredDropdown): v
     if (state.hoveredDropdown === node) state.hoveredDropdown = null;
 }
 
+function updateMenuHover(
+    state: EngineState,
+    hit: { node: SceneNode; x: number; y: number } | null,
+): void {
+    const node = hit?.node.type === 'menu' ? hit.node : null;
+    if (state.hoveredMenu && state.hoveredMenu !== node) {
+        state.hoveredMenu.setProps({ _menuHoveredKey: undefined });
+        state.hoveredMenu = null;
+    }
+    if (!node || !hit) {
+        clearMenuHover(state);
+        return;
+    }
+
+    const props = node.props as unknown as MenuDrawProps;
+    const metrics = menuMetrics(props);
+    const scrollbar = menuScrollbarMetrics(metrics);
+    const row =
+        scrollbar && hit.x >= metrics.width - scrollbar.width
+            ? undefined
+            : menuItemAt(props, hit.x, hit.y);
+    const key = !node.props.disabled && !row?.item.disabled ? row?.item.key : undefined;
+    if (node.props._menuHoveredKey !== key) node.setProps({ _menuHoveredKey: key });
+    state.hoveredMenu = key ? node : null;
+}
+
+function clearMenuHover(state: EngineState): void {
+    if (!state.hoveredMenu) return;
+    if (state.hoveredMenu.props._menuHoveredKey !== undefined)
+        state.hoveredMenu.setProps({ _menuHoveredKey: undefined });
+    state.hoveredMenu = null;
+}
+
 export function pointerLeave(state: EngineState, pointerType: string): void {
     if (pointerType !== 'touch') {
         clearDropdownHover(state);
+        clearMenuHover(state);
         if (!state.activeVideo) setHoveredVideo(state, null);
     }
 }
@@ -553,6 +667,29 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
                     ),
                 });
                 updateDropdownHover(state, hit);
+                event.preventDefault();
+                return;
+            }
+        }
+    }
+    if (hit?.node.type === 'menu') {
+        const point = localPoint(core, event.currentTarget, event.clientX, event.clientY, hit.node);
+        const metrics = menuMetrics(hit.node.props as unknown as MenuDrawProps);
+        if (
+            point &&
+            point.x >= 0 &&
+            point.x <= metrics.width &&
+            point.y >= 0 &&
+            point.y <= metrics.height &&
+            metrics.maxScroll > 0
+        ) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const [a, b, c, d] = nodeTransform(hit.node);
+            const determinant = a * d - b * c;
+            if (rect.height && determinant) {
+                const delta =
+                    (event.deltaY * event.currentTarget.height) / rect.height / core.pixelRatio;
+                setMenuScroll(state, hit.node, metrics.scrollTop + (delta * a) / determinant);
                 event.preventDefault();
                 return;
             }
@@ -644,6 +781,46 @@ function selectTab(core: EngineCore, state: EngineState, node: SceneNode, key: s
         updateTextControlVisibility(core, state);
     }
     (node.props.onChange as ((key: string) => void) | undefined)?.(key);
+}
+
+export function activateMenuRow(state: EngineState, node: SceneNode, item: MenuItemData): void {
+    if (node.props.disabled === true || item.disabled) return;
+    const stateKey = String(node.props._menuStateKey ?? '');
+    if (item.children?.length) {
+        const current = Array.isArray(node.props._menuExpandedKeys)
+            ? node.props._menuExpandedKeys.filter((key): key is string => typeof key === 'string')
+            : [];
+        const next = toggleMenuKeys(current, item.key);
+        if (node.props.expandedKeys === undefined) {
+            state.menuExpandedKeys.set(stateKey, new Set(next));
+            const metrics = menuMetrics({
+                ...(node.props as unknown as MenuDrawProps),
+                _menuExpandedKeys: next,
+            });
+            state.menuScrollPositions.set(stateKey, metrics.scrollTop);
+            node.setProps({ _menuExpandedKeys: next, _menuScrollTop: metrics.scrollTop });
+        }
+        (node.props.onExpandedChange as ((keys: string[]) => void) | undefined)?.(next);
+        return;
+    }
+
+    if (node.props.selectedKey === undefined) {
+        state.menuSelectedKeys.set(stateKey, item.key);
+        node.setProps({ _menuSelectedKey: item.key });
+    }
+    (node.props.onSelect as ((key: string, item: MenuItemData) => void) | undefined)?.(
+        item.key,
+        item,
+    );
+}
+
+function setMenuScroll(state: EngineState, node: SceneNode, scrollTop: number): void {
+    const metrics = menuMetrics(node.props as unknown as MenuDrawProps);
+    const next = Math.max(0, Math.min(metrics.maxScroll, scrollTop));
+    if (next === metrics.scrollTop) return;
+    const stateKey = String(node.props._menuStateKey ?? '');
+    state.menuScrollPositions.set(stateKey, next);
+    node.setProps({ _menuScrollTop: next });
 }
 
 function toggleCollapseItem(

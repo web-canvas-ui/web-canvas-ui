@@ -29,6 +29,7 @@ export { default as Switch } from './Switch.svelte';
 export { default as Button } from './Button.svelte';
 export { default as Image } from './Image.svelte';
 export { default as Icon } from './Icon.svelte';
+export { default as Menu } from './Menu.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as Progress } from './Progress.svelte';
 export { default as Table } from './Table.svelte';
@@ -68,6 +69,8 @@ export type {
     IconName,
     IconProps,
     IconVariant,
+    MenuItemData,
+    MenuProps,
     DialogProps,
     ProgressProps,
     TableColumn,
@@ -111,9 +114,11 @@ export type {
     SliderProps,
     SwitchProps,
     ButtonProps,
+    GlassButtonProps,
     ComponentSize,
     CanvasUIEvent,
     CanvasUIPointerEvent,
     CanvasUIWheelEvent,
     CanvasUIEventTarget,
 } from '../types';
+export { default as GlassButton } from './GlassButton.svelte';

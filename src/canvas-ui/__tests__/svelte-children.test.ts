@@ -74,19 +74,22 @@ describe('Svelte child registration', () => {
         },
     );
 
-    it('rejects registrations in Button content and inherited child scopes', () => {
-        const root = createRootScope(() => {});
-        registerNode(root, 'button', { text: 'label' });
-        const textOnly = createTextOnlyScope();
-        for (const scope of [textOnly, createChildScope(textOnly)]) {
-            expect(() => registerNode(scope, 'rect', {})).toThrow('accepts only text children');
-            expect(() => registerNode(scope, 'group', {}, createChildScope(scope))).toThrow(
-                'accepts only text children',
-            );
-        }
-        expect(buildTree(root)).toMatchObject([{ type: 'button', props: { text: 'label' } }]);
-        expect(buildTree(textOnly)).toEqual([]);
-    });
+    it.each(['button', 'glassButton'] as const)(
+        'rejects registrations in %s content and inherited child scopes',
+        (kind) => {
+            const root = createRootScope(() => {});
+            registerNode(root, kind, { text: 'label', children: () => {} });
+            const textOnly = createTextOnlyScope();
+            for (const scope of [textOnly, createChildScope(textOnly)]) {
+                expect(() => registerNode(scope, 'rect', {})).toThrow('accepts only text children');
+                expect(() => registerNode(scope, 'group', {}, createChildScope(scope))).toThrow(
+                    'accepts only text children',
+                );
+            }
+            expect(buildTree(root)).toMatchObject([{ type: kind, props: { text: 'label' } }]);
+            expect(buildTree(textOnly)).toEqual([]);
+        },
+    );
 
     it('coalesces popup registration until its trigger and content are present', async () => {
         const changed = vi.fn();

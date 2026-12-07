@@ -1,5 +1,5 @@
 import React from 'react';
-import { kindSymbol, type MarkedComponent } from '../components/shared';
+import { isButtonKind, kindSymbol, type MarkedComponent } from '../components/shared';
 import type { VNode } from '../types';
 
 export type * from '../components/types';
@@ -28,8 +28,10 @@ export { Upload } from '../components/Upload';
 export { Carousel, CarouselItem } from '../components/Carousel';
 export type { ChoiceOption } from '../components/ChoiceGroup';
 export { Button } from '../components/Button';
+export { GlassButton } from '../glass-components/GlassButton';
 export { Image } from '../components/Image';
 export { Icon } from '../components/Icon';
+export { Menu } from '../components/Menu';
 export { Dialog } from '../components/Dialog';
 export { Progress } from '../components/Progress';
 export { Table } from '../components/Table';
@@ -111,15 +113,15 @@ function compileChild(child: unknown, path: string): VNode[] {
         children !== null &&
         typeof children !== 'boolean'
     ) {
-        if (kind !== 'button' || (typeof children !== 'string' && typeof children !== 'number')) {
+        if (!isButtonKind(kind) || (typeof children !== 'string' && typeof children !== 'number')) {
             throw new Error(
-                kind === 'button'
-                    ? '<Button> accepts only text children; components and elements are not supported.'
+                isButtonKind(kind)
+                    ? `<${kind === 'button' ? 'Button' : 'GlassButton'}> accepts only text children; components and elements are not supported.`
                     : `<${kind}> does not accept children.${kind === 'text' ? ' Use the text prop instead.' : ''}`,
             );
         }
     }
-    if (kind === 'button' && props.text === undefined) {
+    if (isButtonKind(kind) && props.text === undefined) {
         props.text =
             typeof children === 'string' || typeof children === 'number' ? String(children) : '';
     }

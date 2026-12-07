@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import canvasSource from '../angular/Canvas.ts?raw';
 import directivesSource from '../angular/node-directives.ts?raw';
+import { isButtonKind } from '../components/shared';
 import type { VNode } from '../types';
 
 // Vitest's Node transform preserves Angular's decorators, which Node cannot execute.
@@ -33,6 +34,7 @@ const canvasModule = loadAngularFile(canvasSource, {
     '../canvas-handle': {},
     '../worker/client': { WorkerCanvasEngine: class {} },
     './node-directives': directives,
+    '../components/shared': { isButtonKind },
 });
 const Canvas = canvasModule.Canvas as new () => {
     compileFrom: (parent: ParentNode) => VNode[];
@@ -102,6 +104,23 @@ function compile(parent: TestNode): VNode[] {
 describe('Angular leaf children', () => {
     beforeEach(() => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
+    });
+
+    it('compiles GlassButton labels and rejects nested components', () => {
+        const GlassButton = directives.GlassButton as new (
+            ref: angular.ElementRef<HTMLElement>,
+        ) => { text?: string };
+        const buttonNode = element(text('Save'));
+        const button = attach(buttonNode, GlassButton);
+        expect(compile(element(buttonNode))[0]).toMatchObject({
+            type: 'glassButton',
+            props: { text: 'Save' },
+        });
+        button.text = 'Override';
+        expect(compile(element(buttonNode))[0].props.text).toBe('Override');
+        const invalid = element(element());
+        attach(invalid, GlassButton);
+        expect(() => compile(element(invalid))).toThrow('GlassButton');
     });
 
     it('compiles table selection and pagination events with their complete values', () => {

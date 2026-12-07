@@ -13,6 +13,7 @@ import type {
     CustomDrawClickEvent,
     FormValues,
     FormErrors,
+    MenuItemData,
     UploadRejection,
 } from '../types';
 
@@ -143,6 +144,17 @@ const PROP_KEYS = [
     'id',
     'activeKeys',
     'defaultActiveKeys',
+    'items',
+    'selectedKey',
+    'defaultSelectedKey',
+    'expandedKeys',
+    'defaultExpandedKeys',
+    'itemHeight',
+    'indent',
+    'selectedColor',
+    'selectedBackgroundColor',
+    'onSelect',
+    'onExpandedChange',
     'accordion',
     'direction',
     'optionHeight',
@@ -250,6 +262,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() type?: CanvasNodePropValue<'type'>;
     @AngularInput() rows?: CanvasNodePropValue<'rows'>;
     @AngularInput() options?: CanvasNodePropValue<'options'>;
+    @AngularInput() items?: CanvasNodePropValue<'items'>;
     @AngularInput() min?: CanvasNodePropValue<'min'>;
     @AngularInput() max?: CanvasNodePropValue<'max'>;
     @AngularInput() minDate?: CanvasNodePropValue<'minDate'>;
@@ -311,6 +324,16 @@ export abstract class CanvasNodeDirective {
     @AngularInput() id?: CanvasNodePropValue<'id'>;
     @AngularInput() activeKeys?: CanvasNodePropValue<'activeKeys'>;
     @AngularInput() defaultActiveKeys?: CanvasNodePropValue<'defaultActiveKeys'>;
+    @AngularInput() selectedKey?: CanvasNodePropValue<'selectedKey'>;
+    @AngularInput() defaultSelectedKey?: CanvasNodePropValue<'defaultSelectedKey'>;
+    @AngularInput() expandedKeys?: CanvasNodePropValue<'expandedKeys'>;
+    @AngularInput() defaultExpandedKeys?: CanvasNodePropValue<'defaultExpandedKeys'>;
+    @AngularInput() itemHeight?: CanvasNodePropValue<'itemHeight'>;
+    @AngularInput() indent?: CanvasNodePropValue<'indent'>;
+    @AngularInput() selectedColor?: CanvasNodePropValue<'selectedColor'>;
+    @AngularInput() selectedBackgroundColor?: CanvasNodePropValue<'selectedBackgroundColor'>;
+    @AngularInput() onSelect?: CanvasNodePropValue<'onSelect'>;
+    @AngularInput() onExpandedChange?: CanvasNodePropValue<'onExpandedChange'>;
     @AngularInput() accordion?: CanvasNodePropValue<'accordion'>;
     @AngularInput() direction?: CanvasNodePropValue<'direction'>;
     @AngularInput() optionHeight?: CanvasNodePropValue<'optionHeight'>;
@@ -370,6 +393,8 @@ export abstract class CanvasNodeDirective {
     @Output() readonly activeKeyChange = new EventEmitter<string>();
     @Output() readonly activeIndexChange = new EventEmitter<number>();
     @Output() readonly activeKeysChange = new EventEmitter<string[]>();
+    @Output() readonly expandedKeysChange = new EventEmitter<string[]>();
+    @Output() readonly select = new EventEmitter<{ key: string; item: MenuItemData }>();
     @Output() readonly selectionChange = new EventEmitter<string[]>();
     @Output() readonly currentChange = new EventEmitter<number>();
     @Output() readonly pageSizeChange = new EventEmitter<number>();
@@ -408,6 +433,10 @@ export abstract class CanvasNodeDirective {
         if (this.key !== undefined) props.key = String(this.key);
         props.onChange = this.kind === 'pagination' ? this.dispatchPageChange : this.dispatchChange;
         if (this.kind === 'table') props.onSelectionChange = this.dispatchSelectionChange;
+        if (this.kind === 'menu') {
+            props.onSelect = this.dispatchMenuSelect;
+            props.onExpandedChange = this.dispatchMenuExpandedChange;
+        }
         if (this.kind === 'pagination') props.onPageSizeChange = this.dispatchPageSizeChange;
         if (
             (this.kind !== 'text' && this.kind !== 'image' && this.kind !== 'icon') ||
@@ -470,6 +499,18 @@ export abstract class CanvasNodeDirective {
     readonly dispatchSelectionChange = (keys: string[]): void => {
         this.onSelectionChange?.(keys);
         this.selectionChange.emit(keys);
+    };
+
+    readonly dispatchMenuSelect = (key: string, item: MenuItemData): void => {
+        const callback = this.onSelect as ((key: string, item: MenuItemData) => void) | undefined;
+        callback?.(key, item);
+        this.select.emit({ key, item });
+    };
+
+    readonly dispatchMenuExpandedChange = (keys: string[]): void => {
+        const callback = this.onExpandedChange as ((keys: string[]) => void) | undefined;
+        callback?.(keys);
+        this.expandedKeysChange.emit(keys);
     };
 
     readonly dispatchPageChange = (page: number, pageSize: number): void => {
@@ -756,6 +797,14 @@ export class CollapseItem extends CanvasNodeDirective {
     }
 }
 
+@Directive({ selector: 'canvas-menu', standalone: true })
+export class Menu extends CanvasNodeDirective {
+    readonly kind = 'menu';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
 @Directive({ selector: 'canvas-custom-draw', standalone: true })
 export class CustomDraw extends CanvasNodeDirective {
     readonly kind = 'customDraw';
@@ -903,6 +952,14 @@ export class Switch extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-button', standalone: true })
 export class Button extends CanvasNodeDirective {
     readonly kind = 'button';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-glass-button', standalone: true })
+export class GlassButton extends CanvasNodeDirective {
+    readonly kind = 'glassButton';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }

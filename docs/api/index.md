@@ -9,6 +9,13 @@ The framework adapters share component concepts and prop types. For framework-sp
 
 Start with [common props](common.html), then choose a component for its props, defaults, and examples.
 
+The existing controls are standard components. Glass components are a separate visual family,
+rendered by the same Canvas 2D engine and available in all four framework adapters.
+
+## Glass components
+
+- [GlassButton](glass-button.html) — clear or tinted glass-style button with press feedback.
+
 ## Canvas and custom drawing
 
 - [Canvas](canvas.html) — scene container, events, and redraws.
@@ -31,7 +38,7 @@ Start with [common props](common.html), then choose a component for its props, d
 - [Image](image.html) · [Video](video.html) · [Progress](progress.html)
 - [Alert](alert.html) · [Message](message.html)
 - [Carousel and CarouselItem](carousel.html) · [Tabs and TabItem](tabs.html)
-- [Collapse and CollapseItem](collapse.html) · [Dialog](dialog.html)
+- [Collapse and CollapseItem](collapse.html) · [Menu](menu.html) · [Dialog](dialog.html)
 - [Tooltip](tooltip.html) · [Popover](popover.html)
 
 For more options, see the [theme guide](../guide/theme.html) and [image export](../guide/export.html).

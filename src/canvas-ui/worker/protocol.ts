@@ -121,6 +121,7 @@ export type WorkerBridgeRequest =
 
 export type WorkerResponse =
     | { type: 'error'; message: string }
+    | { type: 'ready' }
     | { type: 'refresh-complete'; id: number }
     | { type: 'pointer-down-result'; gestureId: number; pointerId: number; scrollbar: boolean }
     | { type: 'pointer-move-result'; gestureId: number; pointerId: number }

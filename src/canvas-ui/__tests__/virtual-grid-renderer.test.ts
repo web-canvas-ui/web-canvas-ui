@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasRenderer } from '../renderer';
 import { SceneNode } from '../scene';
+import { drawGlassButton } from '../glass-components/GlassButton';
+
+vi.mock('../glass-components/GlassButton', () => ({ drawGlassButton: vi.fn() }));
 
 function makeContext() {
     const fill = vi.fn();
@@ -55,6 +58,23 @@ function makeGrid() {
 }
 
 describe('virtual grid rendering', () => {
+    it('draws glass against the live background instead of an isolated grid bitmap', () => {
+        const { context, document } = makeContext();
+        const draw = vi.mocked(drawGlassButton);
+        draw.mockClear();
+        const root = makeGrid();
+        root.children[0].syncChildren(
+            [{ type: 'glassButton', key: 'glass', props: {}, children: [] }],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.render(context, root);
+        renderer.render(context, root);
+        expect(document.createElement).not.toHaveBeenCalled();
+        expect(draw).toHaveBeenCalledTimes(2);
+        expect(draw.mock.calls.every(([target]) => target === context)).toBe(true);
+    });
+
     it('reuses unchanged grid pixels and redraws after content or explicit invalidation', () => {
         const { context, fill, drawImage, document } = makeContext();
         const renderer = new CanvasRenderer();

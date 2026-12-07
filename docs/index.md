@@ -3,31 +3,86 @@ layout: default
 title: Home
 ---
 
-<div class="hero">
+<section class="home-hero">
+    <div class="hero-copy">
+        <p class="eyebrow">CANVAS-POWERED UI · FOUR FRAMEWORKS</p>
+        <h1>One Canvas engine.<br /><span>Your framework of choice.</span></h1>
+        <p class="hero-description">
+            Build responsive, interactive interfaces with familiar component APIs — rendered on a
+            shared Canvas 2D engine.
+        </p>
+        <div class="hero-actions">
+            <a class="action-button action-primary" href="{{ '/guide/getting-started.html' | relative_url }}">Get started</a>
+            <a class="action-button action-secondary" href="{{ '/api/index.html' | relative_url }}">Explore components</a>
+        </div>
+        <div class="hero-tags" aria-label="Project highlights">
+            <span>Canvas 2D</span>
+            <span>OffscreenCanvas</span>
+            <span>Open source</span>
+        </div>
+    </div>
+    <div class="hero-preview">
+        <div class="preview-window">
+            <div class="preview-window-bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Live component playground</span>
+                <span class="preview-live"><i></i> LIVE</span>
+            </div>
+            <div class="home-demo-mount" data-live-component="showcase" data-lang="en"></div>
+        </div>
+        <p class="preview-caption">Real components. One shared rendering engine.</p>
+    </div>
+</section>
 
-                <img
-                    src="{{ '/assets/logo.svg' | relative_url}}"
-                    alt=""
-                    width="640"
-                    height="180"
-                />
-<p>Build interactive interfaces rendered on Canvas with familiar framework syntax.</p>
-<p>One shared Canvas 2D engine for React, Vue 3, Svelte 5+, and Angular 17+.</p>
-</div>
+<section class="home-section">
+    <div class="section-heading">
+        <p class="eyebrow">BUILT FOR THE WEB</p>
+        <h2>Familiar APIs, a different canvas.</h2>
+        <p>Keep your framework workflow while the shared engine handles layout, drawing and input.</p>
+    </div>
+    <div class="feature-grid">
+        <article class="feature-card">
+            <span class="feature-number">01</span>
+            <h3>One shared engine</h3>
+            <p>Consistent Canvas rendering and interaction logic across every adapter.</p>
+        </article>
+        <article class="feature-card">
+            <span class="feature-number">02</span>
+            <h3>Native framework syntax</h3>
+            <p>Build scenes with the React, Vue, Svelte or Angular patterns you already know.</p>
+        </article>
+        <article class="feature-card">
+            <span class="feature-number">03</span>
+            <h3>Interactive by design</h3>
+            <p>Text input, pointer events, scrolling and controls are handled by the shared runtime.</p>
+        </article>
+    </div>
+</section>
 
-<div class="cards">
-<a class="card" href="{{ '/guide/getting-started.html' | relative_url }}"><strong>Get started →</strong>Install an adapter and create your first scene.</a>
-<a class="card" href="{{ '/api/index.html' | relative_url }}"><strong>Components and API →</strong>Find component props and events by category.</a>
-<a class="card" href="{{ '/guide/theme.html' | relative_url }}"><strong>Themes →</strong>Configure colors, dark mode, and CSS variables.</a>
-<a class="card" href="{{ '/guide/development.html' | relative_url }}"><strong>Contribute →</strong>Learn about the shared engine and component development.</a>
-</div>
+<section class="home-section framework-section">
+    <div class="section-heading">
+        <p class="eyebrow">CHOOSE YOUR ADAPTER</p>
+        <h2>Works with your stack.</h2>
+        <p>Use one framework adapter per Canvas tree. The rendering engine stays the same.</p>
+    </div>
+    <div class="framework-grid">
+        <a class="framework-card" href="{{ '/guide/react.html' | relative_url }}"><span class="framework-mark">R</span><span><strong>React</strong><small>React 18+</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/guide/vue.html' | relative_url }}"><span class="framework-mark vue-mark">V</span><span><strong>Vue</strong><small>Vue 3</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/guide/svelte.html' | relative_url }}"><span class="framework-mark svelte-mark">S</span><span><strong>Svelte</strong><small>Svelte 5+</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/guide/angular.html' | relative_url }}"><span class="framework-mark angular-mark">A</span><span><strong>Angular</strong><small>Angular 17+</small></span><span class="framework-arrow">→</span></a>
+    </div>
+</section>
 
-## Choose your framework
+<section class="home-cta">
+    <div>
+        <p class="eyebrow">READY TO BUILD?</p>
+        <h2>Start with a scene, not a blank canvas.</h2>
+        <p>Install an adapter and render your first interactive component.</p>
+    </div>
+    <a class="action-button action-primary" href="{{ '/guide/getting-started.html' | relative_url }}">Read the quick start <span aria-hidden="true">→</span></a>
+</section>
 
-Use the adapter that matches your application. Do not mix components from different adapters in a Canvas tree.
-
-[React]({{ '/guide/react.html' | relative_url }}) · [Vue]({{ '/guide/vue.html' | relative_url }}) · [Svelte]({{ '/guide/svelte.html' | relative_url }}) · [Angular]({{ '/guide/angular.html' | relative_url }})
-
-## Live examples
-
-[Component demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) · [Form demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk) · [ECharts demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) · [table demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) · [Box2D-physics demo](https://codesandbox.io/p/sandbox/22x9m6) · [GitHub repository](https://github.com/web-canvas-ui/web-canvas-ui)
+<script
+    type="module"
+    src="{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"
+></script>

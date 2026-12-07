@@ -98,6 +98,9 @@ export class EngineState {
      * per-frame advance loop walks this cache instead of traversing the whole scene. */
     readonly videoNodes: SceneNode[] = [];
     readonly tabSelections = new Map<string, string>();
+    readonly menuExpandedKeys = new Map<string, Set<string>>();
+    readonly menuSelectedKeys = new Map<string, string>();
+    readonly menuScrollPositions = new Map<string, number>();
     readonly carouselSelections = new Map<string, number>();
     readonly carouselFrameTimes = new Map<string, number>();
     readonly carouselTransitions = new Map<string, CarouselTransition>();
@@ -135,7 +138,17 @@ export class EngineState {
         scrollTop: number;
         moved: boolean;
     } | null = null;
+    activeMenuScroll: {
+        node: SceneNode;
+        pointerId: number;
+        pointerY: number;
+        scrollTop: number;
+        scrollRatio: number;
+        onScrollbar: boolean;
+        moved: boolean;
+    } | null = null;
     hoveredDropdown: SceneNode | null = null;
+    hoveredMenu: SceneNode | null = null;
     /** The video node whose seek track is being scrubbed, mirroring the slider drag gesture. */
     activeVideo: SceneNode | null = null;
     hoveredVideo: SceneNode | null = null;

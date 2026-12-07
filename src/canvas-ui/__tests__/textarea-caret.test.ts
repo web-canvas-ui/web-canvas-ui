@@ -9,9 +9,11 @@ function makeContext(): {
     context: CanvasRenderingContext2D;
     rects: number[][];
     lines: { text: string; x: number; y: number }[];
+    lineColors: string[];
 } {
     const rects: number[][] = [];
     const lines: { text: string; x: number; y: number }[] = [];
+    const lineColors: string[] = [];
     const context = {
         font: '',
         fillStyle: '',
@@ -29,10 +31,18 @@ function makeContext(): {
         fill: () => {},
         stroke: () => {},
         fillRect: (x: number, y: number, w: number, h: number) => rects.push([x, y, w, h]),
-        fillText: (text: string, x: number, y: number) => lines.push({ text, x, y }),
+        fillText: (text: string, x: number, y: number) => {
+            lines.push({ text, x, y });
+            lineColors.push(context.fillStyle);
+        },
         measureText: (text: string) => ({ width: text.length * 5 }),
     };
-    return { context: context as unknown as CanvasRenderingContext2D, rects, lines };
+    return {
+        context: context as unknown as CanvasRenderingContext2D,
+        rects,
+        lines,
+        lineColors,
+    };
 }
 
 /** Draws a focused textarea and returns the caret plus the lines that were painted. */
@@ -118,6 +128,38 @@ describe('single-line input caret', () => {
 });
 
 describe('textarea caret', () => {
+    it('paints the selection at font height centered within each line box', () => {
+        const layout = vi.spyOn(textareaLayout, 'measureTextareaLayout').mockReturnValue({
+            lines: [
+                { segments: [{ text: 'abcd', x: 0, start: 0 }], y: 0 },
+                { segments: [{ text: 'efgh', x: 0, start: 5 }], y: 32.4 },
+            ],
+            caret: { row: 1, x: 0 },
+        });
+        try {
+            const { context, rects, lineColors } = makeContext();
+            drawInput(
+                context,
+                {
+                    ...BASE,
+                    fontSize: 24,
+                    color: '#123456',
+                    value: 'abcd\nefgh',
+                    cursorPos: 1,
+                    _selectionActive: true,
+                    _selectionEnd: 6,
+                },
+                true,
+            );
+            expect(rects).toHaveLength(2);
+            expect(rects[0]).toEqual([13, expect.closeTo(12.2), 15, 24]);
+            expect(rects[1]).toEqual([8, expect.closeTo(44.6), 5, 24]);
+            expect(lineColors).toEqual(['#123456', '#123456']);
+        } finally {
+            layout.mockRestore();
+        }
+    });
+
     it('does not draw a second caret when the bridge supplies a native one', () => {
         const result = caretOf({ ...BASE, value: 'first\nsecond', _nativeCaret: true });
         expect(result.caret).toBeUndefined();
@@ -127,10 +169,10 @@ describe('textarea caret', () => {
     it('draws text and caret using the browser layout for mixed-language text', () => {
         const layout = vi.spyOn(textareaLayout, 'measureTextareaLayout').mockReturnValue({
             lines: [
-                { segments: [{ text: '中文', x: 0 }], y: 0 },
-                { segments: [{ text: 'english', x: 0 }], y: 13.5 },
-                { segments: [{ text: '中文', x: 0 }], y: 27 },
-                { segments: [{ text: 'english', x: 0 }], y: 40.25 },
+                { segments: [{ text: '中文', x: 0, start: 0 }], y: 0 },
+                { segments: [{ text: 'english', x: 0, start: 2 }], y: 13.5 },
+                { segments: [{ text: '中文', x: 0, start: 9 }], y: 27 },
+                { segments: [{ text: 'english', x: 0, start: 11 }], y: 40.25 },
             ],
             caret: { row: 3, x: 10 },
         });

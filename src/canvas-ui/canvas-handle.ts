@@ -111,6 +111,6 @@ function isSecurityError(error: unknown): boolean {
 
 function createCrossOriginExportError(): Error {
     return new Error(
-        'Canvas 导出失败：画布包含未授权跨域读取的图片。请配置图片服务器 CORS（Access-Control-Allow-Origin），或移除该跨域图片后重试。',
+        "Canvas export failed: The canvas contains images that are not authorized for cross-domain reading. Please configure the image server's CORS (Access-Control-Allow-Origin) settings, or remove the cross-domain image and try again.",
     );
 }

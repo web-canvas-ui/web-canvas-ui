@@ -23,6 +23,7 @@ title: 'Canvas'
 | `style`                                             | 对应框架的样式对象或字符串                                                    |   否 |                                                                — | 外层容器样式；容器的 `position`、`width`、`height` 由组件设置。                                            |
 | `ariaLabel`                                         | `string`                                                                      |   否 |                                                       `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
 | `staticCache`                                       | `boolean`                                                                     |   否 |                                                          `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
+| `onReady`                                           | `() => void`                                                                  |   否 |                                                                — | Worker 完成 Canvas 首次绘制后调用一次；不会等待远程媒体加载。                                             |
 | `onFrame`                                           | `(time: number, context: CanvasFrameContext) => void`                         |   否 |                                                                — | 在每帧渲染前执行的回调；`time` 为动画帧时间戳，`context` 提供 `deltaTime` 与按 `key` 操作节点的方法。      |
 | `onEvent`                                           | `(event: CanvasUIEvent) => void`                                              |   否 |                                                                — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                              | React children / Vue 默认 slot / Svelte children / Angular content projection |   否 |                                                                — | Canvas UI 组件树。                                                                                         |
@@ -34,6 +35,8 @@ title: 'Canvas'
 - `setNodeTransform(key, transform)` / `setNodeTransforms(updates)`：直接更新带 `key` 节点的变换属性（`x`、`y`、`rotation`、`scaleX`、`scaleY`、`visible`），无需触发框架重渲染；运行时覆写会在后续树协调时保留，直到被清除或节点卸载。
 - `clearNodeTransform(key)`：释放节点的运行时变换覆写，使声明式 props 重新生效。
 - `requestRender()`：标记场景为脏，确保本帧执行重绘。
+
+`onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次，表示画布至少已绘制一帧；远程图片和视频此时仍可能加载中。
 
 ```tsx
 <Canvas

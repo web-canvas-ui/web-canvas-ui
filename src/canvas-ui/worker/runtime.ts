@@ -323,12 +323,17 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
     postFormStates();
     postHitSnapshot();
     postMediaLayout();
+    let readyPosted = false;
     engine.start(() => {
         if (!engine || !surface) return;
         inputBridge.afterRender();
         postHitDescriptors();
         postHitSnapshot();
         postMediaLayout();
+        if (!readyPosted) {
+            readyPosted = true;
+            scope.postMessage({ type: 'ready' });
+        }
     });
 }
 

@@ -6,7 +6,8 @@ import {
     Button, Grid, GridItem, Collapse, CollapseItem,
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
-    Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message
+    Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message,
+    Menu
 } from '../canvas-ui/react';
 import './index.css';
 
@@ -53,6 +54,21 @@ function DemoApp() {
             ))}
         </Grid>
     ), [data, span2Width]);
+
+    const items = [
+    {
+        key: 'docs',
+        label: '文档',
+        children: [
+            { key: 'intro', label: '简介' },
+            {
+                key: 'components',
+                label: '组件',
+                children: [{ key: 'input', label: 'Input' }],
+            },
+        ],
+    },
+];
 
     const getGridItemWidth = ({ width, columns, gap, columnSpan }: {
         width: number;
@@ -280,6 +296,16 @@ function DemoApp() {
                     <Button width={80} text="搜索" onClick={() => message.info('搜索')} />
                     <Button width={80} text="筛选" onClick={() => message.info('筛选')} />
                 </Flex>
+                <Menu
+                    x={20}
+                    y={1140}
+                    width={240}
+                    height={320}
+                    items={items}
+                    defaultExpandedKeys={['docs', 'components']}
+                    defaultSelectedKey="input"
+                    onSelect={(key) => console.log(key)}
+                />;
             </Canvas>
         </div>
     );

@@ -226,6 +226,58 @@ describe('input bridge', () => {
         bridge.destroy();
     });
 
+    it('does not commit intermediate IME text and keeps composition intact during updates', () => {
+        const element = new TestInput();
+        const document = Object.assign(new EventTarget(), {
+            activeElement: null,
+            createElement: () => element,
+        });
+        const overlay = {
+            ownerDocument: document,
+            style: { display: '' },
+            appendChild: vi.fn(),
+        };
+        vi.stubGlobal('document', document);
+        vi.stubGlobal('HTMLInputElement', TestInput);
+        vi.stubGlobal('HTMLTextAreaElement', class {});
+        const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+        const input = vi.fn();
+        const layout = {
+            width: 200,
+            height: 36,
+            visible: true,
+            transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+        };
+        bridge.mount('input:test', { value: '' }, layout, {
+            input,
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+        });
+
+        element.dispatchEvent(new Event('compositionstart'));
+        element.value = 'ni';
+        const composingInput = new Event('input');
+        Object.defineProperty(composingInput, 'isComposing', { value: true });
+        element.dispatchEvent(composingInput);
+        expect(input).not.toHaveBeenCalled();
+
+        bridge.update('input:test', { value: '' }, layout);
+        expect(element.value).toBe('ni');
+
+        element.value = '你';
+        element.dispatchEvent(new Event('compositionend'));
+        expect(input).toHaveBeenCalledOnce();
+        expect(input).toHaveBeenLastCalledWith('你', 0);
+
+        bridge.update('input:test', { value: '你' }, layout);
+        element.dispatchEvent(new Event('input'));
+        expect(input).toHaveBeenCalledOnce();
+
+        bridge.destroy();
+    });
+
     it.each(['email', 'number'] as const)(
         'uses the native %s caret and reports horizontal scrolling',
         (type) => {

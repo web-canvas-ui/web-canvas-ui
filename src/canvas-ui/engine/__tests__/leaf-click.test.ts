@@ -97,3 +97,33 @@ it('allows a decorative leaf to pass clicks to an underlying control', () => {
     node.setProps({ onClick: vi.fn() });
     expect(findHit(core, canvas, 15, 15)?.node).toBe(node);
 });
+
+describe('GlassButton interaction', () => {
+    it('uses button default bounds, press state and completed click behavior', () => {
+        const onClick = vi.fn();
+        const { node, core, state, canvas, event } = setup('glassButton', { onClick });
+        expect(findHit(core, canvas, 120, 45)?.node).toBe(node);
+        pointerDown(core, state, event(15, 15));
+        expect(node.props.pressed).toBe(true);
+        pointerUp(core, state, event(15, 15));
+        expect(node.props.pressed).toBe(false);
+        expect(onClick).toHaveBeenCalledOnce();
+    });
+
+    it('clears press without activation after cancellation, outside release or disabling', () => {
+        const onClick = vi.fn();
+        const { node, core, state, event } = setup('glassButton', { onClick });
+        pointerDown(core, state, event(15, 15));
+        pointerUp(core, state, event(15, 15), true);
+        expect(node.props.pressed).toBe(false);
+        pointerDown(core, state, event(15, 15));
+        pointerUp(core, state, event(180, 180));
+        expect(node.props.pressed).toBe(false);
+        pointerDown(core, state, event(15, 15));
+        node.setProps({ disabled: true });
+        pointerUp(core, state, event(15, 15));
+        pointerDown(core, state, event(15, 15));
+        expect(node.props.pressed).toBe(false);
+        expect(onClick).not.toHaveBeenCalled();
+    });
+});

@@ -90,6 +90,7 @@ function layoutFlex(node: SceneNode): boolean {
             ? [
                   'rect',
                   'button',
+                  'glassButton',
                   'image',
                   'input',
                   'textarea',
@@ -102,6 +103,7 @@ function layoutFlex(node: SceneNode): boolean {
             : [
                   'rect',
                   'button',
+                  'glassButton',
                   'image',
                   'datePicker',
                   'dropdown',

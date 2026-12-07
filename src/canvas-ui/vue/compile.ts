@@ -35,10 +35,10 @@ function validateLeafChildren(kind: ComponentKind, children: unknown[]): void {
                 : isVNode(child) && child.type === VueText
                   ? String(child.children ?? '')
                   : null;
-        if (text !== null && (kind === 'button' || text.trim() === '')) continue;
+        if (text !== null && (isButtonKind(kind) || text.trim() === '')) continue;
         throw new Error(
-            kind === 'button'
-                ? '<Button> accepts only text children; components and elements are not supported.'
+            isButtonKind(kind)
+                ? `<${kind === 'button' ? 'Button' : 'GlassButton'}> accepts only text children; components and elements are not supported.`
                 : `<${kind}> does not accept children.${kind === 'text' ? ' Use the text prop instead.' : ''}`,
         );
     }
@@ -168,7 +168,7 @@ function compileChild(child: unknown, path: string): VNode[] {
         validateLeafChildren(kind, children);
         if (props.children !== undefined) {
             validateLeafChildren(kind, [props.children]);
-            if (kind === 'button' && children.length === 0) children.push(props.children);
+            if (isButtonKind(kind) && children.length === 0) children.push(props.children);
         }
         if (
             child.children &&
@@ -183,7 +183,7 @@ function compileChild(child: unknown, path: string): VNode[] {
         }
         delete props.children;
     }
-    if (kind === 'button' && props.text === undefined) {
+    if (isButtonKind(kind) && props.text === undefined) {
         props.text = textContent(children);
     }
 
@@ -202,3 +202,4 @@ function compileChild(child: unknown, path: string): VNode[] {
 export function compileVueChildren(children: unknown): VNode[] {
     return compileChild(children, 'canvas');
 }
+import { isButtonKind } from '../components/shared';

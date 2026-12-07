@@ -21,6 +21,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         className,
         ariaLabel = 'Canvas',
         staticCache = false,
+        onReady,
         onFrame,
         onEvent,
         children,
@@ -36,6 +37,8 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const tree = useMemo(() => compileChildren(children), [children]);
     const onFrameRef = useRef(onFrame);
     onFrameRef.current = onFrame;
+    const onReadyRef = useRef(onReady);
+    onReadyRef.current = onReady;
     const onEventRef = useRef<CanvasProps['onEvent']>(undefined);
     onEventRef.current = onEvent;
 
@@ -97,6 +100,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
                 width,
                 height,
                 pixelRatio: ratio,
+                onReady: () => onReadyRef.current?.(),
                 onFrame: (time, frameContext) => onFrameRef.current?.(time, frameContext),
                 onEvent: (event) => onEventRef.current?.(event),
             });
