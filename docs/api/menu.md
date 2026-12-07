@@ -7,13 +7,16 @@ title: 'Menu'
 # `<Menu>`
 
 A nested, collapsible side menu. Each item can contain `children` to any depth. Parent items
-expand or collapse, with their indicators aligned to the right. Mouse hover highlights enabled
-rows; selecting a leaf highlights its ancestors' text and icons without changing their backgrounds.
-A menu with a fixed `height` scrolls by wheel or content drag, and its scrollbar thumb is draggable.
+can use `icon` to show a built-in icon to the left of the label. Parent items expand or collapse,
+with their indicators aligned to the right. Mouse hover highlights enabled rows; selecting a leaf
+highlights its ancestors' text and icons without changing their backgrounds. A menu with a fixed
+`height` scrolls by wheel or content drag, and its scrollbar thumb is draggable. Wheel scrolling is
+handled by the menu and does not scroll the surrounding page.
 
 | Prop                                               | Type                       |     Default | Description                                                                      |
 | -------------------------------------------------- | -------------------------- | ----------: | -------------------------------------------------------------------------------- |
 | `items`                                            | `MenuItemData[]`           |    required | Recursive menu items; keys must be unique and non-empty.                         |
+| `MenuItemData.icon`                                | `string`                   |           — | Pass a built-in name to show its icon; unknown names are ignored.                |
 | `width` / `height`                                 | `number`                   | `240 / 320` | Menu viewport dimensions.                                                        |
 | `itemHeight` / `indent`                            | `number`                   |   `36 / 16` | Row height and horizontal offset per nesting level.                              |
 | `selectedKey`                                      | `string`                   |           — | Controlled selected leaf key; ancestors highlight their text and icons.          |
@@ -30,10 +33,11 @@ A menu with a fixed `height` scrolls by wheel or content drag, and its scrollbar
 | `onExpandedChange`                                 | `(keys: string[]) => void` |           — | Fires when an item's expanded state changes.                                     |
 
 ```tsx
-const items = [
+const items: MenuItemData[] = [
     {
         key: 'docs',
         label: 'Documentation',
+        icon: 'folder',
         children: [
             { key: 'intro', label: 'Introduction' },
             {

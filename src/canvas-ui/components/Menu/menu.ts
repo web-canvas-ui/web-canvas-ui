@@ -1,11 +1,13 @@
 import type { TransformProps } from '../../types';
 import { fitText, number, string, themeColor } from '../draw-utils';
+import { drawIcon, ICON_NAMES, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 import { menuMetrics, menuScrollbarMetrics, menuSelectedKeys } from './logic';
 
 export interface MenuItemData {
     key: string;
     label: string;
+    icon?: IconName | (string & {});
     children?: readonly MenuItemData[];
     disabled?: boolean;
 }
@@ -43,6 +45,10 @@ export type MenuDrawProps = MenuProps & {
 };
 
 export const Menu = createComponent<MenuProps>('menu');
+
+function isMenuIconName(value: unknown): value is IconName {
+    return typeof value === 'string' && (ICON_NAMES as readonly string[]).includes(value);
+}
 
 export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps): void {
     const metrics = menuMetrics(props);
@@ -126,13 +132,22 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
             context.fill();
         }
         context.fillStyle = color;
+        const iconName = row.item.icon;
+        const hasIcon = isMenuIconName(iconName);
+        const labelX = textX + (hasIcon ? 24 : 0);
+        if (hasIcon) {
+            context.save();
+            context.translate(textX, y + (metrics.itemHeight - 16) / 2);
+            drawIcon(context, { name: iconName, size: 16, color });
+            context.restore();
+        }
         context.fillText(
             fitText(
                 context,
                 row.item.label,
-                Math.max(0, metrics.width - textX - (row.hasChildren ? 28 : 12) - scrollbarWidth),
+                Math.max(0, metrics.width - labelX - (row.hasChildren ? 28 : 12) - scrollbarWidth),
             ),
-            textX,
+            labelX,
             y + metrics.itemHeight / 2,
         );
     }

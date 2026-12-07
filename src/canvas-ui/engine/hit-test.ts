@@ -4,6 +4,8 @@ import { IDENTITY_TRANSFORM } from '../types';
 import { number } from '../components/draw-utils';
 import { alertCloseBounds } from '../components/Alert';
 import { dropdownMetrics } from '../components/Dropdown';
+import { menuMetrics } from '../components/Menu/logic';
+import type { MenuDrawProps } from '../components/Menu';
 import { carouselControlIndex } from '../components/Carousel';
 import {
     activeDialog,
@@ -359,6 +361,14 @@ export function createHitSnapshot(scene: SceneNode): HitSnapshot {
                         metrics.listHeight,
                     ),
                 );
+                if (bounds)
+                    scrollRegions.push([bounds.left, bounds.top, bounds.right, bounds.bottom]);
+            }
+        }
+        if (candidate.node.type === 'menu') {
+            const metrics = menuMetrics(candidate.node.props as unknown as MenuDrawProps);
+            if (metrics.maxScroll > 0) {
+                const bounds = visibleCandidateBounds(candidate);
                 if (bounds)
                     scrollRegions.push([bounds.left, bounds.top, bounds.right, bounds.bottom]);
             }

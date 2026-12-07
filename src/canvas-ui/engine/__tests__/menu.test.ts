@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { drawMenu } from '../../components/Menu';
 import { menuItemAt, menuSelectedKeys } from '../../components/Menu/logic';
 import { CanvasEngine } from '../../engine';
 import type {
@@ -14,6 +15,7 @@ const nestedItems: MenuItemData[] = [
     {
         key: 'docs',
         label: 'Docs',
+        icon: 'folder',
         children: [
             { key: 'intro', label: 'Introduction' },
             {
@@ -90,7 +92,53 @@ function setup(props: Record<string, unknown>) {
     };
 }
 
+function drawContext(): CanvasRenderingContext2D {
+    return {
+        canvas: {},
+        save: vi.fn(),
+        restore: vi.fn(),
+        beginPath: vi.fn(),
+        rect: vi.fn(),
+        clip: vi.fn(),
+        fillRect: vi.fn(),
+        fillText: vi.fn(),
+        translate: vi.fn(),
+        scale: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        closePath: vi.fn(),
+        fill: vi.fn(),
+        stroke: vi.fn(),
+        strokeRect: vi.fn(),
+        measureText: (text: string) => ({ width: text.length * 7 }),
+    } as unknown as CanvasRenderingContext2D;
+}
+
 describe('Menu recursive navigation', () => {
+    it('draws a named icon to the left of its menu label', () => {
+        const context = drawContext();
+
+        drawMenu(context, {
+            items: [{ key: 'home', label: 'Home', icon: 'home' }],
+            width: 160,
+            height: 36,
+        });
+
+        expect(context.translate).toHaveBeenNthCalledWith(1, 12, 10);
+        expect(context.fillText).toHaveBeenCalledWith('Home', 36, 18);
+    });
+
+    it('ignores unknown icon names without hiding the menu label', () => {
+        const context = drawContext();
+        const items: MenuItemData[] = [
+            { key: 'invalid', label: 'Still visible', icon: 'not-an-icon' },
+        ];
+
+        expect(() => drawMenu(context, { items, width: 160, height: 36 })).not.toThrow();
+        expect(context.translate).not.toHaveBeenCalled();
+        expect(context.fillText).toHaveBeenCalledWith('Still visible', 12, 18);
+    });
+
     it('highlights enabled rows under the mouse and clears hover on leave', () => {
         const test = setup({
             items: nestedItems,

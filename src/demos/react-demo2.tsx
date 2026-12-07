@@ -7,7 +7,7 @@ import {
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
     Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message,
-    Menu
+    Menu,GlassButton
 } from '../canvas-ui/react';
 import './index.css';
 
@@ -59,6 +59,7 @@ function DemoApp() {
     {
         key: 'docs',
         label: '文档',
+        icon: 'folder',
         children: [
             { key: 'intro', label: '简介' },
             {
@@ -68,6 +69,31 @@ function DemoApp() {
             },
         ],
     },
+    {
+    key: 'sub1',
+    label: 'Navigation One',
+    children: [
+      {
+        key: 'g1',
+        label: 'Item 1',
+        type: 'group',
+        icon: 'folder',
+        children: [
+          { key: '1', label: 'Option 1' },
+          { key: '2', label: 'Option 2' },
+        ],
+      },
+      {
+        key: 'g2',
+        label: 'Item 2',
+        type: 'group',
+        children: [
+          { key: '3', label: 'Option 3' },
+          { key: '4', label: 'Option 4' },
+        ],
+      },
+    ],
+  },
 ];
 
     const getGridItemWidth = ({ width, columns, gap, columnSpan }: {
@@ -306,6 +332,8 @@ function DemoApp() {
                     defaultSelectedKey="input"
                     onSelect={(key) => console.log(key)}
                 />;
+                <Rect x={20} y={1470} width={240} height={80} color="rgba(0,0,0,0.1)"></Rect>
+                <GlassButton x={20} y={1480} width={120} text="玻璃按钮" onClick={() => message.info('点击了玻璃按钮')} />
             </Canvas>
         </div>
     );

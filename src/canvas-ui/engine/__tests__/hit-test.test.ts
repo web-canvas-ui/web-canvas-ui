@@ -355,6 +355,38 @@ describe('createHitSnapshot', () => {
         expect(createHitSnapshot(scene).scrollRegions).toEqual([]);
     });
 
+    it('exports scrollable Menu bounds for synchronous wheel handling', () => {
+        const scene = root();
+        const menu = new SceneNode('menu', {
+            x: 10,
+            y: 15,
+            width: 100,
+            height: 72,
+            items: [
+                {
+                    key: 'root',
+                    label: 'Root',
+                    children: Array.from({ length: 10 }, (_, index) => ({
+                        key: `item-${index}`,
+                        label: `Item ${index}`,
+                    })),
+                },
+            ],
+            _menuExpandedKeys: ['root'],
+        });
+        link(scene, menu);
+
+        const scrollRegion = createHitSnapshot(scene).scrollRegions?.[0];
+        expect(scrollRegion).toBeDefined();
+        expect(scrollRegion?.[0]).toBeCloseTo(10);
+        expect(scrollRegion?.[1]).toBeCloseTo(15);
+        expect(scrollRegion?.[2]).toBeCloseTo(110);
+        expect(scrollRegion?.[3]).toBeCloseTo(87);
+
+        menu.setProps({ _menuExpandedKeys: [] });
+        expect(createHitSnapshot(scene).scrollRegions).toEqual([]);
+    });
+
     it('exports keyed interactive bounds in draw order and clips to the viewport', () => {
         const scene = root();
         const grid = new SceneNode('grid', { x: 10, width: 40, height: 30 });
