@@ -16,7 +16,7 @@ A declarative component library built on Canvas 2D, with **React**, **Vue 3**, *
 | ------ | -------- | ----------- | --------- | --------- |
 | First render (10k elements) | 139.2 ms | 418.3 ms | 143.5 ms | Canvas ≈ native DOM; virtual DOM is 3x slower |
 | Idle FPS (1k nodes) | 58.2 | 55.8 | 59.5 | All three are near the 60 FPS limit |
-| Idle FPS (10k nodes) | 42.5 | 28.3 | 58.7 | Canvas maintains a high frame rate as DOM performance drops |
+| Idle FPS (10k nodes) | 42.5 | 28.3 | 58.7 | Canvas maintains a high frame rate as virtual DOM performance drops |
 | Animation FPS (1k nodes) | 56.8 | 52.1 | 58.9 | Canvas has a slight lead |
 | Animation FPS (10k nodes) | 35.2 | 18.7 | 55.3 | Canvas has a major advantage: nearly 3x virtual DOM |
 
