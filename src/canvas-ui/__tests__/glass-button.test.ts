@@ -17,6 +17,17 @@ describe('GlassButton backdrop lens', () => {
         const pressedMagnification =
             1 / (refractCoordinate(1, 120, true) - refractCoordinate(0, 120, true));
         expect(pressedMagnification).toBeLessThan(1 / (sample(1) - sample(0)));
+
+        const hoveredSample = (position: number) => refractCoordinate(position, 120, false, true);
+        const hoveredMagnification = 1 / (hoveredSample(1) - hoveredSample(0));
+        expect(hoveredMagnification).toBeGreaterThan(1 / (sample(1) - sample(0)));
+        previous = hoveredSample(0);
+        for (let position = 0.5; position <= 120; position += 0.5) {
+            const current = hoveredSample(position);
+            expect(current).toBeGreaterThan(previous);
+            expect(current).toBeLessThan(120);
+            previous = current;
+        }
     });
 
     it('captures the current transformed background on each draw and reuses bounded surfaces', () => {

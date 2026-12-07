@@ -31,10 +31,18 @@ function prepare(surface: Surface, width: number, height: number): void {
     surface.context.clearRect(0, 0, surface.canvas.width, surface.canvas.height);
 }
 
-export function refractCoordinate(position: number, extent: number, pressed: boolean): number {
+export function refractCoordinate(
+    position: number,
+    extent: number,
+    pressed: boolean,
+    hovered: boolean | number = false,
+): number {
     const relative = (position / extent) * 2 - 1;
     // A monotone inverse lens map: almost unchanged in the middle, magnified near the rim.
-    return (extent / 2) * (1 + relative * (1 - (pressed ? 0.06 : 0.12) * relative ** 4));
+    const hoverAmount =
+        typeof hovered === 'number' ? Math.max(0, Math.min(1, hovered)) : hovered ? 1 : 0;
+    const strength = pressed ? 0.06 : 0.12 + hoverAmount * 0.05;
+    return (extent / 2) * (1 + relative * (1 - strength * relative ** 4));
 }
 
 export function refractBackdrop(
@@ -42,6 +50,7 @@ export function refractBackdrop(
     width: number,
     height: number,
     pressed: boolean,
+    hovered: boolean | number = false,
 ): { canvas: Surface['canvas']; width: number; height: number } | null {
     if (width === 0 || height === 0) return null;
     if (width < 0 || height < 0)
@@ -104,8 +113,8 @@ export function refractBackdrop(
     for (let index = 0; index < columns; index++) {
         const start = Math.round((index * pixelWidth) / columns);
         const end = Math.round(((index + 1) * pixelWidth) / columns);
-        const from = refractCoordinate(start, pixelWidth, pressed);
-        const to = refractCoordinate(end, pixelWidth, pressed);
+        const from = refractCoordinate(start, pixelWidth, pressed, hovered);
+        const to = refractCoordinate(end, pixelWidth, pressed, hovered);
         horizontal.context.drawImage(
             backdrop.canvas,
             from,
@@ -124,8 +133,8 @@ export function refractBackdrop(
     for (let index = 0; index < rows; index++) {
         const start = Math.round((index * pixelHeight) / rows);
         const end = Math.round(((index + 1) * pixelHeight) / rows);
-        const from = refractCoordinate(start, pixelHeight, pressed);
-        const to = refractCoordinate(end, pixelHeight, pressed);
+        const from = refractCoordinate(start, pixelHeight, pressed, hovered);
+        const to = refractCoordinate(end, pixelHeight, pressed, hovered);
         backdrop.context.drawImage(
             horizontal.canvas,
             0,

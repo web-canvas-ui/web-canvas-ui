@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { SceneNode } from '../../scene';
 import type { CanvasPointerEvent, ComponentKind } from '../../types';
 import { findHit } from '../hit-test';
-import { pointerDown, pointerUp } from '../interaction';
+import {
+    advanceGlassButtonHover,
+    pointerDown,
+    pointerLeave,
+    pointerMove,
+    pointerUp,
+} from '../interaction';
 import { EngineState, type EngineCore } from '../state';
 
 function setup(type: ComponentKind, props: Record<string, unknown> = {}) {
@@ -99,6 +105,39 @@ it('allows a decorative leaf to pass clicks to an underlying control', () => {
 });
 
 describe('GlassButton interaction', () => {
+    it('updates hover state on mouse move and clears it on leave', () => {
+        const { node, core, state, event } = setup('glassButton', { onClick: vi.fn() });
+        pointerMove(core, state, event(15, 15));
+        let overshot = false;
+        for (let frame = 0; frame < 100; frame++) {
+            advanceGlassButtonHover(state, 16);
+            if (Number(node.props._hoverProgress) > 1) overshot = true;
+        }
+        expect(overshot).toBe(true);
+        expect(node.props._hoverProgress).toBe(1);
+
+        pointerMove(core, state, event(180, 180));
+        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBe(0);
+        pointerMove(core, state, event(15, 15));
+        pointerLeave(state, 'mouse');
+        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBe(0);
+    });
+
+    it('does not set hover state for disabled buttons or touch pointers', () => {
+        const { node, core, state, event } = setup('glassButton', {
+            disabled: true,
+            onClick: vi.fn(),
+        });
+        pointerMove(core, state, event(15, 15));
+        expect(state.hoveredGlassButton).toBeNull();
+
+        node.setProps({ disabled: false });
+        pointerMove(core, state, { ...event(15, 15), pointerType: 'touch' });
+        expect(state.hoveredGlassButton).toBeNull();
+    });
+
     it('uses button default bounds, press state and completed click behavior', () => {
         const onClick = vi.fn();
         const { node, core, state, canvas, event } = setup('glassButton', { onClick });

@@ -285,9 +285,11 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
 export function pointerMove(core: EngineCore, state: EngineState, event: CanvasPointerEvent): void {
     const hit = findHit(core, event.currentTarget, event.clientX, event.clientY);
     if (event.pointerType !== 'touch') {
+        updateGlassButtonHover(state, hit?.node ?? null);
         updateDropdownHover(state, hit);
         updateMenuHover(state, hit);
     } else {
+        updateGlassButtonHover(state, null);
         clearMenuHover(state);
     }
     if (event.pointerType !== 'touch' && !state.activeVideo)
@@ -561,6 +563,52 @@ function updateVideoHover(state: EngineState, node: SceneNode | null): void {
     );
 }
 
+function updateGlassButtonHover(state: EngineState, node: SceneNode | null): void {
+    const next = node?.type === 'glassButton' && node.props.disabled !== true ? node : null;
+    if (state.hoveredGlassButton === next) return;
+    if (state.hoveredGlassButton) setGlassButtonHoverTarget(state, state.hoveredGlassButton, 0);
+    state.hoveredGlassButton = next;
+    if (next) setGlassButtonHoverTarget(state, next, 1);
+}
+
+function setGlassButtonHoverTarget(state: EngineState, node: SceneNode, target: number): void {
+    let spring = state.glassButtonHoverSprings.get(node);
+    if (!spring) {
+        spring = {
+            value: number(node.props._hoverProgress, 0),
+            velocity: number(node.props._hoverVelocity, 0),
+            target,
+        };
+        state.glassButtonHoverSprings.set(node, spring);
+    } else {
+        spring.target = target;
+    }
+}
+
+export function advanceGlassButtonHover(state: EngineState, deltaTime: number): void {
+    const dt = Math.min(Math.max(deltaTime, 0) / 1000, 1 / 30);
+    if (dt === 0) return;
+
+    for (const [node, spring] of state.glassButtonHoverSprings) {
+        if (node.props.disabled === true) spring.target = 0;
+        const acceleration = (spring.target - spring.value) * 280 - spring.velocity * 20;
+        spring.velocity += acceleration * dt;
+        spring.value += spring.velocity * dt;
+
+        if (Math.abs(spring.target - spring.value) < 0.001 && Math.abs(spring.velocity) < 0.01) {
+            spring.value = spring.target;
+            spring.velocity = 0;
+            node.setProps({ _hoverProgress: spring.value, _hoverVelocity: 0 });
+            state.glassButtonHoverSprings.delete(node);
+        } else {
+            node.setProps({
+                _hoverProgress: spring.value,
+                _hoverVelocity: spring.velocity,
+            });
+        }
+    }
+}
+
 function updateDropdownHover(
     state: EngineState,
     hit: { node: SceneNode; x: number; y: number } | null,
@@ -625,6 +673,7 @@ function clearMenuHover(state: EngineState): void {
 
 export function pointerLeave(state: EngineState, pointerType: string): void {
     if (pointerType !== 'touch') {
+        updateGlassButtonHover(state, null);
         clearDropdownHover(state);
         clearMenuHover(state);
         if (!state.activeVideo) setHoveredVideo(state, null);

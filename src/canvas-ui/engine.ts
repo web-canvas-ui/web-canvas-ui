@@ -20,7 +20,14 @@ import { syncImages } from './engine/images';
 import { advanceVideos, syncVideos } from './engine/videos';
 import { prepare } from './engine/layout';
 import { advanceCarousels } from './engine/carousel';
-import { pointerDown, pointerLeave, pointerMove, pointerUp, wheel } from './engine/interaction';
+import {
+    advanceGlassButtonHover,
+    pointerDown,
+    pointerLeave,
+    pointerMove,
+    pointerUp,
+    wheel,
+} from './engine/interaction';
 import { invalidateThemeColors, number } from './components/draw-utils';
 import { accessibilityId, accessibilitySnapshot } from './engine/accessibility';
 import { activeDialog } from './engine/nodes';
@@ -434,6 +441,7 @@ export class CanvasEngine {
             const rawDelta = lastFrameTime === undefined ? 0 : Math.max(0, time - lastFrameTime);
             const deltaTime = Math.min(rawDelta, 100);
             lastFrameTime = time;
+            advanceGlassButtonHover(this.state, deltaTime);
             if (advanceCarousels(this.core, this.state, time)) this.syncAccessibility();
             advanceVideos(this.core, this.state);
             this.core.onFrame?.(time, this.createFrameContext(deltaTime));
@@ -490,25 +498,13 @@ export class CanvasEngine {
 
     handlePopupPointerDown(event: CanvasPointerEvent): void {
         if (!this.state.activePopupKeys.size) return;
-        popupPointerDown(
-            this.core,
-            this.state,
-            event.currentTarget,
-            event.clientX,
-            event.clientY,
-        );
+        popupPointerDown(this.core, this.state, event.currentTarget, event.clientX, event.clientY);
         if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
     }
 
     handlePopupPointerMove(event: CanvasPointerEvent): void {
         if (!this.state.activePopupKeys.size || event.pointerType === 'touch') return;
-        popupPointerMove(
-            this.core,
-            this.state,
-            event.currentTarget,
-            event.clientX,
-            event.clientY,
-        );
+        popupPointerMove(this.core, this.state, event.currentTarget, event.clientX, event.clientY);
         if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
     }
 

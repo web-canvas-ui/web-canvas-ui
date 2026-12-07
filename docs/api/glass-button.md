@@ -14,8 +14,10 @@ This is a lightweight visual approximation inspired by
 The engine samples the already-drawn Canvas background and applies a two-pass lens
 distortion: the center remains nearly unchanged, while the edges magnify and bend images
 and shapes. Layered bevels, rim highlights and raised shadows give the surface depth.
+Hover swells the button with a damped spring; pressing compresses it.
 This approximates Liquid Glass in Canvas 2D, rather than reproducing physical WebGL
-refraction. It does not blur the background or add a separate animation loop.
+refraction. A small Canvas blur softens the sampled background; there is no separate
+per-button animation loop; hover motion uses the shared engine frame loop.
 
 Only transparent glass with dark text is provided. There is no tint or custom background,
 text or border color. To give the button a color, draw a colored Rect or other content

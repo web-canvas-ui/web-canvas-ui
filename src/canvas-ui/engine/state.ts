@@ -130,6 +130,11 @@ export class EngineState {
     readonly pointerSequences = new Map<number, PointerSequence>();
     activeSlider: SceneNode | null = null;
     activeButton: SceneNode | null = null;
+    hoveredGlassButton: SceneNode | null = null;
+    readonly glassButtonHoverSprings = new Map<
+        SceneNode,
+        { value: number; velocity: number; target: number }
+    >();
     activeGridScroll: GridScrollGesture | null = null;
     activeDropdownScroll: {
         node: SceneNode;

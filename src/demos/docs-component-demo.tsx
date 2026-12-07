@@ -79,7 +79,7 @@ function ComponentScene({
     lang: Language;
     mount: HTMLElement;
 }) {
-    const canvasWidth = component === 'showcase' ? 680 : CANVAS_WIDTH;
+    const canvasWidth = component === 'showcase' || component === 'canvas' ? 680 : CANVAS_WIDTH;
     const canvasHeight =
         component === 'showcase'
             ? 320
@@ -87,11 +87,18 @@ function ComponentScene({
               ? ICON_CANVAS_HEIGHT
               : component === 'glass-button'
                 ? 300
-                : 200;
+                : component === 'canvas'
+                  ? 320
+                  : component === 'grid' || component === 'grid-item'
+                    ? 400
+                    : component === 'stack' || component === 'flex'
+                      ? 280
+                      : 200;
     const [count, setCount] = useState(0);
     const [input, setInput] = useState(lang === 'zh-CN' ? '你好，Canvas' : 'Hello, Canvas');
     const [number, setNumber] = useState<number | null>(3);
     const [selected, setSelected] = useState('React');
+    const [layoutDirection, setLayoutDirection] = useState<'horizontal' | 'vertical'>('horizontal');
     const [menuSelectedKey, setMenuSelectedKey] = useState('input');
     const [checked, setChecked] = useState<string[]>(['Canvas']);
     const [enabled, setEnabled] = useState(true);
@@ -110,6 +117,10 @@ function ComponentScene({
     const [demoScale, setDemoScale] = useState(() => getDemoScale(mount, canvasWidth));
     const isChinese = lang === 'zh-CN';
     const label = (en: string, zh: string) => (isChinese ? zh : en);
+    const directionToggleLabel =
+        layoutDirection === 'horizontal'
+            ? label('Switch to vertical', '切换为纵向')
+            : label('Switch to horizontal', '切换为横向');
 
     useEffect(() => {
         if (component !== 'glass-button') return;
@@ -233,7 +244,7 @@ function ComponentScene({
                         color="#334155"
                     />
                     <Progress x={28} y={220} width={260} value={range} showText />
-                    <Slider x={308} y={224} width={260} value={range} onChange={setRange} />
+                    <Slider x={328} y={210} width={260} value={range} onChange={setRange} />
                 </Group>
             );
             break;
@@ -266,42 +277,74 @@ function ComponentScene({
             break;
         case 'stack':
             scene = (
-                <Stack x={24} y={24} direction="horizontal" gap={16} align="center">
-                    <Text text={label('Search', '搜索')} />
-                    <Input
-                        width={230}
-                        placeholder={label('Search components', '搜索组件')}
-                        value={input}
-                        onChange={setInput}
-                    />
+                <>
                     <Button
-                        text={label('Go', '查询')}
-                        onClick={() => setCount((value) => value + 1)}
+                        x={24}
+                        y={16}
+                        text={directionToggleLabel}
+                        onClick={() =>
+                            setLayoutDirection((direction) =>
+                                direction === 'horizontal' ? 'vertical' : 'horizontal',
+                            )
+                        }
                     />
-                </Stack>
+                    <Stack x={24} y={66} direction={layoutDirection} gap={16} align="center">
+                        <Text text={label('Search', '搜索')} />
+                        <Input
+                            width={230}
+                            placeholder={label('Search components', '搜索组件')}
+                            value={input}
+                            onChange={setInput}
+                        />
+                        <Button
+                            text={label('Go', '查询')}
+                            onClick={() => setCount((value) => value + 1)}
+                        />
+                    </Stack>
+                </>
             );
             break;
         case 'flex':
             scene = (
-                <Flex x={24} y={24} width={600} gap={12} wrap>
-                    <Input
-                        width={220}
-                        placeholder={label('Flexible input', '自适应输入框')}
-                        flexGrow={1}
-                        value={input}
-                        onChange={setInput}
-                    />
+                <>
                     <Button
-                        text={label('Search', '搜索')}
-                        onClick={() => setCount((value) => value + 1)}
+                        x={24}
+                        y={16}
+                        text={directionToggleLabel}
+                        onClick={() =>
+                            setLayoutDirection((direction) =>
+                                direction === 'horizontal' ? 'vertical' : 'horizontal',
+                            )
+                        }
                     />
-                    <Button
-                        text={label('Filter', '筛选')}
-                        backgroundColor="#fff"
-                        fontColor="#145ac1"
-                        borderColor="#b9cff0"
-                    />
-                </Flex>
+                    <Flex
+                        x={24}
+                        y={66}
+                        width={590}
+                        height={layoutDirection === 'vertical' ? 170 : undefined}
+                        direction={layoutDirection}
+                        gap={12}
+                        wrap={layoutDirection === 'horizontal'}
+                    >
+                        <Input
+                            width={220}
+                            placeholder={label('Flexible input', '自适应输入框')}
+                            flexGrow={layoutDirection === 'horizontal' ? 1 : 0}
+                            value={input}
+                            onChange={setInput}
+                        />
+                        <Button
+                            text={label('Search', '搜索')}
+                            onClick={() => setCount((value) => value + 1)}
+                        />
+                        <Button
+                            text={label('Filter', '筛选')}
+                            backgroundColor="#fff"
+                            fontColor="#145ac1"
+                            borderColor="#b9cff0"
+                        />
+                    </Flex>
+                </>
             );
             break;
         case 'scroll-view':

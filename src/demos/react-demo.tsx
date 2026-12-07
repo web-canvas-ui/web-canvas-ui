@@ -57,7 +57,6 @@ function DemoApp() {
                     onChange={setName}
                 />
                 <Button x={360} y={128} text="Click me" onClick={() => setCount((c) => c + 1)} />
-
                 <Slider
                     x={40}
                     y={196}
