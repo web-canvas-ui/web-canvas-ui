@@ -7,7 +7,7 @@ import {
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
     Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message,
-    Menu,GlassButton
+    Menu
 } from '../canvas-ui/react';
 import './index.css';
 
@@ -332,8 +332,6 @@ function DemoApp() {
                     defaultSelectedKey="input"
                     onSelect={(key) => console.log(key)}
                 />;
-                <Rect x={20} y={1470} width={240} height={80} color="rgba(0,0,0,0.1)"></Rect>
-                <GlassButton x={20} y={1480} width={120} text="玻璃按钮" onClick={() => message.info('点击了玻璃按钮')} />
             </Canvas>
         </div>
     );

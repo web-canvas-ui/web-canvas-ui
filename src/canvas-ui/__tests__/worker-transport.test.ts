@@ -6,8 +6,11 @@ const mocks = vi.hoisted(() => ({
     update: vi.fn(),
     pointerDown: vi.fn(),
     pointerMove: vi.fn(),
-    isScrollbarDragging: vi.fn(),
+    isCoalesciblePointerDrag: vi.fn(),
+    isSliderDragging: vi.fn(),
+    isGlassTabsDragging: vi.fn(),
     setPixelRatio: vi.fn(),
+    setReducedMotion: vi.fn(),
     requestRender: vi.fn(),
     start: vi.fn(),
 }));
@@ -18,8 +21,11 @@ vi.mock('../engine', () => ({
         update = mocks.update;
         pointerDown = mocks.pointerDown;
         pointerMove = mocks.pointerMove;
-        isScrollbarDragging = mocks.isScrollbarDragging;
+        isCoalesciblePointerDrag = mocks.isCoalesciblePointerDrag;
+        isSliderDragging = mocks.isSliderDragging;
+        isGlassTabsDragging = mocks.isGlassTabsDragging;
         setPixelRatio = mocks.setPixelRatio;
+        setReducedMotion = mocks.setReducedMotion;
         requestRender = mocks.requestRender;
         start = mocks.start;
     },
@@ -234,7 +240,9 @@ afterEach(() => {
     mocks.update.mockReset();
     mocks.pointerDown.mockReset();
     mocks.pointerMove.mockReset();
-    mocks.isScrollbarDragging.mockReset();
+    mocks.isCoalesciblePointerDrag.mockReset();
+    mocks.isSliderDragging.mockReset();
+    mocks.isGlassTabsDragging.mockReset();
     mocks.setPixelRatio.mockReset();
     mocks.requestRender.mockReset();
     mocks.start.mockReset();
@@ -330,7 +338,7 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
-    it('acknowledges pointer handling and reports scrollbar detection from the engine', async () => {
+    it('acknowledges pointer handling and reports coalescible drag detection', async () => {
         const { worker, engine, scope, canvas } = await workerRuntimeFixture();
         const pointer = {
             currentTarget: canvas as unknown as HTMLCanvasElement,
@@ -340,7 +348,7 @@ describe('worker component transport', () => {
             pointerType: 'mouse',
             preventDefault: vi.fn(),
         };
-        mocks.isScrollbarDragging.mockReturnValue(true);
+        mocks.isCoalesciblePointerDrag.mockReturnValue(true);
         engine.pointerDown(pointer);
         const down = worker.messages.find(
             (message) => message.type === 'pointer' && message.action === 'down',
@@ -352,13 +360,13 @@ describe('worker component transport', () => {
             type: 'pointer-down-result',
             gestureId: down.gestureId,
             pointerId: 1,
-            scrollbar: true,
+            coalescible: true,
         });
         worker.emit({
             type: 'pointer-down-result',
             gestureId: down.gestureId,
             pointerId: 1,
-            scrollbar: true,
+            coalescible: true,
         });
         engine.pointerMove({ ...pointer, clientY: 30 });
         const move = worker.messages.at(-1);
@@ -370,6 +378,105 @@ describe('worker component transport', () => {
             pointerId: 1,
         });
         expect(mocks.pointerMove).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
+    it('acknowledges slider moves on the next animation frame', async () => {
+        const { worker, engine, scope, canvas } = await workerRuntimeFixture();
+        let frame: FrameRequestCallback | undefined;
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            frame = callback;
+            return 1;
+        });
+        mocks.isCoalesciblePointerDrag.mockReturnValue(true);
+        mocks.isSliderDragging.mockReturnValue(true);
+        const pointer = (x: number) => ({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: x,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        engine.pointerDown(pointer(0));
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        scope.onmessage?.({ data: down });
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            coalescible: true,
+        });
+        engine.pointerMove(pointer(10));
+        const firstMove = worker.messages.at(-1);
+        if (!firstMove || firstMove.type !== 'pointer') throw new Error('Missing pointer move.');
+        scope.onmessage?.({ data: firstMove });
+        engine.pointerMove(pointer(20));
+        engine.pointerMove(pointer(30));
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(2);
+        expect(scope.postMessage).not.toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'pointer-move-result' }),
+        );
+        if (!frame) throw new Error('Missing animation frame.');
+        frame(16);
+        expect(scope.postMessage).toHaveBeenCalledWith({
+            type: 'pointer-move-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+        });
+        worker.emit({ type: 'pointer-move-result', gestureId: down.gestureId, pointerId: 1 });
+        expect(worker.messages.at(-1)).toMatchObject({ action: 'move', event: { x: 30 } });
+        engine.destroy();
+    });
+
+    it('acknowledges GlassTabs moves on the next animation frame', async () => {
+        const { worker, engine, scope, canvas } = await workerRuntimeFixture();
+        let frame: FrameRequestCallback | undefined;
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            frame = callback;
+            return 1;
+        });
+        mocks.isCoalesciblePointerDrag.mockReturnValue(true);
+        mocks.isGlassTabsDragging.mockReturnValue(true);
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        engine.pointerDown(pointer);
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        scope.onmessage?.({ data: down });
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            coalescible: true,
+        });
+        engine.pointerMove({ ...pointer, clientX: 60 });
+        engine.pointerMove({ ...pointer, clientX: 100 });
+        const move = worker.messages.at(-1);
+        if (!move || move.type !== 'pointer') throw new Error('Missing pointer move.');
+        scope.onmessage?.({ data: move });
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(2);
+        expect(scope.postMessage).not.toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'pointer-move-result' }),
+        );
+        if (!frame) throw new Error('Missing animation frame.');
+        frame(16);
+        expect(scope.postMessage).toHaveBeenCalledWith({
+            type: 'pointer-move-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+        });
+        worker.emit({ type: 'pointer-move-result', gestureId: down.gestureId, pointerId: 1 });
+        expect(worker.messages.at(-1)).toMatchObject({ action: 'move', event: { x: 100 } });
         engine.destroy();
     });
 
@@ -394,7 +501,7 @@ describe('worker component transport', () => {
             type: 'pointer-down-result',
             gestureId: down.gestureId,
             pointerId: 1,
-            scrollbar: true,
+            coalescible: true,
         });
         engine.pointerMove(pointer(30));
         engine.pointerMove(pointer(40));
@@ -437,7 +544,7 @@ describe('worker component transport', () => {
             type: 'pointer-down-result',
             gestureId: down.gestureId,
             pointerId: 1,
-            scrollbar: false,
+            coalescible: false,
         });
         expect(
             worker.messages
@@ -462,7 +569,7 @@ describe('worker component transport', () => {
             type: 'pointer-down-result',
             gestureId: down.gestureId,
             pointerId: 1,
-            scrollbar: true,
+            coalescible: true,
         });
         expect(
             worker.messages
@@ -474,6 +581,42 @@ describe('worker component transport', () => {
             ['move', 20],
             ['up', 20],
             ['move', 30],
+        ]);
+        engine.destroy();
+    });
+
+    it('bounds pending drag messages and preserves the latest position on release', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        const pointer = (x: number) => ({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: x,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        engine.pointerDown(pointer(0));
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        worker.emit({
+            type: 'pointer-down-result',
+            gestureId: down.gestureId,
+            pointerId: 1,
+            coalescible: true,
+        });
+        for (let x = 1; x <= 1000; x++) engine.pointerMove(pointer(x));
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(2);
+        engine.pointerUp(pointer(1001));
+        expect(
+            worker.messages
+                .filter((message) => message.type === 'pointer')
+                .map((message) => [message.action, message.event.x]),
+        ).toEqual([
+            ['down', 0],
+            ['move', 1],
+            ['move', 1000],
+            ['up', 1001],
         ]);
         engine.destroy();
     });
@@ -953,8 +1096,18 @@ describe('worker component transport', () => {
         };
         const worker = new MockWorker();
         const context = { setTransform: vi.fn() };
+        const getWorkerContext = vi.fn(() => context);
+        const motionPreference = {
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        };
         const document = {
-            defaultView: null,
+            defaultView: {
+                matchMedia: () => motionPreference,
+                getComputedStyle: () => ({ getPropertyValue: () => '' }),
+            },
+            styleSheets: [],
             createElement: (tag: string) =>
                 tag === 'canvas'
                     ? { width: 0, height: 0, getContext: () => context }
@@ -964,7 +1117,7 @@ describe('worker component transport', () => {
             style: { cursor: '' },
             ownerDocument: document,
             getContext: () => ({}),
-            transferControlToOffscreen: () => ({ getContext: () => context }),
+            transferControlToOffscreen: () => ({ getContext: getWorkerContext }),
         };
         const overlay = { ownerDocument: document, appendChild: vi.fn() };
         vi.stubGlobal('self', scope);
@@ -1000,6 +1153,21 @@ describe('worker component transport', () => {
             pixelRatio: 1,
         });
         scope.onmessage?.({ data: worker.messages[0] });
+        expect(worker.messages[0]).toMatchObject({ reducedMotion: true });
+        expect(mocks.setReducedMotion).toHaveBeenCalledWith(true);
+        const motionListener = motionPreference.addEventListener.mock.calls[0][1] as (event: {
+            matches: boolean;
+        }) => void;
+        motionListener({ matches: false });
+        expect(worker.messages.at(-1)).toEqual({ type: 'motion-preference', reduced: false });
+        scope.onmessage?.({ data: worker.messages[worker.messages.length - 1] });
+        expect(mocks.setReducedMotion).toHaveBeenLastCalledWith(false);
+        expect(getWorkerContext).toHaveBeenCalledWith('2d', {
+            alpha: true,
+            desynchronized: true,
+            willReadFrequently: false,
+            colorSpace: 'srgb',
+        });
 
         const shared = { label: 'reused' };
         const userData = {

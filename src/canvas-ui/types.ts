@@ -2,6 +2,13 @@ import type {
     AlertProps,
     ButtonProps,
     GlassButtonProps,
+    GlassTabsProps,
+    GlassCardProps,
+    GlassSliderProps,
+    GlassSwitchProps,
+    GlassRadioProps,
+    GlassCheckboxProps,
+    GlassInputProps,
     CarouselItemProps,
     CarouselProps,
     CheckboxProps,
@@ -58,6 +65,7 @@ export type ComponentKind =
     | 'circle'
     | 'text'
     | 'input'
+    | 'glassInput'
     | 'inputNumber'
     | 'datePicker'
     | 'menu'
@@ -72,6 +80,12 @@ export type ComponentKind =
     | 'switch'
     | 'button'
     | 'glassButton'
+    | 'glassTabs'
+    | 'glassCard'
+    | 'glassSlider'
+    | 'glassSwitch'
+    | 'glassRadio'
+    | 'glassCheckbox'
     | 'image'
     | 'icon'
     | 'dialog'
@@ -126,6 +140,13 @@ export type {
     AlertType,
     ButtonProps,
     GlassButtonProps,
+    GlassTabsProps,
+    GlassCardProps,
+    GlassSliderProps,
+    GlassSwitchProps,
+    GlassRadioProps,
+    GlassCheckboxProps,
+    GlassInputProps,
     CarouselItemProps,
     CarouselProps,
     CheckboxProps,
@@ -204,6 +225,7 @@ export interface CanvasComponentProps {
     circle: CircleProps;
     text: TextProps;
     input: InputProps;
+    glassInput: GlassInputProps;
     inputNumber: InputNumberProps;
     datePicker: DatePickerProps;
     menu: MenuProps;
@@ -218,6 +240,12 @@ export interface CanvasComponentProps {
     switch: SwitchProps;
     button: Omit<ButtonProps, 'children'>;
     glassButton: Omit<GlassButtonProps, 'children'>;
+    glassTabs: GlassTabsProps;
+    glassCard: Omit<GlassCardProps, 'children'>;
+    glassSlider: GlassSliderProps;
+    glassSwitch: GlassSwitchProps;
+    glassRadio: GlassRadioProps;
+    glassCheckbox: GlassCheckboxProps;
     image: ImageProps;
     icon: IconProps;
     dialog: Omit<DialogProps, 'children'>;
@@ -397,9 +425,19 @@ export interface CanvasFrameNode {
     readonly children: readonly CanvasFrameNode[];
 }
 
+export interface CanvasRenderStats {
+    readonly mode: 'full' | 'partial';
+    readonly duration: number;
+    readonly paintPixels: number;
+    readonly canvasPixels: number;
+    readonly drawCalls: number;
+}
+
 export interface CanvasFrameContext {
     /** Milliseconds elapsed since the previous frame (0 on the first frame, clamped to 100ms). */
     readonly deltaTime: number;
+    /** Metrics from the previous completed render, or null before the first render. */
+    readonly renderStats: CanvasRenderStats | null;
     /** Look up a mounted keyed node by its declared key (O(1) via engine index). */
     getNode(key: string): CanvasFrameNode | undefined;
     /** Update transform props on a keyed node and preserve them across reconciliations until cleared or removed. */

@@ -147,6 +147,7 @@ function compileChild(child: unknown, path: string): VNode[] {
 
     const hasChildren =
         kind === 'group' ||
+        kind === 'glassCard' ||
         kind === 'form' ||
         kind === 'formItem' ||
         kind === 'grid' ||

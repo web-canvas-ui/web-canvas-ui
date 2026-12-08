@@ -476,7 +476,8 @@ export abstract class CanvasNodeDirective {
             );
         }
         this.change.emit(value);
-        if (this.kind === 'switch') this.checkedChange.emit(Boolean(value));
+        if (this.kind === 'switch' || this.kind === 'glassSwitch')
+            this.checkedChange.emit(Boolean(value));
         else if (this.kind === 'tabs' && typeof value === 'string')
             this.activeKeyChange.emit(value);
         else if (this.kind === 'carousel' && typeof value === 'number')
@@ -485,10 +486,13 @@ export abstract class CanvasNodeDirective {
             this.activeKeysChange.emit(value as string[]);
         else if (
             this.kind === 'input' ||
+            this.kind === 'glassInput' ||
             this.kind === 'inputNumber' ||
             this.kind === 'textarea' ||
             this.kind === 'datePicker' ||
             this.kind === 'dropdown' ||
+            this.kind === 'glassTabs' ||
+            this.kind === 'glassSlider' ||
             this.kind === 'slider'
         ) {
             if (value === null || typeof value === 'string' || typeof value === 'number')
@@ -648,6 +652,14 @@ export class FormItem extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-group', standalone: true })
 export class Group extends CanvasNodeDirective {
     readonly kind = 'group';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-glass-card', standalone: true })
+export class GlassCard extends CanvasNodeDirective {
+    readonly kind = 'glassCard';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }
@@ -869,6 +881,14 @@ export class InputNumber extends CanvasNodeDirective {
     }
 }
 
+@Directive({ selector: 'canvas-glass-input', standalone: true })
+export class GlassInput extends CanvasNodeDirective {
+    readonly kind = 'glassInput';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
 @Directive({ selector: 'canvas-date-picker', standalone: true })
 export class DatePicker extends CanvasNodeDirective {
     readonly kind = 'datePicker';
@@ -885,9 +905,33 @@ export class Radio extends CanvasNodeDirective {
     }
 }
 
+@Directive({ selector: 'canvas-glass-tabs', standalone: true })
+export class GlassTabs extends CanvasNodeDirective {
+    readonly kind = 'glassTabs';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-glass-radio', standalone: true })
+export class GlassRadio extends CanvasNodeDirective {
+    readonly kind = 'glassRadio';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
 @Directive({ selector: 'canvas-checkbox', standalone: true })
 export class Checkbox extends CanvasNodeDirective {
     readonly kind = 'checkbox';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-glass-checkbox', standalone: true })
+export class GlassCheckbox extends CanvasNodeDirective {
+    readonly kind = 'glassCheckbox';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }
@@ -941,9 +985,25 @@ export class Slider extends CanvasNodeDirective {
     }
 }
 
+@Directive({ selector: 'canvas-glass-slider', standalone: true })
+export class GlassSlider extends CanvasNodeDirective {
+    readonly kind = 'glassSlider';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
 @Directive({ selector: 'canvas-switch', standalone: true })
 export class Switch extends CanvasNodeDirective {
     readonly kind = 'switch';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-glass-switch', standalone: true })
+export class GlassSwitch extends CanvasNodeDirective {
+    readonly kind = 'glassSwitch';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }

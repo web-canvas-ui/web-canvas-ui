@@ -35,6 +35,27 @@ describe('SceneNode', () => {
         expect(node.props.x).toBe(5);
     });
 
+    it('updates event callbacks without dirtying paint or hit geometry', () => {
+        const first = vi.fn();
+        const second = vi.fn();
+        const node = new SceneNode('button', { onClick: first });
+        node.dirty = false;
+        const revision = node.revision;
+        const hitRevision = node.hitRevision;
+        node.replaceProps({ onClick: second });
+        expect(node.props.onClick).toBe(second);
+        expect(node.dirty).toBe(false);
+        expect(node.revision).toBe(revision);
+        expect(node.hitRevision).toBe(hitRevision);
+    });
+
+    it('keeps onColor as a visual prop', () => {
+        const node = new SceneNode('switch', { onColor: 'blue' });
+        node.dirty = false;
+        node.replaceProps({ onColor: 'red' });
+        expect(node.dirty).toBe(true);
+    });
+
     it('propagates dirtiness up to ancestors', () => {
         const parent = new SceneNode('group');
         const child = new SceneNode('rect');

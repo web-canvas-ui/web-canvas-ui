@@ -143,6 +143,15 @@ export function choiceAt(
     x: number,
     y: number,
 ): ChoiceOption | undefined {
+    const index = choiceIndexAt(props, x, y);
+    return index === undefined ? undefined : choiceOptions(props.options)[index];
+}
+
+export function choiceIndexAt(
+    props: Record<string, unknown>,
+    x: number,
+    y: number,
+): number | undefined {
     const options = choiceOptions(props.options);
     const horizontal = props.direction !== 'vertical';
     const gap = number(props.gap, 12);
@@ -151,17 +160,17 @@ export function choiceAt(
     const size = choiceGroupSize(props);
     if (horizontal) {
         let offsetX = 0;
-        for (const option of options) {
+        for (const [index, option] of options.entries()) {
             const optionWidth = optionLayoutWidth(option.label, fontSize);
             if (x >= offsetX && x <= offsetX + optionWidth && y >= 0 && y <= size.height)
-                return option;
+                return index;
             offsetX += optionWidth + gap;
         }
         return undefined;
     }
     const row = Math.floor(y / (optionHeight + gap));
     const rowOffset = y - row * (optionHeight + gap);
-    return rowOffset <= optionHeight && x >= 0 && x <= size.width ? options[row] : undefined;
+    return rowOffset <= optionHeight && x >= 0 && x <= size.width && options[row] ? row : undefined;
 }
 
 /**

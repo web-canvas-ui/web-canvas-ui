@@ -29,6 +29,12 @@ export { Carousel, CarouselItem } from '../components/Carousel';
 export type { ChoiceOption } from '../components/ChoiceGroup';
 export { Button } from '../components/Button';
 export { GlassButton } from '../glass-components/GlassButton';
+export { GlassTabs } from '../glass-components/GlassTabs';
+export { GlassCard } from '../glass-components/GlassCard';
+export { GlassSlider } from '../glass-components/GlassSlider';
+export { GlassSwitch } from '../glass-components/GlassSwitch';
+export { GlassRadio, GlassCheckbox } from '../glass-components/GlassChoice';
+export { GlassInput } from '../glass-components/GlassInput';
 export { Image } from '../components/Image';
 export { Icon } from '../components/Icon';
 export { Menu } from '../components/Menu';
@@ -89,6 +95,7 @@ function compileChild(child: unknown, path: string): VNode[] {
 
     const hasChildren =
         kind === 'group' ||
+        kind === 'glassCard' ||
         kind === 'form' ||
         kind === 'formItem' ||
         kind === 'grid' ||

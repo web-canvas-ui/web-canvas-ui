@@ -1,5 +1,36 @@
 # Changelog
 
+## Released — 2.0.0
+
+### Added
+
+- Added the Glass component family: `GlassButton`, `GlassTabs`, `GlassCard`, `GlassSlider`, `GlassSwitch`, `GlassRadio`, `GlassCheckbox`, and `GlassInput`.
+- Exported all Glass components and props types through the React, Vue, Svelte, and Angular adapters.
+- Added Glass component demos and API documentation.
+- Added `CanvasFrameContext.renderStats` for observing full versus partial rendering, rendered pixel area, and draw-call counts.
+
+### Improved
+
+- Worker pointer gestures now coalesce frequent Slider and GlassTabs moves while preserving the latest position and final release.
+- Added paint-only scene reconciliation, incremental hit-geometry updates, and fine-grained partial repaint regions for animated controls.
+- Added static subtrees caching for mixed scenes, so unchanged ordinary controls remain reusable alongside Glass components.
+- Optimized Glass backdrop refraction by reusing bounded surfaces and reducing slice density during active motion.
+- Ordinary Slider, Radio, Checkbox, Button, Switch, Text, and Glass controls now share the partial repaint path where their visual bounds can be determined safely.
+- Slider thumb and active-track regions, Checkbox and Radio option regions, and Text regions are redrawn only when needed.
+- Single-line input overlays now synchronize horizontal scrolling immediately after input events, keeping hyphens, consecutive spaces, text, and the Canvas caret aligned.
+- Mixed text and controlled component updates no longer cause unnecessary dirty propagation from callback-function reference changes.
+- Rebuilt all four framework npm packages with the shared latest engine, renderer, Glass components, worker runtime, and declarations.
+
+### Compatibility notes
+
+- `staticCache` remains opt-in. Unsupported scenes and operations with uncertain visual bounds safely fall back to full rendering.
+- Partial repaint is disabled for scenes containing open dialogs, dropdowns, popovers, or when the dirty area exceeds the conservative threshold.
+- Text geometry changes update hit-testing incrementally, while text-width changes use a local repaint when bounds are known.
+
+### Tests
+
+- Added tests for GlassTabs and Slider pointer coalescing, static and partial rendering, Glass refraction, repeated Slider sweeps, Checkbox/Radio repaint regions, input horizontal scrolling, and npm package exports across React, Vue, Svelte, and Angular.
+
 ## Released — 1.0.2
 
 ### Changed

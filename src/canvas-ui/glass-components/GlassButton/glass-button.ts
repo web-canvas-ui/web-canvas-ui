@@ -1,7 +1,7 @@
 import type { ButtonProps } from '../../components/Button';
 import { fitText, number } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
-import { refractBackdrop } from './logic';
+import { prepareGlassSurface, refractBackdrop } from './logic';
 
 export type GlassButtonProps = Omit<ButtonProps, 'backgroundColor' | 'fontColor' | 'borderColor'>;
 
@@ -11,10 +11,12 @@ export type GlassButtonDrawProps = GlassButtonProps & {
     pressed?: boolean;
     _hoverProgress?: number;
     _hoverVelocity?: number;
+    _externalHoverTransform?: boolean;
+    _reduceRefractionQuality?: boolean;
 };
 
 export function drawGlassButton(
-    context: CanvasRenderingContext2D,
+    destination: CanvasRenderingContext2D,
     props: GlassButtonDrawProps,
 ): void {
     const width = number(props.width, 120);
@@ -28,24 +30,44 @@ export function drawGlassButton(
         props.disabled === true ? 0 : Math.max(0, Math.min(1, number(props._hoverProgress, 0)));
     const velocity = Math.max(-1, Math.min(1, number(props._hoverVelocity, 0) / 8));
     const bevel = Math.min(pressed ? 1.8 : 2.4 + hover * 0.6, width / 4, height / 4);
-    const backdrop = refractBackdrop(context, width, height, pressed, hover);
+    const moving =
+        props._reduceRefractionQuality === true ||
+        pressed ||
+        Math.abs(number(props._hoverVelocity, 0)) > 0.75;
+    const backdrop = refractBackdrop(destination, width, height, pressed, hover, moving);
+    if (width === 0 || height === 0) return;
 
+    destination.save();
+    if (!props._externalHoverTransform) {
+        const wobble = velocity * 0.008;
+        const scaleX = pressed ? 0.975 : 1 + hover * 0.08 + wobble;
+        const scaleY = pressed ? 0.975 : 1 + hover * 0.18 - wobble;
+        destination.translate(width / 2, height / 2 - hover + (pressed ? 1 : 0));
+        destination.scale(scaleX, scaleY);
+        destination.translate(-width / 2, -height / 2);
+    }
+    destination.shadowColor = 'rgba(15, 23, 42, 0.22)';
+    destination.shadowBlur = pressed ? 5 : 12 + hover * 6;
+    destination.shadowOffsetY = pressed ? 1 : 6 - hover;
+    destination.shadowOffsetX = 0;
+    destination.beginPath();
+    destination.roundRect(0, 0, width, height, radius);
+    destination.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    destination.fill();
+    destination.shadowColor = 'transparent';
+
+    const layer = prepareGlassSurface(destination, width, height);
+    const context = layer.context;
     context.save();
-    const wobble = velocity * 0.008;
-    const scaleX = pressed ? 0.975 : 1 + hover * 0.08 + wobble;
-    const scaleY = pressed ? 0.975 : 1 + hover * 0.18 - wobble;
-    context.translate(width / 2, height / 2 - hover + (pressed ? 1 : 0));
-    context.scale(scaleX, scaleY);
-    context.translate(-width / 2, -height / 2);
-    context.shadowColor = 'rgba(15, 23, 42, 0.22)';
-    context.shadowBlur = pressed ? 5 : 12 + hover * 6;
-    context.shadowOffsetY = pressed ? 1 : 6 - hover;
-    context.shadowOffsetX = 0;
+    context.direction = destination.direction;
+    context.fontKerning = destination.fontKerning;
+    context.fontStretch = destination.fontStretch;
+    context.fontVariantCaps = destination.fontVariantCaps;
+    context.letterSpacing = destination.letterSpacing;
+    context.wordSpacing = destination.wordSpacing;
+    context.textRendering = destination.textRendering;
     context.beginPath();
     context.roundRect(0, 0, width, height, radius);
-    context.fillStyle = 'rgba(255, 255, 255, 0.06)';
-    context.fill();
-    context.shadowColor = 'transparent';
     context.clip();
     if (backdrop) {
         context.save();
@@ -138,4 +160,8 @@ export function drawGlassButton(
         height / 2 + (pressed ? 1 : 0),
     );
     context.restore();
+    destination.imageSmoothingEnabled = true;
+    destination.imageSmoothingQuality = 'high';
+    destination.drawImage(layer.canvas, 0, 0, layer.width, layer.height, 0, 0, width, height);
+    destination.restore();
 }

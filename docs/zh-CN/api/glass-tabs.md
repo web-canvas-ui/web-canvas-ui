@@ -1,0 +1,39 @@
+---
+layout: default
+title: 'GlassTabs'
+---
+
+{% raw %}
+# `<GlassTabs>`
+
+独立的玻璃分段选择器，选中镜片会在选项间滑动。它不包含内容面板；可根据选中值自行切换内容。
+
+| 属性                     | 类型                                                                    | 默认值           | 说明                                        |
+| ------------------------ | ----------------------------------------------------------------------- | ---------------- | ------------------------------------------- |
+| `options`                | `Array<string \| { label: string; value: string; disabled?: boolean }>` | 必需             | 按顺序显示的选项。                          |
+| `value` / `defaultValue` | `string`                                                                | 无               | 受控选中值 / 非受控初始值；未指定时不选中。 |
+| `width` / `height`       | `number`                                                                | 每项 `96` / `40` | 控件尺寸。                                  |
+| `ariaLabel`              | `string`                                                                | —                | 选项组的无障碍名称。                        |
+| `fontSize`               | `number`                                                                | `14`             | 标签字号。                                  |
+| `disabled`               | `boolean`                                                               | `false`          | 禁止整个控件交互。                          |
+| `onChange`               | `(value: string) => void`                                               | —                | 选中值变更时调用。                          |
+
+```tsx
+<GlassTabs
+    width={300}
+    ariaLabel="时间范围"
+    options={[
+        { label: '日', value: 'day' },
+        { label: '周', value: 'week' },
+        { label: '月', value: 'month' },
+    ]}
+    defaultValue="week"
+    onChange={(value) => console.log(value)}
+/>
+```
+
+支持点击、拖动及原生单选键盘操作；鼠标悬停在选中镜片上时会膨胀回弹。
+系统启用减少动态效果时选中镜片直接跳转。
+可作为 `FormItem` 的单选字段使用。Vue、Svelte 和 Angular 均支持；Angular 选择器为
+`canvas-glass-tabs`，选中值变化可使用 `(valueChange)`。
+{% endraw %}

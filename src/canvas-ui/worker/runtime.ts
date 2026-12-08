@@ -305,7 +305,12 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
     canvasHeight = request.height;
     pixelRatio = request.pixelRatio;
     surface = request.canvas;
-    const context = surface.getContext('2d');
+    const context = surface.getContext('2d', {
+        alpha: true,
+        desynchronized: true,
+        willReadFrequently: false,
+        colorSpace: 'srgb',
+    });
     if (!context) throw new Error('Worker Canvas 2D context is not available.');
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     canvasTarget = createCanvasTarget(canvasWidth, canvasHeight, pixelRatio);
@@ -313,11 +318,17 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
         context as unknown as CanvasRenderingContext2D,
         inputBridge,
         (time, frameContext) => {
-            scope.postMessage({ type: 'frame', time, deltaTime: frameContext.deltaTime });
+            scope.postMessage({
+                type: 'frame',
+                time,
+                deltaTime: frameContext.deltaTime,
+                renderStats: frameContext.renderStats,
+            });
         },
         pixelRatio,
         (event) => scope.postMessage({ type: 'event', event }),
     );
+    engine.setReducedMotion(request.reducedMotion === true);
     engine.update(decodeTree(request.tree));
     postHitDescriptors();
     postFormStates();
@@ -392,6 +403,7 @@ scope.onmessage = ({ data }) => {
     try {
         if (data.type === 'init') initialize(data);
         else if (!engine && data.type !== 'dispose') return;
+        else if (data.type === 'motion-preference') engine?.setReducedMotion(data.reduced);
         else if (data.type === 'resize') {
             if (!surface || !engine) return;
             canvasWidth = data.width;
@@ -425,14 +437,21 @@ scope.onmessage = ({ data }) => {
                         type: 'pointer-down-result',
                         gestureId: data.gestureId,
                         pointerId: data.event.pointerId,
-                        scrollbar: engine?.isScrollbarDragging(data.event.pointerId) ?? false,
+                        coalescible:
+                            engine?.isCoalesciblePointerDrag(data.event.pointerId) ?? false,
                     });
                 } else if (data.gestureId !== undefined && data.action === 'move') {
-                    scope.postMessage({
+                    const response: WorkerResponse = {
                         type: 'pointer-move-result',
                         gestureId: data.gestureId,
                         pointerId: data.event.pointerId,
-                    });
+                    };
+                    if (
+                        engine?.isSliderDragging(data.event.pointerId) ||
+                        engine?.isGlassTabsDragging(data.event.pointerId)
+                    )
+                        requestAnimationFrame(() => scope.postMessage(response));
+                    else scope.postMessage(response);
                 }
             }
         } else if (data.type === 'popup-event') handlePopupEvent(data.action, data.event);

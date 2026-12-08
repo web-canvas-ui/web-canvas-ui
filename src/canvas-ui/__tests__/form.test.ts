@@ -134,6 +134,93 @@ function setup() {
 }
 
 describe('form validation', () => {
+    it('updates and resets a GlassInput form field', () => {
+        const { engine, mounted, click } = setup();
+        const controller = createFormController();
+        engine.update([
+            node('form', { controller, initialValues: { name: 'Ada' } }, [
+                node('formItem', { name: 'name' }, [node('glassInput')]),
+                node('button', { y: 80, text: 'Reset', formAction: 'reset' }),
+            ]),
+        ]);
+        [...mounted.values()][0].input('Grace', 5);
+        expect(controller.getFieldValue('name')).toBe('Grace');
+        click(10, 90);
+        expect(controller.getFieldValue('name')).toBe('Ada');
+        engine.destroy();
+    });
+
+    it.each([
+        ['glassRadio', 'A', 'B'],
+        ['glassCheckbox', ['A'], ['A', 'B']],
+    ] as const)('updates and resets a %s form field', (type, initial, expected) => {
+        const { engine, click } = setup();
+        const controller = createFormController();
+        engine.update([
+            node('form', { controller, initialValues: { choice: initial } }, [
+                node('formItem', { name: 'choice' }, [node(type, { options: ['A', 'B'] })]),
+                node('button', { y: 80, text: 'Reset', formAction: 'reset' }),
+            ]),
+        ]);
+        click(60, 10);
+        expect(controller.getFieldValue('choice')).toEqual(expected);
+        click(10, 90);
+        expect(controller.getFieldValue('choice')).toEqual(initial);
+        engine.destroy();
+    });
+
+    it('updates and resets a boolean GlassSwitch form field', () => {
+        const { engine, click } = setup();
+        const controller = createFormController();
+        engine.update([
+            node('form', { controller, initialValues: { enabled: false } }, [
+                node('formItem', { name: 'enabled' }, [node('glassSwitch')]),
+                node('button', { y: 80, text: 'Reset', formAction: 'reset' }),
+            ]),
+        ]);
+        click(10, 10);
+        expect(controller.getFieldValue('enabled')).toBe(true);
+        click(10, 90);
+        expect(controller.getFieldValue('enabled')).toBe(false);
+        engine.destroy();
+    });
+
+    it('updates and resets a numeric GlassSlider form field', () => {
+        const { engine, click } = setup();
+        const controller = createFormController();
+        engine.update([
+            node('form', { controller, initialValues: { volume: 20 } }, [
+                node('formItem', { name: 'volume' }, [
+                    node('glassSlider', { width: 160, min: 0, max: 100, step: 10 }),
+                ]),
+                node('button', { y: 80, text: 'Reset', formAction: 'reset' }),
+            ]),
+        ]);
+        click(152, 16);
+        expect(controller.getFieldValue('volume')).toBe(100);
+        click(10, 90);
+        expect(controller.getFieldValue('volume')).toBe(20);
+        engine.destroy();
+    });
+
+    it('updates and resets a GlassTabs form field', () => {
+        const { engine, click } = setup();
+        const controller = createFormController();
+        engine.update([
+            node('form', { controller, initialValues: { range: 'day' } }, [
+                node('formItem', { name: 'range' }, [
+                    node('glassTabs', { options: ['day', 'week'], width: 200 }),
+                ]),
+                node('button', { y: 80, text: 'Reset', formAction: 'reset' }),
+            ]),
+        ]);
+        click(150, 20);
+        expect(controller.getFieldValue('range')).toBe('week');
+        click(10, 90);
+        expect(controller.getFieldValue('range')).toBe('day');
+        engine.destroy();
+    });
+
     it('uses the main-thread theme snapshot without DOM access', () => {
         setWorkerThemeColors({ '--canvas-ui-form-error-color': '#aa1122' });
         const context = {

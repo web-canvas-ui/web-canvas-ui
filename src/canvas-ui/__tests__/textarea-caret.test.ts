@@ -60,6 +60,16 @@ const BASE: InputDrawProps = { width: 68, rows: 7, padding: 8, fontSize: 10 };
 const LINE_HEIGHT = 10 * 1.35;
 
 describe('single-line input caret', () => {
+    it('draws text and the focus border without an opaque fill for a glass surface', () => {
+        const { context, lines } = makeContext();
+        const fill = vi.spyOn(context, 'fill');
+        const stroke = vi.spyOn(context, 'stroke');
+        drawInput(context, { value: 'Glass', focused: true, _transparentSurface: true });
+        expect(fill).not.toHaveBeenCalled();
+        expect(stroke).toHaveBeenCalledOnce();
+        expect(lines[0].text).toBe('Glass');
+    });
+
     it('sizes input and textarea drawing from padding and rows', () => {
         const { context } = makeContext();
         const roundRect = vi.spyOn(context, 'roundRect');

@@ -86,6 +86,9 @@ false %} {% if page.url contains api_path %}{% assign is_api = true %}{% endif %
                         >{% if lang == 'zh-CN' %}组件开发{% else %}Component development{% endif
                         %}</a
                     >
+                    <a href="{{ prefix | append: '/examples.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}例子{% else %}Examples{% endif %}</a
+                    >
                     <h2>{% if lang == 'zh-CN' %}参考{% else %}Reference{% endif %}</h2>
                     <a href="{{ prefix | append: '/api/index.html' | relative_url }}"
                         >{% if lang == 'zh-CN' %}组件与 API 索引{% else %}Component and API index{%

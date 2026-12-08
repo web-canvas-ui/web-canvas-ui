@@ -64,3 +64,7 @@ Components must be placed inside the corresponding adapter's Canvas container an
 
 The React and Vue packages use an inline Worker. If your site uses a Content Security Policy,
 allow `blob:` in `worker-src`. The packages are ESM and still require an ESM-aware bundler.
+
+The worker's Canvas 2D context requests low-latency rendering and avoids the frequent-readback
+hint while retaining transparency and sRGB colors. Browsers may ignore these hints; they do not
+guarantee GPU acceleration, and low-latency rendering can cause tearing on some systems.

@@ -48,6 +48,97 @@ function setup() {
 }
 
 describe('accessible control descriptors', () => {
+    it('mounts GlassInput, preserves selection, and exposes the clear action', () => {
+        const { engine, text, textEvents, snapshot } = setup();
+        const changed = vi.fn();
+        const input = (readOnly = false) =>
+            node('glassInput', {
+                placeholder: 'Glass name',
+                clearable: true,
+                readOnly,
+                onChange: changed,
+            });
+        engine.update([input()]);
+        expect(snapshot().order[0]).toMatch(/^glassInput:/);
+        const events = textEvents.get('Glass name');
+        events?.input('Ada', 3);
+        events?.selection(1, 3);
+        events?.nativeCaret?.(true);
+        engine.update([input()]);
+        expect(engine.scene.children[0].props).toMatchObject({
+            value: 'Ada',
+            _selectionActive: true,
+            _nativeCaret: true,
+        });
+        snapshot()
+            .controls.find((control) => control.label === 'Clear Glass name')
+            ?.activate?.();
+        expect(changed).toHaveBeenLastCalledWith('');
+        expect(text.get('Glass name')?.value).toBe('');
+        engine.update([input(true)]);
+        events?.input('blocked', 7);
+        expect(changed).toHaveBeenLastCalledWith('');
+        engine.destroy();
+    });
+
+    it('exposes GlassSlider as a native range and dispatches numeric changes', () => {
+        const { engine, snapshot } = setup();
+        const onChange = vi.fn();
+        engine.update([
+            node('glassSlider', {
+                ariaLabel: 'Volume',
+                min: 10,
+                max: 50,
+                step: 5,
+                defaultValue: 20,
+                onChange,
+            }),
+        ]);
+        const slider = snapshot().controls.find((control) => control.label === 'Volume');
+        expect(slider).toMatchObject({ kind: 'slider', min: 10, max: 50, step: 5, value: 20 });
+        slider?.change?.('30');
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(30);
+        expect(snapshot().controls.find((control) => control.label === 'Volume')?.value).toBe(30);
+        engine.destroy();
+    });
+
+    it('exposes GlassTabs as radio options and respects disabled and controlled selections', () => {
+        const { engine, snapshot } = setup();
+        const onChange = vi.fn();
+        const props = {
+            options: [
+                { label: 'Day', value: 'day' },
+                { label: 'Week', value: 'week' },
+                { label: 'Month', value: 'month', disabled: true },
+            ],
+            value: 'day',
+            width: 300,
+            ariaLabel: 'Range',
+            onChange,
+        };
+        engine.update([node('glassTabs', props)]);
+        const controls = snapshot().controls.filter((control) => control.kind === 'radio');
+        expect(
+            controls.map((control) => [control.label, control.checked, control.disabled]),
+        ).toEqual([
+            ['Range: Day', true, false],
+            ['Range: Week', false, false],
+            ['Range: Month', false, true],
+        ]);
+        expect(controls[0].group).toBe(controls[1].group);
+        expect(controls[0].layout.width).toBe(100);
+        controls[1].activate?.();
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('week');
+        expect(engine.scene.children[0].props.value).toBe('day');
+        controls[2].activate?.();
+        expect(onChange).toHaveBeenCalledTimes(1);
+        engine.update([node('glassTabs', { ...props, value: 'week' })]);
+        expect(
+            snapshot().controls.find((control) => control.label === 'Range: Week')?.checked,
+        ).toBe(true);
+        engine.destroy();
+    });
+
     it('exposes GlassButton as a semantic button and routes keyboard submit/reset', () => {
         const { engine, snapshot, text, textEvents } = setup();
         const submit = vi.fn();
@@ -266,6 +357,43 @@ describe('accessible control descriptors', () => {
             .controls.find((control) => control.label === 'Submit')
             ?.activate?.();
         expect(submit).toHaveBeenCalledWith({ name: '' });
+    });
+
+    it('exposes GlassSwitch as an accessible switch and routes activation', () => {
+        const { engine, snapshot } = setup();
+        const changed = vi.fn();
+        engine.update([
+            node('glassSwitch', { ariaLabel: 'Glass notifications', onChange: changed }),
+        ]);
+        const control = snapshot().controls.find((item) => item.label === 'Glass notifications');
+        expect(control).toMatchObject({ kind: 'switch', checked: false });
+        control?.activate?.();
+        expect(changed).toHaveBeenCalledExactlyOnceWith(true);
+        expect(snapshot().controls[0].checked).toBe(true);
+        engine.destroy();
+    });
+
+    it.each([
+        ['glassRadio', 'radio', 'B'],
+        ['glassCheckbox', 'checkbox', ['A', 'B']],
+    ] as const)('exposes %s options and handles accessible activation', (type, kind, expected) => {
+        const { engine, snapshot } = setup();
+        const changed = vi.fn();
+        engine.update([
+            node(type, {
+                options: ['A', 'B', { label: 'C', value: 'C', disabled: true }],
+                value: kind === 'radio' ? 'A' : ['A'],
+                onChange: changed,
+            }),
+        ]);
+        const controls = snapshot().controls.filter((item) => item.kind === kind);
+        expect(controls.map((item) => item.label)).toEqual(['A', 'B', 'C']);
+        expect(controls[2].disabled).toBe(true);
+        controls[1].activate?.();
+        expect(changed).toHaveBeenCalledExactlyOnceWith(expected);
+        controls[2].activate?.();
+        expect(changed).toHaveBeenCalledOnce();
+        engine.destroy();
     });
 
     it('exposes controls in scene order and routes actions through existing callbacks', () => {

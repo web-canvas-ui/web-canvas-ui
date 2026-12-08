@@ -1,5 +1,6 @@
 export {
     choiceAt,
+    choiceIndexAt,
     choiceGroupSize,
     choiceOptions,
     drawChoiceGroup,

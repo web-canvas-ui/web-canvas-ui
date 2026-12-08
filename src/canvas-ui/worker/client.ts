@@ -78,7 +78,7 @@ type PointerRequest = Extract<WorkerRequest, { type: 'pointer' }>;
 
 interface PointerGesture {
     id: number;
-    status: 'pending' | 'scrollbar';
+    status: 'pending' | 'coalescing';
     buffered: PointerRequest[];
     inFlight: boolean;
     latest: PointerRequest | null;
@@ -129,9 +129,16 @@ export class WorkerCanvasEngine {
     private pressedPointerId: number | null = null;
     private nextGestureId = 1;
     private readonly pointerGestures = new Map<number, PointerGesture>();
+    private readonly motionPreference: MediaQueryList | undefined;
+    private readonly onMotionPreferenceChange = (event: MediaQueryListEvent): void => {
+        this.post({ type: 'motion-preference', reduced: event.matches });
+    };
 
     constructor(options: WorkerCanvasOptions) {
         this.options = options;
+        this.motionPreference = options.canvas.ownerDocument.defaultView?.matchMedia?.(
+            '(prefers-reduced-motion: reduce)',
+        );
         const surface = options.canvas.transferControlToOffscreen();
         this.inputBridge = new WebInputBridge(options.overlay);
         this.feedbackElement = options.overlay.ownerDocument.createElement('div');
@@ -157,11 +164,13 @@ export class WorkerCanvasEngine {
                 width: options.width,
                 height: options.height,
                 pixelRatio: options.pixelRatio,
+                reducedMotion: this.motionPreference?.matches === true,
                 canvas: surface,
                 tree: [],
             },
             [surface],
         );
+        this.motionPreference?.addEventListener('change', this.onMotionPreferenceChange);
         this.syncThemeColors();
         this.observeThemeChanges();
     }
@@ -300,6 +309,7 @@ export class WorkerCanvasEngine {
     destroy(): void {
         if (this.disposed) return;
         this.disposed = true;
+        this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
         this.post({ type: 'dispose' });
         this.worker.removeEventListener('message', this.handleMessage);
         this.worker.removeEventListener('error', this.handleError);
@@ -390,7 +400,7 @@ export class WorkerCanvasEngine {
             gesture.buffered.push(request);
         } else if (request.action === 'move') {
             if (gesture.inFlight) gesture.latest = request;
-            else this.postScrollbarMove(gesture, request);
+            else this.postCoalescedMove(gesture, request);
         } else {
             if (gesture.latest) this.post(gesture.latest);
             this.post(request);
@@ -398,7 +408,7 @@ export class WorkerCanvasEngine {
         }
     }
 
-    private postScrollbarMove(gesture: PointerGesture, request: PointerRequest): void {
+    private postCoalescedMove(gesture: PointerGesture, request: PointerRequest): void {
         gesture.inFlight = true;
         this.post({ ...request, gestureId: gesture.id });
     }
@@ -408,12 +418,12 @@ export class WorkerCanvasEngine {
     ): void {
         const gesture = this.pointerGestures.get(message.pointerId);
         if (!gesture || gesture.id !== message.gestureId || gesture.status !== 'pending') return;
-        if (!message.scrollbar) {
+        if (!message.coalescible) {
             this.pointerGestures.delete(message.pointerId);
             for (const request of gesture.buffered) this.post(request);
             return;
         }
-        gesture.status = 'scrollbar';
+        gesture.status = 'coalescing';
         const buffered = gesture.buffered;
         gesture.buffered = [];
         for (const request of buffered) {
@@ -430,7 +440,7 @@ export class WorkerCanvasEngine {
         if (gesture.latest) {
             const latest = gesture.latest;
             gesture.latest = null;
-            this.postScrollbarMove(gesture, latest);
+            this.postCoalescedMove(gesture, latest);
         }
     }
 
@@ -438,12 +448,12 @@ export class WorkerCanvasEngine {
         message: Extract<WorkerResponse, { type: 'pointer-move-result' }>,
     ): void {
         const gesture = this.pointerGestures.get(message.pointerId);
-        if (!gesture || gesture.id !== message.gestureId || gesture.status !== 'scrollbar') return;
+        if (!gesture || gesture.id !== message.gestureId || gesture.status !== 'coalescing') return;
         gesture.inFlight = false;
         if (gesture.latest) {
             const latest = gesture.latest;
             gesture.latest = null;
-            this.postScrollbarMove(gesture, latest);
+            this.postCoalescedMove(gesture, latest);
         }
     }
 
@@ -1070,7 +1080,10 @@ export class WorkerCanvasEngine {
             return;
         }
         if (message.type === 'frame') {
-            this.options.onFrame?.(message.time, this.createFrameContext(message.deltaTime));
+            this.options.onFrame?.(
+                message.time,
+                this.createFrameContext(message.deltaTime, message.renderStats),
+            );
             return;
         }
         if (message.type === 'event') {
@@ -1514,9 +1527,13 @@ export class WorkerCanvasEngine {
         this.post({ type: 'bridge-event', id, event, value });
     }
 
-    private createFrameContext(deltaTime: number): CanvasFrameContext {
+    private createFrameContext(
+        deltaTime: number,
+        renderStats: CanvasFrameContext['renderStats'],
+    ): CanvasFrameContext {
         return {
             deltaTime,
+            renderStats,
             getNode: (key): CanvasFrameNode | undefined => this.treeNodes.get(key),
             setNodeTransform: (key, transform) => {
                 if (!this.treeNodes.has(key)) return false;

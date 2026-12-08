@@ -22,6 +22,8 @@ import { prepare } from './engine/layout';
 import { advanceCarousels } from './engine/carousel';
 import {
     advanceGlassButtonHover,
+    advanceGlassTabs,
+    advanceGlassSwitches,
     pointerDown,
     pointerLeave,
     pointerMove,
@@ -111,6 +113,10 @@ export class CanvasEngine {
         onEvent?: (event: CanvasUIEvent) => void,
     ) {
         this.context = context;
+        this.state.reducedMotion =
+            context.canvas.ownerDocument?.defaultView?.matchMedia?.(
+                '(prefers-reduced-motion: reduce)',
+            ).matches === true;
         this.core = {
             scene: this.scene,
             renderer: this.renderer,
@@ -147,6 +153,10 @@ export class CanvasEngine {
 
     setPixelRatio(pixelRatio: number): void {
         this.core.pixelRatio = pixelRatio;
+    }
+
+    setReducedMotion(reduced: boolean): void {
+        this.state.reducedMotion = reduced;
     }
 
     private reconcile(): void {
@@ -220,6 +230,16 @@ export class CanvasEngine {
             node.traverse((removed) => {
                 removeTextControls(this.state, removed);
                 this.state.nodeTransformOverrides.delete(removed);
+                if (this.state.activeGlassTabs?.node === removed) this.state.activeGlassTabs = null;
+                if (this.state.glassTabsPointer?.node === removed)
+                    this.state.glassTabsPointer = null;
+                if (this.state.hoveredGlassButton === removed) this.state.hoveredGlassButton = null;
+                this.state.glassButtonHoverSprings.delete(removed);
+                this.state.glassSliderDragSprings.delete(removed);
+                if (this.state.activeSlider === removed) {
+                    this.state.activeSlider = null;
+                    this.state.activeSliderPointerId = null;
+                }
             });
         });
         this.rebuildKeyIndex();
@@ -280,6 +300,7 @@ export class CanvasEngine {
     createFrameContext(deltaTime: number): CanvasFrameContext {
         return {
             deltaTime,
+            renderStats: this.renderer.getLastRenderStats(),
             getNode: (key) => this.getNode(key),
             setNodeTransform: (key, transform) => this.setNodeTransform(key, transform),
             setNodeTransforms: (updates) => this.setNodeTransforms(updates),
@@ -442,6 +463,8 @@ export class CanvasEngine {
             const deltaTime = Math.min(rawDelta, 100);
             lastFrameTime = time;
             advanceGlassButtonHover(this.state, deltaTime);
+            advanceGlassTabs(this.core, this.state, deltaTime);
+            advanceGlassSwitches(this.core, this.state, deltaTime);
             if (advanceCarousels(this.core, this.state, time)) this.syncAccessibility();
             advanceVideos(this.core, this.state);
             this.core.onFrame?.(time, this.createFrameContext(deltaTime));
@@ -469,6 +492,22 @@ export class CanvasEngine {
 
     isScrollbarDragging(pointerId: number): boolean {
         return this.state.activeGridScroll?.pointerId === pointerId;
+    }
+
+    isCoalesciblePointerDrag(pointerId: number): boolean {
+        return (
+            this.isScrollbarDragging(pointerId) ||
+            this.isSliderDragging(pointerId) ||
+            this.isGlassTabsDragging(pointerId)
+        );
+    }
+
+    isSliderDragging(pointerId: number): boolean {
+        return this.state.activeSlider !== null && this.state.activeSliderPointerId === pointerId;
+    }
+
+    isGlassTabsDragging(pointerId: number): boolean {
+        return this.state.activeGlassTabs?.pointerId === pointerId;
     }
 
     pointerMove(event: CanvasPointerEvent): void {

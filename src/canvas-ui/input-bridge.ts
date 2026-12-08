@@ -23,6 +23,7 @@ interface MountedAccessible {
 }
 
 let nextErrorId = 0;
+let nextRadioGroupId = 0;
 
 /**
  * The CSS that makes the transparent element lay its text out where the Canvas drawing puts it: same
@@ -68,6 +69,7 @@ export function overlayTextStyle(
 export class WebInputBridge implements WebInputBridgeContract {
     readonly nativeEmailCaret = true;
     private readonly mounted = new Map<string, MountedInput>();
+    private readonly radioGroupPrefix = `canvas-ui-${++nextRadioGroupId}:`;
     private readonly accessible = new Map<string, MountedAccessible>();
     private readonly alerts = new Map<string, HTMLDivElement>();
     private readonly errors = new Map<string, HTMLSpanElement>();
@@ -121,6 +123,7 @@ export class WebInputBridge implements WebInputBridgeContract {
         const element = document.createElement(id.startsWith('textarea:') ? 'textarea' : 'input');
         if (
             id.startsWith('input:') ||
+            id.startsWith('glassInput:') ||
             id.startsWith('inputNumber:') ||
             id.startsWith('textarea:')
         ) {
@@ -240,7 +243,9 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
         const multiline = element instanceof HTMLTextAreaElement;
         const singleLine =
-            (id.startsWith('input:') || id.startsWith('inputNumber:')) &&
+            (id.startsWith('input:') ||
+                id.startsWith('glassInput:') ||
+                id.startsWith('inputNumber:')) &&
             element instanceof HTMLInputElement;
         const nativeCaret = multiline || (singleLine && element.selectionStart === null);
         if (multiline || singleLine) mounted.events.nativeCaret?.(nativeCaret);
@@ -686,7 +691,8 @@ export class WebInputBridge implements WebInputBridgeContract {
                     font: '14px sans-serif',
                 });
             }
-            if (control.kind === 'radio') element.name = control.group ?? control.id;
+            if (control.kind === 'radio')
+                element.name = this.radioGroupPrefix + (control.group ?? control.id);
             if (control.kind === 'radio' || control.kind === 'checkbox')
                 element.checked = Boolean(control.checked);
             if (control.kind === 'slider') {
@@ -930,6 +936,8 @@ export class WebInputBridge implements WebInputBridgeContract {
                 mounted.element.value,
                 mounted.element.selectionStart ?? mounted.element.value.length,
             );
+            if (mounted.element instanceof HTMLInputElement && mounted.element.type !== 'date')
+                mounted.events.horizontalScroll?.(mounted.element.scrollLeft);
         }
     };
 

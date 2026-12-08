@@ -7,6 +7,8 @@ title: 'Slider'
 # `<Slider>`
 
 Draggable slider. Supports [Common Props](common.html).
+During a busy drag, intermediate pointer positions may be coalesced; the latest position and
+the release position are retained.
 
 | Prop               | Type                      |             Default | Description                    |
 | ------------------ | ------------------------- | ------------------: | ------------------------------ |

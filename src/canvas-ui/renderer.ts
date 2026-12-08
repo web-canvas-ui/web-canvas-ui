@@ -1,6 +1,18 @@
 import { drawButton } from './components/Button';
 import { drawGlassButton } from './glass-components/GlassButton';
 import type { GlassButtonDrawProps } from './glass-components/GlassButton';
+import { drawGlassTabs } from './glass-components/GlassTabs';
+import type { GlassTabsDrawProps } from './glass-components/GlassTabs';
+import { drawGlassCard } from './glass-components/GlassCard';
+import type { GlassCardProps } from './glass-components/GlassCard';
+import { drawGlassSlider } from './glass-components/GlassSlider';
+import type { GlassSliderDrawProps } from './glass-components/GlassSlider';
+import { drawGlassSwitch } from './glass-components/GlassSwitch';
+import type { GlassSwitchDrawProps } from './glass-components/GlassSwitch';
+import { drawGlassRadio, drawGlassCheckbox } from './glass-components/GlassChoice';
+import type { GlassRadioDrawProps, GlassCheckboxDrawProps } from './glass-components/GlassChoice';
+import { drawGlassInput } from './glass-components/GlassInput';
+import type { GlassInputDrawProps } from './glass-components/GlassInput';
 import { drawAlert } from './components/Alert';
 import { drawDialog } from './components/Dialog';
 import { drawCircle } from './components/Circle';
@@ -27,8 +39,11 @@ import { drawVideo } from './components/Video';
 import { drawTabs } from './components/Tabs';
 import { drawText } from './components/Text';
 import { drawTextarea } from './components/Textarea';
-import { SceneNode, sceneNodesByType, sceneNodesInOrder } from './scene';
-import type { ComponentKind, Transform } from './types';
+import { SceneNode, sceneNodesByType } from './scene';
+import { controlSize } from './engine/nodes';
+import { nodeTransform } from './engine/transform';
+import type { CanvasRenderStats, ComponentKind, Transform } from './types';
+import { choiceOptions, optionLayoutWidth } from './components/ChoiceGroup';
 import type { RectProps } from './components/Rect';
 import type { CircleProps } from './components/Circle';
 import type { CustomDrawProps } from './components/CustomDraw';
@@ -70,6 +85,7 @@ interface DrawPropsMap {
     canvasView: CanvasViewProps;
     text: TextProps;
     input: InputDrawProps;
+    glassInput: GlassInputDrawProps;
     inputNumber: InputNumberDrawProps;
     datePicker: DatePickerDrawProps;
     radio: RadioProps;
@@ -83,6 +99,12 @@ interface DrawPropsMap {
     switch: SwitchProps;
     button: ButtonDrawProps;
     glassButton: GlassButtonDrawProps;
+    glassTabs: GlassTabsDrawProps;
+    glassCard: GlassCardProps;
+    glassSlider: GlassSliderDrawProps;
+    glassSwitch: GlassSwitchDrawProps;
+    glassRadio: GlassRadioDrawProps;
+    glassCheckbox: GlassCheckboxDrawProps;
     image: ImageProps;
     icon: IconProps;
     progress: ProgressProps;
@@ -106,6 +128,7 @@ const drawComponent: DrawRegistry = {
     canvasView: drawCanvasView,
     text: drawText,
     input: drawInput,
+    glassInput: drawGlassInput,
     inputNumber: drawInputNumber,
     datePicker: drawDatePicker,
     radio: drawRadio,
@@ -119,6 +142,12 @@ const drawComponent: DrawRegistry = {
     switch: drawSwitch,
     button: drawButton,
     glassButton: drawGlassButton,
+    glassTabs: drawGlassTabs,
+    glassCard: drawGlassCard,
+    glassSlider: drawGlassSlider,
+    glassSwitch: drawGlassSwitch,
+    glassRadio: drawGlassRadio,
+    glassCheckbox: drawGlassCheckbox,
     image: drawImage,
     icon: drawIcon,
     progress: drawProgress,
@@ -183,6 +212,147 @@ const STATIC_LAYER_TYPES = new Set<SceneNode['type']>([
 ]);
 const STATIC_LAYER_PIXEL_LIMIT = 8 * 1024 * 1024;
 const STATIC_LAYER_COUNT_LIMIT = 2;
+const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
+    'glassButton',
+    'glassTabs',
+    'glassSlider',
+    'glassSwitch',
+    'glassRadio',
+    'glassCheckbox',
+    'glassInput',
+    'text',
+    'button',
+    'switch',
+    'slider',
+    'radio',
+    'checkbox',
+]);
+const PARTIAL_RENDER_AREA_RATIO = 0.45;
+
+function isStaticSubtree(node: SceneNode): boolean {
+    return (
+        STATIC_LAYER_TYPES.has(node.type) && node.children.every((child) => isStaticSubtree(child))
+    );
+}
+
+interface LocalPaintBounds {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+function sliderThumbBounds(props: Record<string, unknown>): LocalPaintBounds | null {
+    const width = number(props.width, 160);
+    const height = number(props.height, 32);
+    const min = number(props.min, 0);
+    const max = number(props.max, 100);
+    const value = number(props.value, min);
+    const radius = Math.max(0, Math.min(8, height / 3));
+    const ratio = max <= min ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
+    const x = radius + ratio * Math.max(0, width - radius * 2);
+    const dragScale = nodeTypeGlassSlider(props)
+        ? 1 + 0.75 * Math.max(0, Math.min(1, number(props._dragProgress, 0)))
+        : 1;
+    const extent = Math.max(radius * dragScale * 2 + 24, 48);
+    return {
+        x: x - extent / 2,
+        y: height / 2 - extent / 2,
+        width: extent,
+        height: extent,
+    };
+}
+
+function nodeTypeGlassSlider(props: Record<string, unknown>): boolean {
+    return '_dragProgress' in props || '_dragging' in props;
+}
+
+function choicePaintBounds(
+    props: Record<string, unknown>,
+    previous: Record<string, unknown>,
+): LocalPaintBounds | null {
+    const options = choiceOptions(props.options);
+    if (!options.length) return null;
+    const previousValues = previous.value;
+    const currentValues = props.value;
+    const previousSet = new Set(Array.isArray(previousValues) ? previousValues : []);
+    const currentSet = new Set(Array.isArray(currentValues) ? currentValues : []);
+    const changed = options.filter(
+        (option, _index) =>
+            previousSet.has(option.value) !== currentSet.has(option.value) ||
+            (typeof previousValues === 'string' &&
+                typeof currentValues === 'string' &&
+                (previousValues === option.value || currentValues === option.value)),
+    );
+    if (!changed.length) return null;
+    const horizontal = props.direction !== 'vertical';
+    const gap = number(props.gap, 12);
+    const fontSize = number(props.fontSize, 14);
+    const optionHeight = number(props.optionHeight, 28);
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let offsetX = 0;
+    let offsetY = 0;
+    for (let index = 0; index < options.length; index++) {
+        const option = options[index];
+        if (changed.includes(option)) {
+            const x = horizontal ? offsetX : 0;
+            const y = horizontal ? 0 : offsetY;
+            left = Math.min(left, x);
+            top = Math.min(top, y);
+            right = Math.max(
+                right,
+                horizontal
+                    ? x + 23 + optionLayoutWidth(option.label, fontSize)
+                    : 23 + optionLayoutWidth(option.label, fontSize),
+            );
+            bottom = Math.max(bottom, y + optionHeight);
+        }
+        if (horizontal) offsetX += optionLayoutWidth(option.label, fontSize) + gap;
+        else offsetY += optionHeight + gap;
+    }
+    if (!Number.isFinite(left)) return null;
+    return { x: left - 8, y: top - 8, width: right - left + 16, height: bottom - top + 16 };
+}
+
+function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
+    if (!node.previousProps) return null;
+    if (node.type === 'glassSlider' || node.type === 'slider') {
+        const before = sliderThumbBounds(node.previousProps);
+        const after = sliderThumbBounds(node.props);
+        if (!before || !after) return null;
+        const left = Math.min(before.x, after.x);
+        const top = Math.min(before.y, after.y);
+        const right = Math.max(before.x + before.width, after.x + after.width);
+        const bottom = Math.max(before.y + before.height, after.y + after.height);
+        return { x: left, y: top, width: right - left, height: bottom - top };
+    }
+    if (
+        node.type === 'glassCheckbox' ||
+        node.type === 'checkbox' ||
+        node.type === 'glassRadio' ||
+        node.type === 'radio'
+    ) {
+        return choicePaintBounds(node.props, node.previousProps);
+    }
+    if (node.type === 'text') {
+        const beforeWidth = number(node.previousProps._textWidth, controlSize(node).width);
+        const afterWidth = number(node.props._textWidth, controlSize(node).width);
+        const beforeHeight = number(node.previousProps._textHeight, controlSize(node).height);
+        const afterHeight = number(node.props._textHeight, controlSize(node).height);
+        const left = 0;
+        const top = 0;
+        return {
+            x: left - 8,
+            y: top - 8,
+            width: Math.max(beforeWidth, afterWidth) + 16,
+            height: Math.max(beforeHeight, afterHeight) + 16,
+        };
+    }
+    return null;
+}
 
 export class CanvasRenderer {
     private gridCaches = new WeakMap<SceneNode, GridCache>();
@@ -195,6 +365,12 @@ export class CanvasRenderer {
     private nextFontId = 0;
     private cacheEnabled = true;
     private paintMetrics = new WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>();
+    private lastRenderStats: CanvasRenderStats | null = null;
+    private drawCalls = 0;
+
+    getLastRenderStats(): CanvasRenderStats | null {
+        return this.lastRenderStats;
+    }
 
     setStaticCacheEnabled(enabled: boolean): void {
         if (this.staticCacheEnabled === enabled) return;
@@ -208,25 +384,158 @@ export class CanvasRenderer {
     }
 
     render(context: CanvasRenderingContext2D, root: SceneNode, cacheEnabled = true): void {
+        const startedAt = performance.now();
+        this.drawCalls = 0;
         this.cacheEnabled = cacheEnabled;
         this.paintMetrics = new WeakMap();
         if (!cacheEnabled) this.invalidateGridCache();
         const canvas = context.canvas;
+        const viewport = this.partialRenderViewport(context, root);
         context.save();
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        context.clearRect(0, 0, canvas.width, canvas.height);
+        if (viewport) {
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.clearRect(
+                viewport.left,
+                viewport.top,
+                viewport.right - viewport.left,
+                viewport.bottom - viewport.top,
+            );
+            context.beginPath();
+            context.rect(
+                viewport.left,
+                viewport.top,
+                viewport.right - viewport.left,
+                viewport.bottom - viewport.top,
+            );
+            context.clip();
+        } else {
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.clearRect(0, 0, canvas.width, canvas.height);
+        }
         context.restore();
-        if (!this.drawStaticLayers(context, root)) this.drawNode(context, root);
+        context.save();
+        if (viewport) {
+            const originalTransform = context.getTransform();
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.beginPath();
+            context.rect(
+                viewport.left,
+                viewport.top,
+                viewport.right - viewport.left,
+                viewport.bottom - viewport.top,
+            );
+            context.clip();
+            context.setTransform(
+                originalTransform.a,
+                originalTransform.b,
+                originalTransform.c,
+                originalTransform.d,
+                originalTransform.e,
+                originalTransform.f,
+            );
+        }
+        if (!viewport) {
+            if (!this.drawStaticLayers(context, root)) this.drawNode(context, root);
+        } else {
+            if (!this.drawStaticLayers(context, root, viewport))
+                this.drawNode(context, root, undefined, viewport);
+        }
         this.drawDialogs(context, root);
         if (sceneNodesByType(root, 'dropdown').some((node) => node.props.open))
             this.drawDropdownOverlays(context, root);
         this.drawPopups(context, root);
+        context.restore();
         root.traverse((node) => {
             node.dirty = false;
+            node.paintOnlyDirty = false;
         });
+        this.lastRenderStats = {
+            mode: viewport ? 'partial' : 'full',
+            duration: performance.now() - startedAt,
+            paintPixels: viewport
+                ? (viewport.right - viewport.left) * (viewport.bottom - viewport.top)
+                : canvas.width * canvas.height,
+            canvasPixels: canvas.width * canvas.height,
+            drawCalls: this.drawCalls,
+        };
     }
 
-    private drawStaticLayers(context: CanvasRenderingContext2D, root: SceneNode): boolean {
+    private partialRenderViewport(
+        context: CanvasRenderingContext2D,
+        root: SceneNode,
+    ): Bounds | null {
+        if (!this.staticCacheEnabled || root.dirty !== true || !root.children.length) return null;
+        if (
+            sceneNodesByType(root, 'dialog').some((node) => node.props.open === true) ||
+            sceneNodesByType(root, 'dropdown').some((node) => node.props.open === true) ||
+            sceneNodesByType(root, 'popoverContent').length > 0
+        )
+            return null;
+        const dirty: SceneNode[] = [];
+        root.traverse((node) => {
+            if (!node.dirty || node.children.some((child) => child.dirty)) return;
+            dirty.push(node);
+        });
+        if (
+            !dirty.length ||
+            dirty.some((node) => !node.paintOnlyDirty || !PARTIAL_REPAINT_TYPES.has(node.type))
+        )
+            return null;
+        const canvasTransform = contextTransform(context);
+        if (!canvasTransform) return null;
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (const node of dirty) {
+            let boundsLocal = paintLocalBounds(node);
+            if (!boundsLocal) {
+                const { width, height } = controlSize(node);
+                if (width <= 0 || height <= 0) return null;
+                const padding = Math.max(48, width * 0.2, height * 0.25);
+                boundsLocal = {
+                    x: -padding,
+                    y: -padding,
+                    width: width + padding * 2,
+                    height: height + padding * 2,
+                };
+            }
+            const transform = composeTransform(canvasTransform, nodeTransform(node));
+            const bounds = transformBounds(
+                transform,
+                boundsLocal.x,
+                boundsLocal.y,
+                boundsLocal.width,
+                boundsLocal.height,
+            );
+            if (!bounds) return null;
+            left = Math.min(left, bounds.left);
+            top = Math.min(top, bounds.top);
+            right = Math.max(right, bounds.right);
+            bottom = Math.max(bottom, bounds.bottom);
+        }
+        const viewport = {
+            left: Math.max(0, Math.floor(left)),
+            top: Math.max(0, Math.floor(top)),
+            right: Math.min(context.canvas.width, Math.ceil(right)),
+            bottom: Math.min(context.canvas.height, Math.ceil(bottom)),
+        };
+        const area =
+            Math.max(0, viewport.right - viewport.left) *
+            Math.max(0, viewport.bottom - viewport.top);
+        if (
+            !area ||
+            area > context.canvas.width * context.canvas.height * PARTIAL_RENDER_AREA_RATIO
+        )
+            return null;
+        return viewport;
+    }
+
+    private drawStaticLayers(
+        context: CanvasRenderingContext2D,
+        root: SceneNode,
+        viewport?: Bounds,
+    ): boolean {
         const canvas = context.canvas;
         const props = root.props;
         if (
@@ -250,8 +559,7 @@ export class CanvasRenderer {
             typeof context.getTransform !== 'function' ||
             typeof context.getLineDash !== 'function' ||
             !canvas.ownerDocument?.defaultView ||
-            !root.children.some((node) => node.dirty) ||
-            !sceneNodesInOrder(root).every((node) => STATIC_LAYER_TYPES.has(node.type))
+            !root.children.some((node) => node.dirty)
         ) {
             this.staticLayers = [];
             return false;
@@ -314,13 +622,18 @@ export class CanvasRenderer {
         const layers: StaticLayer[] = [];
         let cachedPixels = 0;
         for (let start = 0; start < root.children.length;) {
-            if (root.children[start].dirty) {
-                this.drawNode(context, root.children[start]);
+            if (root.children[start].dirty || !isStaticSubtree(root.children[start])) {
+                this.drawNode(context, root.children[start], undefined, viewport);
                 start++;
                 continue;
             }
             let end = start + 1;
-            while (end < root.children.length && !root.children[end].dirty) end++;
+            while (
+                end < root.children.length &&
+                !root.children[end].dirty &&
+                isStaticSubtree(root.children[end])
+            )
+                end++;
             const pixels = canvas.width * canvas.height;
             let layer = this.staticLayers.find(
                 (item) =>
@@ -402,7 +715,7 @@ export class CanvasRenderer {
                 }
             }
             for (let index = start; index < end; index++)
-                this.drawNode(context, root.children[index]);
+                this.drawNode(context, root.children[index], undefined, viewport);
             start = end;
         }
         this.staticLayers = layers;
@@ -422,6 +735,7 @@ export class CanvasRenderer {
         node: SceneNode,
     ): void {
         if (!draw) return;
+        this.drawCalls++;
         context.save();
         try {
             draw(context, node.props);
@@ -742,6 +1056,19 @@ function contextTransform(context: CanvasRenderingContext2D): Transform | undefi
     return [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f];
 }
 
+function composeTransform(left: Transform, right: Transform): Transform {
+    const [a, b, c, d, e, f] = left;
+    const [g, h, i, j, k, l] = right;
+    return [
+        a * g + c * h,
+        b * g + d * h,
+        a * i + c * j,
+        b * i + d * j,
+        a * k + c * l + e,
+        b * k + d * l + f,
+    ];
+}
+
 function boundsOutsideViewport(
     viewport: Bounds,
     transform: Transform,
@@ -1041,6 +1368,18 @@ function outsideViewport(
     transform: Transform,
     viewport: Bounds,
 ): boolean {
+    if (PARTIAL_REPAINT_TYPES.has(node.type)) {
+        const { width, height } = controlSize(node);
+        const padding = Math.max(48, width * 0.2, height * 0.25);
+        return boundsOutsideViewport(
+            viewport,
+            transform,
+            -padding,
+            -padding,
+            width + padding * 2,
+            height + padding * 2,
+        );
+    }
     if (
         (node.type !== 'rect' &&
             node.type !== 'circle' &&
@@ -1102,6 +1441,13 @@ function hasDynamicGridContent(node: SceneNode): boolean {
             child.type === 'customDraw' ||
             child.type === 'canvasView' ||
             child.type === 'glassButton' ||
+            child.type === 'glassTabs' ||
+            child.type === 'glassCard' ||
+            child.type === 'glassSlider' ||
+            child.type === 'glassSwitch' ||
+            child.type === 'glassRadio' ||
+            child.type === 'glassCheckbox' ||
+            child.type === 'glassInput' ||
             hasDynamicGridContent(child)
         )
             return true;

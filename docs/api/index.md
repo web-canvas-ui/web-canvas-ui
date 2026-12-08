@@ -15,6 +15,12 @@ rendered by the same Canvas 2D engine and available in all four framework adapte
 ## Glass components
 
 - [GlassButton](glass-button.html) — clear or tinted glass-style button with press feedback.
+- [GlassTabs](glass-tabs.html) — glass segmented selector with an animated lens.
+- [GlassCard](glass-card.html) — glass container for Canvas content.
+- [GlassSlider](glass-slider.html) — glass slider with a refractive thumb.
+- [GlassSwitch](glass-switch.html) — glass switch with a refractive thumb.
+- [GlassRadio](glass-radio.html) / [GlassCheckbox](glass-checkbox.html) — glass choice controls.
+- [GlassInput](glass-input.html) — glass text input with native editing.
 
 ## Canvas and custom drawing
 

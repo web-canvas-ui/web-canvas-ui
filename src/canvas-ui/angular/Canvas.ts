@@ -227,6 +227,7 @@ export class Canvas
             delete props['key'];
             const hasChildren =
                 directive.kind === 'group' ||
+                directive.kind === 'glassCard' ||
                 directive.kind === 'form' ||
                 directive.kind === 'formItem' ||
                 directive.kind === 'grid' ||

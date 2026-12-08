@@ -3,6 +3,13 @@ import type {
     AlertProps,
     ButtonProps,
     GlassButtonProps,
+    GlassTabsProps,
+    GlassCardProps,
+    GlassSliderProps,
+    GlassSwitchProps,
+    GlassRadioProps,
+    GlassCheckboxProps,
+    GlassInputProps,
     CircleProps,
     ComponentKind,
     DropdownProps,
@@ -97,6 +104,13 @@ export const Slider = createComponent<SliderProps>('slider');
 export const Switch = createComponent<SwitchProps>('switch');
 export const Button = createComponent<ButtonProps>('button');
 export const GlassButton = createComponent<GlassButtonProps>('glassButton');
+export const GlassTabs = createComponent<GlassTabsProps>('glassTabs');
+export const GlassCard = createComponent<Omit<GlassCardProps, 'children'>>('glassCard');
+export const GlassSlider = createComponent<GlassSliderProps>('glassSlider');
+export const GlassSwitch = createComponent<GlassSwitchProps>('glassSwitch');
+export const GlassRadio = createComponent<GlassRadioProps>('glassRadio');
+export const GlassCheckbox = createComponent<GlassCheckboxProps>('glassCheckbox');
+export const GlassInput = createComponent<GlassInputProps>('glassInput');
 export const Image = createComponent<ImageProps>('image');
 export const Dialog = createComponent<DialogProps>('dialog');
 export const Progress = createComponent<ProgressProps>('progress');

@@ -3,6 +3,7 @@ import type { CanvasUIEventTarget, InputLayout } from '../types';
 import { number } from '../components/draw-utils';
 import { alertSize } from '../components/Alert';
 import { choiceGroupSize } from '../components/ChoiceGroup';
+import { glassTabsSize } from '../glass-components/GlassTabs';
 import { textInputHeight } from '../components/Input';
 import { componentHeight, componentWidth } from '../components/size';
 import { uploadHeight } from '../components/Upload';
@@ -71,16 +72,17 @@ export function isInteractive(type: string): boolean {
     return (
         isButtonKind(type) ||
         type === 'upload' ||
-        type === 'switch' ||
-        type === 'slider' ||
+        isSwitchKind(type) ||
+        isSliderKind(type) ||
         type === 'dropdown' ||
         type === 'menu' ||
         type === 'tabs' ||
         type === 'collapse' ||
         type === 'grid' ||
         type === 'scrollView' ||
-        type === 'radio' ||
-        type === 'checkbox' ||
+        isRadioKind(type) ||
+        type === 'glassTabs' ||
+        isCheckboxKind(type) ||
         type === 'carousel' ||
         type === 'customDraw' ||
         type === 'canvasView'
@@ -103,9 +105,12 @@ export function setTreeVisibility(node: SceneNode, visible: boolean): void {
 }
 
 export function controlSize(node: SceneNode): { width: number; height: number } {
+    if (node.type === 'glassCard')
+        return { width: number(node.props.width, 300), height: number(node.props.height, 180) };
     if (node.type === 'alert') return alertSize(node.props);
-    if (node.type === 'radio' || node.type === 'checkbox') return choiceGroupSize(node.props);
-    if (node.type === 'input' || node.type === 'inputNumber' || node.type === 'textarea') {
+    if (isRadioKind(node.type) || isCheckboxKind(node.type)) return choiceGroupSize(node.props);
+    if (node.type === 'glassTabs') return glassTabsSize(node.props);
+    if (isInputKind(node.type) || node.type === 'inputNumber' || node.type === 'textarea') {
         return {
             width: number(node.props.width, 200),
             height: textInputHeight(node.props, node.type === 'textarea'),
@@ -149,9 +154,9 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
     const widthFallback =
         node.type === 'upload'
             ? 120
-            : node.type === 'switch'
+            : isSwitchKind(node.type)
               ? 44
-              : node.type === 'slider'
+              : isSliderKind(node.type)
                 ? 160
                 : isButtonKind(node.type)
                   ? 120
@@ -159,14 +164,14 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
     const heightFallback =
         node.type === 'upload'
             ? 40
-            : node.type === 'switch'
+            : isSwitchKind(node.type)
               ? 24
-              : node.type === 'slider'
+              : isSliderKind(node.type)
                 ? 32
                 : isButtonKind(node.type)
                   ? 40
                   : 36;
-    if (node.type === 'switch' || node.type === 'slider') {
+    if (isSwitchKind(node.type) || isSliderKind(node.type)) {
         return {
             width: number(node.props.width, widthFallback),
             height: number(node.props.height, heightFallback),
@@ -367,4 +372,11 @@ export function textControlLayout(
             : undefined,
     };
 }
-import { isButtonKind } from '../components/shared';
+import {
+    isButtonKind,
+    isSliderKind,
+    isSwitchKind,
+    isRadioKind,
+    isCheckboxKind,
+    isInputKind,
+} from '../components/shared';

@@ -129,12 +129,21 @@ export class EngineState {
     readonly nodeTransformOverrides = new Map<SceneNode, CanvasFrameNodeTransform>();
     readonly pointerSequences = new Map<number, PointerSequence>();
     activeSlider: SceneNode | null = null;
+    activeSliderPointerId: number | null = null;
     activeButton: SceneNode | null = null;
     hoveredGlassButton: SceneNode | null = null;
+    glassTabsPointer: { node: SceneNode; x: number; y: number } | null = null;
     readonly glassButtonHoverSprings = new Map<
         SceneNode,
         { value: number; velocity: number; target: number }
     >();
+    readonly glassSliderDragSprings = new Map<
+        SceneNode,
+        { value: number; velocity: number; target: number }
+    >();
+    reducedMotion = false;
+    activeGlassTabs: { node: SceneNode; pointerId: number; x: number; moved: boolean } | null =
+        null;
     activeGridScroll: GridScrollGesture | null = null;
     activeDropdownScroll: {
         node: SceneNode;

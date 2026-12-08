@@ -38,6 +38,70 @@ class TestInput extends EventTarget {
 describe('input bridge', () => {
     afterEach(() => vi.unstubAllGlobals());
 
+    it('isolates radio groups belonging to different Canvas instances', () => {
+        class Element extends EventTarget {
+            style: Record<string, string> = {};
+            parentElement: Element | null = null;
+            children: Element[] = [];
+            setAttribute() {}
+            removeAttribute() {}
+            appendChild(child: Element) {
+                child.parentElement = this;
+                this.children.push(child);
+                return child;
+            }
+            insertBefore(child: Element) {
+                return this.appendChild(child);
+            }
+            remove() {}
+            get nextElementSibling() {
+                return null;
+            }
+        }
+        class Input extends Element {
+            name = '';
+            type = '';
+            checked = false;
+        }
+        const inputs: Input[] = [];
+        const document = Object.assign(new EventTarget(), {
+            createElement: (tag: string) => {
+                if (tag !== 'input') return new Element();
+                const input = new Input();
+                inputs.push(input);
+                return input;
+            },
+        });
+        vi.stubGlobal('HTMLButtonElement', class extends Element {});
+        vi.stubGlobal('HTMLInputElement', Input);
+        vi.stubGlobal('HTMLSelectElement', class extends Element {});
+        vi.stubGlobal('HTMLElement', Element);
+        const makeBridge = () => {
+            const overlay = Object.assign(new Element(), { ownerDocument: document });
+            return new WebInputBridge(overlay as unknown as HTMLElement);
+        };
+        const first = makeBridge();
+        const second = makeBridge();
+        const snapshot: AccessibilitySnapshot = {
+            controls: ['a', 'b'].map((id) => ({
+                id,
+                kind: 'radio',
+                group: 'shared',
+                label: id,
+                disabled: false,
+                layout: { width: 20, height: 20, visible: true, transform: [1, 0, 0, 1, 0, 0] },
+            })),
+            order: ['a', 'b'],
+        };
+        first.syncAccessibility(snapshot);
+        second.syncAccessibility(snapshot);
+        expect(inputs[0].name).toBe(inputs[1].name);
+        expect(inputs[2].name).toBe(inputs[3].name);
+        expect(inputs[0].name).not.toBe(inputs[2].name);
+        first.destroy();
+        second.destroy();
+    });
+
     it('hides pointer focus rings for controls that opt into it', () => {
         class TestElement extends EventTarget {
             style: Record<string, string> = {};
@@ -226,61 +290,69 @@ describe('input bridge', () => {
         bridge.destroy();
     });
 
-    it('does not commit intermediate IME text and keeps composition intact during updates', () => {
-        const element = new TestInput();
-        const document = Object.assign(new EventTarget(), {
-            activeElement: null,
-            createElement: () => element,
-        });
-        const overlay = {
-            ownerDocument: document,
-            style: { display: '' },
-            appendChild: vi.fn(),
-        };
-        vi.stubGlobal('document', document);
-        vi.stubGlobal('HTMLInputElement', TestInput);
-        vi.stubGlobal('HTMLTextAreaElement', class {});
-        const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
-        const input = vi.fn();
-        const layout = {
-            width: 200,
-            height: 36,
-            visible: true,
-            transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
-        };
-        bridge.mount('input:test', { value: '' }, layout, {
-            input,
-            selection: vi.fn(),
-            focus: vi.fn(),
-            blur: vi.fn(),
-            scroll: vi.fn(),
-        });
+    it.each(['input:test', 'glassInput:test'])(
+        'keeps composition intact during updates for %s',
+        (id) => {
+            const element = new TestInput();
+            const document = Object.assign(new EventTarget(), {
+                activeElement: null,
+                createElement: () => element,
+            });
+            const overlay = {
+                ownerDocument: document,
+                style: { display: '' },
+                appendChild: vi.fn(),
+            };
+            vi.stubGlobal('document', document);
+            vi.stubGlobal('HTMLInputElement', TestInput);
+            vi.stubGlobal('HTMLTextAreaElement', class {});
+            const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+            const input = vi.fn();
+            const layout = {
+                width: 200,
+                height: 36,
+                visible: true,
+                transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+            };
+            bridge.mount(id, { value: '' }, layout, {
+                input,
+                selection: vi.fn(),
+                focus: vi.fn(),
+                blur: vi.fn(),
+                scroll: vi.fn(),
+            });
 
-        element.dispatchEvent(new Event('compositionstart'));
-        element.value = 'ni';
-        const composingInput = new Event('input');
-        Object.defineProperty(composingInput, 'isComposing', { value: true });
-        element.dispatchEvent(composingInput);
-        expect(input).not.toHaveBeenCalled();
+            element.dispatchEvent(new Event('compositionstart'));
+            element.value = 'ni';
+            const composingInput = new Event('input');
+            Object.defineProperty(composingInput, 'isComposing', { value: true });
+            element.dispatchEvent(composingInput);
+            expect(input).not.toHaveBeenCalled();
 
-        bridge.update('input:test', { value: '' }, layout);
-        expect(element.value).toBe('ni');
+            bridge.update(id, { value: '' }, layout);
+            expect(element.value).toBe('ni');
 
-        element.value = '你';
-        element.dispatchEvent(new Event('compositionend'));
-        expect(input).toHaveBeenCalledOnce();
-        expect(input).toHaveBeenLastCalledWith('你', 0);
+            element.value = '你';
+            element.dispatchEvent(new Event('compositionend'));
+            expect(input).toHaveBeenCalledOnce();
+            expect(input).toHaveBeenLastCalledWith('你', 0);
 
-        bridge.update('input:test', { value: '你' }, layout);
-        element.dispatchEvent(new Event('input'));
-        expect(input).toHaveBeenCalledOnce();
+            bridge.update(id, { value: '你' }, layout);
+            element.dispatchEvent(new Event('input'));
+            expect(input).toHaveBeenCalledOnce();
 
-        bridge.destroy();
-    });
+            bridge.destroy();
+        },
+    );
 
-    it.each(['email', 'number'] as const)(
-        'uses the native %s caret and reports horizontal scrolling',
-        (type) => {
+    it.each([
+        ['input:test', 'email'],
+        ['input:test', 'number'],
+        ['glassInput:test', 'email'],
+        ['glassInput:test', 'number'],
+    ] as const)(
+        'uses the native caret and reports horizontal scrolling for %s (%s)',
+        (id, type) => {
             const element = new TestInput();
             const document = Object.assign(new EventTarget(), {
                 activeElement: null,
@@ -312,22 +384,26 @@ describe('input bridge', () => {
                 visible: true,
                 transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
             };
-            bridge.mount('input:test', { type, color: '#123456' }, layout, events);
+            bridge.mount(id, { type, color: '#123456' }, layout, events);
             expect(element.style).toMatchObject({ opacity: '1', caretColor: '#123456' });
             expect(nativeCaret).toHaveBeenLastCalledWith(true);
             element.scrollLeft = 25;
             element.dispatchEvent(new Event('scroll'));
             expect(horizontalScroll).toHaveBeenLastCalledWith(25);
-            bridge.update('input:test', { type: 'text' }, layout);
+            bridge.update(id, { type: 'text' }, layout);
             expect(element.style).toMatchObject({ opacity: '1', caretColor: 'transparent' });
             expect(nativeCaret).toHaveBeenLastCalledWith(false);
             element.scrollLeft = 10;
             element.dispatchEvent(new Event('scroll'));
             expect(horizontalScroll).toHaveBeenLastCalledWith(10);
             Object.defineProperty(element, 'selectionStart', { get: () => null });
-            bridge.update('input:test', { type: 'text' }, layout);
+            bridge.update(id, { type: 'text' }, layout);
             expect(nativeCaret).toHaveBeenLastCalledWith(true);
             expect(element.style.opacity).toBe('1');
+            element.value = '-  abc';
+            element.scrollLeft = 12;
+            element.dispatchEvent(new Event('input'));
+            expect(horizontalScroll).toHaveBeenLastCalledWith(12);
             bridge.destroy();
         },
     );

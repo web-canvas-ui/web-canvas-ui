@@ -4,6 +4,8 @@ import type { CanvasPointerEvent, ComponentKind } from '../../types';
 import { findHit } from '../hit-test';
 import {
     advanceGlassButtonHover,
+    advanceGlassTabs,
+    advanceGlassSwitches,
     pointerDown,
     pointerLeave,
     pointerMove,
@@ -92,6 +94,270 @@ it('resolves transformed and clipped clickable content and preserves underlying 
     node.setProps({ disabled: true });
     pointerUp(core, state, event(30, 15));
     expect(node.props.onClick).not.toHaveBeenCalled();
+});
+
+describe('GlassTabs interaction', () => {
+    const options = ['Day', 'Week', { label: 'Month', value: 'month', disabled: true }];
+
+    it('uses the GlassButton hover spring only over the selected lens', () => {
+        const { node, core, state, event } = setup('glassTabs', {
+            width: 180,
+            height: 40,
+            options,
+            value: 'Day',
+        });
+        pointerMove(core, state, event(20, 20));
+        let overshot = false;
+        for (let frame = 0; frame < 100; frame++) {
+            advanceGlassButtonHover(state, 16);
+            if (Number(node.props._hoverProgress) > 1) overshot = true;
+        }
+        expect(overshot).toBe(true);
+        expect(node.props._hoverProgress).toBe(1);
+        pointerMove(core, state, event(90, 20));
+        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBe(0);
+        node.setProps({ value: 'Week' });
+        for (let frame = 0; frame < 100; frame++) {
+            advanceGlassTabs(core, state, 16);
+            advanceGlassButtonHover(state, 16);
+        }
+        expect(node.props._hoverProgress).toBe(1);
+        pointerLeave(state, 'mouse');
+        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBe(0);
+        pointerMove(core, state, { ...event(90, 20), pointerType: 'touch' });
+        expect(state.hoveredGlassButton).toBeNull();
+    });
+});
+
+describe('GlassSwitch interaction', () => {
+    it('toggles with pointer input and animates the thumb and hover', () => {
+        const changed = vi.fn();
+        const { node, core, state, event } = setup('glassSwitch', {
+            checked: false,
+            _glassPosition: 0,
+            onChange: changed,
+        });
+        pointerMove(core, state, event(15, 15));
+        advanceGlassButtonHover(state, 16);
+        expect(Number(node.props._hoverProgress)).toBeGreaterThan(0);
+        pointerDown(core, state, event(15, 15));
+        expect(changed).toHaveBeenCalledExactlyOnceWith(true);
+        advanceGlassSwitches(core, state, 16);
+        expect(Number(node.props._glassPosition)).toBeGreaterThan(0);
+        expect(Number(node.props._glassPosition)).toBeLessThan(1);
+        for (let frame = 0; frame < 100; frame++) advanceGlassSwitches(core, state, 16);
+        expect(node.props._glassPosition).toBe(1);
+        node.setProps({ disabled: true });
+        pointerDown(core, state, event(15, 15));
+        expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it('preserves animation across reconciliation and respects reduced motion', () => {
+        const { root, core, state } = setup('glassSwitch', { checked: false });
+        root.syncChildren(
+            [{ type: 'glassSwitch', key: 'switch', props: { checked: false }, children: [] }],
+            () => {},
+        );
+        const node = root.children[0];
+        root.syncChildren(
+            [{ type: 'glassSwitch', key: 'switch', props: { checked: true }, children: [] }],
+            () => {},
+        );
+        expect(node.props._glassPosition).toBe(0);
+        advanceGlassSwitches(core, state, 16);
+        expect(Number(node.props._glassPosition)).toBeGreaterThan(0);
+        state.reducedMotion = true;
+        advanceGlassSwitches(core, state, 16);
+        expect(node.props._glassPosition).toBe(1);
+    });
+});
+
+describe.each([
+    ['glassRadio', 'A', 'B'],
+    ['glassCheckbox', ['A'], ['A', 'B']],
+] as const)('%s interaction', (type, initial, expected) => {
+    it('selects enabled options, ignores disabled options, and limits hover to one option', () => {
+        const changed = vi.fn();
+        const { node, core, state, event } = setup(type, {
+            options: ['A', 'B', { label: 'C', value: 'C', disabled: true }],
+            value: initial,
+            onChange: changed,
+        });
+        pointerMove(core, state, event(15, 20));
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._glassHoverIndex).toBe(0);
+        expect(Number(node.props._hoverProgress)).toBeGreaterThan(0);
+        pointerMove(core, state, event(70, 20));
+        expect(node.props._glassHoverIndex).toBe(1);
+        pointerDown(core, state, event(70, 20));
+        expect(changed).toHaveBeenCalledExactlyOnceWith(expected);
+        pointerMove(core, state, event(130, 20));
+        pointerDown(core, state, event(130, 20));
+        expect(changed).toHaveBeenCalledOnce();
+        state.reducedMotion = true;
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBe(0);
+    });
+});
+
+describe('GlassSlider interaction', () => {
+    it('preserves the hover spring during value reconciliation', () => {
+        const root = new SceneNode('root');
+        const descriptor = (value: number) => ({
+            type: 'glassSlider' as const,
+            key: 'volume',
+            props: { value },
+            children: [],
+        });
+        root.syncChildren([descriptor(20)], () => {});
+        const slider = root.children[0];
+        slider.setProps({
+            _hoverProgress: 0.5,
+            _hoverVelocity: 1,
+            _dragging: true,
+            _dragProgress: 0.4,
+            _dragVelocity: 2,
+        });
+        root.syncChildren([descriptor(30)], () => {});
+        expect(root.children[0]).toBe(slider);
+        expect(slider.props).toMatchObject({
+            value: 30,
+            _hoverProgress: 0.5,
+            _hoverVelocity: 1,
+            _dragging: true,
+            _dragProgress: 0.4,
+            _dragVelocity: 2,
+        });
+    });
+
+    it('smoothly expands while dragging and contracts on release or cancellation', () => {
+        const { node, core, state, event } = setup('glassSlider', { value: 50 });
+        pointerDown(core, state, event(90, 26));
+        expect(node.props._dragProgress).toBeUndefined();
+        advanceGlassButtonHover(state, 16);
+        expect(Number(node.props._dragProgress)).toBeGreaterThan(0);
+        expect(Number(node.props._dragProgress)).toBeLessThan(1);
+        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        expect(node.props._dragProgress).toBe(1);
+        pointerUp(core, state, event(90, 26), true);
+        expect(node.props._dragProgress).toBe(1);
+        advanceGlassButtonHover(state, 16);
+        expect(Number(node.props._dragProgress)).toBeGreaterThan(0);
+        expect(Number(node.props._dragProgress)).toBeLessThan(1);
+        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        expect(node.props._dragProgress).toBe(0);
+        state.reducedMotion = true;
+        pointerDown(core, state, event(90, 26));
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._dragProgress).toBe(1);
+        pointerUp(core, state, event(90, 26));
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._dragProgress).toBe(0);
+    });
+
+    it('updates with pointer drag and quantizes using the slider step', () => {
+        const onChange = vi.fn();
+        const { node, core, state, event } = setup('glassSlider', {
+            width: 160,
+            height: 32,
+            min: 0,
+            max: 100,
+            step: 10,
+            value: 50,
+            onChange,
+        });
+        pointerDown(core, state, event(18, 26));
+        expect(node.props.value).toBe(0);
+        expect(node.props._dragging).toBe(true);
+        pointerMove(core, state, event(126, 26));
+        expect(node.props.value).toBe(80);
+        pointerUp(core, state, event(126, 26));
+        expect(node.props._dragging).toBe(false);
+        expect(onChange.mock.calls.map(([value]) => value)).toEqual([0, 80]);
+        pointerDown(core, state, { ...event(126, 26), pointerType: 'touch' });
+        expect(node.props._dragging).toBe(true);
+        pointerUp(core, state, { ...event(126, 26), pointerType: 'touch' }, true);
+        expect(node.props._dragging).toBe(false);
+        pointerDown(core, state, event(126, 26));
+        node.setProps({ disabled: true });
+        pointerMove(core, state, event(162, 26));
+        expect(node.props._dragging).toBe(false);
+        expect(node.props.value).toBe(80);
+        pointerUp(core, state, event(162, 26));
+        pointerDown(core, state, event(162, 26));
+        expect(node.props.value).toBe(80);
+    });
+
+    it('animates only the hovered thumb and honors reduced motion and touch', () => {
+        const { node, core, state, event } = setup('glassSlider', { value: 50 });
+        pointerMove(core, state, event(30, 26));
+        expect(state.hoveredGlassButton).toBeNull();
+        pointerMove(core, state, event(90, 26));
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBeGreaterThan(0);
+        state.reducedMotion = true;
+        pointerLeave(state, 'mouse');
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBe(0);
+        pointerMove(core, state, { ...event(90, 26), pointerType: 'touch' });
+        expect(state.hoveredGlassButton).toBeNull();
+    });
+});
+
+describe('GlassTabs selection', () => {
+    const options = ['Day', 'Week', { label: 'Month', value: 'month', disabled: true }];
+    it('commits click and drag selections, but not disabled options or cancelled gestures', () => {
+        const onChange = vi.fn();
+        const { node, core, state, event } = setup('glassTabs', {
+            width: 180,
+            height: 40,
+            options,
+            value: 'Day',
+            onChange,
+        });
+        advanceGlassTabs(core, state, 16);
+        pointerDown(core, state, event(20, 20));
+        pointerMove(core, state, event(90, 20));
+        expect(node.props._glassDragPosition).toBeGreaterThan(0);
+        pointerUp(core, state, event(90, 20));
+        expect(node.props.value).toBe('Week');
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('Week');
+        pointerDown(core, state, event(150, 20));
+        pointerUp(core, state, event(150, 20));
+        pointerDown(core, state, event(20, 20));
+        pointerMove(core, state, event(90, 20));
+        pointerUp(core, state, event(20, 20), true);
+        expect(node.props.value).toBe('Week');
+        expect(node.props._glassDragPosition).toBeUndefined();
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps controlled values unchanged and animates external updates with reduced-motion support', () => {
+        const onChange = vi.fn();
+        const { node, core, state, event } = setup('glassTabs', {
+            width: 180,
+            height: 40,
+            options,
+            value: 'Day',
+            _controlledValue: true,
+            onChange,
+        });
+        advanceGlassTabs(core, state, 16);
+        pointerDown(core, state, event(90, 20));
+        pointerUp(core, state, event(90, 20));
+        expect(node.props.value).toBe('Day');
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('Week');
+        node.setProps({ value: 'Week' });
+        advanceGlassTabs(core, state, 16);
+        expect(Number(node.props._glassPosition)).toBeGreaterThan(0);
+        expect(Number(node.props._glassPosition)).toBeLessThan(1);
+        state.reducedMotion = true;
+        advanceGlassTabs(core, state, 16);
+        expect(node.props._glassPosition).toBe(1);
+        expect(node.props._glassVelocity).toBe(0);
+    });
 });
 
 it('allows a decorative leaf to pass clicks to an underlying control', () => {

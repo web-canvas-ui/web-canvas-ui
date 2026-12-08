@@ -14,6 +14,12 @@ title: 组件与 API
 ## Glass 组件
 
 - [GlassButton](glass-button.html) — 透明或着色玻璃风格按钮，支持按压反馈。
+- [GlassTabs](glass-tabs.html) — 玻璃分段选择器，带滑动选中效果。
+- [GlassCard](glass-card.html) — 白色半透明磨砂玻璃容器。
+- [GlassSlider](glass-slider.html) — 带折射滑块的玻璃滑动条。
+- [GlassSwitch](glass-switch.html) — 带折射圆钮的玻璃开关。
+- [GlassRadio](glass-radio.html) / [GlassCheckbox](glass-checkbox.html) — 玻璃单选和多选控件。
+- [GlassInput](glass-input.html) — 支持原生编辑的玻璃输入框。
 
 ## 画布与自定义绘制
 

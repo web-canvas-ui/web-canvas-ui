@@ -53,3 +53,10 @@
   glass: true
   items:
       - { name: GlassButton, page: glass-button }
+      - { name: GlassTabs, page: glass-tabs }
+      - { name: GlassCard, page: glass-card }
+      - { name: GlassSlider, page: glass-slider }
+      - { name: GlassSwitch, page: glass-switch }
+      - { name: GlassRadio, page: glass-radio }
+      - { name: GlassCheckbox, page: glass-checkbox }
+      - { name: GlassInput, page: glass-input }

@@ -18,6 +18,13 @@ import { componentHeight } from '../components/size';
 import { uploadHeight } from '../components/Upload';
 import { textInputHeight } from '../components/Input';
 import { number } from '../components/draw-utils';
+import {
+    isSliderKind,
+    isSwitchKind,
+    isRadioKind,
+    isCheckboxKind,
+    isInputKind,
+} from '../components/shared';
 
 interface Field {
     name: string;
@@ -55,14 +62,20 @@ export function attachForm(form: FormState): void {
 
 const fieldKinds = new Set<ComponentKind>([
     'input',
+    'glassInput',
     'inputNumber',
     'textarea',
     'datePicker',
     'radio',
+    'glassRadio',
+    'glassTabs',
     'checkbox',
+    'glassCheckbox',
     'dropdown',
     'slider',
+    'glassSlider',
     'switch',
+    'glassSwitch',
     'upload',
 ]);
 
@@ -200,24 +213,23 @@ function defaultValue(control: VNode): FormValue {
             throw new TypeError('Invalid initial value for <inputNumber> in <FormItem>.');
         return value;
     }
-    const value =
-        control.type === 'switch'
-            ? (props.checked ?? props.defaultChecked)
-            : (props.value ?? props.defaultValue);
+    const value = isSwitchKind(control.type)
+        ? (props.checked ?? props.defaultChecked)
+        : (props.value ?? props.defaultValue);
     if (value !== undefined) {
         if (!isFormValue(value))
             throw new TypeError(`Invalid initial value for <${control.type}> in <FormItem>.`);
         return copyValue(value);
     }
-    if (control.type === 'checkbox' || control.type === 'upload') return [];
-    if (control.type === 'switch') return false;
-    if (control.type === 'slider') return typeof props.min === 'number' ? props.min : 0;
+    if (isCheckboxKind(control.type) || control.type === 'upload') return [];
+    if (isSwitchKind(control.type)) return false;
+    if (isSliderKind(control.type)) return typeof props.min === 'number' ? props.min : 0;
     return '';
 }
 
 function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
     if (kind === 'inputNumber') return value === null || typeof value === 'number';
-    if (kind === 'checkbox')
+    if (isCheckboxKind(kind))
         return Array.isArray(value) && value.every((item) => typeof item === 'string');
     if (kind === 'upload')
         return (
@@ -225,8 +237,8 @@ function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
             (value.length === 0 ||
                 (typeof File !== 'undefined' && value.every((item) => item instanceof File)))
         );
-    if (kind === 'switch') return typeof value === 'boolean';
-    if (kind === 'slider') return typeof value === 'number';
+    if (isSwitchKind(kind)) return typeof value === 'boolean';
+    if (isSliderKind(kind)) return typeof value === 'number';
     return typeof value === 'string';
 }
 
@@ -238,15 +250,19 @@ function formErrorNode(item: VNode, controls: VNode[], message: string, value?: 
                     ? uploadHeight(
                           value === undefined ? control.props : { ...control.props, value },
                       )
-                    : control.type === 'input' ||
+                    : isInputKind(control.type) ||
                         control.type === 'inputNumber' ||
                         control.type === 'textarea'
                       ? textInputHeight(control.props, control.type === 'textarea')
-                      : control.type === 'radio' || control.type === 'checkbox'
+                      : isRadioKind(control.type) || isCheckboxKind(control.type)
                         ? choiceGroupSize(control.props).height
                         : componentHeight(
                               control.props,
-                              control.type === 'switch' ? 24 : control.type === 'slider' ? 32 : 36,
+                              isSwitchKind(control.type)
+                                  ? 24
+                                  : isSliderKind(control.type)
+                                    ? 32
+                                    : 36,
                           );
             return number(control.props.y, 0) + height;
         }),
@@ -442,7 +458,7 @@ export function prepareForm(
                 ...control,
                 props: {
                     ...control.props,
-                    [control.type === 'switch' ? 'checked' : 'value']: copyValue(
+                    [isSwitchKind(control.type) ? 'checked' : 'value']: copyValue(
                         current.values[name],
                     ),
                     _formError: Object.hasOwn(current.errors, name)

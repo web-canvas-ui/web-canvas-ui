@@ -4,6 +4,15 @@ type Surface = {
 };
 
 const surfaces = new WeakMap<CanvasRenderingContext2D, [Surface, Surface]>();
+const glassSurfaces = new WeakMap<CanvasRenderingContext2D, Surface>();
+const GLASS_SURFACE_PIXEL_LIMIT = 4_000_000;
+const GLASS_SURFACE_DIMENSION_LIMIT = 8192;
+const REFRACTION_MAX_COLUMNS = 64;
+const REFRACTION_MAX_ROWS = 32;
+const REFRACTION_PIXELS_PER_SLICE = 4;
+const MOTION_REFRACTION_PIXELS_PER_SLICE = 8;
+const MOTION_REFRACTION_MAX_COLUMNS = 32;
+const MOTION_REFRACTION_MAX_ROWS = 16;
 
 function createSurface(source: HTMLCanvasElement): Surface {
     if (source.ownerDocument) {
@@ -11,24 +20,57 @@ function createSurface(source: HTMLCanvasElement): Surface {
         canvas.width = 1;
         canvas.height = 1;
         const context = canvas.getContext('2d');
-        if (!context) throw new Error('GlassButton requires a Canvas 2D backdrop context.');
+        if (!context) throw new Error('Glass rendering requires a Canvas 2D backdrop context.');
         return { canvas, context };
     }
     if (typeof OffscreenCanvas !== 'undefined') {
         const canvas = new OffscreenCanvas(1, 1);
         const context = canvas.getContext('2d');
         if (!context)
-            throw new Error('GlassButton requires an OffscreenCanvas 2D backdrop context.');
+            throw new Error('Glass rendering requires an OffscreenCanvas 2D backdrop context.');
         return { canvas, context };
     }
-    throw new Error('GlassButton requires OffscreenCanvas when rendering in a Worker.');
+    throw new Error('Glass rendering requires OffscreenCanvas when rendering in a Worker.');
 }
 
 function prepare(surface: Surface, width: number, height: number): void {
     if (surface.canvas.width < width) surface.canvas.width = width;
     if (surface.canvas.height < height) surface.canvas.height = height;
     surface.context.setTransform(1, 0, 0, 1, 0, 0);
-    surface.context.clearRect(0, 0, surface.canvas.width, surface.canvas.height);
+    surface.context.clearRect(0, 0, width, height);
+}
+
+export function prepareGlassSurface(
+    context: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+): Surface & { width: number; height: number } {
+    const { a, b, c, d } = context.getTransform();
+    const desiredWidth = Math.max(1, width * Math.hypot(a, b) * 2);
+    const desiredHeight = Math.max(1, height * Math.hypot(c, d) * 2);
+    const limit = Math.min(
+        1,
+        Math.sqrt(GLASS_SURFACE_PIXEL_LIMIT / (desiredWidth * desiredHeight)),
+        GLASS_SURFACE_DIMENSION_LIMIT / desiredWidth,
+        GLASS_SURFACE_DIMENSION_LIMIT / desiredHeight,
+    );
+    const pixelWidth = Math.max(1, Math.floor(desiredWidth * limit));
+    const pixelHeight = Math.max(1, Math.floor(desiredHeight * limit));
+    let surface = glassSurfaces.get(context);
+    if (!surface) {
+        surface = createSurface(context.canvas);
+        glassSurfaces.set(context, surface);
+    }
+    if (
+        Math.max(surface.canvas.width, pixelWidth) * Math.max(surface.canvas.height, pixelHeight) >
+        GLASS_SURFACE_PIXEL_LIMIT
+    ) {
+        surface.canvas.width = pixelWidth;
+        surface.canvas.height = pixelHeight;
+    }
+    prepare(surface, pixelWidth, pixelHeight);
+    surface.context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+    return { ...surface, width: pixelWidth, height: pixelHeight };
 }
 
 export function refractCoordinate(
@@ -37,11 +79,18 @@ export function refractCoordinate(
     pressed: boolean,
     hovered: boolean | number = false,
 ): number {
-    const relative = (position / extent) * 2 - 1;
-    // A monotone inverse lens map: almost unchanged in the middle, magnified near the rim.
+    return refractCoordinateWithStrength(position, extent, refractStrength(pressed, hovered));
+}
+
+function refractStrength(pressed: boolean, hovered: boolean | number): number {
+    if (pressed) return 0.06;
     const hoverAmount =
         typeof hovered === 'number' ? Math.max(0, Math.min(1, hovered)) : hovered ? 1 : 0;
-    const strength = pressed ? 0.06 : 0.12 + hoverAmount * 0.05;
+    return 0.12 + hoverAmount * 0.05;
+}
+
+function refractCoordinateWithStrength(position: number, extent: number, strength: number): number {
+    const relative = (position / extent) * 2 - 1;
     return (extent / 2) * (1 + relative * (1 - strength * relative ** 4));
 }
 
@@ -51,10 +100,11 @@ export function refractBackdrop(
     height: number,
     pressed: boolean,
     hovered: boolean | number = false,
+    reducedQuality = false,
 ): { canvas: Surface['canvas']; width: number; height: number } | null {
     if (width === 0 || height === 0) return null;
     if (width < 0 || height < 0)
-        throw new RangeError('GlassButton dimensions must be non-negative.');
+        throw new RangeError('Glass surface dimensions must be non-negative.');
     const { a, b, c, d, e, f } = context.getTransform();
     const determinant = a * d - b * c;
     if (!determinant) return null;
@@ -109,12 +159,18 @@ export function refractBackdrop(
     );
 
     prepare(horizontal, pixelWidth, pixelHeight);
-    const columns = Math.min(128, Math.ceil(pixelWidth / 2));
+    const strength = refractStrength(pressed, hovered);
+    const pixelsPerSlice = reducedQuality
+        ? MOTION_REFRACTION_PIXELS_PER_SLICE
+        : REFRACTION_PIXELS_PER_SLICE;
+    const maxColumns = reducedQuality ? MOTION_REFRACTION_MAX_COLUMNS : REFRACTION_MAX_COLUMNS;
+    const maxRows = reducedQuality ? MOTION_REFRACTION_MAX_ROWS : REFRACTION_MAX_ROWS;
+    const columns = Math.min(maxColumns, Math.ceil(pixelWidth / pixelsPerSlice));
     for (let index = 0; index < columns; index++) {
         const start = Math.round((index * pixelWidth) / columns);
         const end = Math.round(((index + 1) * pixelWidth) / columns);
-        const from = refractCoordinate(start, pixelWidth, pressed, hovered);
-        const to = refractCoordinate(end, pixelWidth, pressed, hovered);
+        const from = refractCoordinateWithStrength(start, pixelWidth, strength);
+        const to = refractCoordinateWithStrength(end, pixelWidth, strength);
         horizontal.context.drawImage(
             backdrop.canvas,
             from,
@@ -129,12 +185,12 @@ export function refractBackdrop(
     }
 
     prepare(backdrop, pixelWidth, pixelHeight);
-    const rows = Math.min(64, pixelHeight);
+    const rows = Math.min(maxRows, Math.ceil(pixelHeight / pixelsPerSlice));
     for (let index = 0; index < rows; index++) {
         const start = Math.round((index * pixelHeight) / rows);
         const end = Math.round(((index + 1) * pixelHeight) / rows);
-        const from = refractCoordinate(start, pixelHeight, pressed, hovered);
-        const to = refractCoordinate(end, pixelHeight, pressed, hovered);
+        const from = refractCoordinateWithStrength(start, pixelHeight, strength);
+        const to = refractCoordinateWithStrength(end, pixelHeight, strength);
         backdrop.context.drawImage(
             horizontal.canvas,
             0,

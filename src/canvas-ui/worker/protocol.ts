@@ -1,4 +1,10 @@
-import type { AccessibilitySnapshot, InputLayout, TextControlProps, VNode } from '../types';
+import type {
+    AccessibilitySnapshot,
+    CanvasRenderStats,
+    InputLayout,
+    TextControlProps,
+    VNode,
+} from '../types';
 import type { HitSnapshot } from '../engine/hit-test';
 
 export interface WorkerVideoState {
@@ -41,10 +47,12 @@ export type WorkerRequest =
           width: number;
           height: number;
           pixelRatio: number;
+          reducedMotion?: boolean;
           canvas: OffscreenCanvas;
           tree: WorkerVNode[];
       }
     | { type: 'resize'; width: number; height: number; pixelRatio: number }
+    | { type: 'motion-preference'; reduced: boolean }
     | { type: 'update'; tree: WorkerVNode[]; refreshId?: number }
     | {
           type: 'pointer';
@@ -123,10 +131,10 @@ export type WorkerResponse =
     | { type: 'error'; message: string }
     | { type: 'ready' }
     | { type: 'refresh-complete'; id: number }
-    | { type: 'pointer-down-result'; gestureId: number; pointerId: number; scrollbar: boolean }
+    | { type: 'pointer-down-result'; gestureId: number; pointerId: number; coalescible: boolean }
     | { type: 'pointer-move-result'; gestureId: number; pointerId: number }
     | { type: 'callback'; requestId: number; callbackId: number; args: unknown[] }
-    | { type: 'frame'; time: number; deltaTime: number }
+    | { type: 'frame'; time: number; deltaTime: number; renderStats: CanvasRenderStats | null }
     | { type: 'event'; event: unknown }
     | { type: 'form-state'; id: string; values: Record<string, unknown> }
     | { type: 'hit-snapshot'; snapshot: HitSnapshot }

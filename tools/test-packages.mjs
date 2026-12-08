@@ -12,6 +12,16 @@ import { build } from 'vite';
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(join(root, 'tools', 'angular-build', 'package.json'));
 const frameworks = ['react', 'vue', 'svelte', 'angular'];
+const glassComponents = [
+    'GlassButton',
+    'GlassTabs',
+    'GlassCard',
+    'GlassSlider',
+    'GlassSwitch',
+    'GlassRadio',
+    'GlassCheckbox',
+    'GlassInput',
+];
 const npmExecPath = process.env.npm_execpath;
 const npmCli =
     npmExecPath && /(?:^|[\\/])npm-cli\.js$/i.test(npmExecPath)
@@ -59,6 +69,21 @@ for (const framework of frameworks) {
             ? 'glass-components/GlassButton/glass-button.d.ts'
             : 'types/glass-components/GlassButton/glass-button.d.ts';
     assert(files.has(buttonTypes), `${framework}: missing GlassButton types`);
+    for (const glassComponent of glassComponents) {
+        const folder =
+            glassComponent === 'GlassRadio' || glassComponent === 'GlassCheckbox'
+                ? 'GlassChoice'
+                : glassComponent;
+        const source =
+            framework === 'svelte'
+                ? `glass-components/${folder}/index.d.ts`
+                : `types/glass-components/${folder}/index.d.ts`;
+        assert(files.has(source), `${framework}: missing ${glassComponent} types`);
+        if (framework === 'svelte') {
+            const wrapper = `svelte/${glassComponent}.svelte.d.ts`;
+            assert(files.has(wrapper), `svelte: missing ${glassComponent} wrapper`);
+        }
+    }
     assert(![...files].some((file) => file.includes('__tests__/')), `${framework} includes tests`);
     for (const entry of [
         manifest.types,
@@ -99,10 +124,10 @@ for (const framework of frameworks) {
 for (const framework of ['react', 'vue']) {
     const entry = join(root, 'dist', 'packages', framework, 'index.js');
     const exports = await import(pathToFileURL(entry));
-    assert(
-        exports.Canvas && exports.Video && exports.GlassButton,
-        `${framework}: missing public exports`,
-    );
+    assert(exports.Canvas && exports.Video, `${framework}: missing core public exports`);
+    for (const glassComponent of glassComponents) {
+        assert(exports[glassComponent], `${framework}: missing ${glassComponent} export`);
+    }
 
     const result = await build({
         configFile: false,

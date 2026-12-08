@@ -313,16 +313,17 @@ function visibleCandidateBounds(
 
 function hitCursor(node: SceneNode): HitSnapshotEntry['cursor'] {
     if (node.props.disabled === true) return null;
-    if (node.type === 'slider') return 'ew-resize';
+    if (isSliderKind(node.type)) return 'ew-resize';
     if (
         isButtonKind(node.type) ||
         node.type === 'upload' ||
-        node.type === 'switch' ||
+        isSwitchKind(node.type) ||
         node.type === 'dropdown' ||
         node.type === 'tabs' ||
         node.type === 'collapse' ||
-        node.type === 'radio' ||
-        node.type === 'checkbox' ||
+        isRadioKind(node.type) ||
+        node.type === 'glassTabs' ||
+        isCheckboxKind(node.type) ||
         node.type === 'carousel' ||
         node.type === 'customDraw' ||
         node.type === 'canvasView' ||
@@ -661,4 +662,10 @@ export function findGridScrollbarHit(
     }
     return null;
 }
-import { isButtonKind } from '../components/shared';
+import {
+    isButtonKind,
+    isSliderKind,
+    isSwitchKind,
+    isRadioKind,
+    isCheckboxKind,
+} from '../components/shared';

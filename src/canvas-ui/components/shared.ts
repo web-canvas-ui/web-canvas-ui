@@ -6,6 +6,26 @@ export function isButtonKind(kind: string): kind is 'button' | 'glassButton' {
     return kind === 'button' || kind === 'glassButton';
 }
 
+export function isSliderKind(kind: string): kind is 'slider' | 'glassSlider' {
+    return kind === 'slider' || kind === 'glassSlider';
+}
+
+export function isInputKind(kind: string): kind is 'input' | 'glassInput' {
+    return kind === 'input' || kind === 'glassInput';
+}
+
+export function isSwitchKind(kind: string): kind is 'switch' | 'glassSwitch' {
+    return kind === 'switch' || kind === 'glassSwitch';
+}
+
+export function isRadioKind(kind: string): kind is 'radio' | 'glassRadio' {
+    return kind === 'radio' || kind === 'glassRadio';
+}
+
+export function isCheckboxKind(kind: string): kind is 'checkbox' | 'glassCheckbox' {
+    return kind === 'checkbox' || kind === 'glassCheckbox';
+}
+
 export type MarkedComponent<Props = Record<string, unknown>> = ((props: Props) => null) & {
     displayName?: string;
     [kindSymbol]?: ComponentKind;

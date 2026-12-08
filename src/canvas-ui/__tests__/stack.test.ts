@@ -2,11 +2,32 @@ import React from 'react';
 import { h } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
-import { Button, Flex, GlassButton, Input, Stack, compileChildren } from '../react/components';
+import {
+    Button,
+    Flex,
+    GlassButton,
+    GlassTabs,
+    GlassCard,
+    GlassSlider,
+    GlassSwitch,
+    GlassRadio,
+    GlassCheckbox,
+    GlassInput,
+    Input,
+    Stack,
+    compileChildren,
+} from '../react/components';
 import {
     Button as VueButton,
     Flex as VueFlex,
     GlassButton as VueGlassButton,
+    GlassTabs as VueGlassTabs,
+    GlassCard as VueGlassCard,
+    GlassSlider as VueGlassSlider,
+    GlassSwitch as VueGlassSwitch,
+    GlassRadio as VueGlassRadio,
+    GlassCheckbox as VueGlassCheckbox,
+    GlassInput as VueGlassInput,
     Stack as VueStack,
 } from '../vue/components';
 import { compileVueChildren } from '../vue/compile';
@@ -79,10 +100,171 @@ function setup() {
             deltaY,
             preventDefault: vi.fn(),
         });
-    return { engine, mounted, layouts, click, wheel, snapshot: () => snapshot };
+    return { engine, mounted, layouts, canvas, click, wheel, snapshot: () => snapshot };
 }
 
 describe('Stack', () => {
+    it('compiles GlassInput in React and Vue', () => {
+        const props = { placeholder: 'Name', clearable: true };
+        expect(compileChildren(React.createElement(GlassInput, props))[0]).toMatchObject({
+            type: 'glassInput',
+            props,
+            children: [],
+        });
+        expect(compileVueChildren(h(VueGlassInput, props))[0]).toMatchObject({
+            type: 'glassInput',
+            props,
+            children: [],
+        });
+    });
+
+    it('compiles glass choice controls in React and Vue', () => {
+        const props = { options: ['A', 'B'] };
+        for (const [type, react, vue] of [
+            ['glassRadio', React.createElement(GlassRadio, props), h(VueGlassRadio, props)],
+            [
+                'glassCheckbox',
+                React.createElement(GlassCheckbox, props),
+                h(VueGlassCheckbox, props),
+            ],
+        ] as const) {
+            expect(compileChildren(react)[0]).toMatchObject({ type, props, children: [] });
+            expect(compileVueChildren(vue)[0]).toMatchObject({ type, props, children: [] });
+        }
+    });
+
+    it.each(['slider', 'glassSlider'] as const)(
+        'keeps %s hit geometry stable and commits the released pointer position',
+        (type) => {
+            const { engine, canvas } = setup();
+            const onChange = vi.fn();
+            engine.update([node(type, { width: 160, onChange }, [], 'volume')]);
+            const pointer = (x: number, pointerId = 1): CanvasPointerEvent => ({
+                currentTarget: canvas,
+                clientX: x,
+                clientY: 16,
+                pointerId,
+                pointerType: 'mouse',
+                preventDefault: vi.fn(),
+            });
+            engine.pointerDown(pointer(8));
+            const revision = engine.scene.hitRevision;
+            expect(engine.isCoalesciblePointerDrag(1)).toBe(true);
+            expect(engine.isCoalesciblePointerDrag(2)).toBe(false);
+            engine.pointerMove(pointer(40, 2));
+            expect(engine.getNode('volume')?.props.value).toBe(0);
+            engine.pointerMove(pointer(80));
+            expect(engine.getNode('volume')?.props.value).toBe(50);
+            expect(engine.scene.hitRevision).toBe(revision);
+            engine.pointerUp(pointer(152));
+            expect(engine.getNode('volume')?.props.value).toBe(100);
+            expect(onChange).toHaveBeenLastCalledWith(100);
+            expect(engine.isCoalesciblePointerDrag(1)).toBe(false);
+            engine.destroy();
+        },
+    );
+
+    it('marks GlassTabs drags as coalescible', () => {
+        const { engine, canvas } = setup();
+        engine.update([
+            node('glassTabs', { width: 180, options: ['Day', 'Week'], value: 'Day' }, [], 'period'),
+        ]);
+        const pointer = (x: number, pointerId = 1): CanvasPointerEvent => ({
+            currentTarget: canvas,
+            clientX: x,
+            clientY: 16,
+            pointerId,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        engine.pointerDown(pointer(20));
+        expect(engine.isGlassTabsDragging(1)).toBe(true);
+        expect(engine.isCoalesciblePointerDrag(1)).toBe(true);
+        expect(engine.isCoalesciblePointerDrag(2)).toBe(false);
+        engine.pointerMove(pointer(80));
+        engine.pointerUp(pointer(80));
+        expect(engine.isGlassTabsDragging(1)).toBe(false);
+        expect(engine.isCoalesciblePointerDrag(1)).toBe(false);
+        engine.destroy();
+    });
+
+    it('compiles GlassSwitch in React and Vue', () => {
+        const props = { defaultChecked: true, ariaLabel: 'Switch' };
+        expect(compileChildren(React.createElement(GlassSwitch, props))[0]).toMatchObject({
+            type: 'glassSwitch',
+            props,
+            children: [],
+        });
+        expect(compileVueChildren(h(VueGlassSwitch, props))[0]).toMatchObject({
+            type: 'glassSwitch',
+            props,
+            children: [],
+        });
+    });
+
+    it('compiles GlassSlider in React and Vue', () => {
+        const props = { min: 10, max: 50, defaultValue: 20 };
+        expect(compileChildren(React.createElement(GlassSlider, props))[0]).toMatchObject({
+            type: 'glassSlider',
+            props,
+            children: [],
+        });
+        expect(compileVueChildren(h(VueGlassSlider, props))[0]).toMatchObject({
+            type: 'glassSlider',
+            props,
+            children: [],
+        });
+    });
+
+    it('compiles GlassCard children in React and Vue', () => {
+        const react = compileChildren(
+            React.createElement(
+                GlassCard,
+                { width: 200 },
+                React.createElement(Button, { text: 'Go' }),
+            ),
+        );
+        const vue = compileVueChildren(
+            h(VueGlassCard, { width: 200 }, { default: () => [h(VueButton, { text: 'Go' })] }),
+        );
+        for (const tree of [react, vue]) {
+            expect(tree[0]).toMatchObject({
+                type: 'glassCard',
+                props: { width: 200 },
+                children: [{ type: 'button', props: { text: 'Go' } }],
+            });
+        }
+    });
+
+    it('keeps card children interactive and positioned relative to the card', () => {
+        const { engine, click, layouts } = setup();
+        const onClick = vi.fn();
+        engine.update([
+            node('glassCard', { x: 70, y: 30, width: 200, height: 130 }, [
+                node('button', { x: 20, y: 15, width: 100, height: 30, onClick }),
+                node('input', { x: 20, y: 60, width: 100 }, [], 'card-input'),
+            ]),
+        ]);
+        click(95, 50);
+        expect(onClick).toHaveBeenCalledOnce();
+        expect([...layouts.values()][0].transform).toEqual([1, 0, 0, 1, 90, 90]);
+        engine.destroy();
+    });
+
+    it('compiles GlassTabs options in React and Vue', () => {
+        const props = { options: ['Day', 'Week'], defaultValue: 'Week' };
+        expect(compileChildren(React.createElement(GlassTabs, props))[0]).toMatchObject({
+            type: 'glassTabs',
+            props,
+            children: [],
+        });
+        expect(compileVueChildren(h(VueGlassTabs, props))[0]).toMatchObject({
+            type: 'glassTabs',
+            props,
+            children: [],
+        });
+    });
+
     it('compiles GlassButton text children in React and Vue and preserves stack layout', () => {
         const react = compileChildren(
             React.createElement(

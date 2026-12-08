@@ -42,6 +42,7 @@ export type InputDrawProps = InputProps & {
     _scrollTop?: number;
     _scrollHeight?: number;
     _scrollClientWidth?: number;
+    _transparentSurface?: boolean;
     rows?: number;
 };
 
@@ -62,11 +63,13 @@ export function drawInput(
 
     context.beginPath();
     context.roundRect(0, 0, width, height, radius);
-    context.fillStyle = string(
-        props.bgColor,
-        themeColor(context, '--canvas-ui-input-background', '#fff'),
-    );
-    context.fill();
+    if (!props._transparentSurface) {
+        context.fillStyle = string(
+            props.bgColor,
+            themeColor(context, '--canvas-ui-input-background', '#fff'),
+        );
+        context.fill();
+    }
     context.strokeStyle = props.focused
         ? string(
               props.focusBorderColor,

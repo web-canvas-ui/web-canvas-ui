@@ -4,6 +4,13 @@ import {
     Alert,
     Button,
     GlassButton,
+    GlassTabs,
+    GlassCard,
+    GlassSlider,
+    GlassSwitch,
+    GlassRadio,
+    GlassCheckbox,
+    GlassInput,
     Canvas,
     CanvasView,
     Carousel,
@@ -98,6 +105,7 @@ function ComponentScene({
     const [input, setInput] = useState(lang === 'zh-CN' ? '你好，Canvas' : 'Hello, Canvas');
     const [number, setNumber] = useState<number | null>(3);
     const [selected, setSelected] = useState('React');
+    const [glassTab, setGlassTab] = useState('week');
     const [layoutDirection, setLayoutDirection] = useState<'horizontal' | 'vertical'>('horizontal');
     const [menuSelectedKey, setMenuSelectedKey] = useState('input');
     const [checked, setChecked] = useState<string[]>(['Canvas']);
@@ -630,6 +638,146 @@ function ComponentScene({
                         width={180}
                         height={56}
                         text={label('Edge magnification', '边缘放大变形')}
+                    />
+                </>
+            );
+            break;
+        case 'glass-tabs':
+            scene = (
+                <>
+                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
+                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
+                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    <GlassTabs
+                        x={72}
+                        y={65}
+                        width={480}
+                        height={48}
+                        ariaLabel={label('Time range', '时间范围')}
+                        options={[
+                            { label: label('Day', '日'), value: 'day' },
+                            { label: label('Week', '周'), value: 'week' },
+                            { label: label('Month', '月'), value: 'month' },
+                        ]}
+                        value={glassTab}
+                        onChange={setGlassTab}
+                    />
+                </>
+            );
+            break;
+        case 'glass-card':
+            scene = (
+                <>
+                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
+                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
+                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    <GlassCard x={180} y={30} width={280} height={140}>
+                        <Text x={22} y={30} text={label('Glass card', '玻璃卡片')} fontSize={20} />
+                        <Text
+                            x={22}
+                            y={58}
+                            text={label('A glass container', '透明玻璃容器')}
+                            fontSize={13}
+                        />
+                        <Button
+                            x={22}
+                            y={82}
+                            width={120}
+                            text={label('Clicks', '点击次数') + `: ${count}`}
+                            onClick={() => setCount((value) => value + 1)}
+                        />
+                    </GlassCard>
+                </>
+            );
+            break;
+        case 'glass-slider':
+            scene = (
+                <>
+                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
+                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
+                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    <GlassSlider
+                        x={72}
+                        y={78}
+                        width={400}
+                        height={36}
+                        min={0}
+                        max={100}
+                        value={range}
+                        onChange={setRange}
+                        ariaLabel={label('Volume', '音量')}
+                    />
+                    <Text x={495} y={86} text={`${range}%`} color="#334155" />
+                </>
+            );
+            break;
+        case 'glass-switch':
+            scene = (
+                <>
+                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
+                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
+                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    <GlassSwitch
+                        x={200}
+                        y={78}
+                        width={72}
+                        height={40}
+                        checked={enabled}
+                        onChange={setEnabled}
+                        ariaLabel={label('Glass switch', '玻璃开关')}
+                    />
+                    <Text
+                        x={300}
+                        y={88}
+                        text={enabled ? label('On', '已开启') : label('Off', '已关闭')}
+                    />
+                </>
+            );
+            break;
+        case 'glass-radio':
+        case 'glass-checkbox':
+            scene = (
+                <>
+                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
+                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
+                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {component === 'glass-radio' ? (
+                        <GlassRadio
+                            x={60}
+                            y={80}
+                            options={['React', 'Vue', 'Svelte']}
+                            value={selected}
+                            onChange={setSelected}
+                            ariaLabel={label('Framework', '框架')}
+                        />
+                    ) : (
+                        <GlassCheckbox
+                            x={60}
+                            y={80}
+                            options={['Canvas', 'React', 'Vue']}
+                            value={checked}
+                            onChange={setChecked}
+                            ariaLabel={label('Features', '功能')}
+                        />
+                    )}
+                </>
+            );
+            break;
+        case 'glass-input':
+            scene = (
+                <>
+                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
+                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
+                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    <GlassInput
+                        x={72}
+                        y={78}
+                        width={400}
+                        placeholder={label('Enter text', '请输入文字')}
+                        value={input}
+                        onChange={setInput}
+                        ariaLabel={label('Glass input', '玻璃输入框')}
+                        clearable
                     />
                 </>
             );

@@ -42,9 +42,15 @@ function makeContext() {
             scale: vi.fn(),
             clearRect: vi.fn(),
             beginPath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
             roundRect: vi.fn(),
             fill,
             stroke: vi.fn(),
+            fillRect: vi.fn(),
+            fillText: vi.fn(),
+            createLinearGradient: () => ({ addColorStop: vi.fn() }),
+            createRadialGradient: () => ({ addColorStop: vi.fn() }),
             drawImage,
         }) as unknown as CanvasRenderingContext2D;
     document.createElement.mockImplementation(() => {
@@ -116,6 +122,293 @@ describe('static layer cache', () => {
         );
     });
 
+    it('uses a clipped partial frame for glass paint-only animation', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                group(0),
+                group(1),
+                {
+                    type: 'glassButton',
+                    key: 'glass',
+                    props: { x: 40, y: 40, width: 80, height: 30 },
+                    children: [],
+                },
+                group(2),
+                group(3),
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        const clearRect = vi.mocked(context.clearRect);
+        clearRect.mockClear();
+        root.children[2].setProps({ _hoverProgress: 0.5 });
+        renderer.render(context, root);
+        expect(clearRect).toHaveBeenCalledOnce();
+        const [, , width, height] = clearRect.mock.calls[0];
+        expect(width).toBeLessThan(context.canvas.width);
+        expect(height).toBeLessThan(context.canvas.height);
+        expect(vi.mocked(context.clip)).toHaveBeenCalled();
+        expect(renderer.getLastRenderStats()).toMatchObject({
+            mode: 'partial',
+            paintPixels: width * height,
+            canvasPixels: context.canvas.width * context.canvas.height,
+        });
+    });
+
+    it('partially repaints ordinary button presses and switch changes', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'button',
+                    key: 'button',
+                    props: { x: 40, y: 40, width: 120, height: 40, text: 'Save', pressed: false },
+                    children: [],
+                },
+                {
+                    type: 'switch',
+                    key: 'switch',
+                    props: { x: 40, y: 100, width: 44, height: 24, checked: false },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+
+        root.children[0].setProps({ pressed: true });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+
+        root.children[1].setProps({ checked: true });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+    });
+
+    it('falls back to a full frame when glass geometry changes', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassButton',
+                    key: 'glass',
+                    props: { x: 40, y: 40, width: 80, height: 30 },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        const clearRect = vi.mocked(context.clearRect);
+        clearRect.mockClear();
+        root.children[0].setProps({ x: 80 });
+        renderer.render(context, root);
+        expect(clearRect).toHaveBeenCalledOnce();
+        expect(clearRect).toHaveBeenCalledWith(0, 0, 500, 500);
+        expect(renderer.getLastRenderStats()).toMatchObject({
+            mode: 'full',
+            paintPixels: 250000,
+            canvasPixels: 250000,
+        });
+    });
+
+    it('keeps a slider and same-size text update in one partial frame', () => {
+        const { context } = makeContext();
+        context.canvas.width = 880;
+        context.canvas.height = 820;
+        const root = new SceneNode('root');
+        const firstClick = vi.fn();
+        const secondClick = vi.fn();
+        root.syncChildren(
+            [
+                {
+                    type: 'text',
+                    key: 'volume',
+                    props: {
+                        x: 40,
+                        y: 80,
+                        text: 'Volume: 40',
+                        _textWidth: 70,
+                        _textHeight: 16,
+                    },
+                    children: [],
+                },
+                {
+                    type: 'glassSlider',
+                    key: 'slider',
+                    props: { x: 40, y: 196, width: 280, height: 32, value: 40 },
+                    children: [],
+                },
+                {
+                    type: 'button',
+                    key: 'button',
+                    props: { x: 360, y: 128, width: 120, height: 40, onClick: firstClick },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        root.syncChildren(
+            [
+                {
+                    type: 'text',
+                    key: 'volume',
+                    props: {
+                        x: 40,
+                        y: 80,
+                        text: 'Volume: 41',
+                        _textWidth: 70,
+                        _textHeight: 16,
+                    },
+                    children: [],
+                },
+                {
+                    type: 'glassSlider',
+                    key: 'slider',
+                    props: { x: 40, y: 196, width: 280, height: 32, value: 41 },
+                    children: [],
+                },
+                {
+                    type: 'button',
+                    key: 'button',
+                    props: { x: 360, y: 128, width: 120, height: 40, onClick: secondClick },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(
+            Number(renderer.getLastRenderStats()?.paintPixels) /
+                Number(renderer.getLastRenderStats()?.canvasPixels),
+        ).toBeLessThan(0.2);
+        root.children[0].setProps({
+            text: 'Volume: 100',
+            _textWidth: 80,
+            _textHeight: 16,
+        });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(renderer.getLastRenderStats()?.paintPixels).toBeLessThan(0.2 * 880 * 820);
+    });
+
+    it('uses thumb-only bounds when a glass slider is held and checkbox selections change', () => {
+        const { context } = makeContext();
+        context.canvas.width = 880;
+        context.canvas.height = 820;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassSlider',
+                    key: 'slider',
+                    props: { x: 40, y: 196, width: 280, height: 32, value: 40 },
+                    children: [],
+                },
+                {
+                    type: 'glassCheckbox',
+                    key: 'checkbox',
+                    props: {
+                        x: 40,
+                        y: 440,
+                        options: ['多选一', '多选二', '多选三'],
+                        value: ['多选一'],
+                    },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        root.children[0].setProps({ _dragProgress: 1, _dragging: true });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(
+            Number(renderer.getLastRenderStats()?.paintPixels) /
+                Number(renderer.getLastRenderStats()?.canvasPixels),
+        ).toBeLessThan(0.05);
+
+        root.children[1].setProps({ value: ['多选一', '多选二'] });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(
+            Number(renderer.getLastRenderStats()?.paintPixels) /
+                Number(renderer.getLastRenderStats()?.canvasPixels),
+        ).toBeLessThan(0.05);
+    });
+
+    it('keeps repeated slider sweeps partial across text digit boundaries', () => {
+        const { context } = makeContext();
+        context.canvas.width = 880;
+        context.canvas.height = 820;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'text',
+                    key: 'volume',
+                    props: {
+                        x: 40,
+                        y: 80,
+                        text: 'Clicks: 0 · Volume: 0',
+                        _textWidth: 150,
+                        _textHeight: 16,
+                    },
+                    children: [],
+                },
+                {
+                    type: 'glassSlider',
+                    key: 'slider',
+                    props: { x: 40, y: 196, width: 280, height: 32, value: 0 },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        const values = [...Array.from({ length: 101 }, (_, index) => index)];
+        values.push(...[...values].reverse().slice(1));
+        for (const value of values) {
+            root.children[0].setProps({
+                text: `Clicks: 0 · Volume: ${value}`,
+                _textWidth: 145 + String(value).length * 8,
+            });
+            root.children[1].setProps({ value, _dragProgress: 1, _dragging: true });
+            if (!root.dirty) continue;
+            renderer.render(context, root);
+            if (renderer.getLastRenderStats()?.mode !== 'partial')
+                throw new Error(`Slider frame at value ${value} fell back to full render.`);
+            expect(
+                Number(renderer.getLastRenderStats()?.paintPixels) /
+                    Number(renderer.getLastRenderStats()?.canvasPixels),
+            ).toBeLessThan(0.2);
+        }
+    });
+
     it('does not allocate layers beyond the pixel budget', () => {
         const { context, document } = makeContext();
         context.canvas.width = 3000;
@@ -129,7 +422,7 @@ describe('static layer cache', () => {
         expect(document.createElement).not.toHaveBeenCalled();
     });
 
-    it('falls back for explicit invalidation, export and custom drawing', () => {
+    it('falls back for explicit invalidation and export around custom drawing', () => {
         const { context, document, fill } = makeContext();
         const root = scene();
         const renderer = new CanvasRenderer();
@@ -148,24 +441,36 @@ describe('static layer cache', () => {
         const draw = vi.fn();
         root.syncChildren(
             [
-                group(0, [
-                    {
-                        type: 'customDraw',
-                        key: null,
-                        props: { draw, width: 10, height: 10 },
-                        children: [],
-                    },
-                ]),
+                group(0),
                 group(1),
                 group(2),
+                {
+                    type: 'customDraw',
+                    key: null,
+                    props: { draw, width: 10, height: 10 },
+                    children: [],
+                },
+                group(3),
+                group(4),
+                group(5),
             ],
             () => {},
         );
-        root.children[1].children[0].setProps({ x: 5 });
+        root.children[3].setProps({ width: 11 });
         const created = document.createElement.mock.calls.length;
         renderer.render(context, root);
         expect(draw).toHaveBeenCalledOnce();
-        expect(document.createElement).toHaveBeenCalledTimes(created);
+        expect(document.createElement.mock.calls.length).toBeGreaterThan(created);
+        root.children[3].setProps({ width: 12 });
+        renderer.render(context, root);
+        expect(draw).toHaveBeenCalledTimes(2);
+        const createdAfterWarmup = document.createElement.mock.calls.length;
+        const fillsAfterWarmup = fill.mock.calls.length;
+        root.children[3].setProps({ width: 13 });
+        renderer.render(context, root);
+        expect(draw).toHaveBeenCalledTimes(3);
+        expect(document.createElement).toHaveBeenCalledTimes(createdAfterWarmup);
+        expect(fill).toHaveBeenCalledTimes(fillsAfterWarmup);
     });
 
     it('rebuilds cached pixels when the loaded font set changes', () => {

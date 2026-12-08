@@ -7,6 +7,7 @@ import { nodeTransform } from './transform';
 import { popupFocusChange } from './popup';
 import { syncNumberControl } from './number-input';
 import { number } from '../components/draw-utils';
+import { isInputKind } from '../components/shared';
 
 /**
  * Keeps the off-canvas DOM input overlay (text inputs / textareas / date pickers)
@@ -72,7 +73,7 @@ export function syncTextControls(
             value,
             _canvasInputId: description.id,
             _controlledValue: description.props.value !== undefined,
-            _nativeEmailCaret: node.type === 'input' && core.inputBridge.nativeEmailCaret === true,
+            _nativeEmailCaret: isInputKind(node.type) && core.inputBridge.nativeEmailCaret === true,
         });
 
         const mounted = state.textControls.get(description.id);
@@ -84,7 +85,7 @@ export function syncTextControls(
 
         const events: InputEvents = {
             input: (nextValue, cursor) => {
-                if (node.props.disabled || (node.type === 'input' && node.props.readOnly)) return;
+                if (node.props.disabled || (isInputKind(node.type) && node.props.readOnly)) return;
                 if (node.props._controlledValue !== true)
                     state.inputValues.set(description.id, nextValue);
                 node.setProps({
@@ -95,7 +96,7 @@ export function syncTextControls(
                 });
                 const callback = node.props.onChange;
                 if (typeof callback === 'function') callback(nextValue);
-                if (node.type === 'input' && node.props.clearable) changed();
+                if (isInputKind(node.type) && node.props.clearable) changed();
             },
             selection: (cursor, selectionEnd) =>
                 node.setProps({
@@ -117,7 +118,7 @@ export function syncTextControls(
             },
             nativeCaret: (enabled) => {
                 if (
-                    (node.type === 'input' || node.type === 'textarea') &&
+                    (isInputKind(node.type) || node.type === 'textarea') &&
                     node.props._nativeCaret !== enabled
                 )
                     node.setProps({ _nativeCaret: enabled });

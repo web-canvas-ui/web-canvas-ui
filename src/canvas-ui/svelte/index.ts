@@ -18,6 +18,13 @@ export { default as Input } from './Input.svelte';
 export { default as InputNumber } from './InputNumber.svelte';
 export { default as DatePicker } from './DatePicker.svelte';
 export { default as Radio } from './Radio.svelte';
+export { default as GlassTabs } from './GlassTabs.svelte';
+export { default as GlassCard } from './GlassCard.svelte';
+export { default as GlassSlider } from './GlassSlider.svelte';
+export { default as GlassSwitch } from './GlassSwitch.svelte';
+export { default as GlassRadio } from './GlassRadio.svelte';
+export { default as GlassCheckbox } from './GlassCheckbox.svelte';
+export { default as GlassInput } from './GlassInput.svelte';
 export { default as Checkbox } from './Checkbox.svelte';
 export { default as Upload } from './Upload.svelte';
 export { default as Carousel } from './Carousel.svelte';
@@ -115,6 +122,13 @@ export type {
     SwitchProps,
     ButtonProps,
     GlassButtonProps,
+    GlassTabsProps,
+    GlassCardProps,
+    GlassSliderProps,
+    GlassSwitchProps,
+    GlassRadioProps,
+    GlassCheckboxProps,
+    GlassInputProps,
     ComponentSize,
     CanvasUIEvent,
     CanvasUIPointerEvent,

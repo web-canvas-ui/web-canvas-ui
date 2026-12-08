@@ -4,9 +4,28 @@ import type { CustomDrawClickEvent } from '../components/CustomDraw';
 import { number, measureTextWidth } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
 import { activateButton, setButtonPressed } from '../components/Button';
-import { isButtonKind } from '../components/shared';
+import {
+    isButtonKind,
+    isSliderKind,
+    isSwitchKind,
+    isRadioKind,
+    isCheckboxKind,
+} from '../components/shared';
+import { glassSliderThumbContains } from '../glass-components/GlassSlider';
 import { closeAlert } from '../components/Alert';
-import { choiceAt, checkboxSelection, radioSelection } from '../components/ChoiceGroup';
+import {
+    choiceAt,
+    choiceIndexAt,
+    checkboxSelection,
+    choiceOptions,
+    radioSelection,
+} from '../components/ChoiceGroup';
+import {
+    glassTabAt,
+    glassTabLensContains,
+    glassTabsSize,
+    selectGlassTab,
+} from '../glass-components/GlassTabs';
 import { tabKeyAt } from '../components/Tabs';
 import { clearDropdown, dropdownMetrics, selectDropdownOption } from '../components/Dropdown';
 import { sliderValueAt } from '../components/Slider';
@@ -124,6 +143,13 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     }
     closeOpenDropdowns(core.scene, hit?.node, state);
+    if (event.pointerType !== 'touch') {
+        state.glassTabsPointer = hit?.node.type === 'glassTabs' ? hit : null;
+        updateGlassButtonHover(state, hit?.node ?? null, hit?.x, hit?.y);
+    } else {
+        state.glassTabsPointer = null;
+        updateGlassButtonHover(state, null);
+    }
     if (!hit || hit.node.props.disabled) return;
 
     const { node, x, y } = hit;
@@ -131,9 +157,14 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         closeAlert(node, state.closedAlerts, core.refreshVirtualGrids);
         event.preventDefault();
         return;
-    } else if (node.type === 'slider') {
+    } else if (isSliderKind(node.type)) {
+        if (state.activeSlider && state.activeSliderPointerId !== event.pointerId) return;
         state.activeSlider = node;
+        state.activeSliderPointerId = event.pointerId;
+        if (node.type === 'glassSlider') setGlassSliderDragging(state, node, true);
         updateSlider(node, x);
+        if (node.type === 'glassSlider' && event.pointerType !== 'touch')
+            updateGlassButtonHover(state, node, x, y);
     } else if (node.type === 'video' && node.props.controls === true) {
         const region = videoControlsRegion(videoControlsLayoutFor(state, node), x, y);
         if (region === 'play') {
@@ -147,16 +178,20 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         } else {
             return;
         }
-    } else if (node.type === 'switch') {
+    } else if (isSwitchKind(node.type)) {
         toggleSwitch(node);
-    } else if (node.type === 'radio') {
+    } else if (isRadioKind(node.type)) {
         const option = choiceAt(node.props, x, y);
         const value =
             option && !option.disabled ? radioSelection(node.props.value, option) : undefined;
         if (value === undefined) return;
         if (node.props._controlledValue !== true) node.setProps({ value });
         (node.props.onChange as ((value: string) => void) | undefined)?.(value);
-    } else if (node.type === 'checkbox') {
+    } else if (node.type === 'glassTabs') {
+        const option = glassTabAt(node.props, x, y);
+        if (!option || option.disabled || state.activeGlassTabs) return;
+        state.activeGlassTabs = { node, pointerId: event.pointerId, x, moved: false };
+    } else if (isCheckboxKind(node.type)) {
         const option = choiceAt(node.props, x, y);
         if (!option || option.disabled) return;
         const next = checkboxSelection(node.props.value, option);
@@ -285,10 +320,12 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
 export function pointerMove(core: EngineCore, state: EngineState, event: CanvasPointerEvent): void {
     const hit = findHit(core, event.currentTarget, event.clientX, event.clientY);
     if (event.pointerType !== 'touch') {
-        updateGlassButtonHover(state, hit?.node ?? null);
+        state.glassTabsPointer = hit?.node.type === 'glassTabs' ? hit : null;
+        updateGlassButtonHover(state, hit?.node ?? null, hit?.x, hit?.y);
         updateDropdownHover(state, hit);
         updateMenuHover(state, hit);
     } else {
+        state.glassTabsPointer = null;
         updateGlassButtonHover(state, null);
         clearMenuHover(state);
     }
@@ -311,6 +348,35 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         if (local) {
             emitCanvasViewPointerEvent('pointermove', canvasView, local.x, local.y, event);
         }
+    }
+    if (state.activeGlassTabs?.pointerId === event.pointerId) {
+        const active = state.activeGlassTabs;
+        const position = localPoint(
+            core,
+            event.currentTarget,
+            event.clientX,
+            event.clientY,
+            active.node,
+        );
+        if (position) {
+            if (Math.abs(position.x - active.x) > 4) active.moved = true;
+            if (active.moved) {
+                const count = choiceOptions(active.node.props.options).length;
+                const { width } = glassTabsSize(active.node.props);
+                if (count && width > 0) {
+                    const index = Math.max(
+                        0,
+                        Math.min(count - 1, (position.x / width) * count - 0.5),
+                    );
+                    active.node.setProps({
+                        _glassPosition: index,
+                        _glassDragPosition: index,
+                        _glassVelocity: 0,
+                    });
+                }
+            }
+        }
+        return;
     }
     if (state.activeMenuScroll?.pointerId === event.pointerId) {
         const active = state.activeMenuScroll;
@@ -396,7 +462,11 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         if (localPosition) previewVideoSeek(core, state, activeVideo, localPosition.x);
         return;
     }
-    if (!state.activeSlider) return;
+    if (!state.activeSlider || state.activeSliderPointerId !== event.pointerId) return;
+    if (state.activeSlider.type === 'glassSlider' && state.activeSlider.props.disabled === true) {
+        setGlassSliderDragging(state, state.activeSlider, false);
+        return;
+    }
     const localPosition = localPoint(
         core,
         event.currentTarget,
@@ -404,7 +474,11 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         event.clientY,
         state.activeSlider,
     );
-    if (localPosition) updateSlider(state.activeSlider, localPosition.x);
+    if (localPosition) {
+        updateSlider(state.activeSlider, localPosition.x);
+        if (state.activeSlider.type === 'glassSlider' && event.pointerType !== 'touch')
+            updateGlassButtonHover(state, state.activeSlider, localPosition.x, localPosition.y);
+    }
 }
 
 export function pointerUp(
@@ -417,6 +491,15 @@ export function pointerUp(
     const point = canvasPoint(core, event.currentTarget, event.clientX, event.clientY);
     const sequence = state.pointerSequences.get(event.pointerId);
     state.pointerSequences.delete(event.pointerId);
+    const glassTabs = state.activeGlassTabs;
+    if (glassTabs?.pointerId === event.pointerId) {
+        state.activeGlassTabs = null;
+        glassTabs.node.setProps({ _glassDragPosition: undefined });
+        if (!cancelled && hit?.node === glassTabs.node) {
+            const option = glassTabAt(glassTabs.node.props, hit.x, hit.y);
+            if (option) selectGlassTab(glassTabs.node, option);
+        }
+    }
     const dropdownScroll = state.activeDropdownScroll;
     if (dropdownScroll && dropdownScroll.pointerId === event.pointerId) {
         state.activeDropdownScroll = null;
@@ -520,7 +603,22 @@ export function pointerUp(
         if (cancelled) activeVideo.setProps({ _videoScrubRatio: undefined });
         else commitVideoSeek(core, state, activeVideo);
     }
-    state.activeSlider = null;
+    if (state.activeSlider && state.activeSliderPointerId === event.pointerId) {
+        const slider = state.activeSlider;
+        if (!cancelled && slider.props.disabled !== true) {
+            const position = localPoint(
+                core,
+                event.currentTarget,
+                event.clientX,
+                event.clientY,
+                slider,
+            );
+            if (position) updateSlider(slider, position.x);
+        }
+        if (slider.type === 'glassSlider') setGlassSliderDragging(state, slider, false);
+        state.activeSlider = null;
+        state.activeSliderPointerId = null;
+    }
     state.activeVideo = null;
     state.activeGridScroll = null;
     if (event.pointerType !== 'touch') {
@@ -531,6 +629,8 @@ export function pointerUp(
             event.clientX <= rect.left + rect.width &&
             event.clientY >= rect.top &&
             event.clientY <= rect.top + rect.height;
+        state.glassTabsPointer = inside && hit?.node.type === 'glassTabs' ? hit : null;
+        updateGlassButtonHover(state, inside ? (hit?.node ?? null) : null, hit?.x, hit?.y);
         updateVideoHover(state, inside ? (hit?.node ?? null) : null);
     }
     if (state.activeButton) {
@@ -563,8 +663,40 @@ function updateVideoHover(state: EngineState, node: SceneNode | null): void {
     );
 }
 
-function updateGlassButtonHover(state: EngineState, node: SceneNode | null): void {
-    const next = node?.type === 'glassButton' && node.props.disabled !== true ? node : null;
+function updateGlassButtonHover(
+    state: EngineState,
+    node: SceneNode | null,
+    x?: number,
+    y?: number,
+): void {
+    let glassChoiceHovered = false;
+    if (
+        (node?.type === 'glassRadio' || node?.type === 'glassCheckbox') &&
+        x !== undefined &&
+        y !== undefined
+    ) {
+        const index = choiceIndexAt(node.props, x, y);
+        const option = index === undefined ? undefined : choiceOptions(node.props.options)[index];
+        if (option && !option.disabled && node.props.disabled !== true) {
+            node.setProps({ _glassHoverIndex: index });
+            glassChoiceHovered = true;
+        }
+    }
+    const next =
+        node?.props.disabled !== true &&
+        (node?.type === 'glassButton' ||
+            node?.type === 'glassSwitch' ||
+            glassChoiceHovered ||
+            (node?.type === 'glassSlider' &&
+                x !== undefined &&
+                y !== undefined &&
+                (state.activeSlider === node || glassSliderThumbContains(node.props, x, y))) ||
+            (node?.type === 'glassTabs' &&
+                x !== undefined &&
+                y !== undefined &&
+                glassTabLensContains(node, x, y)))
+            ? node
+            : null;
     if (state.hoveredGlassButton === next) return;
     if (state.hoveredGlassButton) setGlassButtonHoverTarget(state, state.hoveredGlassButton, 0);
     state.hoveredGlassButton = next;
@@ -585,12 +717,38 @@ function setGlassButtonHoverTarget(state: EngineState, node: SceneNode, target: 
     }
 }
 
+function setGlassSliderDragging(state: EngineState, node: SceneNode, dragging: boolean): void {
+    node.setProps({ _dragging: dragging });
+    const target = dragging ? 1 : 0;
+    const spring = state.glassSliderDragSprings.get(node);
+    if (spring) spring.target = target;
+    else {
+        state.glassSliderDragSprings.set(node, {
+            value: number(node.props._dragProgress, 0),
+            velocity: number(node.props._dragVelocity, 0),
+            target,
+        });
+    }
+}
+
 export function advanceGlassButtonHover(state: EngineState, deltaTime: number): void {
     const dt = Math.min(Math.max(deltaTime, 0) / 1000, 1 / 30);
     if (dt === 0) return;
 
     for (const [node, spring] of state.glassButtonHoverSprings) {
         if (node.props.disabled === true) spring.target = 0;
+        if (
+            (node.type === 'glassTabs' ||
+                node.type === 'glassSlider' ||
+                node.type === 'glassSwitch' ||
+                node.type === 'glassRadio' ||
+                node.type === 'glassCheckbox') &&
+            state.reducedMotion
+        ) {
+            node.setProps({ _hoverProgress: spring.target, _hoverVelocity: 0 });
+            state.glassButtonHoverSprings.delete(node);
+            continue;
+        }
         const acceleration = (spring.target - spring.value) * 280 - spring.velocity * 20;
         spring.velocity += acceleration * dt;
         spring.value += spring.velocity * dt;
@@ -607,6 +765,83 @@ export function advanceGlassButtonHover(state: EngineState, deltaTime: number): 
             });
         }
     }
+    for (const [node, spring] of state.glassSliderDragSprings) {
+        if (node.props.disabled === true) {
+            spring.target = 0;
+            if (node.props._dragging === true) node.setProps({ _dragging: false });
+        }
+        if (state.reducedMotion) {
+            node.setProps({ _dragProgress: spring.target, _dragVelocity: 0 });
+            state.glassSliderDragSprings.delete(node);
+            continue;
+        }
+        spring.velocity += ((spring.target - spring.value) * 280 - spring.velocity * 24) * dt;
+        spring.value += spring.velocity * dt;
+        if (Math.abs(spring.target - spring.value) < 0.001 && Math.abs(spring.velocity) < 0.01) {
+            node.setProps({ _dragProgress: spring.target, _dragVelocity: 0 });
+            state.glassSliderDragSprings.delete(node);
+        } else {
+            node.setProps({ _dragProgress: spring.value, _dragVelocity: spring.velocity });
+        }
+    }
+}
+
+export function advanceGlassSwitches(
+    core: EngineCore,
+    state: EngineState,
+    deltaTime: number,
+): void {
+    const dt = Math.min(Math.max(deltaTime, 0) / 1000, 1 / 30);
+    for (const node of sceneNodesByType(core.scene, 'glassSwitch')) {
+        const target = node.props.checked ? 1 : 0;
+        const position = number(node.props._glassPosition, target);
+        const velocity = number(node.props._glassVelocity, 0);
+        if (
+            state.reducedMotion ||
+            (Math.abs(position - target) < 0.001 && Math.abs(velocity) < 0.01)
+        ) {
+            if (node.props._glassPosition !== target || velocity !== 0)
+                node.setProps({ _glassPosition: target, _glassVelocity: 0 });
+        } else if (dt) {
+            const nextVelocity = velocity + ((target - position) * 280 - velocity * 20) * dt;
+            node.setProps({
+                _glassPosition: Math.max(0, Math.min(1, position + nextVelocity * dt)),
+                _glassVelocity: nextVelocity,
+            });
+        }
+    }
+}
+
+export function advanceGlassTabs(core: EngineCore, state: EngineState, deltaTime: number): void {
+    const dt = Math.min(Math.max(deltaTime, 0) / 1000, 1 / 30);
+    for (const node of sceneNodesByType(core.scene, 'glassTabs')) {
+        if (node.props._glassDragPosition !== undefined) continue;
+        const options = choiceOptions(node.props.options);
+        const target = options.findIndex((option) => option.value === node.props.value);
+        const position = node.props._glassPosition;
+        if (target < 0) {
+            if (position !== undefined)
+                node.setProps({ _glassPosition: undefined, _glassVelocity: 0 });
+            continue;
+        }
+        if (typeof position !== 'number' || state.reducedMotion) {
+            if (position !== target || number(node.props._glassVelocity, 0) !== 0)
+                node.setProps({ _glassPosition: target, _glassVelocity: 0 });
+            continue;
+        }
+        if (!dt) continue;
+        const velocity = number(node.props._glassVelocity, 0);
+        if (Math.abs(position - target) < 0.001 && Math.abs(velocity) < 0.01) {
+            if (position !== target || velocity !== 0)
+                node.setProps({ _glassPosition: target, _glassVelocity: 0 });
+            continue;
+        }
+        const nextVelocity = velocity + ((target - position) * 280 - velocity * 20) * dt;
+        const next = Math.max(0, Math.min(options.length - 1, position + nextVelocity * dt));
+        node.setProps({ _glassPosition: next, _glassVelocity: nextVelocity });
+    }
+    const pointer = state.glassTabsPointer;
+    if (pointer) updateGlassButtonHover(state, pointer.node, pointer.x, pointer.y);
 }
 
 function updateDropdownHover(
@@ -673,6 +908,7 @@ function clearMenuHover(state: EngineState): void {
 
 export function pointerLeave(state: EngineState, pointerType: string): void {
     if (pointerType !== 'touch') {
+        state.glassTabsPointer = null;
         updateGlassButtonHover(state, null);
         clearDropdownHover(state);
         clearMenuHover(state);

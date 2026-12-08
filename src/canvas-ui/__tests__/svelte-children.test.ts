@@ -18,6 +18,12 @@ describe('Svelte child registration', () => {
         'inputNumber',
         'datePicker',
         'radio',
+        'glassTabs',
+        'glassSlider',
+        'glassSwitch',
+        'glassRadio',
+        'glassCheckbox',
+        'glassInput',
         'checkbox',
         'upload',
         'textarea',
@@ -59,7 +65,7 @@ describe('Svelte child registration', () => {
         expect(buildTree(scope)[0].props.text).toBe('hello');
     });
 
-    it.each(['group', 'scrollView', 'stack', 'flex'] as const)(
+    it.each(['group', 'glassCard', 'scrollView', 'stack', 'flex'] as const)(
         'preserves %s container scopes and registration updates',
         (kind) => {
             const changed = vi.fn();

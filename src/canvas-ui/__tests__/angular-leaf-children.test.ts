@@ -106,6 +106,122 @@ describe('Angular leaf children', () => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
     });
 
+    it('compiles GlassInput and emits value changes', () => {
+        const Directive = directives.GlassInput as new (ref: angular.ElementRef<HTMLElement>) => {
+            placeholder: string;
+            valueChange: angular.EventEmitter<string>;
+            dispatchChange: (value: string) => void;
+        };
+        const inputNode = element();
+        const control = attach(inputNode, Directive);
+        control.placeholder = 'Name';
+        const changed = vi.fn();
+        control.valueChange.subscribe(changed);
+        expect(compile(element(inputNode))[0]).toMatchObject({
+            type: 'glassInput',
+            props: { placeholder: 'Name' },
+        });
+        control.dispatchChange('Ada');
+        expect(changed).toHaveBeenCalledExactlyOnceWith('Ada');
+    });
+
+    it.each([
+        ['GlassRadio', 'glassRadio', 'B'],
+        ['GlassCheckbox', 'glassCheckbox', ['A', 'B']],
+    ] as const)('compiles %s and emits selection changes', (name, kind, value) => {
+        const Directive = directives[name] as new (ref: angular.ElementRef<HTMLElement>) => {
+            options: string[];
+            change: angular.EventEmitter<string | string[]>;
+            dispatchChange: (value: string | string[]) => void;
+        };
+        const choiceNode = element();
+        const control = attach(choiceNode, Directive);
+        control.options = ['A', 'B'];
+        const changed = vi.fn();
+        control.change.subscribe(changed);
+        expect(compile(element(choiceNode))[0]).toMatchObject({
+            type: kind,
+            props: { options: ['A', 'B'] },
+        });
+        control.dispatchChange(typeof value === 'string' ? value : [...value]);
+        expect(changed).toHaveBeenCalledExactlyOnceWith(value);
+    });
+
+    it('compiles GlassSwitch and emits checked changes', () => {
+        const GlassSwitch = directives.GlassSwitch as new (
+            ref: angular.ElementRef<HTMLElement>,
+        ) => {
+            checked: boolean;
+            checkedChange: angular.EventEmitter<boolean>;
+            dispatchChange: (value: boolean) => void;
+        };
+        const switchNode = element();
+        const control = attach(switchNode, GlassSwitch);
+        control.checked = false;
+        const changed = vi.fn();
+        control.checkedChange.subscribe(changed);
+        expect(compile(element(switchNode))[0]).toMatchObject({
+            type: 'glassSwitch',
+            props: { checked: false },
+        });
+        control.dispatchChange(true);
+        expect(changed).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('compiles GlassSlider and emits numeric value changes', () => {
+        const GlassSlider = directives.GlassSlider as new (
+            ref: angular.ElementRef<HTMLElement>,
+        ) => {
+            min: number;
+            valueChange: angular.EventEmitter<number>;
+            dispatchChange: (value: number) => void;
+        };
+        const sliderNode = element();
+        const slider = attach(sliderNode, GlassSlider);
+        slider.min = 10;
+        const changed = vi.fn();
+        slider.valueChange.subscribe(changed);
+        expect(compile(element(sliderNode))[0]).toMatchObject({
+            type: 'glassSlider',
+            props: { min: 10 },
+        });
+        slider.dispatchChange(30);
+        expect(changed).toHaveBeenCalledExactlyOnceWith(30);
+    });
+
+    it('compiles GlassCard and its nested components', () => {
+        const GlassCard = directives.GlassCard as new (ref: angular.ElementRef<HTMLElement>) => {
+            width?: number;
+        };
+        const child = element();
+        attach(child, Rect);
+        const parent = element(child);
+        const card = attach(parent, GlassCard);
+        card.width = 200;
+        expect(compile(element(parent))).toMatchObject([
+            { type: 'glassCard', props: { width: 200 }, children: [{ type: 'rect' }] },
+        ]);
+    });
+
+    it('compiles GlassTabs and forwards its selected value', () => {
+        const GlassTabs = directives.GlassTabs as new (ref: angular.ElementRef<HTMLElement>) => {
+            options: string[];
+            valueChange: angular.EventEmitter<string>;
+            dispatchChange: (value: string) => void;
+        };
+        const tabsNode = element();
+        const tabs = attach(tabsNode, GlassTabs);
+        tabs.options = ['Day', 'Week'];
+        const changed = vi.fn();
+        tabs.valueChange.subscribe(changed);
+        expect(compile(element(tabsNode))[0]).toMatchObject({
+            type: 'glassTabs',
+            props: { options: ['Day', 'Week'] },
+        });
+        tabs.dispatchChange('Week');
+        expect(changed).toHaveBeenCalledExactlyOnceWith('Week');
+    });
+
     it('compiles GlassButton labels and rejects nested components', () => {
         const GlassButton = directives.GlassButton as new (
             ref: angular.ElementRef<HTMLElement>,

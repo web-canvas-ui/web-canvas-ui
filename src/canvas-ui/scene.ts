@@ -1,13 +1,46 @@
 import type { ComponentKind, VNode } from './types';
+import {
+    isSliderKind,
+    isSwitchKind,
+    isRadioKind,
+    isCheckboxKind,
+    isInputKind,
+} from './components/shared';
 
 const PAINT_ONLY_PROPS = new Set([
     'color',
     'backgroundColor',
+    'text',
     'fontColor',
     'borderColor',
     'pressed',
+    '_glassPosition',
+    '_glassVelocity',
+    '_glassDragPosition',
+    '_hoverProgress',
+    '_hoverVelocity',
+    '_glassHoverIndex',
+    '_dragging',
+    '_dragProgress',
+    '_dragVelocity',
+    'checked',
 ]);
-const HIT_GEOMETRY_PROPS = new Set(['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height']);
+const HIT_GEOMETRY_PROPS = new Set([
+    'x',
+    'y',
+    'rotation',
+    'scaleX',
+    'scaleY',
+    'width',
+    'height',
+    '_textWidth',
+    '_textHeight',
+]);
+
+function isEventCallbackChange(key: string, before: unknown, after: unknown): boolean {
+    if (!/^on[A-Z]/.test(key)) return false;
+    return typeof before === 'function' && typeof after === 'function';
+}
 
 export class SceneNode {
     readonly children: SceneNode[] = [];
@@ -18,6 +51,8 @@ export class SceneNode {
     structureRevision = 0;
     hitNeedsRebuild = true;
     hitChanges: Set<SceneNode> | null = null;
+    paintOnlyDirty = false;
+    previousProps: Record<string, unknown> | null = null;
     readonly type: ComponentKind | 'root';
     props: Record<string, unknown>;
 
@@ -35,22 +70,36 @@ export class SceneNode {
         let changed = false;
         let hitChanged = false;
         let geometryOnly = true;
+        let partialPaintSafe = false;
         for (const key of keys) {
             if (this.props[key] !== props[key]) {
+                if (isEventCallbackChange(key, this.props[key], props[key])) continue;
                 changed = true;
-                if (!PAINT_ONLY_PROPS.has(key)) hitChanged = true;
-                if (!PAINT_ONLY_PROPS.has(key) && !HIT_GEOMETRY_PROPS.has(key))
-                    geometryOnly = false;
+                const paintOnly =
+                    PAINT_ONLY_PROPS.has(key) ||
+                    (key === 'value' &&
+                        (isSliderKind(this.type) ||
+                            isSwitchKind(this.type) ||
+                            isRadioKind(this.type) ||
+                            isCheckboxKind(this.type))) ||
+                    (key === 'value' && this.type === 'glassTabs');
+                if (!paintOnly) hitChanged = true;
+                if (!paintOnly && !HIT_GEOMETRY_PROPS.has(key)) geometryOnly = false;
+                if (this.type === 'text' && (key === '_textWidth' || key === '_textHeight'))
+                    partialPaintSafe = true;
             }
         }
-        if (changed) {
+        if (changed || this.props !== props) {
+            if (changed) this.previousProps = this.props;
             this.props = props;
+            if (!changed) return;
             if (hitChanged)
                 this.markHitDirty(
                     this,
                     geometryOnly && this.children.length === 0 && this.parent?.type !== 'collapse',
                 );
             else this.markPaintDirty();
+            if (partialPaintSafe && this.previousProps) this.paintOnlyDirty = true;
         }
     }
 
@@ -62,6 +111,7 @@ export class SceneNode {
         this.dirty = true;
         this.revision++;
         this.hitRevision++;
+        if (this === origin) this.paintOnlyDirty = false;
         if (this.parent) this.parent.markHitDirty(origin, geometryOnly);
         else if (geometryOnly && !this.hitNeedsRebuild) {
             if (!this.hitChanges) this.hitChanges = new Set();
@@ -74,6 +124,7 @@ export class SceneNode {
 
     markPaintDirty(): void {
         this.dirty = true;
+        this.paintOnlyDirty = true;
         this.revision++;
         this.parent?.markPaintDirty();
     }
@@ -146,29 +197,36 @@ export class SceneNode {
                 props._selectionActive = matched?.props._selectionActive ?? false;
             }
             if (
-                vnode.type === 'input' ||
+                isInputKind(vnode.type) ||
                 vnode.type === 'datePicker' ||
                 vnode.type === 'textarea' ||
                 vnode.type === 'dropdown' ||
-                vnode.type === 'slider'
+                isSliderKind(vnode.type)
             ) {
                 if (props.value === undefined) {
                     props.value =
                         matched?.props.value ??
                         props.defaultValue ??
-                        (vnode.type === 'slider' ? (props.min ?? 0) : '');
+                        (isSliderKind(vnode.type) ? (props.min ?? 0) : '');
+                }
+                if (vnode.type === 'glassSlider') {
+                    props._hoverProgress = matched?.props._hoverProgress;
+                    props._hoverVelocity = matched?.props._hoverVelocity;
+                    props._dragging = props.disabled !== true && matched?.props._dragging === true;
+                    props._dragProgress = matched?.props._dragProgress;
+                    props._dragVelocity = matched?.props._dragVelocity;
                 }
                 if (
-                    vnode.type === 'input' ||
+                    isInputKind(vnode.type) ||
                     vnode.type === 'datePicker' ||
                     vnode.type === 'textarea'
                 ) {
                     props.focused = matched?.props.focused ?? false;
                     props.cursorPos = matched?.props.cursorPos ?? String(props.value).length;
-                    if (vnode.type === 'input') {
+                    if (isInputKind(vnode.type)) {
                         props._scrollLeft = matched?.props._scrollLeft ?? 0;
                     }
-                    if (vnode.type === 'input' || vnode.type === 'textarea') {
+                    if (isInputKind(vnode.type) || vnode.type === 'textarea') {
                         props._nativeCaret = matched?.props._nativeCaret;
                         props._selectionActive = matched?.props._selectionActive ?? false;
                     }
@@ -181,16 +239,39 @@ export class SceneNode {
                     props._hoverOption = matched?.props._hoverOption ?? -1;
                 }
             }
-            if (vnode.type === 'switch') {
+            if (isSwitchKind(vnode.type)) {
                 props.checked =
                     props.checked ?? matched?.props.checked ?? props.defaultChecked ?? false;
+                if (vnode.type === 'glassSwitch') {
+                    props._glassPosition = matched?.props._glassPosition ?? (props.checked ? 1 : 0);
+                    props._glassVelocity = matched?.props._glassVelocity;
+                    props._hoverProgress = matched?.props._hoverProgress;
+                    props._hoverVelocity = matched?.props._hoverVelocity;
+                }
             }
-            if (vnode.type === 'radio' || vnode.type === 'checkbox') {
+            if (
+                isRadioKind(vnode.type) ||
+                isCheckboxKind(vnode.type) ||
+                vnode.type === 'glassTabs'
+            ) {
                 props.value =
                     props.value ??
                     matched?.props.value ??
                     props.defaultValue ??
-                    (vnode.type === 'checkbox' ? [] : '');
+                    (isCheckboxKind(vnode.type) ? [] : '');
+                if (vnode.type === 'glassRadio' || vnode.type === 'glassCheckbox') {
+                    props._glassHoverIndex = matched?.props._glassHoverIndex;
+                    props._hoverProgress = matched?.props._hoverProgress;
+                    props._hoverVelocity = matched?.props._hoverVelocity;
+                }
+                if (vnode.type === 'glassTabs') {
+                    props._controlledValue = vnode.props.value !== undefined;
+                    props._glassPosition = matched?.props._glassPosition;
+                    props._glassVelocity = matched?.props._glassVelocity;
+                    props._glassDragPosition = matched?.props._glassDragPosition;
+                    props._hoverProgress = matched?.props._hoverProgress;
+                    props._hoverVelocity = matched?.props._hoverVelocity;
+                }
             }
             if (vnode.type === 'upload') {
                 props._controlledValue = vnode.props.value !== undefined;

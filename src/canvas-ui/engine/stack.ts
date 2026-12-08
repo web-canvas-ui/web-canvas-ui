@@ -93,6 +93,7 @@ function layoutFlex(node: SceneNode): boolean {
                   'glassButton',
                   'image',
                   'input',
+                  'glassInput',
                   'textarea',
                   'datePicker',
                   'dropdown',

@@ -4,6 +4,7 @@ import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode }
 import { measureLines, measureTextWidth, number } from '../components/draw-utils';
 import { measureTextBox } from '../components/Text';
 import { textInputHeight } from '../components/Input';
+import { isInputKind } from '../components/shared';
 import { NUMBER_BUTTON_WIDTH, validateInputNumber } from '../components/InputNumber';
 import type { TextBox, TextDrawProps } from '../components/Text';
 import { multiplyTransform } from './transform';
@@ -60,7 +61,7 @@ function resolveCollapseBody(item: VNode): number {
         const height =
             child.type === 'text'
                 ? measureTextNode(child.props).height
-                : child.type === 'input' ||
+                : isInputKind(child.type) ||
                     child.type === 'inputNumber' ||
                     child.type === 'textarea'
                   ? textInputHeight(child.props, child.type === 'textarea')
@@ -248,7 +249,7 @@ export function prepare(
 
         if (vnode.type === 'inputNumber') validateInputNumber(props);
         if (
-            vnode.type === 'input' ||
+            isInputKind(vnode.type) ||
             vnode.type === 'inputNumber' ||
             vnode.type === 'datePicker' ||
             vnode.type === 'textarea'
@@ -667,17 +668,12 @@ export function prepare(
         } else if (vnode.type === 'menu') {
             validateMenuProps(props);
             const stateKey = `${path}:${keyForState(props, 'defaultExpandedKeys')}`;
-            const expandedKeys =
-                Array.isArray(props.expandedKeys)
-                    ? new Set(
-                          props.expandedKeys.filter(
-                              (key): key is string => typeof key === 'string',
-                          ),
-                      )
-                    : (state.menuExpandedKeys.get(stateKey) ??
-                      new Set(
-                          (props.defaultExpandedKeys as string[] | undefined) ?? [],
-                      ));
+            const expandedKeys = Array.isArray(props.expandedKeys)
+                ? new Set(
+                      props.expandedKeys.filter((key): key is string => typeof key === 'string'),
+                  )
+                : (state.menuExpandedKeys.get(stateKey) ??
+                  new Set((props.defaultExpandedKeys as string[] | undefined) ?? []));
             if (props.expandedKeys === undefined)
                 state.menuExpandedKeys.set(stateKey, expandedKeys);
 

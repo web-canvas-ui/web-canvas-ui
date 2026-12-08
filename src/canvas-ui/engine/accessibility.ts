@@ -13,6 +13,14 @@ import {
     selectDropdownOption,
 } from '../components/Dropdown';
 import { number } from '../components/draw-utils';
+import {
+    isSliderKind,
+    isSwitchKind,
+    isRadioKind,
+    isCheckboxKind,
+    isInputKind,
+} from '../components/shared';
+import { selectGlassTab } from '../glass-components/GlassTabs';
 import { toggleSwitch } from '../components/Switch';
 import { sceneNodesByType, sceneNodesInOrder, type SceneNode } from '../scene';
 import type { AccessibilitySnapshot, AccessibleControl, InputLayout } from '../types';
@@ -114,6 +122,7 @@ export function accessibilitySnapshot(
     sceneNodesByType(
         scene,
         'input',
+        'glassInput',
         'inputNumber',
         'textarea',
         'datePicker',
@@ -123,9 +132,14 @@ export function accessibilitySnapshot(
         'glassButton',
         'upload',
         'switch',
+        'glassSwitch',
         'radio',
+        'glassRadio',
+        'glassTabs',
         'checkbox',
+        'glassCheckbox',
         'slider',
+        'glassSlider',
         'dropdown',
         'menu',
     ).forEach((node) => {
@@ -133,7 +147,7 @@ export function accessibilitySnapshot(
         currentNode = node;
         const id = accessibilityId(node);
         if (
-            node.type === 'input' ||
+            isInputKind(node.type) ||
             node.type === 'inputNumber' ||
             node.type === 'textarea' ||
             node.type === 'datePicker'
@@ -178,7 +192,7 @@ export function accessibilitySnapshot(
                 }
             }
             if (
-                node.type === 'input' &&
+                isInputKind(node.type) &&
                 typeof inputId === 'string' &&
                 node.props.clearable &&
                 node.props.value &&
@@ -340,7 +354,7 @@ export function accessibilitySnapshot(
                     activate: action(() => removeUploadFile(node, core, index)),
                 }),
             );
-        } else if (node.type === 'switch') {
+        } else if (isSwitchKind(node.type)) {
             add({
                 id,
                 kind: 'switch',
@@ -354,10 +368,15 @@ export function accessibilitySnapshot(
                     if (!node.props.disabled) toggleSwitch(node);
                 }),
             });
-        } else if (node.type === 'radio' || node.type === 'checkbox') {
+        } else if (
+            isRadioKind(node.type) ||
+            isCheckboxKind(node.type) ||
+            node.type === 'glassTabs'
+        ) {
             const options = choiceOptions(node.props.options);
-            const horizontal = node.props.direction !== 'vertical';
-            const gap = number(node.props.gap, 12);
+            const glass = node.type === 'glassTabs';
+            const horizontal = glass || node.props.direction !== 'vertical';
+            const gap = glass ? 0 : number(node.props.gap, 12);
             const fontSize = number(node.props.fontSize, 14);
             const optionHeight = number(node.props.optionHeight, 28);
             const size = controlSize(node);
@@ -366,7 +385,11 @@ export function accessibilitySnapshot(
             options.forEach((option) => {
                 const occurrence = occurrences.get(option.value) ?? 0;
                 occurrences.set(option.value, occurrence + 1);
-                const width = horizontal ? optionLayoutWidth(option.label, fontSize) : size.width;
+                const width = glass
+                    ? size.width / options.length
+                    : horizontal
+                      ? optionLayoutWidth(option.label, fontSize)
+                      : size.width;
                 const height = horizontal ? size.height : optionHeight;
                 const itemLayout = textControlLayout(
                     node,
@@ -384,7 +407,7 @@ export function accessibilitySnapshot(
                 const selected = node.props.value;
                 add({
                     id: `${id}:${JSON.stringify(option.value)}:${occurrence}`,
-                    kind: node.type === 'radio' ? 'radio' : 'checkbox',
+                    kind: isRadioKind(node.type) || glass ? 'radio' : 'checkbox',
                     label: label(node, '') ? `${label(node, '')}: ${option.label}` : option.label,
                     layout: itemLayout,
                     disabled: disabled || option.disabled === true,
@@ -399,10 +422,13 @@ export function accessibilitySnapshot(
                     blur,
                     activate: action(() => {
                         if (node.props.disabled || option.disabled) return;
-                        const value =
-                            node.type === 'radio'
-                                ? radioSelection(node.props.value, option)
-                                : checkboxSelection(node.props.value, option);
+                        if (glass) {
+                            selectGlassTab(node, option);
+                            return;
+                        }
+                        const value = isRadioKind(node.type)
+                            ? radioSelection(node.props.value, option)
+                            : checkboxSelection(node.props.value, option);
                         if (value === undefined) return;
                         if (node.props._controlledValue !== true) node.setProps({ value });
                         const callback = node.props.onChange;
@@ -411,7 +437,7 @@ export function accessibilitySnapshot(
                 });
                 offset += (horizontal ? width : optionHeight) + gap;
             });
-        } else if (node.type === 'slider') {
+        } else if (isSliderKind(node.type)) {
             const min = number(node.props.min, 0);
             const max = number(node.props.max, 100);
             add({

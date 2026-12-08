@@ -18,7 +18,7 @@ const ELLIPSIS = '…';
 // broken between any two characters - unlike a Latin word, which moves to the next line whole.
 const WIDE_CHARACTER = /[\u2e80-\u9fff\uac00-\ud7af]/u;
 
-function byContext(context: CanvasRenderingContext2D): TextMeasurer {
+function byContext(context: Pick<CanvasRenderingContext2D, 'measureText'>): TextMeasurer {
     return (text) => context.measureText(text).width;
 }
 
@@ -118,7 +118,11 @@ export function wrapText(context: CanvasRenderingContext2D, text: string, width:
  * context's current font. Display-only labels (buttons, tabs, dropdown rows…) use
  * this to stay inside their box; editable controls clip instead.
  */
-export function fitText(context: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+export function fitText(
+    context: Pick<CanvasRenderingContext2D, 'measureText'>,
+    text: string,
+    maxWidth: number,
+): string {
     return truncateTo(byContext(context), text, maxWidth);
 }
 
@@ -312,7 +316,10 @@ export function themeColor(
     }
     const cached = byToken.get(token);
     if (cached && cached.generation === themeGeneration) return cached.value;
-    const value = getComputedStyle(canvas as Element).getPropertyValue(token).trim() || fallback;
+    const value =
+        getComputedStyle(canvas as Element)
+            .getPropertyValue(token)
+            .trim() || fallback;
     byToken.set(token, { generation: themeGeneration, value });
     return value;
 }
