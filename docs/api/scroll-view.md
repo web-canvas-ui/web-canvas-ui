@@ -10,7 +10,7 @@ title: 'ScrollView'
 
 When their paint bounds are known, offscreen Rect, Circle, Switch, Progress without text, and eligible Group subtrees are skipped during drawing. Transformed and nested ScrollViews use conservative viewport bounds. Custom drawing, uncertain bounds, and inherited effects fall back to normal drawing; this optimization does not unmount children or replace Grid virtualization.
 
-During scrolling, text overlays that remain hidden do not receive redundant updates; they are synchronized when they re-enter the viewport. All children are still mounted, so initial Worker updates include the full subtree.
+During scrolling, text overlays that remain outside the viewport avoid detailed clipping and redundant updates; they are synchronized when they re-enter. With `staticCache` enabled, eligible scrolls repaint the viewport rather than the whole Canvas; global changes and overlays can still require a full repaint. All children are still mounted, so initial Worker updates include the full subtree.
 
 ```tsx
 <ScrollView x={20} y={20} width={280} height={180} onScroll={(top) => console.log(top)}>
@@ -32,7 +32,7 @@ Without `contentHeight`, the engine measures the lowest visible child boundary a
 
 Measurement uses component bounds, not pixel inspection. In particular, drawing outside `CustomDraw`'s declared width and height is not measurable; use `contentHeight` when the declared bounds do not describe the content. Coordinates above `y=0` are clipped and cannot be reached by scrolling upward. The override replaces the measured height, so make it large enough for all content.
 
-Use the mouse wheel, drag the scrollbar thumb, or focus the scroll control and use Up/Down. Nested ScrollViews pass wheel movement to an outer ScrollView at their boundary. Touch dragging on the scrollbar is supported; swiping the content is not yet supported. Children remain mounted; this is not virtual scrolling. For large uniform lists, consider [Grid virtualization](grid.html).
+Use the mouse wheel, drag the scrollbar thumb, or focus the scroll control and use Up/Down. Nested ScrollViews pass wheel movement to an outer ScrollView at their boundary; when none can scroll in that direction, wheel events can scroll the page. Touch dragging on the scrollbar is supported; swiping the content is not yet supported. Children remain mounted; this is not virtual scrolling. For large uniform lists, consider [Grid virtualization](grid.html).
 
 During a scrollbar drag, the Worker may coalesce intermediate pointer moves when rendering falls behind. Pointer events and `onScroll` report positions actually processed, including the final position, rather than every mouse movement.
 

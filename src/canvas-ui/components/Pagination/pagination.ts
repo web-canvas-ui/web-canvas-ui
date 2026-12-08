@@ -3,6 +3,7 @@ import type { ButtonProps } from '../Button';
 import type { DropdownProps } from '../Dropdown';
 import type { TextProps } from '../Text';
 import { createComponent } from '../shared';
+import { number } from '../draw-utils';
 
 export interface PaginationProps extends TransformProps {
     total: number;
@@ -21,6 +22,13 @@ export const Pagination = createComponent<PaginationProps>('pagination');
 const DEFAULT_PAGE_SIZES = [10, 20, 50];
 const HEIGHT = 36;
 const GAP = 6;
+
+export function paginationWidth(children: VNode[]): number {
+    return children.reduce(
+        (width, child) => Math.max(width, number(child.props.x, 0) + number(child.props.width, 0)),
+        0,
+    );
+}
 
 function assertInteger(value: unknown, name: string, minimum: number): asserts value is number {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum) {
@@ -107,7 +115,7 @@ export function createPaginationChildren(
     function pageButton(value: number): void {
         const selected = value === page;
         button(`page-${value}`, {
-            text: selected ? `[${value}]` : String(value),
+            text: String(value),
             ariaLabel: selected ? `Current page, page ${value}` : `Page ${value}`,
             width: pageButtonWidth,
             height: HEIGHT,

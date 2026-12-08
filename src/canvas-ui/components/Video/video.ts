@@ -53,6 +53,7 @@ export interface VideoDrawProps extends VideoProps {
     _videoElement?: CanvasVideoState;
     _videoFrame?: CanvasImageSource;
     _videoControlsVisible?: boolean;
+    _videoLoadError?: boolean;
     /** Pending seek ratio while the user drags the track: the bar previews this position and
      *  the element is only seeked once, on pointer release. Written by the engine's seek
      *  gesture handlers; absent outside a gesture. */
@@ -96,6 +97,21 @@ export function applyVideoControl(
 export function drawVideo(context: CanvasRenderingContext2D, props: VideoDrawProps): void {
     const src = props.src;
     if (typeof src !== 'string' || !src) return;
+    if (props._videoLoadError) {
+        const width = number(props.width, props._videoElement?.videoWidth || 300);
+        const height = number(props.height, props._videoElement?.videoHeight || 150);
+        if (width <= 0 || height <= 0) return;
+        context.save();
+        context.fillStyle = '#f5f5f5';
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = '#666';
+        context.font = '14px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText('Video failed to load', width / 2, height / 2, Math.max(0, width - 16));
+        context.restore();
+        return;
+    }
     const video = props._videoElement ?? peekCanvasVideo(src) ?? acquireCanvasVideoElement(src);
     const width = number(props.width, video.videoWidth);
     const height = number(props.height, video.videoHeight);

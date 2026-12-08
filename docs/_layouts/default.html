@@ -6,7 +6,7 @@ chinese_url = page.url | prepend: '/zh-CN' %} {% endif %} {% assign page_name = 
 false %} {% if page.url contains api_path %}{% assign is_api = true %}{% endif %} {% assign is_home
 = false %} {% if page.url == '/' or page.url == '/zh-CN/' %}{% assign is_home = true %}{% endif %}
 {% assign open_component_menu = false %} {% if is_api and page_name != 'index' and page_name !=
-'common' %} {% assign open_component_menu = true %} {% endif %}
+'common' and page_name != 'canvas' %} {% assign open_component_menu = true %} {% endif %}
 {% assign is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true %}{% endif %}
 <!doctype html>
 <html lang="{{ lang }}">
@@ -132,6 +132,9 @@ false %} {% if page.url contains api_path %}{% assign is_api = true %}{% endif %
                         </div>
                         {% endif %}{% endfor %}
                     </details>
+                    <a href="{{ prefix | append: '/api/canvas.html' | relative_url }}"
+                        class="{% if is_api and page_name == 'canvas' %}active{% endif %}">Canvas</a
+                    >
                     <a href="{{ prefix | append: '/api/common.html' | relative_url }}"
                         >{% if lang == 'zh-CN' %}通用属性{% else %}Common props{% endif %}</a
                     >

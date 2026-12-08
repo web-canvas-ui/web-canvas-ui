@@ -49,6 +49,8 @@ npm run dev
 
 [▶️ Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6)
 
+[▶️ bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w)
+
 ## 環境とインポート
 
 `web-canvas-ui` は「コアエンジン + フレームワークアダプター」のアーキテクチャを採用しています。最適なパフォーマンスとネイティブな開発体験のため、ホスト Canvas プロジェクトが対応するフレームワーク（React 19+、Vue 3、Svelte 5+、Angular 17+）用に設定されていることを確認してください。

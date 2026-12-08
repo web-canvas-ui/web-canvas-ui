@@ -7,7 +7,12 @@ import { createHitSnapshot } from '../engine/hit-test';
 import type { CanvasEventTarget, CanvasPointerEvent, CanvasWheelEvent, VNode } from '../types';
 import { WorkerInputBridge } from './input-bridge';
 import { getCanvasImageError } from '../image-assets';
-import { activeDialog, textControlLayout } from '../engine/nodes';
+import {
+    activeDialog,
+    hasVisibleAncestors,
+    isDescendantOf,
+    textControlLayout,
+} from '../engine/nodes';
 import { number } from '../components/draw-utils';
 import { sceneNodesByType, type SceneNode } from '../scene';
 import type {
@@ -189,13 +194,13 @@ function updateHitResults(pointer: WorkerPointer): void {
 function postHitDescriptors(): void {
     if (!engine) return;
     const descriptors: CustomHitDescriptor[] = [];
+    const modal = activeDialog(engine.scene);
     let scrollId = -1;
     engine.scene.traverse((node) => {
-        const transform = nodeTransform(node);
         if (node.type === 'customDraw' && typeof node.props._workerHitTestId === 'number') {
             descriptors.push({
                 callbackId: node.props._workerHitTestId,
-                transform,
+                transform: nodeTransform(node),
                 width: Number(node.props.width ?? 0),
                 height: Number(node.props.height ?? 0),
             });
@@ -204,11 +209,46 @@ function postHitDescriptors(): void {
             node.type === 'scrollView' ||
             (node.type === 'grid' && typeof node.props.height === 'number')
         ) {
+            if (!hasVisibleAncestors(node) || (modal && !isDescendantOf(node, modal))) return;
+            const clips: NonNullable<CustomHitDescriptor['clips']> = [];
+            for (let parent = node.parent; parent; parent = parent.parent) {
+                if (parent.type === 'dialog') {
+                    if (parent !== modal || parent.props.open !== true) return;
+                    break;
+                }
+                if (
+                    parent.type === 'popoverContent' ||
+                    parent.type === 'scrollView' ||
+                    parent.type === 'carousel' ||
+                    (parent.type === 'grid' && typeof parent.props.height === 'number')
+                ) {
+                    clips.push({
+                        transform: nodeTransform(parent),
+                        width:
+                            parent.type === 'grid' || parent.type === 'scrollView'
+                                ? number(parent.props._gridWidth, number(parent.props.width, 0))
+                                : number(parent.props.width, parent.type === 'carousel' ? 300 : 0),
+                        height: number(parent.props.height, parent.type === 'carousel' ? 180 : 0),
+                    });
+                    if (parent.type === 'popoverContent') break;
+                }
+            }
             descriptors.push({
                 callbackId: scrollId--,
-                transform,
+                transform: nodeTransform(node),
                 width: Number(node.props._gridWidth ?? node.props.width ?? 0),
                 height: Number(node.props.height ?? 0),
+                clips,
+                ...(node.type === 'scrollView'
+                    ? {
+                          scrollTop: number(node.props._scrollTop, 0),
+                          maxScroll: Math.max(
+                              0,
+                              number(node.props._gridContentHeight, 0) -
+                                  number(node.props.height, 0),
+                          ),
+                      }
+                    : {}),
             });
         }
     });
@@ -465,6 +505,7 @@ scope.onmessage = ({ data }) => {
                 preventDefault: () => {},
             };
             engine.wheel(event);
+            postHitDescriptors();
         } else if (data.type === 'callback-result') {
             const callback = pendingCallbacks.get(data.requestId);
             if (!callback) return;
@@ -473,7 +514,7 @@ scope.onmessage = ({ data }) => {
             else callback.resolve(data.value);
             void Promise.resolve().then(postFormStates);
         } else if (data.type === 'bridge-event') {
-            inputBridge.handleEvent(data.id, data.event, data.value);
+            inputBridge.handleEvent(data.id, data.event, data.value, data.revision);
         } else if (data.type === 'file-result') {
             inputBridge.handleFileResult(data.requestId, data.files);
         } else if (data.type === 'video-state') {

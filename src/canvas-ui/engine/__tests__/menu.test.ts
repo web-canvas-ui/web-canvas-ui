@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { drawMenu } from '../../components/Menu';
 import { menuItemAt, menuSelectedKeys } from '../../components/Menu/logic';
 import { CanvasEngine } from '../../engine';
+import { createHitSnapshot } from '../hit-test';
 import type {
     AccessibilitySnapshot,
     CanvasPointerEvent,
@@ -115,6 +116,34 @@ function drawContext(): CanvasRenderingContext2D {
 }
 
 describe('Menu recursive navigation', () => {
+    it('updates worker scroll regions when expanding or collapsing changes overflow', () => {
+        const test = setup({
+            width: 240,
+            height: 72,
+            items: [
+                {
+                    key: 'root',
+                    label: 'Root',
+                    children: Array.from({ length: 10 }, (_, index) => ({
+                        key: `item-${index}`,
+                        label: `Item ${index}`,
+                    })),
+                },
+            ],
+        });
+        const before = createHitSnapshot(test.engine.scene);
+        expect(before.scrollRegions).toEqual([]);
+        test.click(24, 18);
+        const expanded = createHitSnapshot(test.engine.scene);
+        expect(expanded.revision).toBeGreaterThan(before.revision);
+        expect(expanded.scrollRegions).toHaveLength(1);
+        test.click(24, 18);
+        const collapsed = createHitSnapshot(test.engine.scene);
+        expect(collapsed.revision).toBeGreaterThan(expanded.revision);
+        expect(collapsed.scrollRegions).toEqual([]);
+        test.engine.destroy();
+    });
+
     it('draws a named icon to the left of its menu label', () => {
         const context = drawContext();
 

@@ -304,6 +304,9 @@ export interface InputEvents {
     keyDown?: (key: 'ArrowUp' | 'ArrowDown') => void;
     nativeCaret?: (enabled: boolean) => void;
     horizontalScroll?: (scrollLeft: number) => void;
+    textareaLayout?: (
+        snapshot: import('./components/Input/textarea-layout').TextareaLayoutSnapshot,
+    ) => void;
     scroll: (
         scrollTop: number,
         scrollHeight: number,
@@ -376,7 +379,7 @@ export interface WebInputBridge {
     mountVideo?(
         id: string,
         src: string,
-        onLoad: (error: Error | null) => void,
+        onLoad: (error: Error | null, loadFailed?: boolean) => void,
         onTime: (currentTime: number, duration: number) => void,
         onFrame: (frame: CanvasImageSource, state: CanvasVideoState) => void,
     ): CanvasVideoResource;
@@ -426,6 +429,8 @@ export interface CanvasFrameNode {
 }
 
 export interface CanvasRenderStats {
+    /** Monotonically increasing identifier for renders from the same renderer. */
+    readonly renderId?: number;
     readonly mode: 'full' | 'partial';
     readonly duration: number;
     readonly paintPixels: number;

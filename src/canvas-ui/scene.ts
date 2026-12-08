@@ -24,6 +24,7 @@ const PAINT_ONLY_PROPS = new Set([
     '_dragProgress',
     '_dragVelocity',
     'checked',
+    'ariaLabel',
 ]);
 const HIT_GEOMETRY_PROPS = new Set([
     'x',
@@ -37,6 +38,59 @@ const HIT_GEOMETRY_PROPS = new Set([
     '_textHeight',
 ]);
 
+const TEXT_CONTROL_PAINT_PROPS = new Set([
+    'value',
+    'placeholder',
+    'focused',
+    'cursorPos',
+    '_selectionActive',
+    '_selectionEnd',
+    '_nativeCaret',
+    '_nativeEmailCaret',
+    '_scrollLeft',
+    '_scrollTop',
+    '_scrollHeight',
+    '_scrollClientHeight',
+    '_scrollClientWidth',
+    '_textareaLayout',
+    '_numberValue',
+    '_numberInvalid',
+]);
+
+function choiceOptionEqual(item: unknown, next: unknown): boolean {
+    if (
+        typeof item !== 'object' ||
+        item === null ||
+        typeof next !== 'object' ||
+        next === null ||
+        !('label' in item) ||
+        !('value' in item) ||
+        !('label' in next) ||
+        !('value' in next)
+    )
+        return false;
+    return (
+        item.label === next.label &&
+        item.value === next.value &&
+        ('disabled' in item ? item.disabled : undefined) ===
+            ('disabled' in next ? next.disabled : undefined)
+    );
+}
+
+function sameChoiceArray(key: string, before: unknown, after: unknown): boolean {
+    if (
+        (key !== 'value' && key !== 'defaultValue' && key !== 'options') ||
+        !Array.isArray(before) ||
+        !Array.isArray(after) ||
+        before.length !== after.length
+    )
+        return false;
+    return before.every(
+        (item: unknown, index: number) =>
+            item === after[index] || (key === 'options' && choiceOptionEqual(item, after[index])),
+    );
+}
+
 function isEventCallbackChange(key: string, before: unknown, after: unknown): boolean {
     if (!/^on[A-Z]/.test(key)) return false;
     return typeof before === 'function' && typeof after === 'function';
@@ -46,6 +100,7 @@ export class SceneNode {
     readonly children: SceneNode[] = [];
     parent: SceneNode | null = null;
     dirty = true;
+    selfDirty = false;
     revision = 0;
     hitRevision = 0;
     structureRevision = 0;
@@ -70,13 +125,31 @@ export class SceneNode {
         let changed = false;
         let hitChanged = false;
         let geometryOnly = true;
-        let partialPaintSafe = false;
+        let partialSafeHitChanged = false;
+        let partialPaintUnsafe = false;
         for (const key of keys) {
             if (this.props[key] !== props[key]) {
                 if (isEventCallbackChange(key, this.props[key], props[key])) continue;
+                if (this.type === 'table' && key === 'selectedRowKeys') continue;
+                if (
+                    (isRadioKind(this.type) ||
+                        isCheckboxKind(this.type) ||
+                        this.type === 'dropdown' ||
+                        this.type === 'glassTabs') &&
+                    sameChoiceArray(key, this.props[key], props[key])
+                )
+                    continue;
                 changed = true;
                 const paintOnly =
                     PAINT_ONLY_PROPS.has(key) ||
+                    (this.type === 'menu' &&
+                        (key === '_menuHoveredKey' ||
+                            key === '_menuSelectedKey' ||
+                            key === '_menuScrollTop')) ||
+                    ((isInputKind(this.type) ||
+                        this.type === 'textarea' ||
+                        this.type === 'inputNumber') &&
+                        TEXT_CONTROL_PAINT_PROPS.has(key)) ||
                     (key === 'value' &&
                         (isSliderKind(this.type) ||
                             isSwitchKind(this.type) ||
@@ -85,12 +158,16 @@ export class SceneNode {
                     (key === 'value' && this.type === 'glassTabs');
                 if (!paintOnly) hitChanged = true;
                 if (!paintOnly && !HIT_GEOMETRY_PROPS.has(key)) geometryOnly = false;
-                if (this.type === 'text' && (key === '_textWidth' || key === '_textHeight'))
-                    partialPaintSafe = true;
+                if (
+                    (this.type === 'text' && (key === '_textWidth' || key === '_textHeight')) ||
+                    (this.type === 'menu' && key === '_menuExpandedKeys')
+                )
+                    partialSafeHitChanged = true;
+                else if (!paintOnly) partialPaintUnsafe = true;
             }
         }
         if (changed || this.props !== props) {
-            if (changed) this.previousProps = this.props;
+            if (changed && !this.previousProps) this.previousProps = this.props;
             this.props = props;
             if (!changed) return;
             if (hitChanged)
@@ -99,7 +176,8 @@ export class SceneNode {
                     geometryOnly && this.children.length === 0 && this.parent?.type !== 'collapse',
                 );
             else this.markPaintDirty();
-            if (partialPaintSafe && this.previousProps) this.paintOnlyDirty = true;
+            if (partialSafeHitChanged && !partialPaintUnsafe && this.previousProps)
+                this.paintOnlyDirty = true;
         }
     }
 
@@ -111,7 +189,10 @@ export class SceneNode {
         this.dirty = true;
         this.revision++;
         this.hitRevision++;
-        if (this === origin) this.paintOnlyDirty = false;
+        if (this === origin) {
+            this.selfDirty = true;
+            this.paintOnlyDirty = false;
+        }
         if (this.parent) this.parent.markHitDirty(origin, geometryOnly);
         else if (geometryOnly && !this.hitNeedsRebuild) {
             if (!this.hitChanges) this.hitChanges = new Set();
@@ -122,11 +203,12 @@ export class SceneNode {
         }
     }
 
-    markPaintDirty(): void {
+    markPaintDirty(origin: SceneNode = this): void {
         this.dirty = true;
+        if (this === origin) this.selfDirty = true;
         this.paintOnlyDirty = true;
         this.revision++;
-        this.parent?.markPaintDirty();
+        this.parent?.markPaintDirty(origin);
     }
 
     private markStructureChanged(): void {
@@ -189,12 +271,18 @@ export class SceneNode {
                 _key: key,
                 ...(vnode.key !== null ? { _rawKey: vnode.key } : {}),
             };
+            if (vnode.type === 'video' && matched && matched.props.src === props.src) {
+                props._videoLoadError = matched.props._videoLoadError;
+            }
             if (vnode.type === 'inputNumber') {
                 props.focused = matched?.props.focused ?? false;
                 props.cursorPos = matched?.props.cursorPos ?? 0;
                 props._scrollLeft = matched?.props._scrollLeft ?? 0;
                 props._nativeCaret = matched?.props._nativeCaret;
                 props._selectionActive = matched?.props._selectionActive ?? false;
+                props._selectionEnd = matched?.props._selectionEnd;
+                props._numberValue = matched?.props._numberValue;
+                props._numberInvalid = matched?.props._numberInvalid;
             }
             if (
                 isInputKind(vnode.type) ||
@@ -223,12 +311,21 @@ export class SceneNode {
                 ) {
                     props.focused = matched?.props.focused ?? false;
                     props.cursorPos = matched?.props.cursorPos ?? String(props.value).length;
+                    props._nativeEmailCaret = matched?.props._nativeEmailCaret;
                     if (isInputKind(vnode.type)) {
                         props._scrollLeft = matched?.props._scrollLeft ?? 0;
                     }
                     if (isInputKind(vnode.type) || vnode.type === 'textarea') {
                         props._nativeCaret = matched?.props._nativeCaret;
                         props._selectionActive = matched?.props._selectionActive ?? false;
+                        props._selectionEnd = matched?.props._selectionEnd;
+                    }
+                    if (vnode.type === 'textarea') {
+                        props._scrollTop = matched?.props._scrollTop;
+                        props._scrollHeight = matched?.props._scrollHeight;
+                        props._scrollClientHeight = matched?.props._scrollClientHeight;
+                        props._scrollClientWidth = matched?.props._scrollClientWidth;
+                        props._textareaLayout = matched?.props._textareaLayout;
                     }
                 }
                 if (vnode.type === 'dropdown') {

@@ -1,7 +1,6 @@
 - en: Canvas and drawing
   zh: 画布与自定义绘制
   items:
-      - { name: Canvas, page: canvas }
       - { name: CanvasView, page: canvas-view }
       - { name: CustomDraw, page: custom-draw }
 - en: Layout and basics

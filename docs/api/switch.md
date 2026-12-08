@@ -8,9 +8,11 @@ title: 'Switch'
 
 Toggle switch. Supports [Common Props](common.html).
 
+The base size is 44 by 24. Use `scaleX` and `scaleY` to scale the control.
+The removed `width`, `height`, and `size` props cause an error if supplied.
+
 | Prop               | Type                         |             Default | Description                   |
 | ------------------ | ---------------------------- | ------------------: | ----------------------------- |
-| `width` / `height` | `number`                     |         `44` / `24` | Switch size.                  |
 | `checked`          | `boolean`                    |                   — | Controlled checked state.     |
 | `defaultChecked`   | `boolean`                    |             `false` | Uncontrolled initial state.   |
 | `disabled`         | `boolean`                    |             `false` | Blocks toggling.              |

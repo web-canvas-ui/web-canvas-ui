@@ -6,6 +6,7 @@ import type {
     CanvasUIEvent,
     InputLayout,
     TextControlProps,
+    VNode,
     WebInputBridge,
 } from '../types';
 import type { ManagedVideo } from '../video-assets';
@@ -62,6 +63,7 @@ export interface GridScrollGesture {
 export interface VideoFrameTracker {
     src: string;
     time: number;
+    duration: number;
     playing: boolean;
 }
 
@@ -79,6 +81,14 @@ export interface EngineCore {
     readonly onFrame?: CanvasFrameHandler;
     readonly onEvent?: (event: CanvasUIEvent) => void;
     readonly refreshVirtualGrids: () => void;
+    readonly refreshVirtualGrid?: (node: SceneNode) => boolean;
+    readonly refreshTableWindow?: (node: SceneNode) => void;
+    readonly refreshTableSelection?: (
+        path: string,
+        selected: readonly string[],
+        all: boolean,
+    ) => void;
+    readonly refreshPagination?: (path: string) => void;
 }
 
 /**
@@ -108,8 +118,10 @@ export class EngineState {
     readonly gridScrollPositions = new Map<string, number>();
     readonly scrollViewPositions = new Map<string, number>();
     readonly tableSelections = new Map<string, string[]>();
+    readonly tableWindows = new Map<string, (scrollTop: number) => VNode[]>();
     readonly activeTableKeys = new Set<string>();
     readonly paginationStates = new Map<string, { current: number; pageSize: number }>();
+    readonly paginationWindows = new Map<string, () => VNode[]>();
     readonly activePaginationKeys = new Set<string>();
     readonly closedAlerts = new Set<string>();
     readonly popupOpen = new Map<string, boolean>();

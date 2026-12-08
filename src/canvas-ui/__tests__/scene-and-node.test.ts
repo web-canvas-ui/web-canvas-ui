@@ -56,6 +56,22 @@ describe('SceneNode', () => {
         expect(node.dirty).toBe(true);
     });
 
+    it('does not dirty unchanged recreated choice options and values', () => {
+        const node = new SceneNode('checkbox', {
+            options: [{ label: 'Option', value: 'a', disabled: false }],
+            value: ['a'],
+        });
+        node.dirty = false;
+        node.replaceProps({
+            options: [{ label: 'Option', value: 'a', disabled: false }],
+            value: ['a'],
+        });
+        expect(node.dirty).toBe(false);
+        node.setProps({ options: [{ label: 'Option', value: 'a', disabled: true }] });
+        expect(node.dirty).toBe(true);
+        expect(node.hitRevision).toBe(1);
+    });
+
     it('propagates dirtiness up to ancestors', () => {
         const parent = new SceneNode('group');
         const child = new SceneNode('rect');
@@ -91,6 +107,46 @@ describe('SceneNode', () => {
         root.children[0].setProps({ _scrollLeft: 35 });
         root.syncChildren([input], () => {});
         expect(root.children[0].props._scrollLeft).toBe(35);
+    });
+
+    it('retains native caret and selection state when an input is reconciled', () => {
+        const root = new SceneNode('root');
+        const input = { type: 'input' as const, key: null, props: {}, children: [] };
+        root.syncChildren([input], () => {});
+        root.children[0].setProps({ _nativeEmailCaret: true, _selectionEnd: 3 });
+        root.syncChildren([input], () => {});
+        expect(root.children[0].props).toMatchObject({
+            _nativeEmailCaret: true,
+            _selectionEnd: 3,
+        });
+    });
+
+    it('retains textarea browser layout and scroll state through controlled updates', () => {
+        const root = new SceneNode('root');
+        const textarea = (value: string) => ({
+            type: 'textarea' as const,
+            key: null,
+            props: { value },
+            children: [],
+        });
+        root.syncChildren([textarea('abc-def')], () => {});
+        const snapshot = { text: 'abc-def', width: 184 };
+        root.children[0].setProps({
+            _textareaLayout: snapshot,
+            _scrollTop: 32,
+            _scrollHeight: 128,
+            _scrollClientHeight: 96,
+            _scrollClientWidth: 185,
+        });
+        root.syncChildren([textarea('abc-def-ghi')], () => {});
+        expect(root.children[0].props).toMatchObject({
+            value: 'abc-def-ghi',
+            _textareaLayout: snapshot,
+            _scrollTop: 32,
+            _scrollHeight: 128,
+            _scrollClientHeight: 96,
+            _scrollClientWidth: 185,
+        });
     });
 
     it('reuses keyed children in order through reordering, duplicates and removal', () => {

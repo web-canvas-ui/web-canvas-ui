@@ -3,7 +3,7 @@ import type { InputEvents, TextControlProps } from '../types';
 import { activeDialog, textControlLayout } from './nodes';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 import { validateDateBounds } from '../components/DatePicker/logic';
-import { nodeTransform } from './transform';
+import { invertPoint, nodeTransform } from './transform';
 import { popupFocusChange } from './popup';
 import { syncNumberControl } from './number-input';
 import { number } from '../components/draw-utils';
@@ -127,6 +127,13 @@ export function syncTextControls(
                 if (node.props._scrollLeft !== scrollLeft)
                     node.setProps({ _scrollLeft: scrollLeft });
             },
+            textareaLayout: (snapshot) => {
+                if (
+                    node.type === 'textarea' &&
+                    snapshot.text === String(node.props.value || node.props.placeholder || '')
+                )
+                    node.setProps({ _textareaLayout: snapshot });
+            },
             scroll: (scrollTop, scrollHeight, clientHeight, clientWidth) => {
                 if (
                     node.props._scrollTop === scrollTop &&
@@ -174,26 +181,71 @@ export function updateTextControlVisibility(
     core: EngineCore,
     state: EngineState,
     skipStillHidden = false,
+    scrollRoot?: SceneNode,
 ): void {
     const modal = activeDialog(core.scene);
+    const scrollTransform = scrollRoot ? nodeTransform(scrollRoot) : undefined;
     for (const mounted of state.textControls.values()) {
         const wasVisible = mounted.layout.visible;
-        mounted.layout = textControlLayout(
-            mounted.node,
-            {
-                ...mounted.layout,
-                width:
-                    mounted.node.props._flexDimension === 'width'
-                        ? number(mounted.node.props.width, mounted.layout.width)
-                        : mounted.layout.width,
-                height:
-                    mounted.node.props._flexDimension === 'height'
-                        ? number(mounted.node.props.height, mounted.layout.height)
-                        : mounted.layout.height,
-                visible: true,
-            },
-            modal,
-        );
+        let insideScroll = false;
+        let popup = false;
+        if (scrollRoot) {
+            for (let parent = mounted.node.parent; parent; parent = parent.parent) {
+                if (parent.type === 'popoverContent') popup = true;
+                if (parent === scrollRoot) {
+                    insideScroll = true;
+                    break;
+                }
+            }
+        }
+        const layout = {
+            ...mounted.layout,
+            width:
+                mounted.node.props._flexDimension === 'width'
+                    ? number(mounted.node.props.width, mounted.layout.width)
+                    : mounted.layout.width,
+            height:
+                mounted.node.props._flexDimension === 'height'
+                    ? number(mounted.node.props.height, mounted.layout.height)
+                    : mounted.layout.height,
+            transform: insideScroll ? nodeTransform(mounted.node) : mounted.layout.transform,
+            visible: true,
+        };
+        if (
+            skipStillHidden &&
+            !wasVisible &&
+            insideScroll &&
+            !popup &&
+            scrollRoot?.type === 'scrollView' &&
+            scrollTransform
+        ) {
+            const [a, b, c, d, e, f] = layout.transform;
+            const corners = [
+                invertPoint(e, f, scrollTransform),
+                invertPoint(e + a * layout.width, f + b * layout.width, scrollTransform),
+                invertPoint(e + c * layout.height, f + d * layout.height, scrollTransform),
+                invertPoint(
+                    e + a * layout.width + c * layout.height,
+                    f + b * layout.width + d * layout.height,
+                    scrollTransform,
+                ),
+            ];
+            const width = number(scrollRoot.props.width, 0);
+            const height = number(scrollRoot.props.height, 0);
+            if (
+                width > 0 &&
+                height > 0 &&
+                corners.every((point) => point !== null) &&
+                (corners.every((point) => point !== null && point.x < 0) ||
+                    corners.every((point) => point !== null && point.x > width) ||
+                    corners.every((point) => point !== null && point.y < 0) ||
+                    corners.every((point) => point !== null && point.y > height))
+            ) {
+                mounted.layout = { ...layout, visible: false };
+                continue;
+            }
+        }
+        mounted.layout = textControlLayout(mounted.node, layout, modal);
         if (skipStillHidden && !wasVisible && !mounted.layout.visible) continue;
         core.inputBridge.update(
             String(mounted.node.props._canvasInputId),

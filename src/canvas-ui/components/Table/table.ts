@@ -188,6 +188,8 @@ export function createTableChildren(
     props: TableProps,
     selectedKeys: readonly string[],
     onSelectionChange: (keys: string[]) => void,
+    scrollTop?: number,
+    getSelectedKeys: () => readonly string[] = () => selectedKeys,
 ): VNode[] {
     const rowHeight = props.rowHeight ?? 40;
     const headerHeight = props.headerHeight ?? 40;
@@ -224,8 +226,8 @@ export function createTableChildren(
         headerChildren.push(
             node('checkbox', 'select-all', {
                 x: 8,
-                width: SELECTION_WIDTH - 8,
-                height: headerHeight,
+                _choiceWidth: SELECTION_WIDTH - 8,
+                _choiceHeight: headerHeight,
                 optionHeight: headerHeight,
                 options: [{ label: '', value: '__select_all__' }],
                 ariaLabel: allRowsSelected ? 'Deselect all rows' : 'Select all rows',
@@ -236,16 +238,18 @@ export function createTableChildren(
                 onChange: (value: string[]) => {
                     if (props.disabled || props.rows.length === 0) return;
                     const checked = value.includes('__select_all__');
+                    const currentKeys = getSelectedKeys();
+                    const current = new Set(currentKeys);
                     const rowKeys = new Set(props.rows.map((row) => row.key));
                     if (checked) {
                         onSelectionChange([
-                            ...selectedKeys,
+                            ...currentKeys,
                             ...props.rows
-                                .filter((row) => !selected.has(row.key))
+                                .filter((row) => !current.has(row.key))
                                 .map((row) => row.key),
                         ]);
                     } else {
-                        onSelectionChange(selectedKeys.filter((key) => !rowKeys.has(key)));
+                        onSelectionChange(currentKeys.filter((key) => !rowKeys.has(key)));
                     }
                 },
             }),
@@ -299,7 +303,19 @@ export function createTableChildren(
         );
     }
 
-    const rows = props.rows.map((row, index) => {
+    const bodyHeight = props.height - headerHeight;
+    const overscan = Math.max(32, showRowBorder ? borderWidth : 0);
+    const firstRow =
+        scrollTop === undefined ? 0 : Math.max(0, Math.floor((scrollTop - 32) / rowHeight));
+    const lastRow =
+        scrollTop === undefined
+            ? props.rows.length
+            : Math.min(
+                  props.rows.length,
+                  Math.ceil((scrollTop + bodyHeight + overscan) / rowHeight),
+              );
+    const rows = props.rows.slice(firstRow, lastRow).map((row, offsetIndex) => {
+        const index = firstRow + offsetIndex;
         const children: VNode[] = [];
         const y = index * rowHeight;
 
@@ -310,8 +326,8 @@ export function createTableChildren(
             children.push(
                 node('checkbox', 'selection', {
                     x: 8,
-                    width: SELECTION_WIDTH - 8,
-                    height: rowHeight,
+                    _choiceWidth: SELECTION_WIDTH - 8,
+                    _choiceHeight: rowHeight,
                     optionHeight: rowHeight,
                     options: [{ label: '', value: row.key }],
                     ariaLabel: `Select row ${row.key}${description ? `, ${description}` : ''}`,
@@ -322,11 +338,13 @@ export function createTableChildren(
                     onChange: (value: string[]) => {
                         if (props.disabled) return;
                         const checked = value.includes(row.key);
-                        if (checked === selected.has(row.key)) return;
+                        const currentKeys = getSelectedKeys();
+                        const current = new Set(currentKeys);
+                        if (checked === current.has(row.key)) return;
                         onSelectionChange(
                             checked
-                                ? [...selectedKeys, row.key]
-                                : selectedKeys.filter((key) => key !== row.key),
+                                ? [...currentKeys, row.key]
+                                : currentKeys.filter((key) => key !== row.key),
                         );
                     },
                 }),
@@ -391,11 +409,20 @@ export function createTableChildren(
         return node('group', row.key, { y }, children);
     });
 
-    const bodyHeight = props.height - headerHeight;
     const bodyChildren =
-        rows.length > 0
+        props.rows.length > 0
             ? rows
-            : [cellText('empty', props.emptyText ?? 'No data', 0, props.width, rowHeight, undefined, 'center')];
+            : [
+                  cellText(
+                      'empty',
+                      props.emptyText ?? 'No data',
+                      0,
+                      props.width,
+                      rowHeight,
+                      undefined,
+                      'center',
+                  ),
+              ];
 
     return [
         node(
@@ -415,7 +442,8 @@ export function createTableChildren(
                 y: headerHeight,
                 width: props.width,
                 height: bodyHeight,
-                contentHeight: rows.length > 0 ? rows.length * rowHeight : rowHeight,
+                contentHeight: props.rows.length > 0 ? props.rows.length * rowHeight : rowHeight,
+                ...(scrollTop === undefined ? {} : { _tableVirtual: true }),
             },
             bodyChildren,
         ),

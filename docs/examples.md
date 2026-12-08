@@ -17,6 +17,7 @@ Explore interactive demos and live playgrounds for Web Canvas UI.
 | ECharts demo | ECharts chart integration on the canvas engine | [echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) |
 | Table demo | Data table rendering and interaction | [table-demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) |
 | Box2D physics demo | 2D physics simulation on canvas | [Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6) |
+| Bounce demo | Bouncing balls demo | [bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w) |
 
 ## Local demos
 

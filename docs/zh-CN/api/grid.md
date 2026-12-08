@@ -51,6 +51,8 @@ Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]
 
 大量数据可设置 `<Grid ... height={180} virtual>`（Angular 使用 `[virtual]="true"`）。引擎只挂载可视区域及上下各一行附近的项目，滚动时更新窗口；跨行、跨列仍参与布局。子项离开窗口后会卸载，未受控输入等内部状态会丢失，需由应用使用稳定 key 和受控状态保存。虚拟化按单元格区域判断可见性，不保证显示超出单元格的内容、旋转或缩放后的溢出。布局及框架自身仍需处理全部传入子项，因此首次加载或重建大量子项仍有成本。
 
+虚拟 Grid 仅包含 GridItem、Group、Rect、Circle 和 Text 时，滚动只协调可见子项，无需协调整棵场景树；其他内容仍使用普通协调流程。启用 Canvas 的 `staticCache` 后，符合条件的 Grid 滚动还可局部重绘；不安全或同时发生的其他变化仍可能触发全画布重绘。
+
 条件允许时，静态虚拟 Grid 在其他组件重绘时复用缓存；滚动、内容或主题变化时重新绘制。包含视频、图片、`CustomDraw` 或 `CanvasView` 的 Grid 不使用该绘制缓存，以保持动态内容更新。React 中还可用 `useMemo` 缓存整个 Grid 元素，避免其他状态变化时重新创建和编译大量子项；依赖项应包含数据及所有影响列表内容的值：
 
 Worker 也可复用未变化的 React 虚拟 Grid，避免重复传输子项。包含表单、`CustomDraw`、`CanvasView` 或可转移位图的 Grid 仍会重新传输，以保持原有行为。

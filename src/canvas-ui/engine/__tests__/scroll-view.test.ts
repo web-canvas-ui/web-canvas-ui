@@ -188,6 +188,12 @@ describe('ScrollView', () => {
         expect(update.mock.calls[0][1].value).toBe('saved');
         expect(layouts.get('First')?.visible).toBe(true);
         expect(engine.scene.children[0].children).toHaveLength(3);
+
+        update.mockClear();
+        wheel(20, 20, 600);
+        expect(layouts.get('Far')?.visible).toBe(true);
+        expect(layouts.get('Far')?.transform[5]).toBe(0);
+        expect(update.mock.calls.map(([, props]) => props.placeholder)).toContain('Far');
     });
 
     it('combines scroll and dialog clipping for partially visible inputs', () => {
@@ -301,6 +307,30 @@ describe('ScrollView', () => {
         engine.setNodeTransform('moving', { y: 60 });
         engine.render();
         expect(layouts.get('Moving')?.transform[5]).toBe(60);
+    });
+
+    it('updates input overlays only when a transformed subtree contains an input', () => {
+        const { engine, layouts, bridge } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100, contentHeight: 300 }, [
+                { ...node('circle', { x: 10, y: 10 }), key: 'circle' },
+                {
+                    ...node('group', { y: 10 }, [node('input', { placeholder: 'Moving' })]),
+                    key: 'group',
+                },
+            ]),
+        ]);
+        vi.spyOn(engine.renderer, 'render').mockImplementation(() => {});
+        const update = vi.mocked(bridge.update);
+        update.mockClear();
+        engine.setNodeTransform('circle', { x: 30 });
+        engine.render();
+        expect(update).not.toHaveBeenCalled();
+
+        engine.setNodeTransform('group', { y: 40 });
+        engine.render();
+        expect(update).toHaveBeenCalled();
+        expect(layouts.get('Moving')?.transform[5]).toBe(40);
     });
 
     it('validates dimensions and compiles container children in React and Vue', () => {

@@ -49,6 +49,8 @@ npm run dev
 
 [▶️ Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6)
 
+[▶️ bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w)
+
 ## 環境與匯入
 
 `web-canvas-ui` 採用「核心引擎 + 框架介面卡」架構。為了獲得最佳效能和原生開發體驗，請確認主 Canvas 專案已設定對應框架：React 19+、Vue 3、Svelte 5+ 或 Angular 17+。

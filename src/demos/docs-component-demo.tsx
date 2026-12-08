@@ -720,8 +720,8 @@ function ComponentScene({
                     <GlassSwitch
                         x={200}
                         y={78}
-                        width={72}
-                        height={40}
+                        scaleX={72 / 44}
+                        scaleY={40 / 24}
                         checked={enabled}
                         onChange={setEnabled}
                         ariaLabel={label('Glass switch', '玻璃开关')}

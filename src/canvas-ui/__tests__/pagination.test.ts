@@ -59,7 +59,7 @@ describe('Pagination', () => {
         const middle = create({ total: Number.MAX_SAFE_INTEGER }, 500);
         expect(middle.nodes.filter((item) => item.type === 'text')).toHaveLength(2);
         expect(middle.nodes.filter((item) => item.key?.startsWith('page-'))).toHaveLength(6);
-        expect(node(middle.nodes, 'page-500').props.text).toBe('[500]');
+        expect(node(middle.nodes, 'page-500').props.text).toBe('500');
         const nearStart = create({ total: 100 }, 4);
         expect(node(nearStart.nodes, 'page-2')).toBeDefined();
         expect(nearStart.nodes.filter((item) => item.type === 'text')).toHaveLength(1);

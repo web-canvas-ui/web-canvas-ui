@@ -31,6 +31,7 @@ describe('GlassSwitch drawing', () => {
         setWorkerThemeColors({ '--canvas-ui-switch-on': '#2468ac' });
         drawGlassSwitch(context, { checked: true, _glassPosition: 0.5, _hoverProgress: 0.6 });
         expect(fills).toEqual(['#2468ac']);
+        expect(context.roundRect).toHaveBeenCalledWith(0, 0, 44, 24, 12);
         expect(context.translate).toHaveBeenCalledWith(22, 12);
         expect(context.scale).toHaveBeenCalledWith(1.75, 1.75);
         expect(drawGlassButton).toHaveBeenCalledWith(
@@ -39,11 +40,5 @@ describe('GlassSwitch drawing', () => {
         );
         drawGlassSwitch(context, { checked: true, _glassPosition: 1 });
         expect(context.scale).toHaveBeenLastCalledWith(1, 1);
-    });
-
-    it('does not draw invalid dimensions', () => {
-        const context = {} as CanvasRenderingContext2D;
-        drawGlassSwitch(context, { width: 0 });
-        expect(drawGlassButton).not.toHaveBeenCalled();
     });
 });

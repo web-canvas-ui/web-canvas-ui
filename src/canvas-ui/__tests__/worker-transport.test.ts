@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasWheelEvent, VNode } from '../types';
-import type { WorkerMediaLayout, WorkerRequest, WorkerResponse } from '../worker/protocol';
+import type {
+    WorkerBridgeRequest,
+    WorkerMediaLayout,
+    WorkerRequest,
+    WorkerResponse,
+} from '../worker/protocol';
 
 const mocks = vi.hoisted(() => ({
     update: vi.fn(),
@@ -13,6 +18,8 @@ const mocks = vi.hoisted(() => ({
     setReducedMotion: vi.fn(),
     requestRender: vi.fn(),
     start: vi.fn(),
+    bridgeMount: vi.fn(),
+    bridgeUpdate: vi.fn(),
 }));
 
 vi.mock('../engine', () => ({
@@ -33,12 +40,15 @@ vi.mock('../engine', () => ({
 
 vi.mock('../input-bridge', () => ({
     WebInputBridge: class {
+        mount = mocks.bridgeMount;
+        update = mocks.bridgeUpdate;
         afterRender() {}
         destroy() {}
     },
 }));
 
 import { WorkerCanvasEngine } from '../worker/client';
+import { WorkerInputBridge } from '../worker/input-bridge';
 import { createFormController } from '../components/Form/form';
 import { SceneNode } from '../scene';
 import { textControlLayout } from '../engine/nodes';
@@ -246,9 +256,213 @@ afterEach(() => {
     mocks.setPixelRatio.mockReset();
     mocks.requestRender.mockReset();
     mocks.start.mockReset();
+    mocks.bridgeMount.mockReset();
+    mocks.bridgeUpdate.mockReset();
 });
 
 describe('worker component transport', () => {
+    it('keeps accessibility callbacks usable across refreshes and reorder, but retires removed controls', () => {
+        const post = vi.fn<(message: WorkerBridgeRequest) => void>();
+        const bridge = new WorkerInputBridge(post);
+        const layout = {
+            width: 100,
+            height: 30,
+            visible: true,
+            transform: [1, 0, 0, 1, 0, 0],
+        } as const;
+        const first = vi.fn();
+        const latest = vi.fn();
+        const other = vi.fn();
+        const control = (id: string, activate: () => void) => ({
+            id,
+            kind: 'checkbox' as const,
+            label: id,
+            layout,
+            disabled: false,
+            activate,
+        });
+        const callbackId = (id: string): number => {
+            const message = post.mock.lastCall?.[0];
+            if (!message || message.method !== 'sync-accessibility')
+                throw new Error('Missing accessibility snapshot.');
+            const item = message.snapshot.controls.find((entry) => entry.id === id);
+            const reference: unknown = item?.activate;
+            if (typeof reference !== 'object' || reference === null)
+                throw new Error('Missing callback reference.');
+            return Number(Reflect.get(reference, '__canvasWorkerCallback'));
+        };
+        bridge.syncAccessibility({
+            controls: [control('one', first), control('two', other)],
+            order: ['one', 'two'],
+        });
+        const oldId = callbackId('one');
+        bridge.syncAccessibility({
+            controls: [control('two', other), control('one', latest)],
+            order: ['two', 'one'],
+        });
+        expect(callbackId('one')).toBe(oldId);
+        bridge.handleEvent('accessibility', String(oldId), []);
+        expect(latest).toHaveBeenCalledOnce();
+        expect(first).not.toHaveBeenCalled();
+
+        bridge.syncAccessibility({ controls: [control('two', other)], order: ['two'] });
+        bridge.handleEvent('accessibility', String(oldId), []);
+        expect(latest).toHaveBeenCalledOnce();
+    });
+
+    it('preserves newer native input against stale worker updates without dropping layout changes', () => {
+        const { worker, engine } = mediaFixture();
+        mocks.bridgeMount.mockReturnValue(() => {});
+        const layout = {
+            width: 100,
+            height: 30,
+            visible: true,
+            transform: [1, 0, 0, 1, 0, 0],
+        } as const;
+        worker.emit({
+            type: 'bridge',
+            method: 'mount',
+            id: 'input:test',
+            props: { value: 'old' },
+            layout,
+        });
+        const events = mocks.bridgeMount.mock.calls[0][3];
+        events.input('new', 3);
+        expect(worker.messages.at(-1)).toMatchObject({
+            type: 'bridge-event',
+            event: 'input',
+            revision: 1,
+        });
+        worker.emit({
+            type: 'bridge',
+            method: 'update',
+            id: 'input:test',
+            props: { value: 'old', disabled: true },
+            layout: { ...layout, width: 120 },
+            inputRevision: 0,
+        });
+        expect(mocks.bridgeUpdate).toHaveBeenLastCalledWith(
+            'input:test',
+            { value: 'new', disabled: true },
+            { ...layout, width: 120 },
+        );
+        worker.emit({
+            type: 'bridge',
+            method: 'update',
+            id: 'input:test',
+            props: { value: 'controlled' },
+            layout,
+            inputRevision: 1,
+        });
+        expect(mocks.bridgeUpdate).toHaveBeenLastCalledWith(
+            'input:test',
+            { value: 'controlled' },
+            layout,
+        );
+        engine.destroy();
+    });
+
+    it('skips unchanged unfocused input updates but preserves focus, edits and layout changes', () => {
+        const post = vi.fn();
+        const bridge = new WorkerInputBridge(post);
+        const layout = {
+            width: 100,
+            height: 30,
+            visible: true,
+            transform: [1, 0, 0, 1, 0, 0],
+        } as const;
+        const events = {
+            input: vi.fn(),
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+        };
+        const dispose = bridge.mount('input:test', { value: 'a' }, layout, events);
+        post.mockClear();
+        bridge.update(
+            'input:test',
+            { value: 'a' },
+            { ...layout, transform: [...layout.transform] },
+        );
+        expect(post).not.toHaveBeenCalled();
+
+        bridge.update('input:test', { value: 'a' }, { ...layout, width: 120 });
+        bridge.update('input:test', { value: 'b' }, { ...layout, width: 120 });
+        expect(post).toHaveBeenCalledTimes(2);
+        post.mockClear();
+
+        bridge.handleEvent('input:test', 'focus', undefined);
+        bridge.update('input:test', { value: 'b' }, { ...layout, width: 120 });
+        expect(post).toHaveBeenCalledOnce();
+        bridge.handleEvent('input:test', 'blur', undefined);
+        post.mockClear();
+        bridge.update('input:test', { value: 'b' }, { ...layout, width: 120 });
+        expect(post).toHaveBeenCalledOnce();
+
+        bridge.handleEvent('input:test', 'input', { value: 'changed', cursor: 7 });
+        post.mockClear();
+        bridge.update('input:test', { value: 'b' }, { ...layout, width: 120 });
+        expect(post).toHaveBeenCalledOnce();
+        dispose();
+    });
+
+    it('does not suppress updates for mutable input props or textarea layouts', () => {
+        const post = vi.fn();
+        const bridge = new WorkerInputBridge(post);
+        const layout = {
+            width: 100,
+            height: 30,
+            visible: true,
+            transform: [1, 0, 0, 1, 0, 0],
+        } as const;
+        const events = {
+            input: vi.fn(),
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+        };
+        const props = { value: 'a', metadata: { changed: false } };
+        bridge.mount('input:test', props, layout, events);
+        post.mockClear();
+        props.metadata.changed = true;
+        bridge.update('input:test', props, layout);
+        expect(post).toHaveBeenCalledOnce();
+
+        bridge.mount('textarea:test', { value: 'a' }, layout, events);
+        post.mockClear();
+        bridge.update('textarea:test', { value: 'a' }, layout);
+        expect(post).toHaveBeenCalledOnce();
+    });
+
+    it('delivers browser textarea layout snapshots to the worker input events', () => {
+        const bridge = new WorkerInputBridge(vi.fn());
+        const textareaLayout = vi.fn();
+        bridge.mount(
+            'textarea:test',
+            { value: 'abc-def' },
+            { width: 100, height: 50, visible: true, transform: [1, 0, 0, 1, 0, 0] },
+            {
+                input: vi.fn(),
+                selection: vi.fn(),
+                focus: vi.fn(),
+                blur: vi.fn(),
+                scroll: vi.fn(),
+                textareaLayout,
+            },
+        );
+        const snapshot = {
+            text: 'abc-def',
+            font: '14px sans-serif',
+            width: 84,
+            cursor: 7,
+            layout: { lines: [], caret: { row: 0, x: 0 } },
+        };
+        bridge.handleEvent('textarea:test', 'textareaLayout', snapshot);
+        expect(textareaLayout).toHaveBeenCalledExactlyOnceWith(snapshot);
+    });
+
     it('notifies once after the worker completes its first render', () => {
         const onReady = vi.fn();
         const { worker } = mediaFixture(onReady);
@@ -747,6 +961,59 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
+    it('allows page scrolling at ScrollView boundaries and respects nested scrollable views', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        const view = (scrollTop: number, maxScroll: number) => ({
+            callbackId: -1,
+            transform: [1, 0, 0, 1, 0, 0] as const,
+            width: 100,
+            height: 100,
+            scrollTop,
+            maxScroll,
+        });
+        const wheel = (deltaY: number) => {
+            const preventDefault = vi.fn();
+            engine.wheel({
+                currentTarget: canvas as unknown as HTMLCanvasElement,
+                clientX: 20,
+                clientY: 30,
+                deltaY,
+                preventDefault,
+            } as CanvasWheelEvent);
+            return preventDefault;
+        };
+        worker.emit({ type: 'custom-hit-descriptors', descriptors: [view(0, 100)] });
+        expect(wheel(-10)).not.toHaveBeenCalled();
+        expect(wheel(10)).toHaveBeenCalledOnce();
+        worker.emit({ type: 'custom-hit-descriptors', descriptors: [view(100, 100)] });
+        expect(wheel(10)).not.toHaveBeenCalled();
+        expect(wheel(-10)).toHaveBeenCalledOnce();
+        worker.emit({
+            type: 'custom-hit-descriptors',
+            descriptors: [view(100, 100), { ...view(20, 200), callbackId: -2 }],
+        });
+        expect(wheel(10)).toHaveBeenCalledOnce();
+        worker.emit({ type: 'custom-hit-descriptors', descriptors: [view(0, 0)] });
+        expect(wheel(10)).not.toHaveBeenCalled();
+        worker.emit({
+            type: 'custom-hit-descriptors',
+            descriptors: [
+                {
+                    ...view(0, 100),
+                    clips: [{ transform: [1, 0, 0, 1, 0, 0], width: 10, height: 100 }],
+                },
+            ],
+        });
+        expect(wheel(10)).not.toHaveBeenCalled();
+        worker.emit({
+            type: 'custom-hit-descriptors',
+            descriptors: [{ ...view(0, 100), transform: [1, 0, 0, -1, 0, 100] }],
+        });
+        expect(wheel(10)).not.toHaveBeenCalled();
+        expect(wheel(-10)).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
     it('prevents page scrolling while the pointer is over a scrollable dropdown popup', () => {
         const { worker, engine, canvas } = mediaFixture();
         worker.emit({
@@ -996,11 +1263,21 @@ describe('worker component transport', () => {
         worker.emit({ type: 'bridge', method: 'video-command', id: 'video-1', command: 'pause' });
         expect(video.pause).toHaveBeenCalledOnce();
         video.dispatchEvent(new Event('error'));
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia === 'video')).toBe(
+            false,
+        );
         expect(worker.messages).toContainEqual(
             expect.objectContaining({
                 type: 'video-state',
-                state: expect.objectContaining({ error: expect.stringContaining('movie.webm') }),
+                state: expect.objectContaining({
+                    error: expect.stringContaining('movie.webm'),
+                    loadFailed: true,
+                }),
             }),
+        );
+        video.dispatchEvent(new Event('loadeddata'));
+        expect(overlay.children.some((element) => element.dataset.canvasUiMedia === 'video')).toBe(
+            true,
         );
         worker.emit({ type: 'bridge', method: 'unmount-video', id: 'video-1' });
         expect(overlay.children.some((element) => element.dataset.canvasUiMedia)).toBe(false);

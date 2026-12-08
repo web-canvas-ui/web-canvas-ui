@@ -6,7 +6,19 @@ export interface VirtualGridLayout {
     token: unknown;
     width: number;
     contentHeight: number;
+    simpleContent: boolean;
     entries: { child: VNode; index: number; top: number; bottom: number; maxBottom: number }[];
+}
+
+function simpleGridContent(node: VNode): boolean {
+    return (
+        (node.type === 'gridItem' ||
+            node.type === 'group' ||
+            node.type === 'rect' ||
+            node.type === 'circle' ||
+            node.type === 'text') &&
+        node.children.every(simpleGridContent)
+    );
 }
 
 export function createVirtualGridLayout(vnode: VNode): VirtualGridLayout {
@@ -31,6 +43,7 @@ export function createVirtualGridLayout(vnode: VNode): VirtualGridLayout {
         token: vnode.props._gridCacheToken,
         width: layout.width,
         contentHeight: layout.contentHeight,
+        simpleContent: vnode.children.every(simpleGridContent),
         entries,
     };
 }

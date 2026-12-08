@@ -8,14 +8,16 @@ title: 'Radio and Checkbox'
 
 Both accept an `options` array; Radio is single-select and Checkbox is multi-select. String options use the same value for label and value; you may also pass `{ label, value, disabled }` objects.
 
+Horizontal groups derive their width from the options; vertical groups have a base width of 200
+and derive their height from the options. Use `scaleX` and `scaleY` to scale the group.
+The removed `width`, `height`, and `size` props cause an error if supplied.
+
 | Prop                                                      | Type                                                                    |                                                    Default | Description                                                                      |
 | --------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------: | -------------------------------------------------------------------------------- |
 | `options`                                                 | `Array<string \| ChoiceOption>`                                         |                                                   Required | Option list.                                                                     |
 | `value`                                                   | Radio: `string`; Checkbox: `string[]`                                   |                                                          — | Controlled selected value.                                                       |
 | `defaultValue`                                            | Radio: `string`; Checkbox: `string[]`                                   |                                                          — | Uncontrolled initial value.                                                      |
 | `direction`                                               | `"horizontal" \| "vertical"`                                            |                                             `"horizontal"` | Option layout direction.                                                         |
-| `width` / `height`                                        | `number`                                                                |                                                       Auto | Control size.                                                                    |
-| `size`                                                    | `{ width?: number; height?: number }`                                   |                                                          — | Each dimension takes precedence over `width` / `height`.                         |
 | `disabled`                                                | `boolean`                                                               |                                                    `false` | Disables the whole group.                                                        |
 | `gap` / `optionHeight`                                    | `number`                                                                |                                                `12` / `28` | Spacing between options and option height.                                       |
 | `fontSize`                                                | `number`                                                                |                                                       `14` | Option label font size.                                                          |

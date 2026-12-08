@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebInputBridge } from '../input-bridge';
+import * as textareaLayout from '../components/Input/textarea-layout';
 import type { AccessibilitySnapshot, InputEvents } from '../types';
 
 class TestInput extends EventTarget {
@@ -239,6 +240,75 @@ describe('input bridge', () => {
         });
         expect(nativeCaret).toHaveBeenLastCalledWith(true);
         bridge.destroy();
+    });
+
+    it('reports textarea browser wrapping after edits, scrollbar changes, and font loads', async () => {
+        class TestTextarea extends TestInput {
+            scrollTop = 0;
+            scrollHeight = 96;
+            clientHeight = 96;
+            clientWidth = 200;
+            wrap = '';
+        }
+        const element = new TestTextarea();
+        const fonts = new EventTarget();
+        const document = Object.assign(new EventTarget(), {
+            activeElement: null,
+            createElement: () => element,
+            fonts,
+        });
+        const overlay = {
+            ownerDocument: document,
+            style: { display: '' },
+            appendChild: vi.fn(),
+        };
+        vi.stubGlobal('document', document);
+        vi.stubGlobal('HTMLInputElement', class {});
+        vi.stubGlobal('HTMLTextAreaElement', TestTextarea);
+        const layout = { lines: [], caret: { row: 0, x: 0 } };
+        const measure = vi.spyOn(textareaLayout, 'measureTextareaLayout').mockReturnValue(layout);
+        const reported = vi.fn();
+        const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+        try {
+            bridge.mount(
+                'textarea:test',
+                { value: 'abc-def', fontSize: 24 },
+                { width: 200, height: 96, visible: true, transform: [1, 0, 0, 1, 0, 0] },
+                {
+                    input: vi.fn(),
+                    selection: vi.fn(),
+                    focus: vi.fn(),
+                    blur: vi.fn(),
+                    scroll: vi.fn(),
+                    textareaLayout: reported,
+                },
+            );
+            expect(reported).toHaveBeenLastCalledWith({
+                text: 'abc-def',
+                font: '24px sans-serif',
+                width: 184,
+                cursor: 0,
+                layout,
+            });
+            element.value = 'abc-def-ghi';
+            element.clientWidth = 185;
+            element.dispatchEvent(new Event('input'));
+            expect(reported).toHaveBeenLastCalledWith({
+                text: 'abc-def-ghi',
+                font: '24px sans-serif',
+                width: 169,
+                cursor: 0,
+                layout,
+            });
+            element.dispatchEvent(new Event('scroll'));
+            expect(reported).toHaveBeenCalledTimes(2);
+            fonts.dispatchEvent(new Event('loadingdone'));
+            await Promise.resolve();
+            expect(reported).toHaveBeenCalledTimes(3);
+        } finally {
+            bridge.destroy();
+            measure.mockRestore();
+        }
     });
 
     it('defers invalid edits, restores the accepted value on blur and accepts later valid dates', () => {

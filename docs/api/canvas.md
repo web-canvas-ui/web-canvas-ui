@@ -12,7 +12,13 @@ The visible canvas is transferred to a Worker. `getCanvas()` returns its HTML el
 
 The engine maintains a spatial index for hit testing. Paint-only changes reuse it; individual leaf geometry changes are updated incrementally, while structural or more complex changes trigger a rebuild. Canvas rendering does not skip nodes based on the bitmap viewport; the bitmap still clips pixels outside its dimensions. [ScrollView](scroll-view.html) can skip known offscreen content within its own viewport.
 
-`staticCache` opts into caching unchanged consecutive top-level subtrees as offscreen layers when other subtrees change. It is off by default. Retained layers are limited to 32 MiB of RGBA pixels in total, excluding temporary and GPU overhead. They only support Group, Rect, Circle, Text, Button, Switch, Slider, Progress, Input, Checkbox and Radio scenes; other scenes fall back to normal drawing. Resizing, font changes, theme changes and explicit `requestRender()` invalidate the cache; exports use normal drawing. Do not enable it when external code modifies the Canvas context, especially its clipping region. Compositing can produce minor pixel-rounding differences. The main canvas is still cleared and composited on every repaint.
+`staticCache` opts into caching unchanged consecutive top-level subtrees as offscreen layers when other subtrees change. It is off by default. Retained layers are limited to 32 MiB of RGBA pixels in total, excluding temporary and GPU overhead. They only support Group, Rect, Circle, Text, Button, Switch, Slider, Progress, Input, Checkbox and Radio scenes; other scenes fall back to normal drawing. Resizing, font changes, theme changes and explicit `requestRender()` invalidate the cache; exports use normal drawing. Do not enable it when external code modifies the Canvas context, especially its clipping region. Compositing can produce minor pixel-rounding differences. Eligible paint-only updates, clipped carousel transitions and ScrollView scrolling clear and repaint a damaged region; unsafe or global changes redraw the full canvas.
+
+Input, GlassInput, Textarea and InputNumber editing, focus and selection changes are eligible
+for partial repaint. Open overlays and other unsafe or global changes still require a full repaint.
+Menu hover, selection, expansion and scrolling, as well as eligible Pagination updates, can also
+repaint locally. Opening or closing a pagination dropdown overlay requires a full repaint; unrelated
+scene changes can also cause a full repaint.
 
 | Prop                                               | Type                                                                             | Required |                                                                 Default | Description                                                                                                                                      |
 | -------------------------------------------------- | -------------------------------------------------------------------------------- | -------: | ----------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -31,8 +37,9 @@ The engine maintains a spatial index for hit testing. Paint-only changes reuse i
 `onFrame` runs before the scene renders each frame and receives `(time, context)`. `context` (`CanvasFrameContext`) exposes:
 
 - `deltaTime`: Milliseconds elapsed since the previous frame (`0` on the first frame, clamped to `100` ms).
+- `renderStats`: Metrics from the latest completed render, or `null` before the first render. `renderId` increases for each render of the same renderer; compare it across callbacks to avoid counting the same render repeatedly. The duration measures Canvas rendering, not the complete browser frame. Only the latest render is reported if multiple renders occur between callbacks.
 - `getNode(key)`: Looks up a mounted node by its declared `key` in $O(1)$ time via the engine index.
-- `setNodeTransform(key, transform)` / `setNodeTransforms(updates)`: Updates transform props (`x`, `y`, `rotation`, `scaleX`, `scaleY`, `visible`) on keyed nodes without triggering framework re-renders; runtime overrides are preserved across reconciliations until cleared or unmounted.
+- `setNodeTransform(key, transform)` / `setNodeTransforms(updates)`: Updates transform props (`x`, `y`, `rotation`, `scaleX`, `scaleY`, `visible`) on keyed nodes without triggering framework re-renders; runtime overrides are preserved across reconciliations until cleared or unmounted. Transform changes can still require a full Canvas repaint.
 - `clearNodeTransform(key)`: Releases a node's runtime transform override so its declarative props take effect again.
 - `requestRender()`: Marks the scene dirty for the current frame.
 

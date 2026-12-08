@@ -70,7 +70,7 @@ function Example() {
 
 The header checkbox selects or deselects all rows supplied to the table, including rows outside the scroll viewport. It preserves keys from other pages or filtered-out rows and is disabled when there are no rows.
 
-Common positioning and transform props are also supported. Use the wheel or the body scrollbar to scroll. The table retains all supplied rows; clipping is **not** virtualization. For large datasets, supply only the current page or use a virtualized Grid. [`Pagination`](pagination.html) does not slice data automatically.
+Common positioning and transform props are also supported. Use the wheel or the body scrollbar to scroll. The table retains all supplied data but mounts only rows near the viewport; offscreen row nodes are removed as you scroll. Selection, including select-all, still applies to all supplied rows. [`Pagination`](pagination.html) does not slice data automatically.
 
 The table is Canvas-drawn, not a semantic HTML table. Selectable rows expose checkboxes with row descriptions to assistive technology; non-selectable cell text is not currently exposed as table semantics.
 

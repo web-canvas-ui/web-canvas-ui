@@ -420,6 +420,28 @@ describe('form validation', () => {
         expect(item.children[1].props.text).toBe('This field is required.');
     });
 
+    it('positions errors below scaled and rotated form controls', () => {
+        const form = setup();
+        form.engine.update([
+            node('form', {}, [
+                node('formItem', { name: 'enabled' }, [
+                    node('switch', { y: 20, scaleX: 2, scaleY: 2 }),
+                ]),
+            ]),
+        ]);
+        let item = form.engine.scene.children[0].children[0];
+        expect(item.children[1].props.y).toBe(72);
+        form.engine.update([
+            node('form', {}, [
+                node('formItem', { name: 'enabled' }, [
+                    node('switch', { y: 20, scaleX: 2, scaleY: 2, rotation: Math.PI / 2 }),
+                ]),
+            ]),
+        ]);
+        item = form.engine.scene.children[0].children[0];
+        expect(item.children[1].props.y).toBeCloseTo(112);
+    });
+
     it('binds only the marked control while preserving other children and independent input state', () => {
         const form = setup();
         const controller = createFormController();

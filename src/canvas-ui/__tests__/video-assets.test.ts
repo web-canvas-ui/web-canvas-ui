@@ -90,6 +90,187 @@ describe('advanceVideos node cache', () => {
         inputBridge.destroy();
     });
 
+    it('repaints worker video frames and visible controls without redrawing idle playback', () => {
+        class TestBitmap implements ImageBitmap {
+            readonly width = 10;
+            readonly height = 10;
+            close() {}
+        }
+        vi.stubGlobal('document', undefined);
+        vi.stubGlobal('ImageBitmap', TestBitmap);
+        const inputBridge = new WorkerInputBridge(vi.fn());
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const onTimeUpdate = vi.fn();
+        const core: EngineCore = {
+            scene,
+            inputBridge,
+            renderer: new CanvasRenderer(),
+            context: {} as CanvasRenderingContext2D,
+            pixelRatio: 1,
+            refreshVirtualGrids: () => {},
+        };
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'a',
+                    props: { src: 'worker.mp4', controls: true, controlsOnHover: true, onTimeUpdate },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        const node = scene.children[0];
+        const id = String(node.props._workerVideoId);
+        const videoState = {
+            readyState: 2,
+            seeking: false,
+            videoWidth: 320,
+            videoHeight: 180,
+            currentTime: 0,
+            duration: 10,
+            paused: false,
+            ended: false,
+            muted: false,
+            loop: false,
+        };
+        inputBridge.handleVideoState(id, videoState);
+        advanceVideos(core, state);
+        scene.dirty = false;
+        advanceVideos(core, state);
+        inputBridge.handleVideoState(id, { ...videoState, currentTime: 1 });
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(false);
+        expect(onTimeUpdate).toHaveBeenLastCalledWith(1, 10);
+
+        inputBridge.handleVideoFrame(id, new TestBitmap(), { ...videoState, currentTime: 1 });
+        expect(scene.dirty).toBe(true);
+
+        node.setProps({ _videoControlsVisible: true });
+        scene.dirty = false;
+        inputBridge.handleVideoState(id, { ...videoState, currentTime: 2 });
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(true);
+        scene.dirty = false;
+        inputBridge.handleVideoState(id, { ...videoState, currentTime: 2, paused: true });
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(true);
+        scene.dirty = false;
+        inputBridge.handleVideoState(id, {
+            ...videoState,
+            currentTime: 2,
+            paused: true,
+            duration: 12,
+        });
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(true);
+
+        scene.dirty = false;
+        inputBridge.handleVideoFrame(id, new TestBitmap(), {
+            ...videoState,
+            currentTime: 3,
+            paused: true,
+        });
+        expect(scene.dirty).toBe(true);
+
+        node.setProps({ controlsOnHover: false, _videoControlsVisible: false });
+        advanceVideos(core, state);
+        scene.dirty = false;
+        inputBridge.handleVideoState(id, { ...videoState, currentTime: 4, paused: true });
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(true);
+        inputBridge.destroy();
+    });
+
+    it('shows worker load failures, preserves them across updates, and clears them on recovery or a new source', () => {
+        vi.stubGlobal('document', undefined);
+        const inputBridge = new WorkerInputBridge(vi.fn());
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const onError = vi.fn();
+        const core: EngineCore = {
+            scene,
+            inputBridge,
+            renderer: new CanvasRenderer(),
+            context: {} as CanvasRenderingContext2D,
+            pixelRatio: 1,
+            refreshVirtualGrids: () => {},
+        };
+        const vnode = (src: string) => ({
+            type: 'video' as const,
+            key: 'a',
+            props: { src, onError },
+            children: [],
+        });
+        scene.syncChildren([vnode('first.mp4')], () => {});
+        syncVideos(core, state);
+        const node = scene.children[0];
+        const id = String(node.props._workerVideoId);
+        const videoState = {
+            readyState: 0,
+            seeking: false,
+            videoWidth: 0,
+            videoHeight: 0,
+            currentTime: 0,
+            duration: 0,
+            paused: true,
+            ended: false,
+            muted: false,
+            loop: false,
+        };
+        inputBridge.handleVideoState(id, { ...videoState, error: 'Playback denied' });
+        expect(node.props._videoLoadError).not.toBe(true);
+        inputBridge.handleVideoState(id, {
+            ...videoState,
+            error: 'Load failed',
+            loadFailed: true,
+        });
+        expect(node.props._videoLoadError).toBe(true);
+        scene.syncChildren([vnode('first.mp4')], () => {});
+        syncVideos(core, state);
+        expect(node.props._videoLoadError).toBe(true);
+        inputBridge.handleVideoState(id, { ...videoState, readyState: 2, loadFailed: false });
+        expect(node.props._videoLoadError).toBe(false);
+        inputBridge.handleVideoState(id, {
+            ...videoState,
+            error: 'Load failed again',
+            loadFailed: true,
+        });
+        scene.syncChildren([vnode('second.mp4')], () => {});
+        syncVideos(core, state);
+        expect(node.props._videoLoadError).not.toBe(true);
+        expect(onError).toHaveBeenCalledTimes(3);
+        inputBridge.destroy();
+    });
+
+    it('shows a main-thread load failure only after retry and clears it on a new source', () => {
+        const video = new MockVideo();
+        vi.stubGlobal('document', { createElement: () => video });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const onError = vi.fn();
+        const core = { scene } as EngineCore;
+        const vnode = (src: string) => ({
+            type: 'video' as const,
+            key: 'a',
+            props: { src, onError },
+            children: [],
+        });
+        scene.syncChildren([vnode('first.mp4')], () => {});
+        syncVideos(core, state);
+        const node = scene.children[0];
+        video.dispatchEvent(new Event('error'));
+        expect(node.props._videoLoadError).not.toBe(true);
+        video.dispatchEvent(new Event('error'));
+        expect(node.props._videoLoadError).toBe(true);
+        expect(onError).toHaveBeenCalledOnce();
+        scene.syncChildren([vnode('second.mp4')], () => {});
+        syncVideos(core, state);
+        expect(node.props._videoLoadError).not.toBe(true);
+    });
+
     it('advances cached nodes per frame and recycles trackers when syncVideos rebuilds the cache', () => {
         const video = new MockVideo();
         vi.stubGlobal('document', { createElement: () => video });

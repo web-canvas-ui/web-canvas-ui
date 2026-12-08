@@ -96,6 +96,70 @@ it('resolves transformed and clipped clickable content and preserves underlying 
     expect(node.props.onClick).not.toHaveBeenCalled();
 });
 
+describe.each([
+    ['switch', 40, true],
+    ['glassSwitch', 40, true],
+    ['radio', 65, 'B'],
+    ['glassRadio', 65, 'B'],
+    ['checkbox', 65, ['A', 'B']],
+    ['glassCheckbox', 65, ['A', 'B']],
+    ['slider', 80, 50],
+    ['glassSlider', 80, 50],
+] as const)('scaled %s interaction', (type, localX, expected) => {
+    it('maps the rendered position back to the control before changing its value', () => {
+        const changed = vi.fn();
+        const { node, core, state, canvas, event } = setup(type, {
+            scaleX: 2,
+            scaleY: 1.5,
+            options: ['A', 'B'],
+            value: type.includes('Checkbox') || type === 'checkbox' ? ['A'] : 'A',
+            checked: false,
+            onChange: changed,
+        });
+        const x = 10 + localX * 2;
+        const y = 10 + 14 * 1.5;
+        expect(findHit(core, canvas, x, y)).toMatchObject({ node, x: localX, y: 14 });
+        pointerDown(core, state, event(x, y));
+        expect(changed).toHaveBeenCalledExactlyOnceWith(expected);
+    });
+});
+
+it('hits a button through nested rotation, nonuniform scaling, CSS size and pixel ratio', () => {
+    const onClick = vi.fn();
+    const { root, node, core, state, canvas, event } = setup('button', {
+        width: 80,
+        height: 30,
+        scaleX: 2,
+        scaleY: 1.5,
+        onClick,
+    });
+    const group = new SceneNode('group', {
+        x: 100,
+        y: 20,
+        rotation: Math.PI / 2,
+        scaleX: 1.5,
+        scaleY: 0.75,
+    });
+    root.children.splice(0, 1, group);
+    group.parent = root;
+    group.children.push(node);
+    node.parent = group;
+    canvas.width = 400;
+    canvas.height = 400;
+    canvas.getBoundingClientRect = () =>
+        ({ left: 50, top: 25, width: 200, height: 200 }) as DOMRect;
+    core.pixelRatio = 2;
+    const x = 50 + 81.25;
+    const y = 25 + 95;
+    const hit = findHit(core, canvas, x, y);
+    expect(hit?.node).toBe(node);
+    expect(hit?.x).toBeCloseTo(20);
+    expect(hit?.y).toBeCloseTo(10);
+    pointerDown(core, state, event(x, y));
+    pointerUp(core, state, event(x, y));
+    expect(onClick).toHaveBeenCalledOnce();
+});
+
 describe('GlassTabs interaction', () => {
     const options = ['Day', 'Week', { label: 'Month', value: 'month', disabled: true }];
 

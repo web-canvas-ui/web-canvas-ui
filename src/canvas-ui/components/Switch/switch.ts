@@ -1,14 +1,12 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { number, string, themeColor } from '../draw-utils';
+import { string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface SwitchProps extends TransformProps, FormControlProps {
     checked?: boolean;
     defaultChecked?: boolean;
     disabled?: boolean;
-    width?: number;
-    height?: number;
     onColor?: string;
     offColor?: string;
     thumbColor?: string;
@@ -16,10 +14,12 @@ export interface SwitchProps extends TransformProps, FormControlProps {
 }
 
 export const Switch = createComponent<SwitchProps>('switch');
+export const SWITCH_WIDTH = 44;
+export const SWITCH_HEIGHT = 24;
 
 export function drawSwitch(context: CanvasRenderingContext2D, props: SwitchProps): void {
-    const width = number(props.width, 44);
-    const height = number(props.height, 24);
+    const width = SWITCH_WIDTH;
+    const height = SWITCH_HEIGHT;
     const radius = height / 2;
     const checked = Boolean(props.checked);
     context.beginPath();

@@ -17,6 +17,7 @@ title: 例子
 | ECharts 示例 | ECharts 图表在画布引擎上的集成 | [echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) |
 | 表格示例 | 数据表格渲染与交互 | [table-demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) |
 | Box2D 物理示例 | 画布上的 2D 物理模拟 | [Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6) |
+| Bounce 示例 | 弹跳球示例 | [bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w) |
 
 ## 本地演示
 

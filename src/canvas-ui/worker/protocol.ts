@@ -20,6 +20,7 @@ export interface WorkerVideoState {
     loop: boolean;
     fullscreen?: boolean;
     error?: string;
+    loadFailed?: boolean;
 }
 
 export interface WorkerCallbackReference {
@@ -67,7 +68,7 @@ export type WorkerRequest =
       }
     | { type: 'wheel'; x: number; y: number; deltaY: number }
     | { type: 'callback-result'; requestId: number; value?: unknown; error?: string }
-    | { type: 'bridge-event'; id: string; event: string; value?: unknown }
+    | { type: 'bridge-event'; id: string; event: string; value?: unknown; revision?: number }
     | { type: 'file-result'; requestId: number; files: File[] }
     | { type: 'video-state'; id: string; state: WorkerVideoState }
     | { type: 'video-frame'; id: string; frame: ImageBitmap; state: WorkerVideoState }
@@ -99,7 +100,14 @@ export interface WorkerPointer {
 
 export type WorkerBridgeRequest =
     | { type: 'bridge'; method: 'mount'; id: string; props: TextControlProps; layout: InputLayout }
-    | { type: 'bridge'; method: 'update'; id: string; props: TextControlProps; layout: InputLayout }
+    | {
+          type: 'bridge';
+          method: 'update';
+          id: string;
+          props: TextControlProps;
+          layout: InputLayout;
+          inputRevision?: number;
+      }
     | { type: 'bridge'; method: 'unmount'; id: string }
     | { type: 'bridge'; method: 'focus'; id: string }
     | {
@@ -158,4 +166,11 @@ export interface CustomHitDescriptor {
     transform: readonly [number, number, number, number, number, number];
     width: number;
     height: number;
+    scrollTop?: number;
+    maxScroll?: number;
+    clips?: Array<{
+        transform: readonly [number, number, number, number, number, number];
+        width: number;
+        height: number;
+    }>;
 }

@@ -8,9 +8,11 @@ title: 'Switch'
 
 开关控件。支持[通用属性](common.html)。
 
+基础尺寸为 44 × 24，可使用 `scaleX` 和 `scaleY` 缩放。
+已移除的 `width`、`height` 和 `size` 属性传入时会报错。
+
 | 属性               | 类型                         |             默认值 | 说明               |
 | ------------------ | ---------------------------- | -----------------: | ------------------ |
-| `width` / `height` | `number`                     |        `44` / `24` | 开关宽高。         |
 | `checked`          | `boolean`                    |                  — | 受控开关状态。     |
 | `defaultChecked`   | `boolean`                    |            `false` | 非受控初始状态。   |
 | `disabled`         | `boolean`                    |            `false` | 禁止切换。         |

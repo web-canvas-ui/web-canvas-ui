@@ -55,6 +55,8 @@ OR
 
 [▶️ Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6)
 
+[▶️ bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w)
+
 ## 环境与导入
 
 `web-canvas-ui`采用了“核心引擎 + 框架适配器”的架构设计。为了让你获得最佳的性能和原生开发体验，并确保主Canvas项目已配置相应框架：React 19+、Vue 3、Svelte 5+ 或 Angular 17+。

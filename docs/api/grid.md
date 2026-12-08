@@ -51,6 +51,8 @@ During a scrollbar drag, the Worker may coalesce intermediate pointer moves when
 
 For large data sets, use `<Grid ... height={180} virtual>` (Angular: `[virtual]="true"`). Only items within the viewport and approximately one row above and below it are mounted; the window updates as you scroll, and row and column spans still affect layout. Offscreen items are unmounted, so store uncontrolled input and other state externally using controlled values and stable keys. Visibility is based on the cell area, not overflow caused by drawing, rotation, or scaling. Initial layout and framework child creation still process all supplied items.
 
+When a virtual Grid contains only GridItem, Group, Rect, Circle and Text nodes, scrolling updates its visible children without reconciling the entire scene. Other content uses the normal reconciliation path. With Canvas `staticCache` enabled, eligible Grid scrolling can also repaint only the affected region; unsafe or simultaneous changes may still require a full repaint.
+
 Where possible, unchanged static virtual grids reuse their drawing when other components repaint. Scrolling, content changes, and theme changes invalidate it. Grids containing videos, images, `CustomDraw`, or `CanvasView` are drawn normally to keep dynamic content current. In React, memoize the whole Grid element with `useMemo` to avoid recreating and compiling its children when unrelated state changes; include the data and all values affecting the list in the dependency array:
 
 The Worker can also reuse an unchanged memoized React virtual Grid instead of retransmitting its children. Grids containing forms, `CustomDraw`, `CanvasView`, or transferable bitmaps are retransmitted to preserve their behavior.

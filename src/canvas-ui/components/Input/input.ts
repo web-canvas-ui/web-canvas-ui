@@ -1,8 +1,8 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { number, string, themeColor, verticalScrollbarWidth, wrapText } from '../draw-utils';
+import { number, string, themeColor, verticalScrollbarWidth } from '../draw-utils';
 import { createComponent } from '../shared';
-import { measureTextareaLayout } from './textarea-layout';
+import { measureTextareaLayout, type TextareaLayoutSnapshot } from './textarea-layout';
 import { textInputHeight } from './size';
 
 export interface InputProps extends TransformProps, FormControlProps {
@@ -42,6 +42,7 @@ export type InputDrawProps = InputProps & {
     _scrollTop?: number;
     _scrollHeight?: number;
     _scrollClientWidth?: number;
+    _textareaLayout?: TextareaLayoutSnapshot;
     _transparentSurface?: boolean;
     rows?: number;
 };
@@ -116,11 +117,20 @@ export function drawInput(
         0,
         Math.min(number(props.cursorPos, value.length), text.length),
     );
+    const layoutText = text || placeholder;
+    const snapshot = props._textareaLayout;
     const textareaLayout = multiline
-        ? measureTextareaLayout(text || placeholder, context.font, contentWidth, cursorPosition)
+        ? snapshot?.text === layoutText &&
+          snapshot.font === context.font &&
+          snapshot.width === contentWidth &&
+          (nativeCaret || snapshot.cursor === cursorPosition)
+            ? snapshot.layout
+            : measureTextareaLayout(layoutText, context.font, contentWidth, cursorPosition)
         : null;
     const lines =
-        multiline && !textareaLayout ? wrapText(context, text || placeholder, contentWidth) : [];
+        multiline && !textareaLayout
+            ? wrapTextarea(context, text || placeholder, contentWidth)
+            : [];
     const lineCount = textareaLayout?.lines.length ?? lines.length;
     const contentHeight = multiline
         ? Math.max(number(props._scrollHeight, 0), lineCount * lineHeight + padding * 2)
@@ -254,6 +264,22 @@ export function drawInput(
         context.textAlign = 'center';
         context.fillText('×', width - 12, height / 2);
     }
+}
+
+function wrapTextarea(context: CanvasRenderingContext2D, text: string, width: number): string[] {
+    const lines: string[] = [];
+    for (const paragraph of text.split('\n')) {
+        let line = '';
+        for (const character of paragraph) {
+            if (line && context.measureText(line + character).width > width) {
+                lines.push(line);
+                line = '';
+            }
+            line += character;
+        }
+        lines.push(line);
+    }
+    return lines;
 }
 
 function drawTextareaScrollbar(

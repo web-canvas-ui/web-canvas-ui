@@ -14,7 +14,7 @@ title: 'GlassRadio'
 ```
 
 `value` 和 `defaultValue` 为字符串，`onChange` 接收字符串。`options`、`direction`、`gap`、
-`optionHeight`、`fontSize`、`color`、`disabledColor` 和尺寸属性与 Radio 相同。
+`optionHeight`、`fontSize`、`color`、`disabledColor`、`scaleX` 和 `scaleY` 与 Radio 相同。
 选中标记使用 `--canvas-ui-choice-active`，不提供 `activeColor` 和 `borderColor`。
 支持禁用单个选项；减少动态效果时悬停反馈立即切换。玻璃只折射同一 Canvas 中先前绘制的内容；
 所在虚拟网格不使用位图缓存。支持 React、Vue、Svelte 和 Angular

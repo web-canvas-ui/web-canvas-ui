@@ -6,7 +6,7 @@ title: 'Textarea'
 {% raw %}
 # `<Textarea>`
 
-Multi-line text input; inherits value, size, style, and callback props from `<Input>`. Content scrolls inside the box with a visible scrollbar when overflowing; `type`, `readOnly` and `clearable` are not supported. Additional prop:
+Multi-line text input; inherits value, size, style, and callback props from `<Input>`. Text wraps by character, including within words. Content scrolls inside the box with a visible scrollbar when overflowing; `type`, `readOnly` and `clearable` are not supported. Additional prop:
 
 | Prop   | Type     | Description                                                                          |
 | ------ | -------- | ------------------------------------------------------------------------------------ |

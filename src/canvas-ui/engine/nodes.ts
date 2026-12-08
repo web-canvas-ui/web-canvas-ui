@@ -3,6 +3,7 @@ import type { CanvasUIEventTarget, InputLayout } from '../types';
 import { number } from '../components/draw-utils';
 import { alertSize } from '../components/Alert';
 import { choiceGroupSize } from '../components/ChoiceGroup';
+import { SWITCH_HEIGHT, SWITCH_WIDTH } from '../components/Switch';
 import { glassTabsSize } from '../glass-components/GlassTabs';
 import { textInputHeight } from '../components/Input';
 import { componentHeight, componentWidth } from '../components/size';
@@ -171,7 +172,8 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
                 : isButtonKind(node.type)
                   ? 40
                   : 36;
-    if (isSwitchKind(node.type) || isSliderKind(node.type)) {
+    if (isSwitchKind(node.type)) return { width: SWITCH_WIDTH, height: SWITCH_HEIGHT };
+    if (isSliderKind(node.type)) {
         return {
             width: number(node.props.width, widthFallback),
             height: number(node.props.height, heightFallback),

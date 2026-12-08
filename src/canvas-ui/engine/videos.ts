@@ -9,6 +9,12 @@ type NativeFullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => 
 const remoteVideoIds = new WeakMap<SceneNode, string>();
 let nextRemoteVideoId = 1;
 
+function setVideoLoadError(node: SceneNode, src: string, failed: boolean): void {
+    if (node.props.src === src && (node.props._videoLoadError === true) !== failed) {
+        node.setProps({ _videoLoadError: failed });
+    }
+}
+
 export function enterVideoFullscreen(managed: ManagedVideo, node: SceneNode): void {
     if (managed.fullscreenCleanup) return;
     if (managed.enterFullscreen) {
@@ -159,8 +165,9 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                 managed = core.inputBridge.mountVideo(
                     id,
                     src,
-                    (error) => {
+                    (error, loadFailed) => {
                         core.scene.markDirty();
+                        if (!error || loadFailed) setVideoLoadError(node, src, Boolean(error));
                         if (error) {
                             const onError = node.props.onError as
                                 ((error: Error) => void) | undefined;
@@ -196,6 +203,7 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                 src,
                 (error) => {
                     core.scene.markDirty();
+                    setVideoLoadError(node, src, Boolean(error));
                     if (error) {
                         (node.props.onError as ((error: Error) => void) | undefined)?.(error);
                     }
@@ -222,10 +230,9 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
 }
 
 /**
- * Keeps the scene dirty exactly while a video advances: a drawn frame is worth one repaint,
- * so a new frame (or a video that just started playing) dirties the scene once. Paused, ended
- * and hidden videos cost nothing, and the loop survives seeks and playback-rate changes
- * because it watches `currentTime` rather than a paused flag.
+ * Applies playback controls and schedules redraws. Worker videos repaint when a decoded
+ * frame arrives; their native overlay fallback only needs Canvas repaints for visible controls.
+ * Main-thread videos still repaint while playing because their frames are drawn directly.
  *
  * <p>Walks the node list cached by {@link syncVideos} instead of traversing the scene, so this
  * per-frame pass costs O(video nodes) rather than O(scene nodes); recycling of trackers for
@@ -258,14 +265,26 @@ export function advanceVideos(core: EngineCore, state: EngineState): void {
         const frame = state.videoFrames.get(node);
         if (!frame || frame.src !== src) {
             // First draw of this node (or a src switch): the frame is on screen now.
-            state.videoFrames.set(node, { src, time: -1, playing: false });
+            state.videoFrames.set(node, { src, time: -1, duration: -1, playing: false });
             repaint = true;
             continue;
         }
         const playing = !video.paused && !video.ended;
         const time = video.currentTime;
-        if (playing || time !== frame.time || frame.playing) repaint = true;
+        if (video.workerProxy) {
+            const controlsVisible =
+                props.controls === true &&
+                (props.controlsOnHover !== true || node.props._videoControlsVisible === true);
+            if (
+                controlsVisible &&
+                (time !== frame.time ||
+                    video.duration !== frame.duration ||
+                    playing !== frame.playing)
+            )
+                repaint = true;
+        } else if (playing || time !== frame.time || frame.playing) repaint = true;
         frame.time = time;
+        frame.duration = video.duration;
         frame.playing = playing;
     }
     if (repaint) core.scene.markPaintDirty();

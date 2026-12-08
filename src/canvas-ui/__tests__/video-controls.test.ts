@@ -320,6 +320,27 @@ function mockContext(): CanvasRenderingContext2D & Record<string, ReturnType<typ
 }
 
 describe('drawVideo controls bar', () => {
+    it('shows a centered failure message instead of frames or controls', () => {
+        const context = mockContext();
+        drawVideo(context, {
+            src: 'failed.mp4',
+            width: 320,
+            height: 180,
+            controls: true,
+            _videoLoadError: true,
+        });
+        expect(context.fillRect).toHaveBeenCalledWith(0, 0, 320, 180);
+        expect(context.fillText).toHaveBeenCalledExactlyOnceWith(
+            'Video failed to load',
+            160,
+            90,
+            304,
+        );
+        expect(context.drawImage).not.toHaveBeenCalled();
+        expect(context.textAlign).toBe('center');
+        expect(context.textBaseline).toBe('middle');
+    });
+
     it('uses video theme colors and lets explicit control colors override them', () => {
         const colors: Record<string, string> = {
             '--canvas-ui-video-controls-bar': '#112233',

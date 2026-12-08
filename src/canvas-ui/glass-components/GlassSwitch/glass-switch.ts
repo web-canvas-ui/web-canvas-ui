@@ -1,4 +1,4 @@
-import type { SwitchProps } from '../../components/Switch';
+import { SWITCH_HEIGHT, SWITCH_WIDTH, type SwitchProps } from '../../components/Switch';
 import { number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
@@ -16,9 +16,8 @@ export function drawGlassSwitch(
     context: CanvasRenderingContext2D,
     props: GlassSwitchDrawProps,
 ): void {
-    const width = number(props.width, 44);
-    const height = number(props.height, 24);
-    if (width <= 0 || height <= 0) return;
+    const width = SWITCH_WIDTH;
+    const height = SWITCH_HEIGHT;
     const radius = Math.min(width, height) / 2;
     const inset = Math.min(3, radius / 2);
     const thumbRadius = radius - inset;

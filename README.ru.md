@@ -49,6 +49,8 @@ npm run dev
 
 [▶️ Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6)
 
+[▶️ bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w)
+
 ## Окружение и импорт
 
 `web-canvas-ui` использует архитектуру «общее ядро + адаптеры фреймворков». Для оптимальной производительности и привычного процесса разработки убедитесь, что основной Canvas-проект настроен для выбранного фреймворка: React 19+, Vue 3, Svelte 5+ или Angular 17+.

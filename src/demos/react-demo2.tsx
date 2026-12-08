@@ -1,4 +1,4 @@
-import { StrictMode, useState,useEffect, useMemo } from 'react';
+import { StrictMode, useState, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
     Canvas, Group, Stack, Flex,
@@ -7,9 +7,34 @@ import {
     Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
     Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
     Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message,
-    Menu
+    Menu,Table,ScrollView,Pagination,
+    GlassButton, GlassTabs, GlassCard, GlassSlider, GlassSwitch,
+    GlassRadio, GlassCheckbox, GlassInput
 } from '../canvas-ui/react';
+import type { TableColumn, TableRow } from '../canvas-ui/react';
 import './index.css';
+import videoSrc from '../assets/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4?url';
+const TOTAL_ROWS = 500;
+
+const COLUMNS: TableColumn[] = [
+    { key: 'id', title: 'ID', width: 60 },
+    { key: 'name', title: 'Name', width: 180 },
+    { key: 'email', title: 'Email', width: 220 },
+    { key: 'role', title: 'Role', width: 120 },
+    { key: 'status', title: 'Status', width: 100 },
+];
+const ROLES = ['Admin', 'User', 'Editor', 'Viewer', 'Moderator'];
+const STATUSES = ['Active', 'Pending', 'Inactive', 'Banned'];
+function generateData(count: number): TableRow[] {
+    return Array.from({ length: count }, (_, i) => ({
+        key: String(i + 1),
+        id: i + 1,
+        name: `User ${i + 1}`,
+        email: `user${i + 1}@example.com`,
+        role: ROLES[Math.floor(Math.random() * ROLES.length)],
+        status: STATUSES[Math.floor(Math.random() * STATUSES.length)],
+    }));
+}
 
 function DemoApp() {
     const [count, setCount] = useState(0);
@@ -25,12 +50,22 @@ function DemoApp() {
     const [stackHorizontal, setStackHorizontal] = useState(false);
     const [flexNarrow, setFlexNarrow] = useState(false);
 
+    const performanceRef = useRef<HTMLSpanElement>(null);
+    const performanceSamplesRef = useRef({
+        lastReport: 0,
+        durations: [] as number[],
+        ratios: [] as number[],
+        partialFrames: 0,
+        totalFrames: 0,
+        lastRenderId: 0,
+    });
+
     const bg = dark ? '#1f1f1f' : '#fafafa';
     const border = dark ? '#444' : '#e5e5e5';
     const fg = dark ? '#f5f5f5' : '#222';
     const muted = dark ? '#aaa' : '#666';
-    const width = 1200;
-    const height = 1600;
+    const width = 1400;
+    const height = 2600;
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);
     const [radioValue, setRadioValue] = useState('Medium');
@@ -54,6 +89,31 @@ function DemoApp() {
             ))}
         </Grid>
     ), [data, span2Width]);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
+        const [tableData] = useState(() => generateData(TOTAL_ROWS));
+    const [filter, setFilter] = useState('');
+    const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+    const [borderColor, setBorderColor] = useState('#e5e7eb');
+    const [borderWidth, setBorderWidth] = useState(1);
+    const [showRowBorder, setShowRowBorder] = useState(false);
+    const [showVerticalBorder, setShowVerticalBorder] = useState(true);
+    const filteredData = useMemo(() => {
+        let result = tableData;
+        if (filter) {
+            const f = filter.toLowerCase();
+            result = result.filter(
+                (row) =>
+                    String(row.name).toLowerCase().includes(f) ||
+                    String(row.email).toLowerCase().includes(f) ||
+                    String(row.role).toLowerCase().includes(f) ||
+                    String(row.status).toLowerCase().includes(f),
+            );
+        }
+        return result;
+    }, [data, filter]);
+    const totalWidth = COLUMNS.reduce((sum, c) => sum + c.width, 0) + 56; // + selection column
+
 
     const items = [
     {
@@ -145,15 +205,49 @@ function DemoApp() {
                 Everything below is rendered onto a single HTML5 <code>&lt;canvas&gt;</code> by the
                 engine — try the button, slider, switch and input.
             </p>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <button onClick={() => message.info('这是一条提示')}>信息消息</button>
-                <button onClick={() => message.success('保存成功')}>成功消息</button>
-                <button onClick={() => message.warning('请检查输入')}>警告消息</button>
-                <button onClick={() => message.error('保存失败')}>错误消息</button>
-            </div>
+            <p style={{ marginTop: 0, color: '#333', fontSize: 12,position: 'fixed', top: 140, left: 50,zIndex: 1000 }}>
+                Render: <span ref={performanceRef}>warming up…</span>
+            </p>
             <Canvas
                 width={width}
                 height={height}
+                staticCache
+                onFrame={(time, context) => {
+                    const stats = context.renderStats;
+                    const samples = performanceSamplesRef.current;
+                    if (stats?.renderId !== undefined && stats.renderId !== samples.lastRenderId) {
+                        samples.lastRenderId = stats.renderId;
+                        samples.durations.push(stats.duration);
+                        samples.ratios.push(stats.paintPixels / stats.canvasPixels);
+                        samples.partialFrames += stats.mode === 'partial' ? 1 : 0;
+                        samples.totalFrames++;
+                    }
+                    if (time - samples.lastReport < 500) return;
+                    if (!samples.totalFrames) {
+                        if (performanceRef.current)
+                            performanceRef.current.textContent = 'idle · 0 renders';
+                        samples.lastReport = time;
+                        return;
+                    }
+                    const durations = samples.durations.sort((a, b) => a - b);
+                    const averageDuration =
+                        durations.reduce((sum, value) => sum + value, 0) / durations.length;
+                    const p95 =
+                        durations[
+                            Math.ceil(durations.length * 0.95) - 1
+                        ];
+                    const averageRatio =
+                        samples.ratios.reduce((sum, value) => sum + value, 0) /
+                        samples.ratios.length;
+                    if (performanceRef.current) {
+                        performanceRef.current.textContent = `${samples.totalFrames} renders · avg ${averageDuration.toFixed(2)}ms · P95 ${p95.toFixed(2)}ms · partial ${Math.round((samples.partialFrames / samples.totalFrames) * 100)}% · paint ${Math.round(averageRatio * 100)}%`;
+                    }
+                    samples.lastReport = time;
+                    samples.durations = [];
+                    samples.ratios = [];
+                    samples.partialFrames = 0;
+                    samples.totalFrames = 0;
+                }}
                 ariaLabel="React canvas demo"
                 style={{ border: '1px solid #ddd', borderRadius: 12 }}
                 className={`${theme}`}
@@ -245,7 +339,7 @@ function DemoApp() {
                     <Text x={20} y={1075} color={fg} text={`数量：${quantity ?? '未填写'}`} />
                 </Group>
                 <Progress x={425} y={50} value={56} borderRadius={6} showText/>
-                <Image x={425} y={130} src={'https://image.taixg.cn/202603/1772683098734.jpg'} width={320} height={100} />
+                <Image x={525} y={130} src={'https://picsum.photos/id/123/220/100'} width={220} height={100} />
                 <Collapse x={425} y={240} width={320} defaultActiveKeys={['details']} accordion>
                     <CollapseItem id="details" title="Details" height={72}>
                         <Text x={12} y={8} text="Panel content" />
@@ -266,6 +360,18 @@ function DemoApp() {
                         <Image width={320} height={180} src="https://picsum.photos/id/237/200/300" objectFit="cover" />
                     </CarouselItem>
                 </Carousel>
+                <ScrollView x={425} y={880} width={280} height={380} onScroll={(top) => console.log(top)}>
+                    <Text x={12} y={12} text="联系方式" />
+                    <Input x={12} y={60} placeholder="姓名" />
+                    <Input x={12} y={100} placeholder="邮箱" />
+                    <Stack x={12} y={140} gap={24}>
+                        {
+                            filteredData.map((item, index) => (
+                                <Input key={index} placeholder={`邮箱${index + 1}`} />
+                            ))
+                        }
+                    </Stack>
+                </ScrollView>
                 <CustomDraw
                     x={825}
                     y={24}
@@ -290,7 +396,7 @@ function DemoApp() {
                 <Video
                     x={760}
                     y={590}
-                    src="https://meilin.siginfo.cn/txgh5/static/city/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4"
+                    src={videoSrc}
                     width={320}
                     height={180}
                     objectFit="cover"
@@ -304,7 +410,7 @@ function DemoApp() {
                 <Video
                     x={760}
                     y={790}
-                    src="https://meilin.siginfo.cn/txgh5/static/city/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4"
+                    src={videoSrc}
                     width={320}
                     height={180}
                     objectFit="cover"
@@ -332,6 +438,99 @@ function DemoApp() {
                     defaultSelectedKey="input"
                     onSelect={(key) => console.log(key)}
                 />;
+
+                                    <Table
+                                        x={600}
+                                        y={1340}
+                                        width={totalWidth}
+                                        height={520}
+                                        columns={COLUMNS}
+                                        rows={filteredData}
+                                        selectable
+                                        selectedRowKeys={selectedKeys}
+                                        onSelectionChange={setSelectedKeys}
+                                        rowHeight={44}
+                                        headerHeight={44}
+                                        emptyText="No matching users"
+                                        borderColor={borderColor}
+                                        borderWidth={borderWidth}
+                                        showRowBorder={showRowBorder}
+                                        showVerticalBorder={showVerticalBorder}
+                                    />
+                    <Pagination
+                        x={600}
+                        y={1880}
+                        total={100}
+                        current={page}
+                        pageSize={pageSize}
+                        onChange={(newPage) => setPage(newPage)}
+                        onPageSizeChange={(newPageSize) => setPageSize(newPageSize)}
+                    />
+                {/* Glass Components Demo Section */}
+                <Stack x={16} y={1480} gap={24}>
+                    <Text fontSize={20} color={fg} text="Glass Components" />
+                    <Text fontSize={14} color={muted} text="玻璃态组件演示" />
+                    <Circle radius={30} color="red" />
+                    <GlassInput
+                        width={280}
+                        value={name}
+                        onChange={setName}
+                        placeholder="玻璃输入框"
+                        ariaLabel="玻璃输入框"
+                        clearable
+                    />
+                    <GlassButton
+                        text="Click me"
+                        onClick={() => setCount((c) => c + 1)}
+                    />
+                    <GlassSlider
+                        width={280}
+                        min={0}
+                        max={100}
+                        value={volume}
+                        onChange={setVolume}
+                        ariaLabel="玻璃滑块"
+                    />
+                    <GlassSwitch
+                        checked={dark}
+                        onChange={setDark}
+                        ariaLabel="玻璃开关"
+                    />
+                    <Text fontSize={14} color={fg} text="Dark mode" />
+                    <GlassTabs
+                        width={240}
+                        defaultValue="week"
+                        options={[
+                            { label: '日', value: 'day' },
+                            { label: '周', value: 'week' },
+                            { label: '月', value: 'month' },
+                        ]}
+                    />
+                    <GlassCard width={200} height={132}>
+                        <Text x={18} y={24} text="玻璃卡片" fontSize={18} color={fg} />
+                        <GlassButton
+                             x={18}
+                             y={48}
+                            width={130}
+                            text="试试点击"
+                            onClick={() => {
+                                message.info('卡片按钮');
+                            }}
+                        />
+                    </GlassCard>
+                    <GlassRadio
+                        options={['单选一', '单选二', '单选三']}
+                        defaultValue="单选一"
+                        color={fg}
+                        ariaLabel="玻璃单选框"
+                    />
+                    <GlassCheckbox
+                        options={['多选一', '多选二', '多选三']}
+                        defaultValue={['多选一']}
+                        color={fg}
+                        ariaLabel="玻璃多选框"
+                    />
+                </Stack>
             </Canvas>
         </div>
     );

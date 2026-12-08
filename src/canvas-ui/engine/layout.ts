@@ -4,7 +4,7 @@ import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode }
 import { measureLines, measureTextWidth, number } from '../components/draw-utils';
 import { measureTextBox } from '../components/Text';
 import { textInputHeight } from '../components/Input';
-import { isInputKind } from '../components/shared';
+import { isCheckboxKind, isInputKind, isRadioKind, isSwitchKind } from '../components/shared';
 import { NUMBER_BUTTON_WIDTH, validateInputNumber } from '../components/InputNumber';
 import type { TextBox, TextDrawProps } from '../components/Text';
 import { multiplyTransform } from './transform';
@@ -24,6 +24,7 @@ import { createTableChildren, validateTableProps } from '../components/Table';
 import {
     createPaginationChildren,
     pageCount,
+    paginationWidth,
     validatePaginationProps,
 } from '../components/Pagination';
 import { menuMetrics, validateMenuProps } from '../components/Menu/logic';
@@ -156,6 +157,14 @@ export function prepare(
     return vnodes.map((vnode, index) => {
         const path = descriptorKey(vnode, index, parentPath);
         const props = vnode.props;
+        if (isSwitchKind(vnode.type) || isRadioKind(vnode.type) || isCheckboxKind(vnode.type)) {
+            for (const key of ['width', 'height', 'size'] as const) {
+                if (props[key] !== undefined)
+                    throw new TypeError(
+                        `${vnode.type} does not support ${key}; use scaleX/scaleY.`,
+                    );
+            }
+        }
         if (vnode.type === 'alert') {
             if (typeof props.title !== 'string')
                 throw new TypeError('Alert title must be a string.');
@@ -292,49 +301,88 @@ export function prepare(
                 props.defaultSelectedRowKeys ??
                 [];
             state.tableSelections.set(path, [...selected]);
-            children = createTableChildren(props, selected, (next) => {
+            const bodyPath = `${path}/kbody`;
+            const bodyHeight = props.height - (props.headerHeight ?? 40);
+            const maxScroll = Math.max(0, props.rows.length * (props.rowHeight ?? 40) - bodyHeight);
+            const scrollTop = Math.max(
+                0,
+                Math.min(maxScroll, state.scrollViewPositions.get(bodyPath) ?? 0),
+            );
+            state.scrollViewPositions.set(bodyPath, scrollTop);
+            const selectionChange = (next: string[]) => {
                 if (props.selectedRowKeys === undefined) {
                     state.tableSelections.set(path, [...next]);
-                    core.refreshVirtualGrids();
+                    if (core.refreshTableSelection) {
+                        const keys = new Set(next);
+                        core.refreshTableSelection(
+                            path,
+                            next,
+                            props.rows.length > 0 && props.rows.every((row) => keys.has(row.key)),
+                        );
+                    } else core.refreshVirtualGrids();
                 }
                 props.onSelectionChange?.(next);
-            });
+            };
+            const getSelectedKeys = () =>
+                props.selectedRowKeys ?? state.tableSelections.get(path) ?? [];
+            const build = (position: number) =>
+                createTableChildren(
+                    props,
+                    getSelectedKeys(),
+                    selectionChange,
+                    position,
+                    getSelectedKeys,
+                );
+            state.tableWindows.set(path, (position) => build(position)[1].children);
+            nextProps._tableStateKey = path;
+            children = build(scrollTop);
         }
         if (vnode.type === 'pagination') {
             validatePaginationProps(props);
             state.activePaginationKeys.add(path);
-            const previous = state.paginationStates.get(path);
-            const pageSize = props.pageSize ?? previous?.pageSize ?? props.defaultPageSize ?? 10;
-            const current = Math.min(
-                pageCount(props.total, pageSize),
-                props.current ?? previous?.current ?? props.defaultCurrent ?? 1,
-            );
-            state.paginationStates.set(path, { current, pageSize });
-            children = createPaginationChildren(
-                props,
-                current,
-                pageSize,
-                (next) => {
-                    if (next === current) return;
-                    if (props.current === undefined) {
-                        state.paginationStates.set(path, { current: next, pageSize });
-                        core.refreshVirtualGrids();
-                    }
-                    props.onChange?.(next, pageSize);
-                },
-                (nextSize) => {
-                    if (nextSize === pageSize) return;
-                    if (props.current === undefined || props.pageSize === undefined) {
-                        state.paginationStates.set(path, {
-                            current: props.current === undefined ? 1 : current,
-                            pageSize: props.pageSize === undefined ? nextSize : pageSize,
-                        });
-                    }
-                    core.refreshVirtualGrids();
-                    props.onPageSizeChange?.(nextSize);
-                    props.onChange?.(1, nextSize);
-                },
-            );
+            const refresh = () => {
+                if (core.refreshPagination) core.refreshPagination(path);
+                else core.refreshVirtualGrids();
+            };
+            const build = () => {
+                const previous = state.paginationStates.get(path);
+                const pageSize =
+                    props.pageSize ?? previous?.pageSize ?? props.defaultPageSize ?? 10;
+                const current = Math.min(
+                    pageCount(props.total, pageSize),
+                    props.current ?? previous?.current ?? props.defaultCurrent ?? 1,
+                );
+                state.paginationStates.set(path, { current, pageSize });
+                return createPaginationChildren(
+                    props,
+                    current,
+                    pageSize,
+                    (next) => {
+                        if (next === current) return;
+                        if (props.current === undefined) {
+                            state.paginationStates.set(path, { current: next, pageSize });
+                            refresh();
+                        }
+                        props.onChange?.(next, pageSize);
+                    },
+                    (nextSize) => {
+                        if (nextSize === pageSize) return;
+                        if (props.current === undefined || props.pageSize === undefined) {
+                            state.paginationStates.set(path, {
+                                current: props.current === undefined ? 1 : current,
+                                pageSize: props.pageSize === undefined ? nextSize : pageSize,
+                            });
+                        }
+                        refresh();
+                        props.onPageSizeChange?.(nextSize);
+                        props.onChange?.(1, nextSize);
+                    },
+                );
+            };
+            state.paginationWindows.set(path, build);
+            nextProps._paginationStateKey = path;
+            children = build();
+            nextProps._paginationWidth = paginationWidth(children);
         }
         if (vnode.type === 'tooltip' || vnode.type === 'popover') {
             const tooltip = vnode.type === 'tooltip';

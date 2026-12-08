@@ -12,19 +12,12 @@ import {
     type FormBinding,
 } from '../components/Form/form';
 import type { ComponentKind, VNode } from '../types';
+import { IDENTITY_TRANSFORM } from '../types';
 import type { EngineCore, EngineState } from './state';
-import { choiceGroupSize } from '../components/ChoiceGroup';
-import { componentHeight } from '../components/size';
-import { uploadHeight } from '../components/Upload';
-import { textInputHeight } from '../components/Input';
-import { number } from '../components/draw-utils';
-import {
-    isSliderKind,
-    isSwitchKind,
-    isRadioKind,
-    isCheckboxKind,
-    isInputKind,
-} from '../components/shared';
+import { SceneNode } from '../scene';
+import { isSliderKind, isSwitchKind, isCheckboxKind } from '../components/shared';
+import { controlSize } from './nodes';
+import { multiplyTransform } from './transform';
 
 interface Field {
     name: string;
@@ -245,26 +238,13 @@ function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
 function formErrorNode(item: VNode, controls: VNode[], message: string, value?: FormValue): VNode {
     const bottom = Math.max(
         ...controls.map((control) => {
-            const height =
-                control.type === 'upload'
-                    ? uploadHeight(
-                          value === undefined ? control.props : { ...control.props, value },
-                      )
-                    : isInputKind(control.type) ||
-                        control.type === 'inputNumber' ||
-                        control.type === 'textarea'
-                      ? textInputHeight(control.props, control.type === 'textarea')
-                      : isRadioKind(control.type) || isCheckboxKind(control.type)
-                        ? choiceGroupSize(control.props).height
-                        : componentHeight(
-                              control.props,
-                              isSwitchKind(control.type)
-                                  ? 24
-                                  : isSliderKind(control.type)
-                                    ? 32
-                                    : 36,
-                          );
-            return number(control.props.y, 0) + height;
+            const props =
+                control.type === 'upload' && value !== undefined
+                    ? { ...control.props, value }
+                    : control.props;
+            const { width, height } = controlSize(new SceneNode(control.type, props));
+            const [, b, , d, , y] = multiplyTransform(IDENTITY_TRANSFORM, props);
+            return y + Math.max(0, b * width) + Math.max(0, d * height);
         }),
     );
     return {

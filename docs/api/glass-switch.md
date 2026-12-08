@@ -10,9 +10,11 @@ A glass switch with a refractive thumb, spring hover and smooth switching. The t
 while moving and returns to its normal size at either end. It uses the same
 state and form behavior as [Switch](switch.html).
 
+The base size is 44 by 24; use `scaleX` and `scaleY` to scale it. The removed
+`width`, `height`, and `size` props cause an error if supplied.
+
 | Prop                         | Type                         | Default     | Description                              |
 | ---------------------------- | ---------------------------- | ----------- | ---------------------------------------- |
-| `width` / `height`           | `number`                     | `44` / `24` | Control dimensions.                      |
 | `checked` / `defaultChecked` | `boolean`                    | `false`     | Controlled / initial uncontrolled state. |
 | `disabled`                   | `boolean`                    | `false`     | Disables interaction.                    |
 | `ariaLabel`                  | `string`                     | `Switch`    | Accessible name.                         |

@@ -24,6 +24,59 @@ function item(index: number, keyed = true): VNode {
 }
 
 describe('virtual grid scrolling', () => {
+    it('reconciles simple virtual grid content without rebuilding unrelated scene nodes', () => {
+        const canvas = {
+            width: 400,
+            height: 200,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }),
+        } as HTMLCanvasElement;
+        const bridge = {
+            setOverlayVisible: () => {},
+            destroy: () => {},
+        } as unknown as WebInputBridge;
+        let siblingReads = 0;
+        const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+        engine.update([
+            {
+                type: 'grid',
+                key: 'grid',
+                props: { columns: 1, width: 100, height: 100, cellHeight: 20, virtual: true },
+                children: Array.from({ length: 1_000 }, (_, i) => ({
+                    type: 'gridItem',
+                    key: String(i),
+                    props: {},
+                    children: [
+                        { type: 'text', key: null, props: { text: String(i) }, children: [] },
+                    ],
+                })),
+            },
+            {
+                type: 'rect',
+                key: 'sibling',
+                props: {
+                    get x() {
+                        siblingReads++;
+                        return 300;
+                    },
+                },
+                children: [],
+            },
+        ]);
+        const readsBeforeScroll = siblingReads;
+        engine.wheel({
+            currentTarget: canvas,
+            clientX: 50,
+            clientY: 50,
+            deltaY: 1000,
+            preventDefault: vi.fn(),
+        });
+        const grid = engine.scene.children[0];
+        expect(grid.props._scrollTop).toBe(1000);
+        expect(grid.children.some((child) => child.children[0].props.text === '50')).toBe(true);
+        expect(siblingReads).toBe(readsBeforeScroll);
+        engine.destroy();
+    });
+
     it('reuses a memoized React grid layout but rebuilds it when the element changes', () => {
         const grid = React.createElement(Grid, {
             columns: 1,

@@ -29,6 +29,25 @@ function vnode(
 // --- passthrough & transform ------------------------------------------------
 
 describe('prepare · passthrough', () => {
+    it.each(['switch', 'glassSwitch', 'radio', 'glassRadio', 'checkbox', 'glassCheckbox'] as const)(
+        'rejects removed dimensions on %s',
+        (type) => {
+            for (const key of ['width', 'height', 'size']) {
+                expect(() =>
+                    prepare(
+                        makeCore(),
+                        new EngineState(),
+                        [vnode(type, { [key]: key === 'size' ? { width: 40 } : 40 })],
+                        [1, 0, 0, 1, 0, 0],
+                        true,
+                        'root',
+                        [],
+                    ),
+                ).toThrow(`${type} does not support ${key}; use scaleX/scaleY.`);
+            }
+        },
+    );
+
     it('records effective user visibility on plain nodes', () => {
         const state = new EngineState();
         const out = prepare(
@@ -62,6 +81,24 @@ describe('prepare · passthrough', () => {
 // --- text controls ----------------------------------------------------------
 
 describe('prepare · text controls', () => {
+    it('composes scaled input overlays with ancestor transforms', () => {
+        const descriptions: TextControlDescription[] = [];
+        prepare(
+            makeCore(),
+            new EngineState(),
+            [
+                vnode('group', { x: 20, y: 30, scaleX: 2, scaleY: 3 }, [
+                    vnode('input', { x: 10, y: 5, scaleX: 0.5, scaleY: 2 }),
+                ]),
+            ],
+            [1, 0, 0, 1, 0, 0],
+            true,
+            'root',
+            descriptions,
+        );
+        expect(descriptions[0].layout.transform).toEqual([1, 0, 0, 6, 40, 45]);
+    });
+
     it('emits a description whose layout transform includes ancestor offsets', () => {
         const state = new EngineState();
         const descriptions: TextControlDescription[] = [];

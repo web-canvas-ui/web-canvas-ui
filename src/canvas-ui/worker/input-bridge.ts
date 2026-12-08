@@ -8,6 +8,7 @@ import type {
     WebInputBridge,
 } from '../types';
 import type { WorkerBridgeRequest, WorkerVideoState } from './protocol';
+import type { TextareaLayoutSnapshot } from '../components/Input/textarea-layout';
 
 type BridgeEventHandler = (...args: unknown[]) => void;
 
@@ -15,14 +16,21 @@ export class WorkerInputBridge implements WebInputBridge {
     readonly deferImageErrors = true;
     readonly nativeEmailCaret = true;
     private readonly inputEvents = new Map<string, InputEvents>();
+    private readonly inputRevisions = new Map<string, number>();
+    private readonly unchangedInputs = new Map<
+        string,
+        { props: TextControlProps; layout: InputLayout }
+    >();
+    private readonly focusedInputs = new Set<string>();
     private readonly fileCallbacks = new Map<number, (files: File[]) => void>();
     private readonly accessibilityCallbacks = new Map<number, BridgeEventHandler>();
+    private readonly accessibilityCallbackIds = new Map<string, number>();
     private readonly videos = new Map<
         string,
         {
             resource: CanvasVideoResource;
             state: RemoteVideoState;
-            onLoad: (error: Error | null) => void;
+            onLoad: (error: Error | null, loadFailed?: boolean) => void;
             onTime: (currentTime: number, duration: number) => void;
             onFrame: (frame: CanvasImageSource, state: CanvasVideoState) => void;
             retiredFrames: ImageBitmap[];
@@ -47,21 +55,52 @@ export class WorkerInputBridge implements WebInputBridge {
         events: InputEvents,
     ): () => void {
         this.inputEvents.set(id, events);
-        this.post({ type: 'bridge', method: 'mount', id, props: serializableProps(props), layout });
+        const serializable = serializableProps(props);
+        this.rememberInput(id, serializable, layout);
+        this.post({ type: 'bridge', method: 'mount', id, props: serializable, layout });
         return () => {
             this.inputEvents.delete(id);
+            this.inputRevisions.delete(id);
+            this.unchangedInputs.delete(id);
+            this.focusedInputs.delete(id);
             this.post({ type: 'bridge', method: 'unmount', id });
         };
     }
 
     update(id: string, props: TextControlProps, layout: InputLayout): void {
+        const serializable = serializableProps(props);
+        const previous = this.unchangedInputs.get(id);
+        if (
+            previous &&
+            !this.focusedInputs.has(id) &&
+            sameInputProps(previous.props, serializable) &&
+            sameInputLayout(previous.layout, layout)
+        )
+            return;
+        this.rememberInput(id, serializable, layout);
         this.post({
             type: 'bridge',
             method: 'update',
             id,
-            props: serializableProps(props),
+            props: serializable,
             layout,
+            inputRevision: this.inputRevisions.get(id) ?? 0,
         });
+    }
+
+    private rememberInput(id: string, props: TextControlProps, layout: InputLayout): void {
+        if (
+            (id.startsWith('input:') || id.startsWith('glassInput:')) &&
+            Object.values(props).every(
+                (value) =>
+                    value === null || (typeof value !== 'object' && typeof value !== 'function'),
+            )
+        ) {
+            this.unchangedInputs.set(id, {
+                props: { ...props },
+                layout: { ...layout, transform: [...layout.transform] },
+            });
+        } else this.unchangedInputs.delete(id);
     }
 
     focus(id: string): void {
@@ -97,23 +136,46 @@ export class WorkerInputBridge implements WebInputBridge {
     }
 
     syncAccessibility(snapshot: AccessibilitySnapshot): void {
+        const nextIds = new Map<string, number>();
         this.accessibilityCallbacks.clear();
-        const serialize = (value: unknown): unknown => {
+        const serialize = (value: unknown, path: string[]): unknown => {
             if (typeof value === 'function') {
-                const id = this.nextCallbackId++;
+                const key = JSON.stringify(path);
+                const id = this.accessibilityCallbackIds.get(key) ?? this.nextCallbackId++;
+                nextIds.set(key, id);
                 this.accessibilityCallbacks.set(id, value as BridgeEventHandler);
                 return { __canvasWorkerCallback: id };
             }
-            if (Array.isArray(value)) return value.map(serialize);
+            if (Array.isArray(value))
+                return value.map((item, index) => {
+                    const key =
+                        typeof item === 'object' &&
+                        item !== null &&
+                        'id' in item &&
+                        typeof item.id === 'string'
+                            ? `id:${item.id}`
+                            : `index:${index}`;
+                    return serialize(item, [...path, key]);
+                });
             if (typeof value !== 'object' || value === null) return value;
+            const objectPath =
+                'id' in value && typeof value.id === 'string' && !Array.isArray(value)
+                    ? [...path, `id:${value.id}`]
+                    : path;
             return Object.fromEntries(
-                Object.entries(value).map(([key, item]) => [key, serialize(item)]),
+                Object.entries(value).map(([key, item]) => [
+                    key,
+                    serialize(item, [...objectPath, key]),
+                ]),
             );
         };
+        const serialized = serialize(snapshot, []) as AccessibilitySnapshot;
+        this.accessibilityCallbackIds.clear();
+        for (const [key, id] of nextIds) this.accessibilityCallbackIds.set(key, id);
         this.post({
             type: 'bridge',
             method: 'sync-accessibility',
-            snapshot: serialize(snapshot) as AccessibilitySnapshot,
+            snapshot: serialized,
         });
     }
 
@@ -131,7 +193,7 @@ export class WorkerInputBridge implements WebInputBridge {
     mountVideo(
         id: string,
         src: string,
-        onLoad: (error: Error | null) => void,
+        onLoad: (error: Error | null, loadFailed?: boolean) => void,
         onTime: (currentTime: number, duration: number) => void,
         onFrame: (frame: CanvasImageSource, state: CanvasVideoState) => void,
     ): CanvasVideoResource {
@@ -192,8 +254,10 @@ export class WorkerInputBridge implements WebInputBridge {
         if (!video) return;
         video.state.apply(value);
         if (value.fullscreen === false) video.resource.fullscreenCleanup = undefined;
-        if (value.error) video.onLoad(new Error(value.error));
-        else if (!video.loaded && value.readyState >= 2) {
+        if (value.error) {
+            if (value.loadFailed) video.loaded = false;
+            video.onLoad(new Error(value.error), value.loadFailed === true);
+        } else if (!video.loaded && value.readyState >= 2) {
             video.loaded = true;
             video.onLoad(null);
         }
@@ -220,7 +284,7 @@ export class WorkerInputBridge implements WebInputBridge {
         }
     }
 
-    handleEvent(id: string, event: string, value: unknown): void {
+    handleEvent(id: string, event: string, value: unknown, revision?: number): void {
         if (id === 'accessibility') {
             const callback = this.accessibilityCallbacks.get(Number(event));
             if (callback) callback(...(Array.isArray(value) ? value : []));
@@ -252,6 +316,14 @@ export class WorkerInputBridge implements WebInputBridge {
         }
         const events = this.inputEvents.get(id);
         if (!events) return;
+        if (event === 'focus') this.focusedInputs.add(id);
+        else if (event === 'blur') {
+            this.focusedInputs.delete(id);
+            this.unchangedInputs.delete(id);
+        } else if (event === 'input') {
+            this.unchangedInputs.delete(id);
+            if (revision !== undefined) this.inputRevisions.set(id, revision);
+        }
         const payload = value as Record<string, unknown> | undefined;
         if (event === 'input')
             events.input(String(payload?.value ?? ''), Number(payload?.cursor ?? 0));
@@ -265,6 +337,8 @@ export class WorkerInputBridge implements WebInputBridge {
         else if (event === 'keyDown') events.keyDown?.(value as 'ArrowUp' | 'ArrowDown');
         else if (event === 'nativeCaret') events.nativeCaret?.(value === true);
         else if (event === 'horizontalScroll') events.horizontalScroll?.(Number(value));
+        else if (event === 'textareaLayout')
+            events.textareaLayout?.(value as TextareaLayoutSnapshot);
         else if (event === 'scroll') {
             events.scroll(
                 Number(payload?.scrollTop ?? 0),
@@ -284,8 +358,12 @@ export class WorkerInputBridge implements WebInputBridge {
 
     destroy(): void {
         this.inputEvents.clear();
+        this.inputRevisions.clear();
+        this.unchangedInputs.clear();
+        this.focusedInputs.clear();
         this.fileCallbacks.clear();
         this.accessibilityCallbacks.clear();
+        this.accessibilityCallbackIds.clear();
         for (const video of this.videos.values()) video.resource.dispose();
         this.videos.clear();
         this.popupPointerHandler = undefined;
@@ -379,4 +457,29 @@ function serializableProps(props: TextControlProps): TextControlProps {
         if (typeof value !== 'function') result[key] = value;
     }
     return result as TextControlProps;
+}
+
+function sameInputProps(left: TextControlProps, right: TextControlProps): boolean {
+    const keys = Object.keys(left);
+    return (
+        keys.length === Object.keys(right).length &&
+        keys.every(
+            (key) =>
+                Object.prototype.hasOwnProperty.call(right, key) &&
+                Object.is(Reflect.get(left, key), Reflect.get(right, key)),
+        )
+    );
+}
+
+function sameInputLayout(left: InputLayout, right: InputLayout): boolean {
+    return (
+        left.width === right.width &&
+        left.height === right.height &&
+        left.visible === right.visible &&
+        left.clipPath === right.clipPath &&
+        left.popupLayer === right.popupLayer &&
+        left.description === right.description &&
+        left.expanded === right.expanded &&
+        left.transform.every((value, index) => value === right.transform[index])
+    );
 }

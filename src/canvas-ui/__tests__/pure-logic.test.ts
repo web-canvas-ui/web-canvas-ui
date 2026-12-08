@@ -145,6 +145,7 @@ describe('overlayTextStyle', () => {
             lineHeight: '1.35',
             paddingTop: '6px',
             paddingBottom: '6px',
+            wordBreak: 'break-all',
         });
     });
 

@@ -897,8 +897,15 @@ export class DatePicker extends CanvasNodeDirective {
     }
 }
 
+@Directive()
+abstract class ScaledControlDirective extends CanvasNodeDirective {
+    declare size?: never;
+    declare width?: never;
+    declare height?: never;
+}
+
 @Directive({ selector: 'canvas-radio', standalone: true })
-export class Radio extends CanvasNodeDirective {
+export class Radio extends ScaledControlDirective {
     readonly kind = 'radio';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
@@ -914,7 +921,7 @@ export class GlassTabs extends CanvasNodeDirective {
 }
 
 @Directive({ selector: 'canvas-glass-radio', standalone: true })
-export class GlassRadio extends CanvasNodeDirective {
+export class GlassRadio extends ScaledControlDirective {
     readonly kind = 'glassRadio';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
@@ -922,7 +929,7 @@ export class GlassRadio extends CanvasNodeDirective {
 }
 
 @Directive({ selector: 'canvas-checkbox', standalone: true })
-export class Checkbox extends CanvasNodeDirective {
+export class Checkbox extends ScaledControlDirective {
     readonly kind = 'checkbox';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
@@ -930,7 +937,7 @@ export class Checkbox extends CanvasNodeDirective {
 }
 
 @Directive({ selector: 'canvas-glass-checkbox', standalone: true })
-export class GlassCheckbox extends CanvasNodeDirective {
+export class GlassCheckbox extends ScaledControlDirective {
     readonly kind = 'glassCheckbox';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
@@ -994,7 +1001,7 @@ export class GlassSlider extends CanvasNodeDirective {
 }
 
 @Directive({ selector: 'canvas-switch', standalone: true })
-export class Switch extends CanvasNodeDirective {
+export class Switch extends ScaledControlDirective {
     readonly kind = 'switch';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
@@ -1002,7 +1009,7 @@ export class Switch extends CanvasNodeDirective {
 }
 
 @Directive({ selector: 'canvas-glass-switch', standalone: true })
-export class GlassSwitch extends CanvasNodeDirective {
+export class GlassSwitch extends ScaledControlDirective {
     readonly kind = 'glassSwitch';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);

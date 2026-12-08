@@ -48,7 +48,7 @@ import {
     VIDEO_CONTROLS_FONT,
     type VideoControlsLayout,
 } from '../components/Video';
-import { controlSize, eventTarget, isDescendantOf, setTreeVisibility } from './nodes';
+import { controlSize, eventTarget, setTreeVisibility } from './nodes';
 import { nodeTransform } from './transform';
 import { gridScrollbarMetrics } from './vnodes';
 import {
@@ -1031,19 +1031,20 @@ export function setGridScroll(
     const id = String(grid.props._gridStateKey ?? '');
     if (grid.type === 'scrollView') state.scrollViewPositions.set(id, scrollTop);
     else state.gridScrollPositions.set(id, scrollTop);
+    if (grid.props._tableVirtual === true && core.refreshTableWindow) {
+        core.refreshTableWindow(grid);
+        (grid.props.onScroll as ((scrollTop: number) => void) | undefined)?.(scrollTop);
+        return true;
+    }
     if (grid.props.virtual === true) {
-        core.refreshVirtualGrids();
+        if (!core.refreshVirtualGrid?.(grid)) core.refreshVirtualGrids();
         (grid.props.onScroll as ((scrollTop: number) => void) | undefined)?.(scrollTop);
         return true;
     }
     for (const child of grid.children) {
         child.setProps({ y: number(child.props._gridBaseY, number(child.props.y, 0)) - scrollTop });
     }
-    for (const mounted of state.textControls.values()) {
-        if (!isDescendantOf(mounted.node, grid)) continue;
-        mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
-    }
-    updateTextControlVisibility(core, state, true);
+    updateTextControlVisibility(core, state, true, grid);
     (grid.props.onScroll as ((scrollTop: number) => void) | undefined)?.(scrollTop);
     return true;
 }

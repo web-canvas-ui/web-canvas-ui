@@ -1,7 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
 import { measureTextWidth, number, string, themeColor } from '../draw-utils';
-import { componentHeight, componentWidth } from '../size';
 
 export interface ChoiceOption {
     label: string;
@@ -10,9 +9,6 @@ export interface ChoiceOption {
 }
 
 export interface ChoiceGroupProps extends TransformProps, FormControlProps {
-    size?: { width?: number; height?: number };
-    width?: number;
-    height?: number;
     options: Array<string | ChoiceOption>;
     value?: string | string[];
     defaultValue?: string | string[];
@@ -45,8 +41,8 @@ export function choiceGroupSize(props: Record<string, unknown>): { width: number
         gap * Math.max(0, options.length - 1);
     const naturalHeight = options.length * optionHeight + gap * Math.max(0, options.length - 1);
     return {
-        width: componentWidth(props, horizontal ? naturalWidth : 200),
-        height: componentHeight(props, horizontal ? optionHeight : naturalHeight),
+        width: number(props._choiceWidth, horizontal ? naturalWidth : 200),
+        height: number(props._choiceHeight, horizontal ? optionHeight : naturalHeight),
     };
 }
 

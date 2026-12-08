@@ -58,6 +58,7 @@ interface HostVideo {
     frameHandle: number | null;
     usesVideoFrameCallback: boolean;
     fallback: boolean;
+    loadFailed: boolean;
     fullscreenCleanup?: () => void;
     detach: () => void;
 }
@@ -94,6 +95,7 @@ export class WorkerCanvasEngine {
         WeakMap<VNode, Map<string, number>>
     >();
     private readonly inputUnmounts = new Map<string, () => void>();
+    private readonly inputRevisions = new Map<string, { revision: number; value: string }>();
     private readonly videos = new Map<string, HostVideo>();
     private readonly media = new Map<string, HostMedia>();
     private mediaLayouts: WorkerMediaLayout[] = [];
@@ -291,7 +293,8 @@ export class WorkerCanvasEngine {
             ([left, top, right, bottom]) =>
                 point.x >= left && point.x <= right && point.y >= top && point.y <= bottom,
         );
-        if (this.scrollViewContains(point.x, point.y) || dropdownScroll) event.preventDefault();
+        if (this.scrollViewConsumesWheel(point.x, point.y, event.deltaY) || dropdownScroll)
+            event.preventDefault();
         this.post({ type: 'wheel', ...point, deltaY: event.deltaY });
     }
 
@@ -318,6 +321,7 @@ export class WorkerCanvasEngine {
         this.syncPopupListeners(false);
         this.worker.terminate();
         this.inputBridge.destroy();
+        this.inputRevisions.clear();
         this.feedbackElement.remove();
         this.options.canvas.style.cursor = this.originalCursor;
         for (const id of this.videos.keys()) this.disposeVideo(id);
@@ -725,18 +729,42 @@ export class WorkerCanvasEngine {
         return results;
     }
 
-    private scrollViewContains(x: number, y: number): boolean {
+    private scrollViewConsumesWheel(x: number, y: number, deltaY: number): boolean {
         // Wheel default handling is synchronous on the DOM side; the Worker hit test is not.
         // Scroll regions are mirrored as custom-hit descriptors with a reserved callback id.
-        return this.customHitDescriptors.some(
-            (descriptor) =>
-                descriptor.callbackId < 0 &&
-                !!invertPoint(x, y, descriptor.transform) &&
-                (invertPoint(x, y, descriptor.transform)?.x ?? -1) >= 0 &&
-                (invertPoint(x, y, descriptor.transform)?.x ?? -1) <= descriptor.width &&
-                (invertPoint(x, y, descriptor.transform)?.y ?? -1) >= 0 &&
-                (invertPoint(x, y, descriptor.transform)?.y ?? -1) <= descriptor.height,
-        );
+        return this.customHitDescriptors.some((descriptor) => {
+            if (descriptor.callbackId >= 0) return false;
+            const point = invertPoint(x, y, descriptor.transform);
+            if (
+                !point ||
+                point.x < 0 ||
+                point.x > descriptor.width ||
+                point.y < 0 ||
+                point.y > descriptor.height
+            )
+                return false;
+            if (
+                descriptor.clips?.some((clip) => {
+                    const local = invertPoint(x, y, clip.transform);
+                    return (
+                        !local ||
+                        local.x < 0 ||
+                        local.x > clip.width ||
+                        local.y < 0 ||
+                        local.y > clip.height
+                    );
+                })
+            )
+                return false;
+            if (descriptor.scrollTop === undefined || descriptor.maxScroll === undefined)
+                return true;
+            const [a, b, c, d] = descriptor.transform;
+            const localDelta = (deltaY * a) / (a * d - b * c);
+            return (
+                (localDelta > 0 && descriptor.scrollTop < descriptor.maxScroll) ||
+                (localDelta < 0 && descriptor.scrollTop > 0)
+            );
+        });
     }
 
     private async serializeTree(
@@ -1130,10 +1158,21 @@ export class WorkerCanvasEngine {
         }
         const id = 'id' in message ? message.id : '';
         if (message.method === 'mount') {
+            this.inputRevisions.delete(id);
             const props = message.props as TextControlProps;
             const layout = message.layout as InputLayout;
             const events: InputEvents = {
-                input: (value, cursor) => this.sendBridgeEvent(id, 'input', { value, cursor }),
+                input: (value, cursor) => {
+                    const revision = (this.inputRevisions.get(id)?.revision ?? 0) + 1;
+                    this.inputRevisions.set(id, { revision, value });
+                    this.post({
+                        type: 'bridge-event',
+                        id,
+                        event: 'input',
+                        value: { value, cursor },
+                        revision,
+                    });
+                },
                 selection: (cursor, selectionEnd) =>
                     this.sendBridgeEvent(id, 'selection', { cursor, selectionEnd }),
                 focus: () => this.sendBridgeEvent(id, 'focus'),
@@ -1142,6 +1181,7 @@ export class WorkerCanvasEngine {
                 nativeCaret: (enabled) => this.sendBridgeEvent(id, 'nativeCaret', enabled),
                 horizontalScroll: (scrollLeft) =>
                     this.sendBridgeEvent(id, 'horizontalScroll', scrollLeft),
+                textareaLayout: (snapshot) => this.sendBridgeEvent(id, 'textareaLayout', snapshot),
                 scroll: (scrollTop, scrollHeight, clientHeight, clientWidth) =>
                     this.sendBridgeEvent(id, 'scroll', {
                         scrollTop,
@@ -1153,14 +1193,16 @@ export class WorkerCanvasEngine {
             this.inputUnmounts.get(id)?.();
             this.inputUnmounts.set(id, this.inputBridge.mount(id, props, layout, events));
         } else if (message.method === 'update') {
-            this.inputBridge.update(
-                id,
-                message.props as TextControlProps,
-                message.layout as InputLayout,
-            );
+            const latest = this.inputRevisions.get(id);
+            const props =
+                latest && (message.inputRevision ?? 0) < latest.revision
+                    ? { ...message.props, value: latest.value }
+                    : message.props;
+            this.inputBridge.update(id, props, message.layout as InputLayout);
         } else if (message.method === 'unmount') {
             this.inputUnmounts.get(id)?.();
             this.inputUnmounts.delete(id);
+            this.inputRevisions.delete(id);
         } else if (message.method === 'focus') {
             this.inputBridge.focus?.(id);
         } else if (message.method === 'pick-files') {
@@ -1210,7 +1252,14 @@ export class WorkerCanvasEngine {
         this.disposeVideo(id);
         const managed = createCanvasVideo(
             src,
-            (error) => this.sendVideoState(id, error),
+            (error) => {
+                const host = this.videos.get(id);
+                if (host) {
+                    host.loadFailed = Boolean(error);
+                    this.syncMedia();
+                }
+                this.sendVideoState(id, error, Boolean(error));
+            },
             () => this.sendVideoState(id),
             () => this.captureVideoFrame(id),
             true,
@@ -1233,6 +1282,7 @@ export class WorkerCanvasEngine {
             frameHandle: null,
             usesVideoFrameCallback: false,
             fallback: false,
+            loadFailed: false,
             detach: () => {},
         };
         const onPlay = () => {
@@ -1334,12 +1384,13 @@ export class WorkerCanvasEngine {
         );
     }
 
-    private sendVideoState(id: string, error?: unknown): void {
+    private sendVideoState(id: string, error?: unknown, loadFailed?: boolean): void {
         const host = this.videos.get(id);
         if (!host) return;
         const state = this.readVideoState(host.video, Boolean(host.fullscreenCleanup));
         if (error !== undefined && error !== null)
             state.error = error instanceof Error ? error.message : String(error);
+        if (loadFailed !== undefined) state.loadFailed = loadFailed;
         this.post({ type: 'video-state', id, state });
     }
 
@@ -1431,7 +1482,10 @@ export class WorkerCanvasEngine {
         const active = new Set<string>();
         for (const item of this.mediaLayouts) {
             const host = item.type === 'video' ? this.videos.get(item.id) : undefined;
-            if (item.type === 'video' && (!host || !host.fallback || host.managed.src !== item.src))
+            if (
+                item.type === 'video' &&
+                (!host || !host.fallback || host.loadFailed || host.managed.src !== item.src)
+            )
                 continue;
             active.add(item.id);
             let media = this.media.get(item.id);

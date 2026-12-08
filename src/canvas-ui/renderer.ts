@@ -200,7 +200,6 @@ const STATIC_LAYER_TYPES = new Set<SceneNode['type']>([
     'root',
     'group',
     'rect',
-    'circle',
     'text',
     'button',
     'switch',
@@ -220,12 +219,17 @@ const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
     'glassRadio',
     'glassCheckbox',
     'glassInput',
+    'input',
+    'inputNumber',
+    'textarea',
     'text',
     'button',
     'switch',
     'slider',
     'radio',
     'checkbox',
+    'menu',
+    'circle',
 ]);
 const PARTIAL_RENDER_AREA_RATIO = 0.45;
 
@@ -277,12 +281,18 @@ function choicePaintBounds(
     const currentValues = props.value;
     const previousSet = new Set(Array.isArray(previousValues) ? previousValues : []);
     const currentSet = new Set(Array.isArray(currentValues) ? currentValues : []);
+    const hoverChanged =
+        previous._glassHoverIndex !== props._glassHoverIndex ||
+        previous._hoverProgress !== props._hoverProgress ||
+        previous._hoverVelocity !== props._hoverVelocity;
     const changed = options.filter(
-        (option, _index) =>
+        (option, index) =>
             previousSet.has(option.value) !== currentSet.has(option.value) ||
             (typeof previousValues === 'string' &&
                 typeof currentValues === 'string' &&
-                (previousValues === option.value || currentValues === option.value)),
+                (previousValues === option.value || currentValues === option.value)) ||
+            (hoverChanged &&
+                (index === previous._glassHoverIndex || index === props._glassHoverIndex)),
     );
     if (!changed.length) return null;
     const horizontal = props.direction !== 'vertical';
@@ -319,6 +329,14 @@ function choicePaintBounds(
 
 function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
     if (!node.previousProps) return null;
+    if (node.type === 'menu') {
+        return {
+            x: -2,
+            y: -2,
+            width: number(node.props.width, 240) + 4,
+            height: number(node.props.height, 320) + 4,
+        };
+    }
     if (node.type === 'glassSlider' || node.type === 'slider') {
         const before = sliderThumbBounds(node.previousProps);
         const after = sliderThumbBounds(node.props);
@@ -366,6 +384,7 @@ export class CanvasRenderer {
     private cacheEnabled = true;
     private paintMetrics = new WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>();
     private lastRenderStats: CanvasRenderStats | null = null;
+    private renderId = 0;
     private drawCalls = 0;
 
     getLastRenderStats(): CanvasRenderStats | null {
@@ -447,9 +466,12 @@ export class CanvasRenderer {
         context.restore();
         root.traverse((node) => {
             node.dirty = false;
+            node.selfDirty = false;
             node.paintOnlyDirty = false;
+            node.previousProps = null;
         });
         this.lastRenderStats = {
+            renderId: ++this.renderId,
             mode: viewport ? 'partial' : 'full',
             duration: performance.now() - startedAt,
             paintPixels: viewport
@@ -464,31 +486,171 @@ export class CanvasRenderer {
         context: CanvasRenderingContext2D,
         root: SceneNode,
     ): Bounds | null {
-        if (!this.staticCacheEnabled || root.dirty !== true || !root.children.length) return null;
+        if (
+            !this.staticCacheEnabled ||
+            root.dirty !== true ||
+            root.selfDirty ||
+            !root.children.length
+        )
+            return null;
         if (
             sceneNodesByType(root, 'dialog').some((node) => node.props.open === true) ||
             sceneNodesByType(root, 'dropdown').some((node) => node.props.open === true) ||
-            sceneNodesByType(root, 'popoverContent').length > 0
+            sceneNodesByType(root, 'popoverContent').some(isVisiblePopup)
         )
             return null;
         const dirty: SceneNode[] = [];
+        let dirtyOverlay = false;
         root.traverse((node) => {
+            if (
+                node.dirty &&
+                (node.type === 'dialog' ||
+                    (node.type === 'dropdown' &&
+                        (node.parent?.type !== 'pagination' ||
+                            node.props.open === true ||
+                            node.previousProps?.open === true)) ||
+                    node.type === 'popoverContent')
+            )
+                dirtyOverlay = true;
             if (!node.dirty || node.children.some((child) => child.dirty)) return;
             dirty.push(node);
         });
-        if (
-            !dirty.length ||
-            dirty.some((node) => !node.paintOnlyDirty || !PARTIAL_REPAINT_TYPES.has(node.type))
-        )
-            return null;
+        if (!dirty.length || dirtyOverlay) return null;
+        const repaintNodes = new Set<SceneNode>();
+        for (const node of dirty) {
+            let pagination: SceneNode | null = node;
+            while (pagination && pagination.type !== 'pagination') pagination = pagination.parent;
+            if (pagination && typeof pagination.props._paginationStateKey === 'string') {
+                for (let ancestor = pagination.parent; ancestor; ancestor = ancestor.parent) {
+                    if (ancestor.selfDirty) return null;
+                }
+                if (
+                    pagination.previousProps &&
+                    Object.keys({ ...pagination.previousProps, ...pagination.props }).some(
+                        (key) =>
+                            key !== 'current' &&
+                            key !== 'pageSize' &&
+                            key !== '_paginationWidth' &&
+                            pagination.previousProps?.[key] !== pagination.props[key] &&
+                            !(
+                                key.startsWith('on') &&
+                                typeof pagination.previousProps?.[key] === 'function' &&
+                                typeof pagination.props[key] === 'function'
+                            ),
+                    )
+                )
+                    return null;
+                const width = Math.max(
+                    number(pagination.props._paginationWidth, 0),
+                    number(pagination.previousProps?._paginationWidth, 0),
+                );
+                if (
+                    width <= 0 ||
+                    pagination.children.some((child) =>
+                        [child.props, child.previousProps].some(
+                            (props) =>
+                                props &&
+                                ((child.type === 'dropdown' && props.open === true) ||
+                                    number(props.rotation, 0) !== 0 ||
+                                    number(props.scaleX, 1) !== 1 ||
+                                    number(props.scaleY, 1) !== 1 ||
+                                    number(props.x, 0) < 0 ||
+                                    number(props.y, 0) < 0 ||
+                                    number(props.x, 0) + number(props.width, 0) > width ||
+                                    number(props.y, 0) +
+                                        number(props.height, number(props._textHeight, 0)) >
+                                        36),
+                        ),
+                    )
+                )
+                    return null;
+                repaintNodes.add(pagination);
+                continue;
+            }
+            let scrollView: SceneNode | null = null;
+            for (let ancestor: SceneNode | null = node; ancestor; ancestor = ancestor.parent) {
+                if (
+                    (ancestor.type === 'scrollView' ||
+                        (ancestor.type === 'grid' && typeof ancestor.props.height === 'number')) &&
+                    ancestor.selfDirty &&
+                    ancestor.previousProps
+                )
+                    scrollView = ancestor;
+            }
+            if (scrollView) {
+                for (let ancestor = scrollView.parent; ancestor; ancestor = ancestor.parent) {
+                    if (ancestor.selfDirty) return null;
+                }
+                if (
+                    Object.keys({ ...scrollView.previousProps, ...scrollView.props }).some(
+                        (key) =>
+                            key !== '_scrollTop' &&
+                            scrollView.previousProps?.[key] !== scrollView.props[key],
+                    )
+                )
+                    return null;
+                repaintNodes.add(scrollView);
+                continue;
+            }
+            let carousel: SceneNode | null = node;
+            while (carousel && carousel.type !== 'carousel') carousel = carousel.parent;
+            if (carousel) {
+                for (let ancestor = carousel.parent; ancestor; ancestor = ancestor.parent) {
+                    if (ancestor.selfDirty) return null;
+                }
+                if (
+                    carousel.previousProps &&
+                    Object.keys({ ...carousel.previousProps, ...carousel.props }).some(
+                        (key) =>
+                            key !== '_activeIndex' &&
+                            key !== '_transitionProgress' &&
+                            carousel.previousProps?.[key] !== carousel.props[key],
+                    )
+                )
+                    return null;
+                repaintNodes.add(carousel);
+            } else {
+                if (!node.paintOnlyDirty || !PARTIAL_REPAINT_TYPES.has(node.type)) return null;
+                for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+                    if (ancestor.selfDirty) return null;
+                }
+                repaintNodes.add(node);
+            }
+        }
         const canvasTransform = contextTransform(context);
         if (!canvasTransform) return null;
         let left = Infinity;
         let top = Infinity;
         let right = -Infinity;
         let bottom = -Infinity;
-        for (const node of dirty) {
-            let boundsLocal = paintLocalBounds(node);
+        for (const node of repaintNodes) {
+            let boundsLocal: LocalPaintBounds | null = null;
+            if (node.type === 'pagination') {
+                const width = Math.max(
+                    number(node.props._paginationWidth, 0),
+                    number(node.previousProps?._paginationWidth, 0),
+                );
+                boundsLocal = { x: -4, y: -4, width: width + 8, height: 44 };
+            } else if (node.type === 'scrollView' || node.type === 'grid') {
+                const width = number(node.props._gridWidth, number(node.props.width, 0));
+                const height = number(node.props.height, 0);
+                if (width <= 0 || height <= 0) return null;
+                boundsLocal = { x: -2, y: -2, width: width + 4, height: height + 4 };
+            } else if (node.type === 'carousel') {
+                const width = number(node.props.width, 300);
+                const height = number(node.props.height, 180);
+                if (width <= 0 || height <= 0) return null;
+                const count = number(node.props._itemCount, 0);
+                const padding = Math.max(20, ((count - 1) * 14 - width) / 2 + 6);
+                boundsLocal = {
+                    x: -padding,
+                    y: -padding,
+                    width: width + padding * 2,
+                    height: height + padding * 2,
+                };
+            } else {
+                boundsLocal = paintLocalBounds(node);
+            }
             if (!boundsLocal) {
                 const { width, height } = controlSize(node);
                 if (width <= 0 || height <= 0) return null;
@@ -1009,18 +1171,7 @@ export class CanvasRenderer {
 
     private drawPopups(context: CanvasRenderingContext2D, root: SceneNode): void {
         sceneNodesByType(root, 'popoverContent').forEach((node) => {
-            if (
-                node.type !== 'popoverContent' ||
-                node.props.visible === false ||
-                !node.parent ||
-                (node.parent.type !== 'tooltip' && node.parent.type !== 'popover')
-            )
-                return;
-            let ancestor: SceneNode | null = node.parent;
-            while (ancestor) {
-                if (ancestor.props.visible === false) return;
-                ancestor = ancestor.parent;
-            }
+            if (!isVisiblePopup(node)) return;
             context.save();
             context.translate(number(node.props._popupX, 0), number(node.props._popupY, 0));
             this.safeDraw(context, looseDrawComponent.popoverContent, node);
@@ -1032,6 +1183,22 @@ export class CanvasRenderer {
             context.restore();
         });
     }
+}
+
+function isVisiblePopup(node: SceneNode): boolean {
+    if (
+        node.type !== 'popoverContent' ||
+        node.props.visible === false ||
+        !node.parent ||
+        (node.parent.type !== 'tooltip' && node.parent.type !== 'popover')
+    )
+        return false;
+    let ancestor: SceneNode | null = node.parent;
+    while (ancestor) {
+        if (ancestor.props.visible === false) return false;
+        ancestor = ancestor.parent;
+    }
+    return true;
 }
 
 function createCacheCanvas(

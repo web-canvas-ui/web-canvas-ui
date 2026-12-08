@@ -10,6 +10,7 @@ describe('browser textarea layout', () => {
         const lefts = [0, 5, 10, 15, 0, 5, 10, 40, 45, 50, 55, 0, 0, 5, 10];
         let index = 0;
         const remove = vi.fn();
+        const style: Record<string, string> = {};
         const createRange = vi.fn(() => ({
             setStart: (_node: unknown, offset: number) => {
                 index = offset;
@@ -25,7 +26,7 @@ describe('browser textarea layout', () => {
             body: { appendChild: () => {} },
             createTextNode: () => ({}),
             createElement: () => ({
-                style: {},
+                style,
                 appendChild: () => {},
                 getBoundingClientRect: () => ({ left: 0, width: 52 }),
                 remove,
@@ -35,14 +36,15 @@ describe('browser textarea layout', () => {
         vi.stubGlobal('document', fakeDocument);
 
         const layout = measureTextareaLayout(text, '10px test', 52, 8);
+        expect(style.wordBreak).toBe('break-all');
         expect(layout?.lines.map((line) => line.segments)).toEqual([
-            [{ text: '中abc', x: 0 }],
+            [{ text: '中abc', x: 0, start: 0 }],
             [
-                { text: '中文', x: 0 },
-                { text: 'def', x: 40 },
+                { text: '中文', x: 0, start: 4 },
+                { text: 'def', x: 40, start: 7 },
             ],
             [],
-            [{ text: 'end', x: 0 }],
+            [{ text: 'end', x: 0, start: 12 }],
         ]);
         expect(layout?.caret).toEqual({ row: 1, x: 45 });
         expect(layout?.lines.map((line) => line.y)).toEqual([0, 14, 28, 42]);

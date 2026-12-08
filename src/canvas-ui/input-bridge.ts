@@ -7,6 +7,7 @@ import type {
     WebInputBridge as WebInputBridgeContract,
 } from './types';
 import { parseNumberDraft } from './components/InputNumber/logic';
+import { measureTextareaLayout } from './components/Input/textarea-layout';
 
 interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
@@ -14,6 +15,7 @@ interface MountedInput {
     previousValue: string;
     composing: boolean;
     compositionValue: string | null;
+    textareaLayoutKey?: string;
 }
 
 interface MountedAccessible {
@@ -58,7 +60,7 @@ export function overlayTextStyle(
                   overflowY: 'auto',
                   overflowX: 'hidden',
                   overflowWrap: 'break-word',
-                  wordBreak: 'normal',
+                  wordBreak: 'break-all',
                   tabSize: '8',
                   scrollbarColor: 'transparent transparent',
               }
@@ -111,6 +113,7 @@ export class WebInputBridge implements WebInputBridgeContract {
         overlay.appendChild(this.selectionStyle);
         overlay.ownerDocument.addEventListener('pointerdown', this.handlePointerModality, true);
         overlay.ownerDocument.addEventListener('keydown', this.handleKeyboardModality, true);
+        overlay.ownerDocument.fonts?.addEventListener('loadingdone', this.handleFontsLoaded);
     }
 
     mount(
@@ -279,12 +282,7 @@ export class WebInputBridge implements WebInputBridgeContract {
         if (singleLine) mounted.events.horizontalScroll?.(element.scrollLeft);
         if (multiline) {
             element.wrap = 'soft';
-            mounted.events.scroll(
-                element.scrollTop,
-                element.scrollHeight,
-                element.clientHeight,
-                element.clientWidth,
-            );
+            this.reportTextareaLayout(mounted, element);
         }
     }
 
@@ -852,6 +850,10 @@ export class WebInputBridge implements WebInputBridgeContract {
             this.handleKeyboardModality,
             true,
         );
+        this.overlay.ownerDocument.fonts?.removeEventListener(
+            'loadingdone',
+            this.handleFontsLoaded,
+        );
         for (const id of this.mounted.keys()) this.unmount(id);
         for (const item of this.accessible.values()) {
             item.element.remove();
@@ -880,6 +882,17 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
     };
 
+    private readonly handleFontsLoaded = () => {
+        queueMicrotask(() => {
+            for (const mounted of this.mounted.values()) {
+                if (mounted.element instanceof HTMLTextAreaElement) {
+                    mounted.textareaLayoutKey = undefined;
+                    this.reportTextareaLayout(mounted, mounted.element);
+                }
+            }
+        });
+    };
+
     private readonly handleKeyboardModality = () => {
         this.pointerInteraction = false;
         const active = this.overlay.ownerDocument.activeElement;
@@ -899,6 +912,30 @@ export class WebInputBridge implements WebInputBridgeContract {
         }
 
         return undefined;
+    }
+
+    private reportTextareaLayout(mounted: MountedInput, element: HTMLTextAreaElement): void {
+        mounted.events.scroll(
+            element.scrollTop,
+            element.scrollHeight,
+            element.clientHeight,
+            element.clientWidth,
+        );
+        if (!mounted.events.textareaLayout || element.clientWidth <= 0) return;
+        const padding = parseFloat(element.style.paddingLeft);
+        const width = Math.max(
+            1,
+            Math.min(parseFloat(element.style.width), element.clientWidth) - padding * 2,
+        );
+        const text = element.value || element.placeholder;
+        const font = `${element.style.fontSize} ${element.style.fontFamily}`;
+        const cursor = element.selectionStart ?? text.length;
+        const key = JSON.stringify([text, font, width]);
+        if (key === mounted.textareaLayoutKey) return;
+        const layout = measureTextareaLayout(text, font, width, cursor);
+        if (!layout) return;
+        mounted.textareaLayoutKey = key;
+        mounted.events.textareaLayout({ text, font, width, cursor, layout });
     }
 
     private readonly handleTextKey = (event: Event) => {
@@ -938,6 +975,8 @@ export class WebInputBridge implements WebInputBridgeContract {
             );
             if (mounted.element instanceof HTMLInputElement && mounted.element.type !== 'date')
                 mounted.events.horizontalScroll?.(mounted.element.scrollLeft);
+            if (mounted.element instanceof HTMLTextAreaElement)
+                this.reportTextareaLayout(mounted, mounted.element);
         }
     };
 
@@ -959,6 +998,8 @@ export class WebInputBridge implements WebInputBridgeContract {
             mounted.element.value,
             mounted.element.selectionStart ?? mounted.element.value.length,
         );
+        if (mounted.element instanceof HTMLTextAreaElement)
+            this.reportTextareaLayout(mounted, mounted.element);
     };
 
     private readonly handleSelection = (event: Event) => {
@@ -1034,12 +1075,7 @@ export class WebInputBridge implements WebInputBridgeContract {
     private readonly handleTextareaScroll = (event: Event) => {
         const mounted = this.find(event.currentTarget);
         if (mounted?.element instanceof HTMLTextAreaElement) {
-            mounted.events.scroll(
-                mounted.element.scrollTop,
-                mounted.element.scrollHeight,
-                mounted.element.clientHeight,
-                mounted.element.clientWidth,
-            );
+            this.reportTextareaLayout(mounted, mounted.element);
         }
     };
 

@@ -8,14 +8,15 @@ title: 'Radio 和 Checkbox'
 
 两者都接受 `options` 选项数组；Radio 单选，Checkbox 多选。字符串选项的 label 和 value 相同，也可以传 `{ label, value, disabled }` 对象。
 
+横向选项组宽度由选项计算；纵向选项组基础宽度为 200，高度由选项计算。可使用 `scaleX` 和 `scaleY` 缩放。
+已移除的 `width`、`height` 和 `size` 属性传入时会报错。
+
 | 属性                                                      | 类型                                                                    |                                                    默认值 | 说明                                                 |
 | --------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------: | ---------------------------------------------------- |
 | `options`                                                 | `Array<string \| ChoiceOption>`                                         |                                                      必需 | 选项列表。                                           |
 | `value`                                                   | Radio: `string`; Checkbox: `string[]`                                   |                                                         — | 受控选中值。                                         |
 | `defaultValue`                                            | Radio: `string`; Checkbox: `string[]`                                   |                                                         — | 非受控初始选中值。                                   |
 | `direction`                                               | `"horizontal" \| "vertical"`                                            |                                            `"horizontal"` | 选项排列方向。                                       |
-| `width` / `height`                                        | `number`                                                                |                                                  自动计算 | 控件尺寸。                                           |
-| `size`                                                    | `{ width?: number; height?: number }`                                   |                                                         — | 各维度优先于单独的 `width` / `height`。              |
 | `disabled`                                                | `boolean`                                                               |                                                   `false` | 禁用整个选项组。                                     |
 | `gap` / `optionHeight`                                    | `number`                                                                |                                               `12` / `28` | 选项间距和选项高度。                                 |
 | `fontSize`                                                | `number`                                                                |                                                      `14` | 选项文字字号。                                       |

@@ -43,6 +43,47 @@ function vnode(type: VNode['type'], props: Record<string, unknown>, key = 'compo
 }
 
 describe('table and pagination integration', () => {
+    it('keeps only nearby rows mounted while preserving selection and scroll bounds', () => {
+        const { engine, canvas, click, snapshot } = setup();
+        const change = vi.fn();
+        const props = {
+            width: 200,
+            height: 100,
+            columns: [{ key: 'name', title: 'Name', width: 120 }],
+            rows: Array.from({ length: 10_000 }, (_, i) => ({
+                key: String(i),
+                name: `Row ${i}`,
+            })),
+            selectable: true,
+            onSelectionChange: change,
+        };
+        engine.update([vnode('table', props)]);
+        const body = engine.scene.children[0].children[1];
+        expect(body.children.length).toBeLessThanOrEqual(5);
+        const wheel = (deltaY: number) =>
+            engine.wheel({
+                currentTarget: canvas,
+                clientX: 100,
+                clientY: 70,
+                deltaY,
+                preventDefault: vi.fn(),
+            });
+        wheel(10_000);
+        expect(body.props._scrollTop).toBe(10_000);
+        expect(body.children.length).toBeLessThanOrEqual(5);
+        expect(snapshot().controls.some((control) => control.label.includes('Row 250'))).toBe(true);
+        click(15, 60);
+        expect(change).toHaveBeenLastCalledWith(['250']);
+        wheel(-10_000);
+        wheel(10_000);
+        const selected = snapshot().controls.find((control) => control.label.includes('Row 250'));
+        expect(selected?.checked).toBe(true);
+        engine.update([vnode('table', { ...props, rows: props.rows.slice(0, 2) })]);
+        expect(body.props._scrollTop).toBe(20);
+        expect(body.children.map((row) => row.props._rawKey)).toEqual(['0', '1']);
+        engine.destroy();
+    });
+
     it('selects rows, retains off-page keys, scrolls only the body, and resets on unmount', () => {
         const { engine, canvas, click, snapshot } = setup();
         const change = vi.fn();

@@ -43,6 +43,8 @@ import {
     updatePopupPositions,
 } from './engine/popup';
 import { nodeTransform } from './engine/transform';
+import { visibleGridChildren } from './engine/vnodes';
+import { paginationWidth } from './components/Pagination';
 import type { TextControlDescription } from './engine/state';
 import { EngineState } from './engine/state';
 import { attachForm, disposeForm } from './engine/forms';
@@ -77,6 +79,10 @@ function applyNodeTransform(node: SceneNode, patch: CanvasFrameNodeTransform): v
             y: patch.y - number(node.parent.props._scrollTop, 0),
         });
     } else node.setProps(patch);
+}
+
+function containsTextControl(node: SceneNode): boolean {
+    return typeof node.props._canvasInputId === 'string' || node.children.some(containsTextControl);
 }
 
 /**
@@ -126,6 +132,11 @@ export class CanvasEngine {
             onFrame,
             onEvent,
             refreshVirtualGrids: () => this.reconcile(),
+            refreshVirtualGrid: (node) => this.refreshVirtualGrid(node),
+            refreshTableWindow: (node) => this.refreshTableWindow(node),
+            refreshTableSelection: (path, selected, all) =>
+                this.refreshTableSelection(path, selected, all),
+            refreshPagination: (path) => this.refreshPagination(path),
         };
     }
 
@@ -189,8 +200,14 @@ export class CanvasEngine {
         for (const key of this.state.tableSelections.keys()) {
             if (!this.state.activeTableKeys.has(key)) this.state.tableSelections.delete(key);
         }
+        for (const key of this.state.tableWindows.keys()) {
+            if (!this.state.activeTableKeys.has(key)) this.state.tableWindows.delete(key);
+        }
         for (const key of this.state.paginationStates.keys()) {
             if (!this.state.activePaginationKeys.has(key)) this.state.paginationStates.delete(key);
+        }
+        for (const key of this.state.paginationWindows.keys()) {
+            if (!this.state.activePaginationKeys.has(key)) this.state.paginationWindows.delete(key);
         }
         for (const key of this.state.popupOpen.keys()) {
             if (!this.state.activePopupKeys.has(key)) {
@@ -226,22 +243,7 @@ export class CanvasEngine {
             if (form.attachedController !== form.controller) disposeForm(form);
         }
         this.state.forms.forEach(attachForm);
-        this.scene.syncChildren(normalized, (node) => {
-            node.traverse((removed) => {
-                removeTextControls(this.state, removed);
-                this.state.nodeTransformOverrides.delete(removed);
-                if (this.state.activeGlassTabs?.node === removed) this.state.activeGlassTabs = null;
-                if (this.state.glassTabsPointer?.node === removed)
-                    this.state.glassTabsPointer = null;
-                if (this.state.hoveredGlassButton === removed) this.state.hoveredGlassButton = null;
-                this.state.glassButtonHoverSprings.delete(removed);
-                this.state.glassSliderDragSprings.delete(removed);
-                if (this.state.activeSlider === removed) {
-                    this.state.activeSlider = null;
-                    this.state.activeSliderPointerId = null;
-                }
-            });
-        });
+        this.scene.syncChildren(normalized, (node) => this.removeSceneNode(node));
         this.rebuildKeyIndex();
         if (this.state.activeStackKeys.size || this.state.activeFlexKeys.size)
             layoutStacks(this.scene);
@@ -253,6 +255,121 @@ export class CanvasEngine {
         syncImages(this.core, this.state, normalized);
         syncVideos(this.core, this.state);
         this.syncAccessibility();
+    }
+
+    private removeSceneNode(node: SceneNode): void {
+        node.traverse((removed) => {
+            removeTextControls(this.state, removed);
+            if (
+                removed.parent?.type === 'pagination' &&
+                this.state.nodeTransformOverrides.has(removed)
+            )
+                this.scene.markDirty();
+            this.state.nodeTransformOverrides.delete(removed);
+            if (this.state.activeGlassTabs?.node === removed) this.state.activeGlassTabs = null;
+            if (this.state.glassTabsPointer?.node === removed) this.state.glassTabsPointer = null;
+            if (this.state.hoveredGlassButton === removed) this.state.hoveredGlassButton = null;
+            this.state.glassButtonHoverSprings.delete(removed);
+            this.state.glassSliderDragSprings.delete(removed);
+            if (this.state.activeSlider === removed) {
+                this.state.activeSlider = null;
+                this.state.activeSliderPointerId = null;
+            }
+        });
+    }
+
+    private refreshTableWindow(body: SceneNode): void {
+        const key = body.parent?.props._tableStateKey;
+        const build = typeof key === 'string' ? this.state.tableWindows.get(key) : undefined;
+        if (!build) throw new Error('Missing table window for scrollable table body.');
+        const scrollTop = number(body.props._scrollTop, 0);
+        const children = build(scrollTop).map((child) => ({
+            ...child,
+            props: {
+                ...child.props,
+                _gridBaseY: number(child.props.y, 0),
+                y: number(child.props.y, 0) - scrollTop,
+            },
+        }));
+        const descriptions: TextControlDescription[] = [];
+        const normalized = prepare(
+            this.core,
+            this.state,
+            children,
+            nodeTransform(body),
+            true,
+            String(body.props._gridStateKey),
+            descriptions,
+        );
+        body.syncChildren(normalized, (node) => this.removeSceneNode(node));
+        this.rebuildKeyIndex();
+    }
+
+    private refreshTableSelection(path: string, selected: readonly string[], all: boolean): void {
+        const table = sceneNodesByType(this.scene, 'table').find(
+            (node) => node.props._tableStateKey === path,
+        );
+        if (!table) throw new Error('Missing table for selection update.');
+        const [header, body] = table.children;
+        const selectAll = header.children.find((child) => child.props._rawKey === 'select-all');
+        selectAll?.setProps({
+            value: all ? ['__select_all__'] : [],
+            ariaLabel: all ? 'Deselect all rows' : 'Select all rows',
+        });
+        const keys = new Set(selected);
+        for (const row of body.children) {
+            const checkbox = row.children.find((child) => child.props._rawKey === 'selection');
+            const key = row.props._rawKey;
+            if (checkbox && typeof key === 'string') {
+                checkbox.setProps({ value: keys.has(key) ? [key] : [] });
+            }
+        }
+    }
+
+    private refreshPagination(path: string): void {
+        const node = sceneNodesByType(this.scene, 'pagination').find(
+            (item) => item.props._paginationStateKey === path,
+        );
+        const build = this.state.paginationWindows.get(path);
+        if (!node || !build) throw new Error('Missing pagination for state update.');
+        const children = build();
+        const normalized = prepare(
+            this.core,
+            this.state,
+            children,
+            nodeTransform(node),
+            true,
+            path,
+            [],
+        );
+        node.setProps({ _paginationWidth: paginationWidth(children) });
+        node.syncChildren(normalized, (removed) => this.removeSceneNode(removed));
+        this.rebuildKeyIndex();
+    }
+
+    private refreshVirtualGrid(grid: SceneNode): boolean {
+        const key = String(grid.props._gridStateKey);
+        const layout = this.state.virtualGridLayouts.get(key);
+        if (!layout?.simpleContent) return false;
+        const children = visibleGridChildren(
+            layout,
+            number(grid.props._scrollTop, 0),
+            number(grid.props.height, 0),
+            number(grid.props.cellHeight, 0) + number(grid.props.gap, 0),
+        );
+        const descriptions: TextControlDescription[] = [];
+        const normalized = prepare(
+            this.core,
+            this.state,
+            children,
+            nodeTransform(grid),
+            true,
+            key,
+            descriptions,
+        );
+        grid.syncChildren(normalized, (node) => this.removeSceneNode(node));
+        this.rebuildKeyIndex();
+        return true;
     }
 
     getNode(key: string): SceneNode | undefined {
@@ -267,7 +384,8 @@ export class CanvasEngine {
         const nextOverride = { ...this.state.nodeTransformOverrides.get(node), ...patch };
         this.state.nodeTransformOverrides.set(node, nextOverride);
         applyNodeTransform(node, patch);
-        if (this.state.activeScrollViewKeys.size) this.scrollViewTransformsDirty = true;
+        if (this.state.activeScrollViewKeys.size && containsTextControl(node))
+            this.scrollViewTransformsDirty = true;
         return true;
     }
 
@@ -598,8 +716,10 @@ export class CanvasEngine {
         this.state.gridScrollPositions.clear();
         this.state.scrollViewPositions.clear();
         this.state.tableSelections.clear();
+        this.state.tableWindows.clear();
         this.state.activeTableKeys.clear();
         this.state.paginationStates.clear();
+        this.state.paginationWindows.clear();
         this.state.activePaginationKeys.clear();
         this.state.activeScrollViewKeys.clear();
         this.state.activeStackKeys.clear();

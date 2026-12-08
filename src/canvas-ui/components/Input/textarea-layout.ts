@@ -14,6 +14,14 @@ export interface TextareaLayout {
     caret: { row: number; x: number };
 }
 
+export interface TextareaLayoutSnapshot {
+    text: string;
+    font: string;
+    width: number;
+    cursor: number;
+    layout: TextareaLayout;
+}
+
 interface CachedLayout {
     text: string;
     font: string;
@@ -67,7 +75,7 @@ export function measureTextareaLayout(
         textRendering: 'auto',
         whiteSpace: 'pre-wrap',
         overflowWrap: 'break-word',
-        wordBreak: 'normal',
+        wordBreak: 'break-all',
         tabSize: '8',
     });
     const node = document.createTextNode(text);

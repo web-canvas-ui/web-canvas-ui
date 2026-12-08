@@ -138,6 +138,35 @@ describe('single-line input caret', () => {
 });
 
 describe('textarea caret', () => {
+    it('uses the browser layout in a worker and rejects snapshots for outdated text or width', () => {
+        const layout = {
+            lines: [
+                { segments: [{ text: 'abc-', x: 0, start: 0 }], y: 0 },
+                { segments: [{ text: 'defgh', x: 0, start: 4 }], y: 13.5 },
+            ],
+            caret: { row: 1, x: 25 },
+        };
+        const props: InputDrawProps = {
+            ...BASE,
+            value: 'abc-defgh',
+            _nativeCaret: true,
+            _textareaLayout: {
+                text: 'abc-defgh',
+                font: '10px sans-serif',
+                width: 52,
+                cursor: 9,
+                layout,
+            },
+        };
+        expect(caretOf(props).lines.map((line) => line.text)).toEqual(['abc-', 'defgh']);
+        expect(caretOf({ ...props, value: 'abcdefghi' }).lines.map((line) => line.text)).toEqual([
+            'abcdefghi',
+        ]);
+        expect(
+            caretOf({ ...props, _scrollClientWidth: 58 }).lines.map((line) => line.text),
+        ).toEqual(['abc-defg', 'h']);
+    });
+
     it('paints the selection at font height centered within each line box', () => {
         const layout = vi.spyOn(textareaLayout, 'measureTextareaLayout').mockReturnValue({
             lines: [
@@ -244,20 +273,21 @@ describe('textarea caret', () => {
         expect(caret).toBeUndefined();
     });
 
-    it('keeps a half-typed word on the line the full wrapping moved it to', () => {
-        // 'aaa aaa ' fills 40px of the 52px content width; the whole 'aaaa' word (20px) no longer
-        // fits and moves down, but its two-character prefix (10px) still would. Re-wrapping the
-        // prefix alone kept it on line 1 and painted the caret a row above its glyphs.
+    it('fills each line character by character and keeps the caret at the wrap', () => {
         const props = { ...BASE, value: 'aaa aaa aaaa' };
         const { caret, lines } = caretOf({ ...props, cursorPos: 10 });
-        expect(lines.map((line) => line.text)).toEqual(['aaa aaa', 'aaaa']);
+        expect(lines.map((line) => line.text)).toEqual(['aaa aaa aa', 'aa']);
         expect(caret?.[1]).toBe(lines[1]?.y);
-        expect(caret?.[0]).toBe(8 + 2 * 5);
-        // The word's first character already belongs to the second line.
-        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[1]).toBe(lines[1]?.y);
-        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[0]).toBe(8);
-        // Before the break the caret stays on the first line, after the trailing space.
-        expect(caretOf({ ...props, cursorPos: 7 }).caret?.[1]).toBe(lines[0]?.y);
+        expect(caret?.[0]).toBe(8);
+        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[1]).toBe(lines[0]?.y);
+        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[0]).toBe(48);
+    });
+
+    it('uses the remaining space after a hyphen before wrapping', () => {
+        const { lines, caret } = caretOf({ ...BASE, value: '12345-12345', cursorPos: 10 });
+        expect(lines.map((line) => line.text)).toEqual(['12345-1234', '5']);
+        expect(caret?.[1]).toBe(lines[1]?.y);
+        expect(caret?.[0]).toBe(8);
     });
 
     it('wraps at the content width the DOM element reported, not the probe estimate', () => {
