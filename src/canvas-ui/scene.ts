@@ -341,6 +341,14 @@ export class SceneNode {
                 vnode.type === 'dropdown' ||
                 isSliderKind(vnode.type)
             ) {
+                if (isSliderKind(vnode.type)) {
+                    props._dragging = props.disabled !== true && matched?.props._dragging === true;
+                    if (
+                        props._dragging &&
+                        ['min', 'max', 'step'].every((key) => props[key] === matched?.props[key])
+                    )
+                        props.value = matched?.props.value;
+                }
                 if (props.value === undefined) {
                     props.value =
                         matched?.props.value ??
@@ -350,7 +358,6 @@ export class SceneNode {
                 if (vnode.type === 'glassSlider') {
                     props._hoverProgress = matched?.props._hoverProgress;
                     props._hoverVelocity = matched?.props._hoverVelocity;
-                    props._dragging = props.disabled !== true && matched?.props._dragging === true;
                     props._dragProgress = matched?.props._dragProgress;
                     props._dragVelocity = matched?.props._dragVelocity;
                 }

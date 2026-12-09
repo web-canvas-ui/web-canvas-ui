@@ -10,7 +10,7 @@ Multi-line text input; inherits value, size, style, and callback props from `<In
 
 | Prop   | Type     | Description                                                                          |
 | ------ | -------- | ------------------------------------------------------------------------------------ |
-| `rows` | `number` | Positive integer; defaults to `1`. Height is `rows * fontSize * 1.35 + padding * 2`. |
+| `rows` | `number` | Positive integer; defaults to `3`. Height is `rows * fontSize * 1.35 + padding * 2`. |
 
 ```tsx
 <Textarea

@@ -14,5 +14,6 @@ export type TextareaDrawProps = Omit<InputDrawProps, 'type' | 'readOnly' | 'clea
 };
 
 export function drawTextarea(context: CanvasRenderingContext2D, props: TextareaDrawProps): void {
-    drawInput(context, props, true);
+    const propsWithDefault = { ...props, rows: props.rows ?? 4 };
+    drawInput(context, propsWithDefault, true);
 }

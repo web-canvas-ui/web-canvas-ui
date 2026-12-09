@@ -507,10 +507,7 @@ scope.onmessage = ({ data }) => {
                         gestureId: data.gestureId,
                         pointerId: data.event.pointerId,
                     };
-                    if (
-                        engine?.isSliderDragging(data.event.pointerId) ||
-                        engine?.isGlassTabsDragging(data.event.pointerId)
-                    )
+                    if (engine?.isGlassTabsDragging(data.event.pointerId))
                         requestAnimationFrame(() => scope.postMessage(response));
                     else scope.postMessage(response);
                 }

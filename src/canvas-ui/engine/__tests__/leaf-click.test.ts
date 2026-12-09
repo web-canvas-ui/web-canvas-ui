@@ -124,6 +124,60 @@ describe.each([
     });
 });
 
+describe.each(['slider', 'glassSlider'] as const)('%s controlled dragging', (type) => {
+    it('keeps the latest pointer value across stale updates and accepts updates after release', () => {
+        const changed = vi.fn();
+        const { root, node, core, state, event } = setup(type, { value: 0, onChange: changed });
+        const update = (value: number, extra: Record<string, unknown> = {}) =>
+            root.syncChildren(
+                [
+                    {
+                        type,
+                        key: null,
+                        props: { x: 10, y: 10, value, onChange: changed, ...extra },
+                        children: [],
+                    },
+                ],
+                () => {},
+            );
+
+        pointerDown(core, state, event(18, 26));
+        pointerMove(core, state, event(90, 26));
+        expect(node.props.value).toBe(50);
+        update(10);
+        expect(node.props.value).toBe(50);
+        pointerMove(core, state, event(126, 26));
+        expect(node.props.value).toBe(75);
+        update(50);
+        expect(node.props.value).toBe(75);
+
+        pointerUp(core, state, event(126, 26));
+        expect(node.props._dragging).toBe(false);
+        update(20);
+        expect(node.props.value).toBe(20);
+        expect(changed.mock.calls.map(([value]) => value)).toEqual([50, 75]);
+    });
+
+    it('accepts changed range constraints and disabled updates during a drag', () => {
+        const { root, node, core, state, event } = setup(type, { value: 0 });
+        pointerDown(core, state, event(90, 26));
+        root.syncChildren(
+            [{ type, key: null, props: { x: 10, y: 10, max: 20, value: 10 }, children: [] }],
+            () => {},
+        );
+        expect(node.props.value).toBe(10);
+        root.syncChildren(
+            [{ type, key: null, props: { x: 10, y: 10, disabled: true, value: 5 }, children: [] }],
+            () => {},
+        );
+        pointerMove(core, state, event(126, 26));
+        expect(node.props.value).toBe(5);
+        expect(node.props._dragging).toBe(false);
+        pointerUp(core, state, event(126, 26), true);
+        expect(state.activeSlider).toBeNull();
+    });
+});
+
 it('hits a button through nested rotation, nonuniform scaling, CSS size and pixel ratio', () => {
     const onClick = vi.fn();
     const { root, node, core, state, canvas, event } = setup('button', {
@@ -267,7 +321,7 @@ describe.each([
 });
 
 describe('GlassSlider interaction', () => {
-    it('preserves the hover spring during value reconciliation', () => {
+    it('preserves the hover spring and pointer value during drag reconciliation', () => {
         const root = new SceneNode('root');
         const descriptor = (value: number) => ({
             type: 'glassSlider' as const,
@@ -287,7 +341,7 @@ describe('GlassSlider interaction', () => {
         root.syncChildren([descriptor(30)], () => {});
         expect(root.children[0]).toBe(slider);
         expect(slider.props).toMatchObject({
-            value: 30,
+            value: 20,
             _hoverProgress: 0.5,
             _hoverVelocity: 1,
             _dragging: true,

@@ -423,10 +423,17 @@ function DemoApp() {
                     <Button text={stackHorizontal ? '切换纵向' : '切换横向'} onClick={() => setStackHorizontal((value) => !value)} />
                 </Stack>
                 <Button x={760} y={1190} width={160} text={flexNarrow ? '加宽 Flex' : '缩窄 Flex'} onClick={() => setFlexNarrow((value) => !value)} />
-                <Flex x={760} y={1240} width={flexNarrow ? 220 : 360} gap={10} wrap>
-                    <Input width={100} flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
+                <Flex x={760} y={1240} width={flexNarrow ? 220 : 360} align="center" gap={10} wrap>
+                    <Input flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
                     <Button width={80} text="搜索" onClick={() => message.info('搜索')} />
                     <Button width={80} text="筛选" onClick={() => message.info('筛选')} />
+                    <Flex width={360} gap={10} align="center" wrap>
+                        <Input width={100} flexGrow={1} flexShrink={1} placeholder="Flex 搜索2" />
+                        <Button width={80} text="搜索2" onClick={() => message.info('搜索2')} />
+                        <Button width={80}>
+                            筛选2
+                        </Button>
+                    </Flex> 
                 </Flex>
                 <Menu
                     x={20}
@@ -441,7 +448,7 @@ function DemoApp() {
 
                                     <Table
                                         x={600}
-                                        y={1340}
+                                        y={1440}
                                         width={totalWidth}
                                         height={520}
                                         columns={COLUMNS}

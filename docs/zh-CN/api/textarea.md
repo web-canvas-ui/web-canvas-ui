@@ -10,7 +10,7 @@ title: 'Textarea'
 
 | 属性   | 类型     | 说明                                                              |
 | ------ | -------- | ----------------------------------------------------------------- |
-| `rows` | `number` | 正整数，默认 `1`；高度为 `rows * fontSize * 1.35 + padding * 2`。 |
+| `rows` | `number` | 正整数，默认 `3`；高度为 `rows * fontSize * 1.35 + padding * 2`。 |
 
 ```tsx
 <Textarea width={300} rows={5} value={notes} placeholder="输入多行内容" onChange={setNotes} />

@@ -4,8 +4,50 @@ import {
     refractBackdrop,
     refractCoordinate,
 } from '../glass-components/GlassButton/logic';
+import { drawGlassButton } from '../glass-components/GlassButton';
 
 describe('GlassButton backdrop lens', () => {
+    it('keeps circular glass surfaces round while preserving button hover deformation', () => {
+        const gradient = { addColorStop: vi.fn() };
+        const layer = {
+            setTransform: vi.fn(),
+            clearRect: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            clip: vi.fn(),
+            fillRect: vi.fn(),
+            fillText: vi.fn(),
+            stroke: vi.fn(),
+            createLinearGradient: () => gradient,
+            createRadialGradient: () => gradient,
+        };
+        const context = {
+            canvas: {
+                width: 0,
+                height: 0,
+                ownerDocument: {
+                    createElement: () => ({ width: 1, height: 1, getContext: () => layer }),
+                },
+            },
+            getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            scale: vi.fn(),
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(),
+            drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+
+        drawGlassButton(context, { width: 16, height: 16, _hoverProgress: 1 });
+        expect(context.scale).toHaveBeenLastCalledWith(1.18, 1.18);
+        drawGlassButton(context, { width: 120, height: 40, _hoverProgress: 1 });
+        expect(context.scale).toHaveBeenLastCalledWith(1.08, 1.18);
+    });
+
     it('supersamples the transformed button and reuses a bounded surface across size changes', () => {
         const target = { setTransform: vi.fn(), clearRect: vi.fn() };
         const createElement = vi.fn(() => ({
@@ -22,6 +64,10 @@ describe('GlassButton backdrop lens', () => {
         const first = prepareGlassSurface(context, 120, 40);
         expect(first).toMatchObject({ width: 480, height: 160 });
         expect(target.setTransform).toHaveBeenLastCalledWith(4, 0, 0, 4, 0, 0);
+        prepareGlassSurface(context, 20, 10);
+        expect(target.clearRect).toHaveBeenLastCalledWith(0, 0, 480, 160);
+        prepareGlassSurface(context, 20, 10);
+        expect(target.clearRect).toHaveBeenLastCalledWith(0, 0, 80, 40);
         const wide = prepareGlassSurface(context, 1000, 250);
         expect(wide.canvas).toBe(first.canvas);
         expect(wide.canvas.width * wide.canvas.height).toBeLessThanOrEqual(4_000_000);
@@ -32,6 +78,26 @@ describe('GlassButton backdrop lens', () => {
         expect(extreme.width).toBeLessThanOrEqual(8192);
         expect(extreme.canvas.width * extreme.canvas.height).toBeLessThanOrEqual(4_000_000);
         expect(createElement).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears previously used backdrop regions when the next glass surface is smaller', () => {
+        const targets: Array<{ clearRect: ReturnType<typeof vi.fn> }> = [];
+        const createElement = vi.fn(() => {
+            const target = { setTransform: vi.fn(), clearRect: vi.fn(), drawImage: vi.fn() };
+            targets.push(target);
+            return { width: 1, height: 1, getContext: () => target };
+        });
+        const context = {
+            canvas: { width: 600, height: 400, ownerDocument: { createElement } },
+            getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 100, f: 100 }),
+        } as unknown as CanvasRenderingContext2D;
+
+        refractBackdrop(context, 120, 40, false);
+        for (const target of targets) target.clearRect.mockClear();
+        refractBackdrop(context, 16, 16, false, 1);
+        for (const target of targets) {
+            expect(target.clearRect).toHaveBeenCalledWith(0, 0, 120, 40);
+        }
     });
 
     it('magnifies the rim by more than 2x while preserving the center and sample ordering', () => {

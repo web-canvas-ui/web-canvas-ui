@@ -631,13 +631,10 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
-    it('acknowledges slider moves on the next animation frame', async () => {
+    it('acknowledges slider moves immediately so the latest position can reach the next frame', async () => {
         const { worker, engine, scope, canvas } = await workerRuntimeFixture();
-        let frame: FrameRequestCallback | undefined;
-        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-            frame = callback;
-            return 1;
-        });
+        const requestFrame = vi.fn();
+        vi.stubGlobal('requestAnimationFrame', requestFrame);
         mocks.isCoalesciblePointerDrag.mockReturnValue(true);
         mocks.isSliderDragging.mockReturnValue(true);
         const pointer = (x: number) => ({
@@ -662,15 +659,11 @@ describe('worker component transport', () => {
         engine.pointerMove(pointer(10));
         const firstMove = worker.messages.at(-1);
         if (!firstMove || firstMove.type !== 'pointer') throw new Error('Missing pointer move.');
-        scope.onmessage?.({ data: firstMove });
         engine.pointerMove(pointer(20));
         engine.pointerMove(pointer(30));
         expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(2);
-        expect(scope.postMessage).not.toHaveBeenCalledWith(
-            expect.objectContaining({ type: 'pointer-move-result' }),
-        );
-        if (!frame) throw new Error('Missing animation frame.');
-        frame(16);
+        scope.onmessage?.({ data: firstMove });
+        expect(requestFrame).not.toHaveBeenCalled();
         expect(scope.postMessage).toHaveBeenCalledWith({
             type: 'pointer-move-result',
             gestureId: down.gestureId,
@@ -678,6 +671,19 @@ describe('worker component transport', () => {
         });
         worker.emit({ type: 'pointer-move-result', gestureId: down.gestureId, pointerId: 1 });
         expect(worker.messages.at(-1)).toMatchObject({ action: 'move', event: { x: 30 } });
+        engine.pointerMove(pointer(40));
+        engine.pointerMove(pointer(50));
+        engine.pointerUp(pointer(50));
+        const pointers = worker.messages.filter((message) => message.type === 'pointer');
+        expect(pointers.map((message) => [message.action, message.event.x])).toEqual([
+            ['down', 0],
+            ['move', 10],
+            ['move', 30],
+            ['move', 50],
+            ['up', 50],
+        ]);
+        worker.emit({ type: 'pointer-move-result', gestureId: down.gestureId, pointerId: 1 });
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(5);
         engine.destroy();
     });
 

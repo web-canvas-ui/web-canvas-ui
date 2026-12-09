@@ -9,6 +9,9 @@ title: 'Slider'
 Draggable slider. Supports [Common Props](common.html).
 During a busy drag, intermediate pointer positions may be coalesced; the latest position and
 the release position are retained.
+Pointer processing does not wait for a rendered frame; drawing still follows the Canvas frame loop.
+During dragging, the latest pointer value takes precedence over incoming controlled values.
+External value updates resume after release; range changes and disabling still apply immediately.
 
 | Prop               | Type                      |             Default | Description                    |
 | ------------------ | ------------------------- | ------------------: | ------------------------------ |

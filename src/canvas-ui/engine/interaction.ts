@@ -161,6 +161,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         if (state.activeSlider && state.activeSliderPointerId !== event.pointerId) return;
         state.activeSlider = node;
         state.activeSliderPointerId = event.pointerId;
+        node.setProps({ _dragging: true });
         if (node.type === 'glassSlider') setGlassSliderDragging(state, node, true);
         updateSlider(node, x);
         if (node.type === 'glassSlider' && event.pointerType !== 'touch')
@@ -463,8 +464,10 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         return;
     }
     if (!state.activeSlider || state.activeSliderPointerId !== event.pointerId) return;
-    if (state.activeSlider.type === 'glassSlider' && state.activeSlider.props.disabled === true) {
-        setGlassSliderDragging(state, state.activeSlider, false);
+    if (state.activeSlider.props.disabled === true) {
+        state.activeSlider.setProps({ _dragging: false });
+        if (state.activeSlider.type === 'glassSlider')
+            setGlassSliderDragging(state, state.activeSlider, false);
         return;
     }
     const localPosition = localPoint(
@@ -615,6 +618,7 @@ export function pointerUp(
             );
             if (position) updateSlider(slider, position.x);
         }
+        slider.setProps({ _dragging: false });
         if (slider.type === 'glassSlider') setGlassSliderDragging(state, slider, false);
         state.activeSlider = null;
         state.activeSliderPointerId = null;
@@ -718,7 +722,6 @@ function setGlassButtonHoverTarget(state: EngineState, node: SceneNode, target: 
 }
 
 function setGlassSliderDragging(state: EngineState, node: SceneNode, dragging: boolean): void {
-    node.setProps({ _dragging: dragging });
     const target = dragging ? 1 : 0;
     const spring = state.glassSliderDragSprings.get(node);
     if (spring) spring.target = target;

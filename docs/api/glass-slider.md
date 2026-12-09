@@ -28,6 +28,9 @@ makes the thumb's hover and drag-size transitions immediate. The thumb grows smo
 noticeably while dragging.
 During a busy drag, intermediate positions may be coalesced; the latest position and release
 position are retained.
+Pointer processing does not wait for a rendered frame; drawing still follows the Canvas frame loop.
+During dragging, the latest pointer value takes precedence over incoming controlled values.
+External value updates resume after release; range changes and disabling still apply immediately.
 As with GlassButton, the thumb samples earlier
 Canvas content rather than DOM elements. Its containing virtual grid cannot use bitmap caching.
 The filled track uses the `--canvas-ui-slider-active` theme color; the track and thumb do not

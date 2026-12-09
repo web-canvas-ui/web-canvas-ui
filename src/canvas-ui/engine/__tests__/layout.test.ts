@@ -119,18 +119,20 @@ describe('prepare · text controls', () => {
         const descriptions: TextControlDescription[] = [];
         const input = vnode('input', { fontSize: 20, padding: 5, height: 300 });
         const textarea = vnode('textarea', { fontSize: 20, padding: 5, rows: 3, height: 300 });
+        const defaultTextarea = vnode('textarea', { fontSize: 20, padding: 5 });
         prepare(
             makeCore(),
             new EngineState(),
-            [input, textarea],
+            [input, textarea, defaultTextarea],
             [1, 0, 0, 1, 0, 0],
             true,
             'root',
             descriptions,
         );
-        expect(descriptions.map((item) => item.layout.height)).toEqual([37, 91]);
+        expect(descriptions.map((item) => item.layout.height)).toEqual([37, 91, 91]);
         expect(controlSize(new SceneNode('input', input.props)).height).toBe(37);
         expect(controlSize(new SceneNode('textarea', textarea.props)).height).toBe(91);
+        expect(controlSize(new SceneNode('textarea', defaultTextarea.props)).height).toBe(91);
         expect(() =>
             prepare(
                 makeCore(),

@@ -12,7 +12,7 @@ export function textInputHeight(
     if (props.padding !== undefined && (padding !== props.padding || padding < 0)) {
         throw new RangeError('Input padding must be a non-negative finite number.');
     }
-    const rows = multiline && props.rows !== undefined ? props.rows : 1;
+    const rows = multiline ? (props.rows === undefined ? 3 : props.rows) : 1;
     if (typeof rows !== 'number' || !Number.isInteger(rows) || rows < 1) {
         throw new RangeError('Textarea rows must be a positive integer.');
     }

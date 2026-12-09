@@ -34,6 +34,8 @@ scene changes can also cause a full repaint.
 | `onEvent`                                          | `(event: CanvasUIEvent) => void`                                                 |       No |                                                                       — | Unified event entry point for the Canvas, receiving `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, and `wheel`.            |
 | Children                                           | React children / Vue default slot / Svelte children / Angular content projection |       No |                                                                       — | Canvas UI component tree.                                                                                                                        |
 
+`onReady` runs once after the Worker has completed the first render of the Canvas scene. It indicates that the Canvas has been drawn at least once; remote images and videos may still be loading.
+
 `onFrame` runs before the scene renders each frame and receives `(time, context)`. `context` (`CanvasFrameContext`) exposes:
 
 - `deltaTime`: Milliseconds elapsed since the previous frame (`0` on the first frame, clamped to `100` ms).
@@ -42,8 +44,6 @@ scene changes can also cause a full repaint.
 - `setNodeTransform(key, transform)` / `setNodeTransforms(updates)`: Updates transform props (`x`, `y`, `rotation`, `scaleX`, `scaleY`, `visible`) on keyed nodes without triggering framework re-renders; runtime overrides are preserved across reconciliations until cleared or unmounted. Transform changes can still require a full Canvas repaint.
 - `clearNodeTransform(key)`: Releases a node's runtime transform override so its declarative props take effect again.
 - `requestRender()`: Marks the scene dirty for the current frame.
-
-`onReady` runs once after the Worker has completed the first render of the Canvas scene. It indicates that the Canvas has been drawn at least once; remote images and videos may still be loading.
 
 ```tsx
 <Canvas

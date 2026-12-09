@@ -32,6 +32,8 @@ Menu 的悬停、选择、展开及滚动，以及符合条件的 Pagination 更
 | `onEvent`                                           | `(event: CanvasUIEvent) => void`                                              |   否 |                                                                — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                              | React children / Vue 默认 slot / Svelte children / Angular content projection |   否 |                                                                — | Canvas UI 组件树。                                                                                         |
 
+`onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次，表示画布至少已绘制一帧；远程图片和视频此时仍可能加载中。
+
 `onFrame` 会在每帧渲染前执行，接收 `(time, context)`。其中 `context`（`CanvasFrameContext`）提供以下成员：
 
 - `deltaTime`：距上一帧经过的毫秒数（首帧为 `0`，上限钳位为 `100` 毫秒）。
@@ -40,8 +42,6 @@ Menu 的悬停、选择、展开及滚动，以及符合条件的 Pagination 更
 - `setNodeTransform(key, transform)` / `setNodeTransforms(updates)`：直接更新带 `key` 节点的变换属性（`x`、`y`、`rotation`、`scaleX`、`scaleY`、`visible`），无需触发框架重渲染；运行时覆写会在后续树协调时保留，直到被清除或节点卸载。变换仍可能需要全画布重绘。
 - `clearNodeTransform(key)`：释放节点的运行时变换覆写，使声明式 props 重新生效。
 - `requestRender()`：标记场景为脏，确保本帧执行重绘。
-
-`onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次，表示画布至少已绘制一帧；远程图片和视频此时仍可能加载中。
 
 ```tsx
 <Canvas

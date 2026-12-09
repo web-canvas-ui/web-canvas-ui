@@ -1166,6 +1166,43 @@ describe('static layer cache', () => {
         });
     });
 
+    it('repaints the complete backdrop of glass surfaces intersecting a partial frame', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassButton',
+                    key: 'button',
+                    props: { x: 100, y: 100, width: 80, height: 30 },
+                    children: [],
+                },
+                {
+                    type: 'glassCard',
+                    key: 'card',
+                    props: { x: 100, y: 170, width: 200, height: 100 },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ _hoverProgress: 0.5 });
+        renderer.render(context, root);
+
+        const [x, y, width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(x).toBeLessThanOrEqual(100);
+        expect(y).toBeLessThanOrEqual(170);
+        expect(x + width).toBeGreaterThanOrEqual(300);
+        expect(y + height).toBeGreaterThanOrEqual(270);
+    });
+
     it.each(['input', 'glassInput', 'textarea', 'inputNumber'] as const)(
         'partially repaints %s editing, focus and selection without rebuilding hit geometry',
         (type) => {

@@ -40,8 +40,13 @@ export function drawGlassButton(
     destination.save();
     if (!props._externalHoverTransform) {
         const wobble = velocity * 0.008;
-        const scaleX = pressed ? 0.975 : 1 + hover * 0.08 + wobble;
         const scaleY = pressed ? 0.975 : 1 + hover * 0.18 - wobble;
+        const scaleX =
+            width === height && radius === width / 2
+                ? scaleY
+                : pressed
+                  ? 0.975
+                  : 1 + hover * 0.08 + wobble;
         destination.translate(width / 2, height / 2 - hover + (pressed ? 1 : 0));
         destination.scale(scaleX, scaleY);
         destination.translate(-width / 2, -height / 2);

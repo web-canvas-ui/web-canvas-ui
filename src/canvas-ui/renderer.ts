@@ -249,6 +249,16 @@ const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
     'circle',
 ]);
 const PARTIAL_RENDER_AREA_RATIO = 0.45;
+const GLASS_BACKDROP_TYPES = new Set<SceneNode['type']>([
+    'glassButton',
+    'glassTabs',
+    'glassCard',
+    'glassSlider',
+    'glassSwitch',
+    'glassRadio',
+    'glassCheckbox',
+    'glassInput',
+]);
 
 function isStaticSubtree(node: SceneNode): boolean {
     return (
@@ -1264,6 +1274,51 @@ export class CanvasRenderer {
             right: Math.min(context.canvas.width, Math.ceil(right)),
             bottom: Math.min(context.canvas.height, Math.ceil(bottom)),
         };
+        const glassBounds: Bounds[] = [];
+        root.traverse((node) => {
+            if (!GLASS_BACKDROP_TYPES.has(node.type)) return;
+            const { width, height } = controlSize(node);
+            if (width <= 0 || height <= 0) return;
+            const padding = node.type === 'glassCard' ? 0 : Math.max(4, width * 0.1, height * 0.2);
+            const bounds = transformBounds(
+                composeTransform(canvasTransform, nodeTransform(node)),
+                -padding,
+                -padding,
+                width + padding * 2,
+                height + padding * 2,
+            );
+            if (bounds) glassBounds.push(bounds);
+        });
+        // A glass surface must sample a fully repainted backdrop, not its previous frame.
+        let expanded: boolean;
+        do {
+            expanded = false;
+            for (const bounds of glassBounds) {
+                if (
+                    bounds.right <= viewport.left ||
+                    bounds.left >= viewport.right ||
+                    bounds.bottom <= viewport.top ||
+                    bounds.top >= viewport.bottom
+                )
+                    continue;
+                const nextLeft = Math.max(0, Math.floor(bounds.left));
+                const nextTop = Math.max(0, Math.floor(bounds.top));
+                const nextRight = Math.min(context.canvas.width, Math.ceil(bounds.right));
+                const nextBottom = Math.min(context.canvas.height, Math.ceil(bounds.bottom));
+                if (
+                    nextLeft < viewport.left ||
+                    nextTop < viewport.top ||
+                    nextRight > viewport.right ||
+                    nextBottom > viewport.bottom
+                ) {
+                    viewport.left = Math.min(viewport.left, nextLeft);
+                    viewport.top = Math.min(viewport.top, nextTop);
+                    viewport.right = Math.max(viewport.right, nextRight);
+                    viewport.bottom = Math.max(viewport.bottom, nextBottom);
+                    expanded = true;
+                }
+            }
+        } while (expanded);
         const area =
             Math.max(0, viewport.right - viewport.left) *
             Math.max(0, viewport.bottom - viewport.top);

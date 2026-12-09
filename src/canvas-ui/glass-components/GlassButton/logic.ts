@@ -1,6 +1,8 @@
 type Surface = {
     canvas: HTMLCanvasElement | OffscreenCanvas;
     context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+    usedWidth: number;
+    usedHeight: number;
 };
 
 const surfaces = new WeakMap<CanvasRenderingContext2D, [Surface, Surface]>();
@@ -21,14 +23,14 @@ function createSurface(source: HTMLCanvasElement): Surface {
         canvas.height = 1;
         const context = canvas.getContext('2d');
         if (!context) throw new Error('Glass rendering requires a Canvas 2D backdrop context.');
-        return { canvas, context };
+        return { canvas, context, usedWidth: 0, usedHeight: 0 };
     }
     if (typeof OffscreenCanvas !== 'undefined') {
         const canvas = new OffscreenCanvas(1, 1);
         const context = canvas.getContext('2d');
         if (!context)
             throw new Error('Glass rendering requires an OffscreenCanvas 2D backdrop context.');
-        return { canvas, context };
+        return { canvas, context, usedWidth: 0, usedHeight: 0 };
     }
     throw new Error('Glass rendering requires OffscreenCanvas when rendering in a Worker.');
 }
@@ -37,14 +39,21 @@ function prepare(surface: Surface, width: number, height: number): void {
     if (surface.canvas.width < width) surface.canvas.width = width;
     if (surface.canvas.height < height) surface.canvas.height = height;
     surface.context.setTransform(1, 0, 0, 1, 0, 0);
-    surface.context.clearRect(0, 0, width, height);
+    surface.context.clearRect(
+        0,
+        0,
+        Math.max(width, surface.usedWidth),
+        Math.max(height, surface.usedHeight),
+    );
+    surface.usedWidth = width;
+    surface.usedHeight = height;
 }
 
 export function prepareGlassSurface(
     context: CanvasRenderingContext2D,
     width: number,
     height: number,
-): Surface & { width: number; height: number } {
+): Pick<Surface, 'canvas' | 'context'> & { width: number; height: number } {
     const { a, b, c, d } = context.getTransform();
     const desiredWidth = Math.max(1, width * Math.hypot(a, b) * 2);
     const desiredHeight = Math.max(1, height * Math.hypot(c, d) * 2);
@@ -70,7 +79,12 @@ export function prepareGlassSurface(
     }
     prepare(surface, pixelWidth, pixelHeight);
     surface.context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
-    return { ...surface, width: pixelWidth, height: pixelHeight };
+    return {
+        canvas: surface.canvas,
+        context: surface.context,
+        width: pixelWidth,
+        height: pixelHeight,
+    };
 }
 
 export function refractCoordinate(
