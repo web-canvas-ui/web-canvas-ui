@@ -115,7 +115,12 @@ describe('advanceVideos node cache', () => {
                 {
                     type: 'video',
                     key: 'a',
-                    props: { src: 'worker.mp4', controls: true, controlsOnHover: true, onTimeUpdate },
+                    props: {
+                        src: 'worker.mp4',
+                        controls: true,
+                        controlsOnHover: true,
+                        onTimeUpdate,
+                    },
                     children: [],
                 },
             ],
@@ -145,8 +150,17 @@ describe('advanceVideos node cache', () => {
         expect(scene.dirty).toBe(false);
         expect(onTimeUpdate).toHaveBeenLastCalledWith(1, 10);
 
+        scene.traverse((item) => {
+            item.dirty = false;
+            item.selfDirty = false;
+            item.paintOnlyDirty = false;
+        });
+        const hitRevision = scene.hitRevision;
         inputBridge.handleVideoFrame(id, new TestBitmap(), { ...videoState, currentTime: 1 });
         expect(scene.dirty).toBe(true);
+        expect(scene.selfDirty).toBe(false);
+        expect(node.selfDirty).toBe(true);
+        expect(scene.hitRevision).toBe(hitRevision);
 
         node.setProps({ _videoControlsVisible: true });
         scene.dirty = false;

@@ -1,4 +1,5 @@
 import { invertPoint } from '../engine/transform';
+import { skipNullishNode } from '../engine/nullish-props';
 import { bindFormController, unbindFormController } from '../components/Form/form';
 import type { FormController, FormValues } from '../components/Form/form';
 import { createCanvasVideo } from '../video-assets';
@@ -874,6 +875,7 @@ export class WorkerCanvasEngine {
             path: string,
             parentCandidates: GridCacheCandidate[] = [],
         ): Promise<WorkerVNode> => {
+            if (node.type === 'customDraw') node = skipNullishNode(node);
             let candidate: GridCacheCandidate | undefined;
             if (
                 node.type === 'grid' &&

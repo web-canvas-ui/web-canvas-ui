@@ -46,8 +46,12 @@ export function closeAlert(node: SceneNode, closedAlerts: Set<string>, refresh: 
     if (typeof key !== 'string') throw new Error('Alert is missing its state key.');
     const callback = node.props.onClose;
     closedAlerts.add(key);
-    node.setProps({ _alertClosed: true, visible: false });
-    refresh();
+    node.setProps({ _alertClosed: true, _userVisible: false, visible: false });
+    let needsLayout = node.children.length > 0;
+    for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+        if (ancestor.type !== 'group' && ancestor.type !== 'root') needsLayout = true;
+    }
+    if (needsLayout) refresh();
     if (typeof callback === 'function') callback();
 }
 

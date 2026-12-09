@@ -261,6 +261,23 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('skips nullish CustomDraw props before serializing without dropping siblings', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { update, engine } = await workerRuntimeFixture();
+        const message = await update([
+            { type: 'customDraw', key: 'bad', props: { width: 10, height: 10 }, children: [] },
+            { type: 'rect', key: 'good', props: { width: 10, height: 10 }, children: [] },
+        ]);
+        expect(log).toHaveBeenCalledWith(
+            '[canvas-ui] Skipped <CustomDraw>: property "draw" is undefined.',
+        );
+        expect(message.tree).toMatchObject([
+            { type: 'group', key: 'bad', props: { visible: false } },
+            { type: 'rect', key: 'good' },
+        ]);
+        engine.destroy();
+    });
+
     it('keeps accessibility callbacks usable across refreshes and reorder, but retires removed controls', () => {
         const post = vi.fn<(message: WorkerBridgeRequest) => void>();
         const bridge = new WorkerInputBridge(post);

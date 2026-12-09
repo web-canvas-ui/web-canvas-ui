@@ -183,7 +183,7 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                     },
                     (frame) => {
                         node.props._videoFrame = frame;
-                        core.scene.markPaintDirty();
+                        markVideoPaintDirty(node);
                     },
                 );
                 state.videoElements.set(node, managed);
@@ -218,7 +218,7 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                 // `currentTime` flips the instant a seek is issued (one repaint then, while the
                 // media is still traveling), so without this nudge on `seeked` the new frame
                 // would never paint and a paused clip would sit blank after a seek.
-                () => core.scene.markDirty(),
+                () => markVideoPaintDirty(node),
             );
             state.videoElements.set(node, managed);
         }
@@ -240,12 +240,11 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
  * declarative playback control is applied to its own dedicated element here — the draw path
  * (including image export via `renderTo`) never mutates playback state.</p>
  */
-export function advanceVideos(core: EngineCore, state: EngineState): void {
+export function advanceVideos(_core: EngineCore, state: EngineState): void {
     // No cached nodes means the last reconcile held no video node and `syncVideos` has
     // recycled every tracker; there is nothing to advance, so skip the loop entirely.
     const nodes = state.videoNodes;
     if (nodes.length === 0 && state.videoFrames.size === 0) return;
-    let repaint = false;
     for (const node of nodes) {
         const src = node.props.src;
         if (typeof src !== 'string' || !src || node.props.visible === false) continue;
@@ -266,7 +265,7 @@ export function advanceVideos(core: EngineCore, state: EngineState): void {
         if (!frame || frame.src !== src) {
             // First draw of this node (or a src switch): the frame is on screen now.
             state.videoFrames.set(node, { src, time: -1, duration: -1, playing: false });
-            repaint = true;
+            markVideoPaintDirty(node);
             continue;
         }
         const playing = !video.paused && !video.ended;
@@ -281,11 +280,15 @@ export function advanceVideos(core: EngineCore, state: EngineState): void {
                     video.duration !== frame.duration ||
                     playing !== frame.playing)
             )
-                repaint = true;
-        } else if (playing || time !== frame.time || frame.playing) repaint = true;
+                markVideoPaintDirty(node);
+        } else if (playing || time !== frame.time || frame.playing) markVideoPaintDirty(node);
         frame.time = time;
         frame.duration = video.duration;
         frame.playing = playing;
     }
-    if (repaint) core.scene.markPaintDirty();
+}
+
+function markVideoPaintDirty(node: SceneNode): void {
+    if (!node.selfDirty || node.paintOnlyDirty) node.markPaintDirty();
+    else node.parent?.markPaintDirty(node);
 }

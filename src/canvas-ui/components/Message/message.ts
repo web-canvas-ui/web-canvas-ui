@@ -31,6 +31,11 @@ const GAP = 8;
 const MARGIN = 16;
 const MAX_TIMEOUT = 2147483647;
 
+function skipNullishMessage(property: string, value: null | undefined): MessageHandle {
+    console.error(`[canvas-ui] Skipped <Message>: property "${property}" is ${String(value)}.`);
+    return { close: () => {} };
+}
+
 class MessageManager {
     private readonly entries: MessageEntry[] = [];
     private host: HTMLDivElement | null = null;
@@ -42,11 +47,15 @@ class MessageManager {
     private nextId = 0;
 
     show(type: AlertType, content: string, options: MessageOptions = {}): MessageHandle {
+        if (content === null || content === undefined)
+            return skipNullishMessage('content', content);
         if (typeof content !== 'string' || !content.trim())
             throw new TypeError('Message content must be a non-empty string.');
+        if (options === null) return skipNullishMessage('options', options);
         if (typeof options !== 'object' || options === null || Array.isArray(options))
             throw new TypeError('Message options must be an object.');
         const duration = options.duration === undefined ? 3 : options.duration;
+        if (duration === null) return skipNullishMessage('options.duration', duration);
         if (
             typeof duration !== 'number' ||
             !Number.isFinite(duration) ||
@@ -54,10 +63,13 @@ class MessageManager {
             duration * 1000 > MAX_TIMEOUT
         )
             throw new RangeError('Message duration must be between 0 and 2147483.647 seconds.');
+        if (options.closable === null) return skipNullishMessage('options.closable', null);
         if (options.closable !== undefined && typeof options.closable !== 'boolean')
             throw new TypeError('Message closable must be a boolean.');
+        if (options.closeLabel === null) return skipNullishMessage('options.closeLabel', null);
         if (options.closeLabel !== undefined && typeof options.closeLabel !== 'string')
             throw new TypeError('Message closeLabel must be a string.');
+        if (options.onClose === null) return skipNullishMessage('options.onClose', null);
         if (options.onClose !== undefined && typeof options.onClose !== 'function')
             throw new TypeError('Message onClose must be a function.');
         this.ensureHost();

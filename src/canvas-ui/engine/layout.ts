@@ -29,6 +29,7 @@ import {
 } from '../components/Pagination';
 import { menuMetrics, validateMenuProps } from '../components/Menu/logic';
 import type { MenuDrawProps } from '../components/Menu';
+import { skipNullishNode } from './nullish-props';
 
 /**
  * The declarative-tree normalization pass. {@link prepare} walks the incoming VNode
@@ -153,8 +154,10 @@ export function prepare(
     parentVisible: boolean,
     parentPath: string,
     descriptions: TextControlDescription[],
+    parentType?: VNode['type'],
 ): VNode[] {
-    return vnodes.map((vnode, index) => {
+    return vnodes.map((inputNode, index) => {
+        const vnode = skipNullishNode(inputNode, parentType);
         const path = descriptorKey(vnode, index, parentPath);
         const props = vnode.props;
         if (isSwitchKind(vnode.type) || isRadioKind(vnode.type) || isCheckboxKind(vnode.type)) {
@@ -683,6 +686,10 @@ export function prepare(
             let top = 0;
             children = children.map((item) => {
                 if (item.type !== 'collapseItem') return item;
+                item = {
+                    ...item,
+                    children: item.children.map((child) => skipNullishNode(child, item.type)),
+                };
                 const expanded = activeKeys.has(String(item.props.id ?? ''));
                 const bodyHeight = resolveCollapseBody(item);
                 const contentHeight = expanded ? bodyHeight : 0;
@@ -746,7 +753,16 @@ export function prepare(
         return {
             ...vnode,
             props: nextProps,
-            children: prepare(core, state, children, transform, visible, path, descriptions),
+            children: prepare(
+                core,
+                state,
+                children,
+                transform,
+                visible,
+                path,
+                descriptions,
+                vnode.type,
+            ),
         };
     });
 }

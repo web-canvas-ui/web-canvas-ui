@@ -528,7 +528,7 @@ describe('Flex', () => {
             )[0],
         ).toMatchObject({ type: 'flex', children: [{ type: 'button', props: { flexGrow: 1 } }] });
         const { engine } = setup();
-        for (const props of [{}, { width: 0 }, { width: 100, wrap: 'yes' }])
+        for (const props of [{ width: 0 }, { width: 100, wrap: 'yes' }])
             expect(() => engine.update([node('flex', props)])).toThrow('Flex');
         expect(() =>
             engine.update([node('flex', { width: 100 }, [node('rect', { flexGrow: -1 })])]),

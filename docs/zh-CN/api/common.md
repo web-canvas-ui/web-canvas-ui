@@ -24,6 +24,10 @@ title: '通用属性'
 
 此阶段尚未覆盖 Tabs、Collapse、Carousel、Video 和自定义绘制控件的键盘操作。请针对实际应用继续进行键盘与读屏器测试。
 
+### null 和 undefined 属性
+
+引擎会检测已知无效的 `null` 或 `undefined` 属性，在控制台用英文输出组件名和属性名，并跳过受影响的组件，不影响其他组件。这不涵盖所有运行时错误或应用回调中的无效值。允许为空的属性仍按原有方式处理；修正属性后，下次更新会恢复显示。
+
 ### 尺寸规则
 
 - `Rect`、`Upload`、`Dropdown`、`DatePicker`、`Slider`、`Switch`、`Button` 用 `width` 和 `height` 设置尺寸。

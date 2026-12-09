@@ -145,6 +145,22 @@ describe('Alert', () => {
         engine.destroy();
     });
 
+    it('recomputes stack layout after an alert is dismissed', () => {
+        const { engine, click } = setup();
+        engine.update([
+            node('stack', { direction: 'vertical', gap: 10 }, [
+                node('alert', { width: 200, title: 'Saved', closable: true }),
+                node('button', { text: 'Next', width: 100 }),
+            ]),
+        ]);
+        const stack = engine.scene.children[0];
+        expect(stack.children[1].props.y).toBe(54);
+        click(190, 10);
+        expect(stack.children[0].props.visible).toBe(false);
+        expect(stack.children[1].props.y).toBe(0);
+        engine.destroy();
+    });
+
     it('rejects invalid alert configuration', () => {
         const { engine } = setup();
         expect(() => engine.update([node('alert', { title: 'Invalid', type: 'unknown' })])).toThrow(

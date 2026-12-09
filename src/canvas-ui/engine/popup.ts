@@ -159,7 +159,13 @@ export function setPopupOpen(
     if (!key || node.props._popupOpen === open || (open && node.props.disabled === true)) return;
     if (node.props._popupControlled !== true) {
         state.popupOpen.set(key, open);
-        core.refreshVirtualGrids();
+        if (node.type === 'tooltip') {
+            node.setProps({ _popupOpen: open });
+            node.children[1]?.setProps({ _userVisible: open });
+            updatePopupPositions(core);
+        } else {
+            core.refreshVirtualGrids();
+        }
     }
     if (typeof node.props.onOpenChange === 'function') node.props.onOpenChange(open);
 }

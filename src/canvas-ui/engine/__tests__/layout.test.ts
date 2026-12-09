@@ -313,7 +313,15 @@ describe('prepare · grid', () => {
             prepare(
                 makeCore(),
                 new EngineState(),
-                [vnode('grid', { columns: 1, width: 100, cellHeight: 20, virtual: true })],
+                [
+                    vnode('grid', {
+                        columns: 1,
+                        width: 100,
+                        cellHeight: 20,
+                        height: 'invalid',
+                        virtual: true,
+                    }),
+                ],
                 [1, 0, 0, 1, 0, 0],
                 true,
                 'root',

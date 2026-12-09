@@ -93,6 +93,24 @@ afterEach(() => {
 });
 
 describe('page Message', () => {
+    it('reports nullish arguments without creating an overlay', () => {
+        environment();
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const handle = Reflect.apply(message.info, null, [null]);
+        handle.close();
+        Reflect.apply(message.info, null, ['Hello', { duration: null }]);
+        expect(log).toHaveBeenNthCalledWith(
+            1,
+            '[canvas-ui] Skipped <Message>: property "content" is null.',
+        );
+        expect(log).toHaveBeenNthCalledWith(
+            2,
+            '[canvas-ui] Skipped <Message>: property "options.duration" is null.',
+        );
+        expect(mocks.engines).toHaveLength(0);
+        log.mockRestore();
+    });
+
     it('stacks messages, dismisses each independently and tears down the overlay', () => {
         const { elements, listeners } = environment();
         const firstClose = vi.fn();

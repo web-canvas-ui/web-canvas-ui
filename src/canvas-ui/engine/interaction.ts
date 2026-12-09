@@ -174,7 +174,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
             if (managed) enterVideoFullscreen(managed, node);
         } else if (region === 'track') {
             state.activeVideo = node;
-            previewVideoSeek(core, state, node, x);
+            previewVideoSeek(state, node, x);
         } else {
             return;
         }
@@ -459,7 +459,7 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
             event.clientY,
             activeVideo,
         );
-        if (localPosition) previewVideoSeek(core, state, activeVideo, localPosition.x);
+        if (localPosition) previewVideoSeek(state, activeVideo, localPosition.x);
         return;
     }
     if (!state.activeSlider || state.activeSliderPointerId !== event.pointerId) return;
@@ -601,7 +601,7 @@ export function pointerUp(
         // A cancelled gesture drops the pending seek preview without touching the element;
         // a normal release commits the preview as the one real seek of the gesture.
         if (cancelled) activeVideo.setProps({ _videoScrubRatio: undefined });
-        else commitVideoSeek(core, state, activeVideo);
+        else commitVideoSeek(state, activeVideo);
     }
     if (state.activeSlider && state.activeSliderPointerId === event.pointerId) {
         const slider = state.activeSlider;
@@ -1213,18 +1213,12 @@ function toggleVideoNode(state: EngineState, node: SceneNode): void {
 // pointermove fires a network range request per move on unbuffered media, which looks like
 // the video reloading itself over and over. Instead the pending ratio is mirrored into the
 // node for the draw pass to preview, and the element is seeked exactly once, on release.
-function previewVideoSeek(
-    core: EngineCore,
-    state: EngineState,
-    node: SceneNode,
-    localX: number,
-): void {
+function previewVideoSeek(state: EngineState, node: SceneNode, localX: number): void {
     const ratio = videoSeekRatio(videoControlsLayoutFor(state, node), localX);
     node.setProps({ _videoScrubRatio: ratio });
-    core.scene.markDirty();
 }
 
-function commitVideoSeek(core: EngineCore, state: EngineState, node: SceneNode): void {
+function commitVideoSeek(state: EngineState, node: SceneNode): void {
     const ratio = node.props._videoScrubRatio;
     if (typeof ratio !== 'number') return;
     // Drop the preview and the declarative seek target first: a playing element's
@@ -1244,5 +1238,4 @@ function commitVideoSeek(core: EngineCore, state: EngineState, node: SceneNode):
             node.props._videoFrame = managed.frame;
         },
     );
-    core.scene.markDirty();
 }

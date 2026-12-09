@@ -91,6 +91,29 @@ function sameChoiceArray(key: string, before: unknown, after: unknown): boolean 
     );
 }
 
+function sameArray(before: unknown, after: unknown): boolean {
+    return (
+        Array.isArray(before) &&
+        Array.isArray(after) &&
+        before.length === after.length &&
+        before.every((item: unknown, index: number) => item === after[index])
+    );
+}
+
+function sameTabItems(before: unknown, after: unknown): boolean {
+    return (
+        Array.isArray(before) &&
+        Array.isArray(after) &&
+        before.length === after.length &&
+        before.every(
+            (item: Record<string, unknown>, index: number) =>
+                item.title === after[index]?.title &&
+                item.disabled === after[index]?.disabled &&
+                item.selected === after[index]?.selected,
+        )
+    );
+}
+
 function isEventCallbackChange(key: string, before: unknown, after: unknown): boolean {
     if (!/^on[A-Z]/.test(key)) return false;
     return typeof before === 'function' && typeof after === 'function';
@@ -139,16 +162,38 @@ export class SceneNode {
                     sameChoiceArray(key, this.props[key], props[key])
                 )
                     continue;
+                if (
+                    ((this.type === 'popoverContent' && key === '_tooltipLines') ||
+                        (this.type === 'collapse' && key === '_activeKeys')) &&
+                    sameArray(this.props[key], props[key])
+                )
+                    continue;
+                if (
+                    this.type === 'tabs' &&
+                    key === '_tabItems' &&
+                    sameTabItems(this.props[key], props[key])
+                )
+                    continue;
                 changed = true;
                 const paintOnly =
                     PAINT_ONLY_PROPS.has(key) ||
+                    (this.type === 'dropdown' &&
+                        (key === '_activeOption' || key === '_hoverOption' || key === 'value')) ||
+                    (this.type === 'tabs' && (key === '_activeKey' || key === '_tabItems')) ||
+                    (this.type === 'tooltip' && key === '_popupOpen') ||
+                    (this.type === 'video' &&
+                        (key === '_videoControlsVisible' ||
+                            key === '_videoScrubRatio' ||
+                            key === 'paused' ||
+                            key === 'currentTime')) ||
                     (this.type === 'menu' &&
                         (key === '_menuHoveredKey' ||
                             key === '_menuSelectedKey' ||
                             key === '_menuScrollTop')) ||
                     ((isInputKind(this.type) ||
                         this.type === 'textarea' ||
-                        this.type === 'inputNumber') &&
+                        this.type === 'inputNumber' ||
+                        this.type === 'datePicker') &&
                         TEXT_CONTROL_PAINT_PROPS.has(key)) ||
                     (key === 'value' &&
                         (isSliderKind(this.type) ||
@@ -271,6 +316,11 @@ export class SceneNode {
                 _key: key,
                 ...(vnode.key !== null ? { _rawKey: vnode.key } : {}),
             };
+            if (vnode.type === 'popoverContent' && matched) {
+                for (const key of ['_popupX', '_popupY', '_popupLayer']) {
+                    if (key in matched.props) props[key] = matched.props[key];
+                }
+            }
             if (vnode.type === 'video' && matched && matched.props.src === props.src) {
                 props._videoLoadError = matched.props._videoLoadError;
             }

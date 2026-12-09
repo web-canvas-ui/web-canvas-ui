@@ -18,6 +18,7 @@ import { SceneNode } from '../scene';
 import { isSliderKind, isSwitchKind, isCheckboxKind } from '../components/shared';
 import { controlSize } from './nodes';
 import { multiplyTransform } from './transform';
+import { skipNodeForNullishProp, skipNullishNode } from './nullish-props';
 
 interface Field {
     name: string;
@@ -323,7 +324,8 @@ export function prepareForm(
         props.onValuesChange?.(copyValues(current.values));
     };
 
-    function transform(node: VNode): VNode {
+    function transform(inputNode: VNode): VNode {
+        const node = inputNode.type === 'formItem' ? skipNullishNode(inputNode) : inputNode;
         if (node.type === 'form') throw new Error('Nested <Form> components are not supported.');
         if (node.type === 'formItem') {
             const name = node.props.name;
@@ -342,6 +344,13 @@ export function prepareForm(
                 }
             }
             const formControls = node.children.filter((child) => fieldKinds.has(child.type));
+            for (const control of formControls) {
+                const checked = skipNullishNode(control);
+                if (checked !== control) {
+                    names.delete(name);
+                    return { ...checked, key: node.key };
+                }
+            }
             const controls = formControls.filter((child) => child.props.formItemControl !== false);
             const marked = controls.filter((child) => child.props.formItemControl === true);
             if (marked.length > 1) {
@@ -373,13 +382,38 @@ export function prepareForm(
                 );
             }
             const control = marked[0] ?? controls[0];
-            fieldNames.add(name);
-            const initial =
-                props.initialValues && Object.hasOwn(props.initialValues, name)
-                    ? props.initialValues[name]
-                    : defaultValue(control);
-            if (!isFormValue(initial) || !validFieldValue(control.type, initial))
+            const fromForm = Boolean(
+                props.initialValues && Object.hasOwn(props.initialValues, name),
+            );
+            const controlProperty = isSwitchKind(control.type) ? 'checked' : 'value';
+            const defaultProperty = isSwitchKind(control.type) ? 'defaultChecked' : 'defaultValue';
+            const rawInitial: unknown = fromForm
+                ? props.initialValues?.[name]
+                : (control.props[controlProperty] ?? control.props[defaultProperty]);
+            if (Array.isArray(rawInitial)) {
+                for (const [index, value] of rawInitial.entries()) {
+                    if (value !== null && value !== undefined) continue;
+                    names.delete(name);
+                    const property = fromForm
+                        ? `initialValues.${name}[${index}]`
+                        : `${control.props[controlProperty] != null ? controlProperty : defaultProperty}[${index}]`;
+                    return skipNodeForNullishProp(
+                        node,
+                        fromForm ? 'form' : control.type,
+                        property,
+                        value,
+                    );
+                }
+            }
+            const initial = fromForm ? props.initialValues?.[name] : defaultValue(control);
+            if (!isFormValue(initial) || !validFieldValue(control.type, initial)) {
+                if (initial === null || initial === undefined) {
+                    names.delete(name);
+                    return skipNodeForNullishProp(node, 'form', `initialValues.${name}`, initial);
+                }
                 throw new TypeError(`Invalid initial value for form field "${name}".`);
+            }
+            fieldNames.add(name);
             const rules = node.props.rules;
             if (rules !== undefined && !Array.isArray(rules))
                 throw new TypeError('FormItem rules must be an array.');

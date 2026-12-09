@@ -13,7 +13,7 @@ import {
 } from '../canvas-ui/react';
 import type { TableColumn, TableRow } from '../canvas-ui/react';
 import './index.css';
-import videoSrc from '../assets/6afd7f83a020ca87cbfbefc32eabc08e_raw.mp4?url';
+import videoSrc from '../assets/test.mp4?url';
 const TOTAL_ROWS = 500;
 
 const COLUMNS: TableColumn[] = [

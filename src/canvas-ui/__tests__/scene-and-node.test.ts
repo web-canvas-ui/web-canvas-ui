@@ -56,6 +56,23 @@ describe('SceneNode', () => {
         expect(node.dirty).toBe(true);
     });
 
+    it('rebuilds hit geometry when a dropdown opens or a collapse expands', () => {
+        const dropdown = new SceneNode('dropdown', { open: false, _hoverOption: -1 });
+        dropdown.setProps({ open: true });
+        expect(dropdown.hitRevision).toBe(1);
+        const collapse = new SceneNode('collapseItem', { _expanded: false });
+        collapse.setProps({ _expanded: true });
+        expect(collapse.hitRevision).toBe(1);
+    });
+
+    it('keeps date picker value and focus changes paint-only', () => {
+        const datePicker = new SceneNode('datePicker', { value: '', focused: false });
+        datePicker.dirty = false;
+        datePicker.replaceProps({ value: '2026-12-09', focused: true });
+        expect(datePicker.paintOnlyDirty).toBe(true);
+        expect(datePicker.hitRevision).toBe(0);
+    });
+
     it('does not dirty unchanged recreated choice options and values', () => {
         const node = new SceneNode('checkbox', {
             options: [{ label: 'Option', value: 'a', disabled: false }],

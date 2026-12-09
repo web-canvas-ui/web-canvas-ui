@@ -2,7 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
 import { CanvasRenderer } from '../renderer';
 import { SceneNode } from '../scene';
-import type { AccessibilitySnapshot, VNode, WebInputBridge } from '../types';
+import { advanceVideos, syncVideos } from '../engine/videos';
+import { EngineState } from '../engine/state';
+import type { EngineCore } from '../engine/state';
+import type {
+    AccessibilitySnapshot,
+    CanvasPointerEvent,
+    InputEvents,
+    VNode,
+    WebInputBridge,
+} from '../types';
 
 function makeContext() {
     const fill = vi.fn();
@@ -45,6 +54,7 @@ function makeContext() {
             beginPath: vi.fn(),
             rect: vi.fn(),
             arc: vi.fn(),
+            ellipse: vi.fn(),
             moveTo: vi.fn(),
             lineTo: vi.fn(),
             closePath: vi.fn(),
@@ -84,7 +94,755 @@ function scene() {
     return root;
 }
 
+function measureInk(text: string): TextMetrics {
+    return {
+        width: text.length * 8,
+        actualBoundingBoxLeft: 0,
+        actualBoundingBoxRight: text.length * 8,
+        actualBoundingBoxAscent: 8,
+        actualBoundingBoxDescent: 8,
+    } as TextMetrics;
+}
+
 describe('static layer cache', () => {
+    it('isolates nullish component errors and continues rendering siblings', () => {
+        const vnode = (
+            type: VNode['type'],
+            props: Record<string, unknown>,
+            children: VNode[] = [],
+        ): VNode => ({
+            type,
+            key: null,
+            props,
+            children,
+        });
+        const cases: Array<[VNode, string, string, string]> = [
+            [vnode('alert', { title: null }), 'Alert', 'title', 'null'],
+            [vnode('alert', {}), 'Alert', 'title', 'undefined'],
+            [vnode('input', { padding: null }), 'Input', 'padding', 'null'],
+            [vnode('inputNumber', { step: null }), 'InputNumber', 'step', 'null'],
+            [vnode('textarea', { rows: null }), 'Textarea', 'rows', 'null'],
+            [vnode('datePicker', { minDate: null }), 'DatePicker', 'minDate', 'null'],
+            [
+                vnode('dropdown', { maxVisibleOptions: null }),
+                'Dropdown',
+                'maxVisibleOptions',
+                'null',
+            ],
+            [
+                vnode('grid', { columns: null, cellHeight: 20, width: 100 }),
+                'Grid',
+                'columns',
+                'null',
+            ],
+            [
+                vnode('grid', { columns: 1, cellHeight: 20, width: 100, virtual: true }),
+                'Grid',
+                'height',
+                'undefined',
+            ],
+            [vnode('flex', {}), 'Flex', 'width', 'undefined'],
+            [vnode('scrollView', { width: 100 }), 'ScrollView', 'height', 'undefined'],
+            [vnode('pagination', { total: null }), 'Pagination', 'total', 'null'],
+            [
+                vnode('table', { width: 100, height: 100, rows: null, columns: [] }),
+                'Table',
+                'rows',
+                'null',
+            ],
+            [
+                vnode('table', {
+                    width: 100,
+                    height: 100,
+                    rows: [],
+                    columns: [{ key: 'a', title: 'A', width: null }],
+                }),
+                'Table',
+                'columns[0].width',
+                'null',
+            ],
+            [
+                vnode('table', {
+                    width: 100,
+                    height: 100,
+                    rows: [],
+                    columns: [],
+                    selectedRowKeys: null,
+                }),
+                'Table',
+                'selectedRowKeys',
+                'null',
+            ],
+            [
+                vnode('table', {
+                    width: 100,
+                    height: 100,
+                    rows: [],
+                    columns: [],
+                    defaultSelectedRowKeys: null,
+                }),
+                'Table',
+                'defaultSelectedRowKeys',
+                'null',
+            ],
+            [
+                vnode('menu', { items: [{ key: 'a', label: null }] }),
+                'Menu',
+                'items[0].label',
+                'null',
+            ],
+            [vnode('icon', {}), 'Icon', 'name', 'undefined'],
+            [
+                vnode('canvasView', { width: 10, height: 10, source: null }),
+                'CanvasView',
+                'source',
+                'null',
+            ],
+            [vnode('customDraw', { width: 10, height: 10 }), 'CustomDraw', 'draw', 'undefined'],
+            [
+                vnode('popover', {}, [
+                    vnode('button', {}),
+                    vnode('popoverContent', { height: 50 }),
+                ]),
+                'PopoverContent',
+                'width',
+                'undefined',
+            ],
+            [
+                vnode('form', {}, [vnode('formItem', { name: null }, [vnode('input', {})])]),
+                'FormItem',
+                'name',
+                'null',
+            ],
+            [
+                vnode('form', { initialValues: { name: null } }, [
+                    vnode('formItem', { name: 'name' }, [vnode('input', {})]),
+                ]),
+                'Form',
+                'initialValues.name',
+                'null',
+            ],
+            [
+                vnode('form', {}, [
+                    vnode('formItem', { name: 'name' }, [vnode('input', { padding: null })]),
+                ]),
+                'Input',
+                'padding',
+                'null',
+            ],
+            [
+                vnode('form', {}, [
+                    vnode('formItem', { name: 'choices' }, [
+                        vnode('checkbox', { defaultValue: [null] }),
+                    ]),
+                ]),
+                'Checkbox',
+                'defaultValue[0]',
+                'null',
+            ],
+            [
+                vnode('collapse', { defaultActiveKeys: ['a'] }, [
+                    vnode('collapseItem', { id: 'a', title: 'A' }, [
+                        vnode('textarea', { rows: null }),
+                    ]),
+                ]),
+                'Textarea',
+                'rows',
+                'null',
+            ],
+            [
+                vnode('flex', { width: 200 }, [vnode('button', { flexGrow: null })]),
+                'Button',
+                'flexGrow',
+                'null',
+            ],
+        ];
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            for (const [invalid, component, property, value] of cases) {
+                log.mockClear();
+                const { context, fill } = makeContext();
+                const engine = new CanvasEngine(context, {
+                    mount: () => () => {},
+                    update: vi.fn(),
+                    pickFiles: vi.fn(),
+                    setOverlayVisible: vi.fn(),
+                    destroy: vi.fn(),
+                });
+                engine.update([
+                    invalid,
+                    vnode('rect', { x: 10, y: 10, width: 30, height: 30, color: 'red' }),
+                ]);
+                engine.render();
+                expect(log).toHaveBeenCalledWith(
+                    `[canvas-ui] Skipped <${component}>: property "${property}" is ${value}.`,
+                );
+                expect(fill).toHaveBeenCalled();
+                expect(engine.scene.children[1].type).toBe('rect');
+                engine.destroy();
+            }
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it('keeps accepted null text and recovers when an invalid component is corrected', () => {
+        const { context } = makeContext();
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const engine = new CanvasEngine(context, {
+                mount: () => () => {},
+                update: vi.fn(),
+                pickFiles: vi.fn(),
+                setOverlayVisible: vi.fn(),
+                destroy: vi.fn(),
+            });
+            const text: VNode = { type: 'text', key: 'text', props: { text: null }, children: [] };
+            const alert = (title: unknown): VNode => ({
+                type: 'alert',
+                key: 'alert',
+                props: { title },
+                children: [],
+            });
+            engine.update([text, alert(undefined)]);
+            expect(engine.scene.children[0].type).toBe('text');
+            expect(engine.scene.children[1].type).toBe('group');
+            expect(log).toHaveBeenCalledOnce();
+            engine.update([text, alert('Ready')]);
+            expect(engine.scene.children[1].type).toBe('alert');
+            expect(log).toHaveBeenCalledOnce();
+            engine.render();
+            engine.destroy();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it('reports the nullish property when drawing a scene directly', () => {
+        const { context, fill } = makeContext();
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const scene = new SceneNode('root');
+            scene.syncChildren(
+                [
+                    { type: 'icon', key: null, props: { name: null }, children: [] },
+                    { type: 'rect', key: null, props: { width: 20, height: 20 }, children: [] },
+                ],
+                () => {},
+            );
+            new CanvasRenderer().render(context, scene);
+            expect(log).toHaveBeenCalledWith(
+                '[canvas-ui] Skipped <Icon>: property "name" is null.',
+                expect.any(Error),
+            );
+            expect(fill).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it('clears a dismissed alert locally and removes its close hit target', () => {
+        const { context } = makeContext();
+        context.lineWidth = 1;
+        Object.assign(context.canvas, {
+            width: 900,
+            height: 700,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 700 }),
+            setPointerCapture: vi.fn(),
+            releasePointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+        });
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const onClose = vi.fn();
+        engine.update([
+            {
+                type: 'alert',
+                key: 'alert',
+                props: { x: 200, y: 200, width: 200, title: 'Saved', closable: true, onClose },
+                children: [],
+            },
+        ]);
+        engine.setStaticCacheEnabled(true);
+        engine.render();
+        const hitRevision = engine.scene.hitRevision;
+        const event: CanvasPointerEvent = {
+            currentTarget: context.canvas,
+            clientX: 390,
+            clientY: 210,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        vi.mocked(context.clearRect).mockClear();
+        engine.pointerDown(event);
+        engine.pointerUp(event);
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(engine.scene.hitRevision).toBeGreaterThan(hitRevision);
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(context.clearRect).toHaveBeenCalledWith(197, 197, 206, 50);
+        engine.pointerDown(event);
+        engine.pointerUp(event);
+        expect(onClose).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
+    it('repaints playing and seeked video nodes locally but falls back on geometry changes', () => {
+        const { context } = makeContext();
+        context.canvas.width = 1200;
+        context.canvas.height = 900;
+        context.lineWidth = 1;
+        context.measureText = measureInk;
+        const media = Object.assign(new EventTarget(), {
+            readyState: 2,
+            seeking: false,
+            videoWidth: 320,
+            videoHeight: 180,
+            currentTime: 0,
+            duration: 60,
+            paused: false,
+            ended: false,
+            muted: false,
+            loop: false,
+            load: vi.fn(),
+            pause: vi.fn(),
+            play: vi.fn(() => Promise.resolve()),
+            removeAttribute: vi.fn(),
+        });
+        vi.stubGlobal('document', {
+            createElement: (tag: string) =>
+                tag === 'canvas' ? { getContext: () => context } : media,
+        });
+        try {
+            const scene = new SceneNode('root');
+            scene.syncChildren(
+                [
+                    {
+                        type: 'video',
+                        key: 'video',
+                        props: {
+                            src: 'clip.mp4',
+                            x: 200,
+                            y: 200,
+                            width: 320,
+                            height: 180,
+                            controls: true,
+                            controlsOnHover: true,
+                        },
+                        children: [],
+                    },
+                ],
+                () => {},
+            );
+            const state = new EngineState();
+            const renderer = new CanvasRenderer();
+            const core: EngineCore = {
+                scene,
+                renderer,
+                context,
+                inputBridge: {} as WebInputBridge,
+                pixelRatio: 1,
+                refreshVirtualGrids: () => {},
+            };
+            syncVideos(core, state);
+            renderer.setStaticCacheEnabled(true);
+            renderer.render(context, scene);
+            const revision = scene.hitRevision;
+            advanceVideos(core, state);
+            renderer.render(context, scene);
+            expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(scene.hitRevision).toBe(revision);
+            scene.children[0].setProps({ _videoControlsVisible: true, _videoScrubRatio: 0.5 });
+            renderer.render(context, scene);
+            expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(scene.hitRevision).toBe(revision);
+            media.dispatchEvent(new Event('seeked'));
+            renderer.render(context, scene);
+            expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+            scene.children[0].setProps({ x: 400 });
+            advanceVideos(core, state);
+            renderer.render(context, scene);
+            expect(renderer.getLastRenderStats()?.mode).toBe('full');
+            state.videoElements.get(scene.children[0])?.dispose();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('falls back for a video whose dimensions are intrinsic', () => {
+        const { context } = makeContext();
+        context.canvas.width = 1200;
+        context.canvas.height = 900;
+        const scene = new SceneNode('root');
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'video',
+                    props: {
+                        src: 'clip.mp4',
+                        _videoElement: { readyState: 0, videoWidth: 320, videoHeight: 180 },
+                    },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, scene);
+        scene.children[0].markPaintDirty();
+        renderer.render(context, scene);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
+    it('repaints dropdown open, hover, scroll and close within both popup bounds', () => {
+        const { context } = makeContext();
+        context.measureText = measureInk;
+        context.lineWidth = 1;
+        Object.assign(context.canvas, {
+            width: 880,
+            height: 820,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 880, height: 820 }),
+            setPointerCapture: vi.fn(),
+            releasePointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+        });
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const onChange = vi.fn();
+        engine.update([
+            {
+                type: 'dropdown',
+                key: 'dropdown',
+                props: {
+                    x: 100,
+                    y: 100,
+                    width: 160,
+                    height: 30,
+                    options: ['A', 'B', 'C', 'D'],
+                    maxVisibleOptions: 2,
+                    onChange,
+                },
+                children: [],
+            },
+        ]);
+        engine.setStaticCacheEnabled(true);
+        engine.render();
+        const pointer = (x: number, y: number): CanvasPointerEvent => ({
+            currentTarget: context.canvas,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        const click = (x: number, y: number) => {
+            engine.pointerDown(pointer(x, y));
+            engine.pointerUp(pointer(x, y));
+        };
+        const expectPartial = () => {
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(0.1 * 880 * 820);
+        };
+        click(110, 110);
+        expectPartial();
+        engine.pointerMove(pointer(110, 145));
+        expect(engine.scene.children[0].props._hoverOption).toBe(0);
+        expectPartial();
+        engine.wheel({
+            currentTarget: context.canvas,
+            clientX: 110,
+            clientY: 145,
+            deltaY: 30,
+            preventDefault: vi.fn(),
+        });
+        expectPartial();
+        const clear = vi.mocked(context.clearRect);
+        clear.mockClear();
+        click(110, 145);
+        expect(onChange).toHaveBeenCalledWith('B');
+        expectPartial();
+        expect(clear).toHaveBeenCalledWith(97, 97, 166, 96);
+        engine.destroy();
+    });
+
+    it('repaints a tooltip on hover and clears its previous overlay on close', () => {
+        vi.useFakeTimers();
+        try {
+            const { context } = makeContext();
+            context.measureText = measureInk;
+            Object.assign(context.canvas, {
+                width: 880,
+                height: 820,
+                getBoundingClientRect: () => ({ left: 0, top: 0, width: 880, height: 820 }),
+            });
+            const engine = new CanvasEngine(context, {
+                mount: () => () => {},
+                update: vi.fn(),
+                pickFiles: vi.fn(),
+                setOverlayVisible: vi.fn(),
+                destroy: vi.fn(),
+            });
+            engine.update([
+                {
+                    type: 'tooltip',
+                    key: 'tooltip',
+                    props: { x: 100, y: 100, text: 'Helpful text' },
+                    children: [
+                        {
+                            type: 'button',
+                            key: null,
+                            props: { width: 100, height: 30, text: 'Help' },
+                            children: [],
+                        },
+                    ],
+                },
+                {
+                    type: 'stack',
+                    key: 'stack',
+                    props: { x: 400, y: 100, gap: 12 },
+                    children: [0, 1].map((index) => ({
+                        type: 'input',
+                        key: String(index),
+                        props: {},
+                        children: [],
+                    })),
+                },
+            ]);
+            engine.setStaticCacheEnabled(true);
+            engine.render();
+            const stackRevision = engine.scene.children[1].revision;
+            const pointer = (x: number, y: number): CanvasPointerEvent => ({
+                currentTarget: context.canvas,
+                clientX: x,
+                clientY: y,
+                pointerId: 1,
+                pointerType: 'mouse',
+                preventDefault: vi.fn(),
+            });
+            engine.pointerMove(pointer(110, 110));
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.scene.children[1].revision).toBe(stackRevision);
+            const content = engine.scene.children[0].children[1];
+            const x = Number(content.props._popupX);
+            const y = Number(content.props._popupY);
+            const width = Number(content.props.width);
+            const height = Number(content.props.height);
+            const clear = vi.mocked(context.clearRect);
+            clear.mockClear();
+            engine.pointerMove(pointer(600, 600));
+            vi.advanceTimersByTime(120);
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            const [left, top, paintedWidth, paintedHeight] = clear.mock.calls[0];
+            expect(left).toBeLessThanOrEqual(x);
+            expect(top).toBeLessThanOrEqual(y);
+            expect(left + paintedWidth).toBeGreaterThanOrEqual(x + width);
+            expect(top + paintedHeight).toBeGreaterThanOrEqual(y + height);
+            engine.destroy();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('repaints date picker bridge events locally', () => {
+        const { context } = makeContext();
+        context.measureText = measureInk;
+        context.lineWidth = 1;
+        context.canvas.width = 880;
+        context.canvas.height = 820;
+        let events: InputEvents | undefined;
+        const engine = new CanvasEngine(context, {
+            mount: (_id, _props, _layout, nextEvents) => {
+                events = nextEvents;
+                return () => {};
+            },
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        engine.update([{ type: 'datePicker', key: null, props: { x: 100, y: 100 }, children: [] }]);
+        engine.setStaticCacheEnabled(true);
+        engine.render();
+        expect(events).toBeDefined();
+        events?.focus();
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        events?.input('2026-12-09', 10);
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.scene.children[0].props.value).toBe('2026-12-09');
+        events?.input('x'.repeat(100), 100);
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+        engine.destroy();
+    });
+
+    it('repaints a tab selection and updates hit targets within the clipped tab panel', () => {
+        const { context } = makeContext();
+        Object.assign(context.canvas, {
+            width: 880,
+            height: 820,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 880, height: 820 }),
+            setPointerCapture: vi.fn(),
+            releasePointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+        });
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const onChange = vi.fn();
+        engine.update([
+            {
+                type: 'tabs',
+                key: null,
+                props: { x: 100, y: 100, width: 300, height: 160, onChange },
+                children: ['a', 'b'].map((id) => ({
+                    type: 'tabItem',
+                    key: id,
+                    props: { id, title: id },
+                    children: [
+                        {
+                            type: 'button',
+                            key: null,
+                            props: { x: 10, y: 10, text: id, onClick: vi.fn() },
+                            children: [],
+                        },
+                    ],
+                })),
+            },
+        ]);
+        engine.setStaticCacheEnabled(true);
+        engine.render();
+        const pointer = (x: number, y: number): CanvasPointerEvent => ({
+            currentTarget: context.canvas,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        engine.pointerDown(pointer(340, 110));
+        engine.pointerUp(pointer(340, 110));
+        engine.render();
+        expect(onChange).toHaveBeenCalledWith('b');
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.scene.children[0].children[0].props.visible).toBe(false);
+        expect(engine.scene.children[0].children[1].props.visible).toBe(true);
+        engine.pointerDown(pointer(115, 155));
+        engine.pointerUp(pointer(115, 155));
+        expect(engine.scene.children[0].children[1].children[0].props.onClick).toHaveBeenCalled();
+        expect(
+            engine.scene.children[0].children[0].children[0].props.onClick,
+        ).not.toHaveBeenCalled();
+        engine.destroy();
+    });
+
+    it('repaints old and new collapse layouts and updates moved header hit targets', () => {
+        const { context } = makeContext();
+        context.lineWidth = 1;
+        context.measureText = (text: string) =>
+            ({
+                width: text.length * 8,
+                actualBoundingBoxLeft: 0,
+                actualBoundingBoxRight: text.length * 8,
+                actualBoundingBoxAscent: 0,
+                actualBoundingBoxDescent: 18,
+            }) as TextMetrics;
+        Object.assign(context.canvas, {
+            width: 880,
+            height: 820,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 880, height: 820 }),
+            setPointerCapture: vi.fn(),
+            releasePointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+        });
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const onChange = vi.fn();
+        engine.update([
+            {
+                type: 'collapse',
+                key: null,
+                props: {
+                    x: 100,
+                    y: 100,
+                    width: 300,
+                    defaultActiveKeys: ['a'],
+                    accordion: true,
+                    onChange,
+                },
+                children: ['a', 'b'].map((id) => ({
+                    type: 'collapseItem',
+                    key: id,
+                    props: { id, title: id, height: 72 },
+                    children: [
+                        {
+                            type: 'text',
+                            key: null,
+                            props: { x: 12, y: 8, text: `Content ${id}` },
+                            children: [],
+                        },
+                    ],
+                })),
+            },
+        ]);
+        engine.setStaticCacheEnabled(true);
+        engine.render();
+        const pointer = (x: number, y: number): CanvasPointerEvent => ({
+            currentTarget: context.canvas,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        const click = (x: number, y: number) => {
+            engine.pointerDown(pointer(x, y));
+            engine.pointerUp(pointer(x, y));
+        };
+        click(110, 222);
+        engine.render();
+        expect(onChange).toHaveBeenLastCalledWith(['b']);
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(0.2 * 880 * 820);
+        expect(engine.scene.children[0].children[1].props.y).toBe(40);
+        click(110, 150);
+        engine.render();
+        expect(onChange).toHaveBeenLastCalledWith([]);
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        const content = engine.scene.children[0].children[1].children[0];
+        content.setProps({ text: 'A new value' });
+        click(110, 150);
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+        engine.destroy();
+    });
+
     it('repaints menu interaction within the transformed menu bounds', () => {
         const { context } = makeContext();
         context.canvas.width = 880;
