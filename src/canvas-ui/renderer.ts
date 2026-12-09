@@ -396,16 +396,19 @@ function changedOnly(node: SceneNode, allowed: ReadonlySet<string>): boolean {
             node.previousProps?.[key] === node.props[key] ||
             allowed.has(key) ||
             (key === '_tooltipLines' &&
-                Array.isArray(node.previousProps?.[key]) &&
-                Array.isArray(node.props[key]) &&
-                node.previousProps[key].length === node.props[key].length &&
-                node.previousProps[key].every(
-                    (line: unknown, index: number) =>
-                        line === (node.props[key] as unknown[])[index],
-                )) ||
+                sameTooltipLines(node.previousProps?.[key], node.props[key])) ||
             (key.startsWith('on') &&
                 typeof node.previousProps?.[key] === 'function' &&
                 typeof node.props[key] === 'function'),
+    );
+}
+
+function sameTooltipLines(before: unknown, after: unknown): boolean {
+    return (
+        Array.isArray(before) &&
+        Array.isArray(after) &&
+        before.length === after.length &&
+        before.every((line: unknown, index: number) => line === after[index])
     );
 }
 
