@@ -130,16 +130,35 @@ class MockVideo extends MockElement {
 function mediaFixture(onReady?: () => void) {
     const worker = new MockWorker();
     const videos: MockVideo[] = [];
+    const canvasContexts: Array<{
+        setTransform: ReturnType<typeof vi.fn>;
+        transform: ReturnType<typeof vi.fn>;
+        arc: ReturnType<typeof vi.fn>;
+    }> = [];
     const document = {
         defaultView: null,
         createElement: (tag: string) => {
             if (tag === 'img') return new MockImage();
-            if (tag === 'canvas')
+            if (tag === 'canvas') {
+                const context = {
+                    setTransform: vi.fn(),
+                    transform: vi.fn(),
+                    save: vi.fn(),
+                    restore: vi.fn(),
+                    beginPath: vi.fn(),
+                    arc: vi.fn(),
+                    fill: vi.fn(),
+                    moveTo: vi.fn(),
+                    lineTo: vi.fn(),
+                    stroke: vi.fn(),
+                };
+                canvasContexts.push(context);
                 return Object.assign(new MockElement(), {
                     width: 0,
                     height: 0,
-                    getContext: () => ({}),
+                    getContext: () => context,
                 });
+            }
             if (tag === 'video') {
                 const video = new MockVideo();
                 videos.push(video);
@@ -182,7 +201,7 @@ function mediaFixture(onReady?: () => void) {
         pixelRatio: 1,
         onReady,
     });
-    return { worker, overlay, engine, videos, canvas, surface };
+    return { worker, overlay, engine, videos, canvas, surface, canvasContexts };
 }
 
 function mediaLayout(type: 'image' | 'video', id: string, src: string): WorkerMediaLayout {
@@ -1241,14 +1260,55 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
+    it('draws carousel controls over fallback images and updates them across slide changes', () => {
+        const { worker, overlay, engine, canvasContexts } = mediaFixture();
+        const image = mediaLayout('image', 'image-1', 'no-cors.png');
+        image.carouselControls = [
+            {
+                transform: [1, 0, 0, 1, 15, 20],
+                props: { width: 100, height: 80, _itemCount: 2, _activeIndex: 0 },
+            },
+        ];
+        worker.emit({ type: 'media-layout', items: [image] });
+        const wrapper = overlay.children.find((element) => element.dataset.canvasUiMedia);
+        const controls = wrapper?.children[1];
+        const context = canvasContexts[0];
+        expect(wrapper?.children[0]).toBeInstanceOf(MockImage);
+        expect(controls?.style.pointerEvents).toBe('none');
+        expect(context.transform.mock.calls).toEqual([
+            [1, -0, -0, 1, -15, -20],
+            [1, 0, 0, 1, 15, 20],
+        ]);
+        expect(context.arc).toHaveBeenLastCalledWith(43, 66, 4, 0, Math.PI * 2);
+
+        image.carouselControls[0].props._activeIndex = 1;
+        worker.emit({ type: 'media-layout', items: [image] });
+        expect(context.arc).toHaveBeenLastCalledWith(57, 66, 4, 0, Math.PI * 2);
+
+        worker.emit({
+            type: 'media-layout',
+            items: [{ ...image, layout: { ...image.layout, visible: false } }],
+        });
+        expect(wrapper?.style.display).toBe('none');
+        expect(wrapper?.children).toHaveLength(1);
+        engine.destroy();
+    });
+
     it('uses the native video only after CORS failure and preserves worker playback commands', () => {
         const { worker, overlay, engine, videos } = mediaFixture();
         const bitmap = vi.fn();
         vi.stubGlobal('createImageBitmap', bitmap);
         worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-1', src: 'movie.webm' });
+        const layout = mediaLayout('video', 'video-1', 'movie.webm');
+        layout.carouselControls = [
+            {
+                transform: [1, 0, 0, 1, 15, 20],
+                props: { width: 100, height: 80, _itemCount: 2 },
+            },
+        ];
         worker.emit({
             type: 'media-layout',
-            items: [mediaLayout('video', 'video-1', 'movie.webm')],
+            items: [layout],
         });
         expect(overlay.children.some((element) => element.dataset.canvasUiMedia)).toBe(false);
         const video = videos[0];
@@ -1260,6 +1320,9 @@ describe('worker component transport', () => {
         expect(overlay.children.some((element) => element.dataset.canvasUiMedia === 'video')).toBe(
             true,
         );
+        expect(
+            overlay.children.find((element) => element.dataset.canvasUiMedia === 'video')?.children,
+        ).toHaveLength(2);
         video.readyState = 2;
         video.dispatchEvent(new Event('loadeddata'));
         expect(bitmap).not.toHaveBeenCalled();

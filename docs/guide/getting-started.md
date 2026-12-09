@@ -6,7 +6,7 @@ title: 'Installation and imports'
 {% raw %}
 # Environment and Imports
 
-Install the package for your framework: React 19+, Vue 3, Svelte 5+, or Angular 17+. Framework dependencies are supplied by the host project.
+Install the package for your framework: React 18+, Vue 3, Svelte 5+, or Angular 17+. Framework dependencies are supplied by the host project.
 
 ```
 npm install @web-canvas-ui/react

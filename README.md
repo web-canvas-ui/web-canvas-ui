@@ -53,7 +53,7 @@ OR
 
 ## Environment and Imports
 
-`web-canvas-ui` uses a “core engine + framework adapters” architecture. For the best performance and native development experience, make sure your host Canvas project is configured for the corresponding framework: React 19+, Vue 3, Svelte 5+, or Angular 17+.
+`web-canvas-ui` uses a “core engine + framework adapters” architecture. For the best performance and native development experience, make sure your host Canvas project is configured for the corresponding framework: React 18+, Vue 3, Svelte 5+, or Angular 17+.
 
 | Framework   | Entry                    |
 | ----------- | ------------------------ |

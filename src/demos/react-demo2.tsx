@@ -357,7 +357,7 @@ function DemoApp() {
                         <Image width={320} height={180} src='https://picsum.photos/id/1/200/300' objectFit="cover" />
                     </CarouselItem>
                     <CarouselItem>
-                        <Image width={320} height={180} src="https://picsum.photos/id/237/200/300" objectFit="cover" />
+                        <Image width={320} height={180} src="https://image.taixg.cn/202506/1750046321943.jpg" objectFit="cover" />
                     </CarouselItem>
                 </Carousel>
                 <ScrollView x={425} y={880} width={280} height={380} onScroll={(top) => console.log(top)}>

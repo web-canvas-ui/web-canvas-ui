@@ -1,5 +1,24 @@
 # Changelog
 
+## Released — 2.0.1
+
+### Fixed
+
+- Kept Carousel arrows and dots visible over non-CORS image and video fallback overlays.
+- Allowed React 18 and later in the React package's peer dependency.
+
+### Changed
+
+- Included the documentation site homepage in all framework package manifests.
+
+### Compatibility notes
+
+- Non-CORS image overlays remain excluded from Canvas exports.
+
+### Tests
+
+- Added Worker transport coverage for Carousel controls over fallback media.
+
 ## Released — 2.0.0
 
 ### Added

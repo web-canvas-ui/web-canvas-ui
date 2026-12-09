@@ -73,7 +73,7 @@ function writeConfig(path, framework, angular = false) {
 function manifest(framework) {
     const svelte = framework === 'svelte';
     const peers = {
-        react: { react: '>=19.0.0' },
+        react: { react: '>=18.0.0' },
         vue: { vue: '>=3.0.0' },
         svelte: { svelte: '>=5.0.0' },
         angular: { '@angular/core': '>=17.0.0' },
@@ -85,6 +85,7 @@ function manifest(framework) {
         license: rootPackage.license,
         keywords: rootPackage.keywords,
         author: rootPackage.author,
+        homepage: rootPackage.homepage,
         repository: {
             type: 'git',
             url: 'git+https://github.com/web-canvas-ui/web-canvas-ui.git',

@@ -319,6 +319,26 @@ function postMediaLayout(): void {
             fit === 'cover' || fit === 'fill' || fit === 'none' || fit === 'scale-down'
                 ? fit
                 : 'contain';
+        const carouselControls: NonNullable<WorkerMediaLayout['carouselControls']> = [];
+        for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+            if (ancestor.type !== 'carousel') continue;
+            const props = ancestor.props;
+            carouselControls.push({
+                transform: nodeTransform(ancestor),
+                props: {
+                    width: number(props.width, 300),
+                    height: number(props.height, 180),
+                    _activeIndex: number(props._activeIndex, 0),
+                    _itemCount: number(props._itemCount, 0),
+                    showArrows: props.showArrows !== false,
+                    showDots: props.showDots !== false,
+                    arrowColor: typeof props.arrowColor === 'string' ? props.arrowColor : undefined,
+                    dotColor: typeof props.dotColor === 'string' ? props.dotColor : undefined,
+                    activeDotColor:
+                        typeof props.activeDotColor === 'string' ? props.activeDotColor : undefined,
+                },
+            });
+        }
         items.push({
             id,
             type: node.type,
@@ -326,6 +346,7 @@ function postMediaLayout(): void {
             layout,
             objectFit,
             opacity,
+            carouselControls,
             controlsVisible:
                 node.type === 'video' &&
                 node.props.controls === true &&

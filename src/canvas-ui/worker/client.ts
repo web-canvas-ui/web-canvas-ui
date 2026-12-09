@@ -6,6 +6,8 @@ import { createCanvasVideo } from '../video-assets';
 import type { ManagedVideo } from '../video-assets';
 import { WebInputBridge } from '../input-bridge';
 import { videoControlsLayout } from '../components/Video/logic';
+import { drawCarouselControls } from '../components/Carousel';
+import { invalidateThemeColors, setThemeCanvasSource } from '../components/draw-utils';
 import type {
     AccessibilitySnapshot,
     CanvasFrameContext,
@@ -69,6 +71,7 @@ interface HostMedia {
     type: 'image' | 'video';
     wrapper: HTMLDivElement;
     element: HTMLImageElement | HTMLVideoElement;
+    carouselCanvas?: HTMLCanvasElement;
 }
 
 interface GridCacheCandidate {
@@ -235,6 +238,7 @@ export class WorkerCanvasEngine {
         this.options.width = width;
         this.options.height = height;
         this.options.pixelRatio = pixelRatio;
+        this.syncMedia();
         this.post({ type: 'resize', width, height, pixelRatio });
         this.enqueueUpdate(this.currentTree, true);
     }
@@ -658,10 +662,12 @@ export class WorkerCanvasEngine {
     }
 
     private syncThemeColors = (): void => {
+        invalidateThemeColors();
         this.post({
             type: 'set-theme-colors',
             colors: collectWorkerThemeColors(this.options.canvas),
         });
+        this.syncMedia();
     };
 
     private observeThemeChanges(): void {
@@ -1542,19 +1548,74 @@ export class WorkerCanvasEngine {
                 opacity: String(item.opacity),
             });
             if (!host?.fullscreenCleanup) {
-                if (media.element.parentElement !== media.wrapper)
+                if (media.element.parentElement !== media.wrapper) {
                     media.wrapper.appendChild(media.element);
+                    if (media.carouselCanvas) media.wrapper.appendChild(media.carouselCanvas);
+                }
                 media.element.style.objectFit = item.objectFit;
                 const barHeight = item.controlsVisible
                     ? videoControlsLayout(layout.width, layout.height, 0).bar.height
                     : 0;
                 media.element.style.clipPath = barHeight ? `inset(0 0 ${barHeight}px 0)` : '';
             }
+            this.syncMediaCarouselControls(media, item);
         }
         for (const [id, media] of this.media) {
             if (active.has(id)) continue;
             media.wrapper.remove();
             this.media.delete(id);
+        }
+    }
+
+    private syncMediaCarouselControls(media: HostMedia, item: WorkerMediaLayout): void {
+        const controls = item.carouselControls;
+        const { layout } = item;
+        if (!controls?.length || !layout.visible || layout.width <= 0 || layout.height <= 0) {
+            media.carouselCanvas?.remove();
+            media.carouselCanvas = undefined;
+            return;
+        }
+        const [a, b, c, d, e, f] = layout.transform;
+        const determinant = a * d - b * c;
+        if (!Number.isFinite(determinant) || determinant === 0) {
+            media.carouselCanvas?.remove();
+            media.carouselCanvas = undefined;
+            return;
+        }
+        let canvas = media.carouselCanvas;
+        if (!canvas) {
+            canvas = this.options.overlay.ownerDocument.createElement('canvas');
+            Object.assign(canvas.style, {
+                position: 'absolute',
+                left: '0',
+                top: '0',
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+            });
+            setThemeCanvasSource(canvas, this.options.canvas);
+            media.wrapper.appendChild(canvas);
+            media.carouselCanvas = canvas;
+        }
+        const ratio = this.options.pixelRatio;
+        canvas.width = Math.ceil(layout.width * ratio);
+        canvas.height = Math.ceil(layout.height * ratio);
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Canvas Worker carousel overlay context is unavailable.');
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        context.transform(
+            d / determinant,
+            -b / determinant,
+            -c / determinant,
+            a / determinant,
+            (c * f - d * e) / determinant,
+            (b * e - a * f) / determinant,
+        );
+        for (const control of controls) {
+            context.save();
+            context.transform(...control.transform);
+            drawCarouselControls(context, control.props);
+            context.restore();
         }
     }
 

@@ -20,5 +20,5 @@ title: 'Image'
 <Image x={16} y={16} src="/avatar.png" width={96} height={96} objectFit="cover" />
 ```
 
-Worker 对同源或允许跨域的图片使用 Canvas 渲染。加载失败时会尝试使用无 CORS 的原生图片覆盖层；仅重试也失败时调用 `onError`，浏览器仍可能输出首次 CORS 错误。覆盖层图片不包含在 Canvas 导出中，其层级和裁剪也可能与 Canvas 内容不同。
+Worker 对同源或允许跨域的图片使用 Canvas 渲染。加载失败时会尝试使用无 CORS 的原生图片覆盖层；仅重试也失败时调用 `onError`，浏览器仍可能输出首次 CORS 错误。轮播图的箭头和圆点仍会显示在覆盖层图片上方。覆盖层图片不包含在 Canvas 导出中，其层级和裁剪也可能与其他 Canvas 内容不同。
 {% endraw %}

@@ -1,7 +1,8 @@
 {
     "name": "web-canvas-ui",
     "private": true,
-    "version": "2.0.0",
+    "version": "2.0.1",
+    "homepage": "https://web-canvas-ui.github.io/web-canvas-ui/",
     "type": "module",
     "workspaces": [
         "tools/angular-build"
@@ -37,14 +38,14 @@
         "@angular/core": "^20.0.0",
         "@sveltejs/package": "^2.5.0",
         "@sveltejs/vite-plugin-svelte": "^7.3.1",
-        "@types/react": "^19.0.0",
-        "@types/react-dom": "^19.0.0",
+        "@types/react": "^18.3.0",
+        "@types/react-dom": "^18.3.0",
         "eslint": "^8.57.1",
         "eslint-config-prettier": "^9.1.2",
         "planck": "^1.5.1",
         "prettier": "^3.10.1",
-        "react": "^19.0.0",
-        "react-dom": "^19.0.0",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
         "rxjs": "^7.8.0",
         "sass": "^1.80.0",
         "svelte": "^5.0.0",
@@ -56,8 +57,8 @@
     },
     "peerDependencies": {
         "@angular/core": ">=17.0.0",
-        "react": ">=19.0.0",
-        "react-dom": ">=19.0.0",
+        "react": ">=18.0.0",
+        "react-dom": ">=18.0.0",
         "svelte": ">=5.0.0",
         "vue": ">=3.0.0"
     },

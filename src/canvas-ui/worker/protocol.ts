@@ -6,6 +6,7 @@ import type {
     VNode,
 } from '../types';
 import type { HitSnapshot } from '../engine/hit-test';
+import type { CarouselDrawProps } from '../components/Carousel';
 
 export interface WorkerVideoState {
     readyState: number;
@@ -159,6 +160,21 @@ export interface WorkerMediaLayout {
     objectFit: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
     opacity: number;
     controlsVisible: boolean;
+    carouselControls?: Array<{
+        transform: InputLayout['transform'];
+        props: Pick<
+            CarouselDrawProps,
+            | 'width'
+            | 'height'
+            | '_activeIndex'
+            | '_itemCount'
+            | 'showArrows'
+            | 'showDots'
+            | 'arrowColor'
+            | 'dotColor'
+            | 'activeDotColor'
+        >;
+    }>;
 }
 
 export interface CustomHitDescriptor {
