@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     isGlassTabsDragging: vi.fn(),
     setPixelRatio: vi.fn(),
     setReducedMotion: vi.fn(),
+    setAccessibilityEnabled: vi.fn(),
     requestRender: vi.fn(),
     start: vi.fn(),
     bridgeMount: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('../engine', () => ({
         isGlassTabsDragging = mocks.isGlassTabsDragging;
         setPixelRatio = mocks.setPixelRatio;
         setReducedMotion = mocks.setReducedMotion;
+        setAccessibilityEnabled = mocks.setAccessibilityEnabled;
         requestRender = mocks.requestRender;
         start = mocks.start;
     },
@@ -85,6 +87,12 @@ class MockElement extends EventTarget {
     parentElement: MockElement | null = null;
     children: MockElement[] = [];
     setAttribute() {}
+    closest(): MockElement | null {
+        return null;
+    }
+    contains(child: MockElement | null): boolean {
+        return child === this || this.children.some((item) => item.contains(child));
+    }
     appendChild(child: MockElement) {
         child.remove();
         child.parentElement = this;
@@ -127,7 +135,7 @@ class MockVideo extends MockElement {
     }
 }
 
-function mediaFixture(onReady?: () => void) {
+function mediaFixture(onReady?: () => void, accessibility = false) {
     const worker = new MockWorker();
     const videos: MockVideo[] = [];
     const canvasContexts: Array<{
@@ -135,8 +143,9 @@ function mediaFixture(onReady?: () => void) {
         transform: ReturnType<typeof vi.fn>;
         arc: ReturnType<typeof vi.fn>;
     }> = [];
-    const document = {
+    const document = Object.assign(new EventTarget(), {
         defaultView: null,
+        activeElement: null as MockElement | null,
         createElement: (tag: string) => {
             if (tag === 'img') return new MockImage();
             if (tag === 'canvas') {
@@ -166,7 +175,7 @@ function mediaFixture(onReady?: () => void) {
             }
             return new MockElement();
         },
-    };
+    });
     const overlay = Object.assign(new MockElement(), { ownerDocument: document });
     const surface = { width: 100, height: 100, getContext: () => ({ setTransform: vi.fn() }) };
     const canvas = {
@@ -199,9 +208,10 @@ function mediaFixture(onReady?: () => void) {
         width: 100,
         height: 100,
         pixelRatio: 1,
+        accessibility,
         onReady,
     });
-    return { worker, overlay, engine, videos, canvas, surface, canvasContexts };
+    return { worker, overlay, engine, videos, canvas, surface, canvasContexts, document };
 }
 
 function mediaLayout(type: 'image' | 'video', id: string, src: string): WorkerMediaLayout {
@@ -277,6 +287,7 @@ afterEach(() => {
     mocks.start.mockReset();
     mocks.bridgeMount.mockReset();
     mocks.bridgeUpdate.mockReset();
+    mocks.setAccessibilityEnabled.mockReset();
 });
 
 describe('worker component transport', () => {
@@ -295,6 +306,12 @@ describe('worker component transport', () => {
             { type: 'rect', key: 'good' },
         ]);
         engine.destroy();
+    });
+
+    it('routes accessibility changes to the worker engine', async () => {
+        const { scope } = await workerRuntimeFixture();
+        scope.onmessage?.({ data: { type: 'set-accessibility', enabled: true } });
+        expect(mocks.setAccessibilityEnabled).toHaveBeenCalledWith(true);
     });
 
     it('keeps accessibility callbacks usable across refreshes and reorder, but retires removed controls', () => {
@@ -525,7 +542,11 @@ describe('worker component transport', () => {
 
     it('transfers the visible canvas once and resizes it through the worker', () => {
         const { worker, engine, surface } = mediaFixture();
-        expect(worker.messages[0]).toMatchObject({ type: 'init', canvas: surface });
+        expect(worker.messages[0]).toMatchObject({
+            type: 'init',
+            canvas: surface,
+            accessibility: false,
+        });
         expect(worker.transfers[0]).toEqual([surface]);
         engine.resize(200, 150, 2);
         expect(worker.messages).toContainEqual({
@@ -536,6 +557,15 @@ describe('worker component transport', () => {
         });
         engine.resize(200, 150, 2);
         expect(worker.messages.filter((message) => message.type === 'resize')).toHaveLength(1);
+        engine.destroy();
+    });
+
+    it('initializes and updates the accessibility setting through the worker', () => {
+        const { worker, engine } = mediaFixture(undefined, true);
+        expect(worker.messages[0]).toMatchObject({ type: 'init', accessibility: true });
+
+        engine.setAccessibilityEnabled(false);
+        expect(worker.messages).toContainEqual({ type: 'set-accessibility', enabled: false });
         engine.destroy();
     });
 
@@ -1003,6 +1033,28 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
+    it('does not change native input focus when the canvas is pressed', () => {
+        class Input extends MockElement {
+            type = 'text';
+        }
+        vi.stubGlobal('HTMLInputElement', Input);
+        const { overlay, engine, canvas, document } = mediaFixture();
+        const input = new Input();
+        overlay.appendChild(input);
+        const press = (eventTarget: object) => {
+            const event = new Event('pointerdown', { cancelable: true });
+            Object.defineProperty(event, 'target', { value: eventTarget });
+            document.dispatchEvent(event);
+            return event;
+        };
+        document.activeElement = input;
+        expect(press(canvas).defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(input);
+        expect(press(new MockElement()).defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(input);
+        engine.destroy();
+    });
+
     it('allows page scrolling at ScrollView boundaries and respects nested scrollable views', () => {
         const { worker, engine, canvas } = mediaFixture();
         const view = (scrollTop: number, maxScroll: number) => ({
@@ -1465,7 +1517,7 @@ describe('worker component transport', () => {
             addEventListener: vi.fn(),
             removeEventListener: vi.fn(),
         };
-        const document = {
+        const document = Object.assign(new EventTarget(), {
             defaultView: {
                 matchMedia: () => motionPreference,
                 getComputedStyle: () => ({ getPropertyValue: () => '' }),
@@ -1474,15 +1526,15 @@ describe('worker component transport', () => {
             createElement: (tag: string) =>
                 tag === 'canvas'
                     ? { width: 0, height: 0, getContext: () => context }
-                    : { style: {}, remove() {} },
-        };
+                    : new MockElement(),
+        });
         const canvas = {
             style: { cursor: '' },
             ownerDocument: document,
             getContext: () => ({}),
             transferControlToOffscreen: () => ({ getContext: getWorkerContext }),
         };
-        const overlay = { ownerDocument: document, appendChild: vi.fn() };
+        const overlay = Object.assign(new MockElement(), { ownerDocument: document });
         vi.stubGlobal('self', scope);
         vi.stubGlobal('ImageBitmap', MockBitmap);
         vi.stubGlobal(

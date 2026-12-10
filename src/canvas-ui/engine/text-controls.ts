@@ -188,14 +188,14 @@ export function updateTextControlVisibility(
     for (const mounted of state.textControls.values()) {
         const wasVisible = mounted.layout.visible;
         let insideScroll = false;
+        let insideCollapse = false;
         let popup = false;
-        if (scrollRoot) {
-            for (let parent = mounted.node.parent; parent; parent = parent.parent) {
-                if (parent.type === 'popoverContent') popup = true;
-                if (parent === scrollRoot) {
-                    insideScroll = true;
-                    break;
-                }
+        for (let parent = mounted.node.parent; parent; parent = parent.parent) {
+            if (parent.type === 'collapseItem') insideCollapse = true;
+            if (scrollRoot && parent.type === 'popoverContent') popup = true;
+            if (scrollRoot && parent === scrollRoot) {
+                insideScroll = true;
+                break;
             }
         }
         const layout = {
@@ -208,7 +208,10 @@ export function updateTextControlVisibility(
                 mounted.node.props._flexDimension === 'height'
                     ? number(mounted.node.props.height, mounted.layout.height)
                     : mounted.layout.height,
-            transform: insideScroll ? nodeTransform(mounted.node) : mounted.layout.transform,
+            transform:
+                insideScroll || insideCollapse
+                    ? nodeTransform(mounted.node)
+                    : mounted.layout.transform,
             visible: true,
         };
         if (

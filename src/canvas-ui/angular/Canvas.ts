@@ -63,6 +63,7 @@ export class Canvas
     @Input() className?: string;
     @Input() style?: Record<string, string | number | null | undefined>;
     @Input() ariaLabel = 'Canvas';
+    @Input() accessibility = false;
     @Input() staticCache = false;
     @Input() onReady?: () => void;
     @Input() onFrame?: CanvasFrameHandler;
@@ -85,6 +86,7 @@ export class Canvas
 
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['style'] && this.initialized) this.applyContainerStyle();
+        if (changes['accessibility']) this.engine?.setAccessibilityEnabled(this.accessibility);
         if (changes['staticCache']) this.engine?.setStaticCacheEnabled(this.staticCache);
         if (this.initialized && (changes['width'] || changes['height'])) {
             this.initializeEngine();
@@ -191,6 +193,7 @@ export class Canvas
             width: this.width,
             height: this.height,
             pixelRatio: this.ratio,
+            accessibility: this.accessibility,
             onReady: () => this.onReady?.(),
             onFrame: (time, frameContext) => this.onFrame?.(time, frameContext),
             onEvent: (event) => this.onEvent?.(event),

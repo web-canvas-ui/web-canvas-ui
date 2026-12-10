@@ -49,12 +49,14 @@ export type WorkerRequest =
           width: number;
           height: number;
           pixelRatio: number;
+          accessibility?: boolean;
           reducedMotion?: boolean;
           canvas: OffscreenCanvas;
           tree: WorkerVNode[];
       }
     | { type: 'resize'; width: number; height: number; pixelRatio: number }
     | { type: 'motion-preference'; reduced: boolean }
+    | { type: 'set-accessibility'; enabled: boolean }
     | { type: 'update'; tree: WorkerVNode[]; refreshId?: number }
     | {
           type: 'pointer';

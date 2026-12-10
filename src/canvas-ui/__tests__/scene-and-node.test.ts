@@ -280,10 +280,14 @@ describe('node-driven interaction logic', () => {
     });
 });
 
-function createMockEngine(onFrame?: (time: number, context: CanvasFrameContext) => void) {
+function createMockEngine(
+    onFrame?: (time: number, context: CanvasFrameContext) => void,
+    syncAccessibility?: WebInputBridge['syncAccessibility'],
+) {
     const bridge: WebInputBridge = {
         mount: () => () => {},
         update: vi.fn(),
+        syncAccessibility,
         pickFiles: vi.fn(),
         setOverlayVisible: vi.fn(),
         destroy: vi.fn(),
@@ -325,6 +329,19 @@ function createMockEngine(onFrame?: (time: number, context: CanvasFrameContext) 
 
 describe('CanvasEngine frame context and keyed node transforms', () => {
     afterEach(() => vi.unstubAllGlobals());
+
+    it('does not create accessibility controls by default and supports enabling them', () => {
+        const syncAccessibility = vi.fn();
+        const engine = createMockEngine(undefined, syncAccessibility);
+        engine.update([]);
+        expect(syncAccessibility).not.toHaveBeenCalled();
+
+        engine.setAccessibilityEnabled(true);
+        expect(syncAccessibility).toHaveBeenCalledOnce();
+
+        engine.setAccessibilityEnabled(false);
+        expect(syncAccessibility).toHaveBeenLastCalledWith({ controls: [], order: [] });
+    });
 
     it('looks up keyed nodes in O(1) and preserves transform overrides across updates', () => {
         const engine = createMockEngine();

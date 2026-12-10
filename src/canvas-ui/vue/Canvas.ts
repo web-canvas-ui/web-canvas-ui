@@ -27,6 +27,7 @@ export interface VueCanvasProps {
     class?: string;
     style?: object | string;
     ariaLabel?: string;
+    accessibility?: boolean;
     staticCache?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
@@ -41,6 +42,7 @@ export const Canvas = defineComponent({
         class: { type: String, default: undefined },
         style: { type: [Object, String] as PropType<object | string>, default: undefined },
         ariaLabel: { type: String, default: 'Canvas' },
+        accessibility: { type: Boolean, default: false },
         staticCache: { type: Boolean, default: false },
         onReady: { type: Function as PropType<() => void>, default: undefined },
         onFrame: { type: Function as PropType<CanvasFrameHandler>, default: undefined },
@@ -80,6 +82,7 @@ export const Canvas = defineComponent({
                 width: props.width,
                 height: props.height,
                 pixelRatio,
+                accessibility: props.accessibility,
                 onReady: () => props.onReady?.(),
                 onFrame: (time, frameContext) => props.onFrame?.(time, frameContext),
                 onEvent: (event) => props.onEvent?.(event),
@@ -186,6 +189,11 @@ export const Canvas = defineComponent({
         watch(
             () => props.staticCache,
             (enabled) => engine?.setStaticCacheEnabled(enabled),
+            { flush: 'post' },
+        );
+        watch(
+            () => props.accessibility,
+            (enabled) => engine?.setAccessibilityEnabled(enabled),
             { flush: 'post' },
         );
         onBeforeUnmount(() => {

@@ -212,6 +212,7 @@ function DemoApp() {
                 width={width}
                 height={height}
                 staticCache
+                accessibility
                 onFrame={(time, context) => {
                     const stats = context.renderStats;
                     const samples = performanceSamplesRef.current;
@@ -304,12 +305,14 @@ function DemoApp() {
                         onCancel={() => setOpen(false)}
                     >
                         <Text width={340} text={'This action cannot be undone.'}></Text>
-                        {/*<Input*/}
-                        {/*    width={280}*/}
-                        {/*    placeholder="Type a name…"*/}
-                        {/*    value={name}*/}
-                        {/*    onChange={setName}*/}
-                        {/*/>*/}
+                    <Input
+                        y={60}
+                        width={280}
+                        placeholder="Type a name…"
+                        value={name}
+                        onChange={setName}
+                        color={'#333'}
+                    />
                     </Dialog>
                     <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile">
                         <TabItem id="profile" title="Profile">
@@ -317,6 +320,7 @@ function DemoApp() {
                         </TabItem>
                         <TabItem id="settings" title="Settings">
                             <Text x={12} y={12} text="Settings content" />
+                            <Input x={12} y={20} placeholder="姓名" />
                         </TabItem>
                     </Tabs>
                     <Textarea x={16} y={524} fontSize={24} width={280} rows={2} value={name} onChange={setName} />
@@ -328,6 +332,7 @@ function DemoApp() {
                             <Button x={12} y={60} text="确认" onClick={() => setPopoverOpen(false)} />
                         </PopoverContent>
                     </Popover>
+                    <DatePicker x={150} y={680} visible={true}/>
                     <Tooltip x={20} y={740} text="保存当前修改">
                         <Button text="Tooltip" />
                     </Tooltip>
@@ -343,15 +348,19 @@ function DemoApp() {
                 <Collapse x={425} y={240} width={320} defaultActiveKeys={['details']} accordion>
                     <CollapseItem id="details" title="Details" height={72}>
                         <Text x={12} y={8} text="Panel content" />
+                        <Input x={12} y={24} placeholder="姓名" />
                     </CollapseItem>
                     <CollapseItem id="more" title="More">
-                        <Text x={12} y={8} text="Another panel" />
+                        <Input x={12} y={8} placeholder="姓名" />
+                    </CollapseItem>
+                    <CollapseItem id="more2" title="More2" height={72}>
+                        <Input x={12} y={8} placeholder="姓名2" />
                     </CollapseItem>
                 </Collapse>
-                <DatePicker x={425} y={400} />
                 <Radio x={425} y={440} options={['Small', 'Medium', 'Large']} value={radioValue} onChange={setRadioValue} />
                 <Checkbox x={425} y={480} options={['Email', 'SMS']} value={checkboxValues} onChange={setCheckboxValues} />
                 <Upload x={425} y={510} height={60} accept="image/*" icon={'search'} text={'上传'} multiple onChange={files => handleFiles(files)} />
+                
                 <Carousel x={425} y={650} width={320} height={180} onChange={setActiveIndex} autoplay={false}>
                     <CarouselItem>
                         <Image width={320} height={180} src='https://picsum.photos/id/1/200/300' objectFit="cover" />

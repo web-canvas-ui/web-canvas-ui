@@ -466,6 +466,27 @@ describe('Stack', () => {
         engine.destroy();
     });
 
+    it('repositions inputs when opening a second accordion item', () => {
+        const { engine, click, layouts } = setup();
+        engine.update([
+            node('collapse', { width: 120, defaultActiveKeys: ['one'], accordion: true }, [
+                node('collapseItem', { id: 'one', title: 'First', height: 72 }, [
+                    node('text', { text: 'First panel' }),
+                ]),
+                node('collapseItem', { id: 'two', title: 'Second', height: 72 }, [
+                    node('input', { x: 8, y: 8, placeholder: 'Second panel input' }),
+                ]),
+            ]),
+        ]);
+        expect([...layouts.values()][0].visible).toBe(false);
+        click(10, 117);
+        expect([...layouts.values()][0]).toMatchObject({
+            visible: true,
+            transform: [1, 0, 0, 1, 8, 88],
+        });
+        engine.destroy();
+    });
+
     it('keeps popup content out of layout while positioning and interacting with the trigger', () => {
         const { engine, click } = setup();
         const onClick = vi.fn();

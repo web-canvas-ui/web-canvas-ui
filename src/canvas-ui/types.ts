@@ -333,6 +333,7 @@ export interface AccessibleControl {
     options?: Array<{ label: string; value: string; disabled?: boolean }>;
     error?: string;
     pointerInteractive?: boolean;
+    pressedFeedback?: boolean;
     activate?: () => void;
     focus?: () => void;
     change?: (value: string) => void;
@@ -463,6 +464,7 @@ export interface CanvasProps {
     style?: object;
     className?: string;
     ariaLabel?: string;
+    accessibility?: boolean;
     staticCache?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;

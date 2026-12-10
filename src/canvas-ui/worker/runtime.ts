@@ -388,6 +388,7 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
         },
         pixelRatio,
         (event) => scope.postMessage({ type: 'event', event }),
+        request.accessibility === true,
     );
     engine.setReducedMotion(request.reducedMotion === true);
     engine.update(decodeTree(request.tree));
@@ -465,6 +466,7 @@ scope.onmessage = ({ data }) => {
         if (data.type === 'init') initialize(data);
         else if (!engine && data.type !== 'dispose') return;
         else if (data.type === 'motion-preference') engine?.setReducedMotion(data.reduced);
+        else if (data.type === 'set-accessibility') engine?.setAccessibilityEnabled(data.enabled);
         else if (data.type === 'resize') {
             if (!surface || !engine) return;
             canvasWidth = data.width;

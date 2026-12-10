@@ -195,6 +195,70 @@ describe('input bridge', () => {
         bridge.destroy();
     });
 
+    it('does not focus controls when a dialog opens', () => {
+        class TestElement extends EventTarget {
+            style: Record<string, string> = {};
+            children: TestElement[] = [];
+            parentElement: TestElement | null = null;
+            focus = vi.fn();
+
+            get nextElementSibling() {
+                return null;
+            }
+
+            appendChild(child: TestElement) {
+                child.parentElement = this;
+                this.children.push(child);
+                return child;
+            }
+
+            insertBefore(child: TestElement) {
+                return this.appendChild(child);
+            }
+
+            remove() {
+                this.parentElement?.children.splice(this.parentElement.children.indexOf(this), 1);
+                this.parentElement = null;
+            }
+
+            setAttribute() {}
+            removeAttribute() {}
+
+            querySelectorAll() {
+                return this.children.filter((child) => child instanceof TestButton);
+            }
+        }
+        class TestButton extends TestElement {}
+        const document = Object.assign(new EventTarget(), {
+            activeElement: null,
+            createElement: (tag: string) =>
+                tag === 'button' ? new TestButton() : new TestElement(),
+        });
+        const overlay = Object.assign(new TestElement(), { ownerDocument: document });
+        vi.stubGlobal('HTMLButtonElement', TestButton);
+        vi.stubGlobal('HTMLInputElement', class extends TestElement {});
+        vi.stubGlobal('HTMLSelectElement', class extends TestElement {});
+        vi.stubGlobal('HTMLElement', TestElement);
+        const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+        bridge.syncAccessibility({
+            controls: [
+                {
+                    id: 'dialog:confirm',
+                    kind: 'button',
+                    label: 'OK',
+                    disabled: false,
+                    layout: { width: 80, height: 32, visible: true, transform: [1, 0, 0, 1, 0, 0] },
+                },
+            ],
+            order: ['dialog:confirm'],
+            dialog: { id: 'dialog', label: 'Confirm', cancel: vi.fn() },
+        });
+
+        const button = overlay.children.find((child) => child instanceof TestButton);
+        expect(button?.focus).not.toHaveBeenCalled();
+        bridge.destroy();
+    });
+
     it('exposes native textarea selection and caret while keeping its text transparent', () => {
         class TestTextarea extends TestInput {
             scrollTop = 0;
@@ -416,8 +480,42 @@ describe('input bridge', () => {
     );
 
     it.each([
+        ['input:test', 'text'],
+        ['input:test', 'number'],
+        ['datePicker:test', 'date'],
+    ] as const)('keeps an empty value empty on blur for %s (%s)', (id, type) => {
+        const element = new TestInput();
+        element.type = type;
+        const document = Object.assign(new EventTarget(), {
+            activeElement: null,
+            createElement: () => element,
+        });
+        const overlay = {
+            ownerDocument: document,
+            style: { display: '' },
+            appendChild: vi.fn(),
+        };
+        vi.stubGlobal('document', document);
+        vi.stubGlobal('HTMLInputElement', TestInput);
+        vi.stubGlobal('HTMLTextAreaElement', class {});
+        const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+        bridge.mount(
+            id,
+            type === 'date' ? { value: '' } : { type, value: '' },
+            { width: 200, height: 36, visible: true, transform: [1, 0, 0, 1, 0, 0] },
+            { input: vi.fn(), selection: vi.fn(), focus: vi.fn(), blur: vi.fn(), scroll: vi.fn() },
+        );
+        element.dispatchEvent(new Event('blur'));
+        expect(element.value).toBe('');
+        bridge.destroy();
+    });
+
+    it.each([
+        ['input:test', 'text'],
+        ['input:test', 'password'],
         ['input:test', 'email'],
         ['input:test', 'number'],
+        ['glassInput:test', 'text'],
         ['glassInput:test', 'email'],
         ['glassInput:test', 'number'],
     ] as const)(
@@ -461,8 +559,11 @@ describe('input bridge', () => {
             element.dispatchEvent(new Event('scroll'));
             expect(horizontalScroll).toHaveBeenLastCalledWith(25);
             bridge.update(id, { type: 'text' }, layout);
-            expect(element.style).toMatchObject({ opacity: '1', caretColor: 'transparent' });
-            expect(nativeCaret).toHaveBeenLastCalledWith(false);
+            expect(element.style).toMatchObject({
+                opacity: '1',
+                caretColor: 'var(--canvas-ui-input-color, #333)',
+            });
+            expect(nativeCaret).toHaveBeenLastCalledWith(true);
             element.scrollLeft = 10;
             element.dispatchEvent(new Event('scroll'));
             expect(horizontalScroll).toHaveBeenLastCalledWith(10);

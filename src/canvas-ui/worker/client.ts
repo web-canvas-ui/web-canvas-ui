@@ -40,6 +40,7 @@ interface WorkerCanvasOptions {
     width: number;
     height: number;
     pixelRatio: number;
+    accessibility?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
@@ -170,6 +171,7 @@ export class WorkerCanvasEngine {
                 width: options.width,
                 height: options.height,
                 pixelRatio: options.pixelRatio,
+                accessibility: options.accessibility ?? false,
                 reducedMotion: this.motionPreference?.matches === true,
                 canvas: surface,
                 tree: [],
@@ -266,6 +268,10 @@ export class WorkerCanvasEngine {
 
     setStaticCacheEnabled(enabled: boolean): void {
         this.post({ type: 'set-static-cache', enabled });
+    }
+
+    setAccessibilityEnabled(enabled: boolean): void {
+        this.post({ type: 'set-accessibility', enabled });
     }
 
     pointerDown(event: CanvasPointerEvent): void {

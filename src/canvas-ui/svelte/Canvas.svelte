@@ -13,6 +13,7 @@
         className?: string;
         style?: string | Record<string, string | number | undefined>;
         ariaLabel?: string;
+        accessibility?: boolean;
         staticCache?: boolean;
         onReady?: () => void;
         onFrame?: CanvasFrameHandler;
@@ -27,6 +28,7 @@
         className,
         style,
         ariaLabel = 'Canvas',
+        accessibility = false,
         staticCache = false,
         onReady,
         onFrame,
@@ -110,6 +112,7 @@
             width,
             height,
             pixelRatio: actualPixelRatio,
+            accessibility,
             onReady: () => onReady?.(),
             onFrame: (time, frameContext) => onFrame?.(time, frameContext),
             onEvent: event => onEvent?.(event),
@@ -153,6 +156,10 @@
 
     $effect(() => {
         engine?.setStaticCacheEnabled(staticCache);
+    });
+
+    $effect(() => {
+        engine?.setAccessibilityEnabled(accessibility);
     });
 
     $effect(() => {

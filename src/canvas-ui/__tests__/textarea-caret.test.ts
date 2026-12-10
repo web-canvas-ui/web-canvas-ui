@@ -135,6 +135,12 @@ describe('single-line input caret', () => {
         drawInput(context, { type: 'number', focused: true, value: '123', _nativeCaret: true });
         expect(rects.some((rect) => rect[2] === 1)).toBe(false);
     });
+
+    it('does not draw a second caret when the input bridge supplies a native text caret', () => {
+        const { context, rects } = makeContext();
+        drawInput(context, { type: 'text', focused: true, value: 'abc', _nativeCaret: true });
+        expect(rects.some((rect) => rect[2] === 1)).toBe(false);
+    });
 });
 
 describe('textarea caret', () => {

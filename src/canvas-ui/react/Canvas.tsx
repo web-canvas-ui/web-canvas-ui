@@ -20,6 +20,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         style,
         className,
         ariaLabel = 'Canvas',
+        accessibility = false,
         staticCache = false,
         onReady,
         onFrame,
@@ -100,6 +101,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
                 width,
                 height,
                 pixelRatio: ratio,
+                accessibility,
                 onReady: () => onReadyRef.current?.(),
                 onFrame: (time, frameContext) => onFrameRef.current?.(time, frameContext),
                 onEvent: (event) => onEventRef.current?.(event),
@@ -150,6 +152,10 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     useEffect(() => {
         engineRef.current?.setStaticCacheEnabled(staticCache);
     }, [staticCache]);
+
+    useEffect(() => {
+        engineRef.current?.setAccessibilityEnabled(accessibility);
+    }, [accessibility]);
 
     return (
         <div

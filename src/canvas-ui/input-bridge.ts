@@ -109,6 +109,16 @@ export class WebInputBridge implements WebInputBridgeContract {
             [data-canvas-ui-text-overlay]::-webkit-search-cancel-button {
                 display: none;
             }
+            [data-canvas-ui-pressed-feedback] {
+                appearance: none;
+                border: 0;
+                padding: 0;
+                background: transparent;
+            }
+            [data-canvas-ui-pressed-feedback]:active {
+                opacity: 1 !important;
+                background: rgba(22, 119, 255, 0.18);
+            }
         `;
         overlay.appendChild(this.selectionStyle);
         overlay.ownerDocument.addEventListener('pointerdown', this.handlePointerModality, true);
@@ -250,7 +260,7 @@ export class WebInputBridge implements WebInputBridgeContract {
                 id.startsWith('glassInput:') ||
                 id.startsWith('inputNumber:')) &&
             element instanceof HTMLInputElement;
-        const nativeCaret = multiline || (singleLine && element.selectionStart === null);
+        const nativeCaret = multiline || singleLine;
         if (multiline || singleLine) mounted.events.nativeCaret?.(nativeCaret);
         if (!layout.visible && element === this.overlay.ownerDocument.activeElement) element.blur();
         Object.assign(element.style, {
@@ -483,10 +493,7 @@ export class WebInputBridge implements WebInputBridgeContract {
             this.dialogCancel = undefined;
         }
         this.dialogId = nextDialogId;
-        if (nextDialogId && nextDialogId !== previousDialogId) {
-            const first = this.dialogFocusable()[0];
-            (first ?? this.dialogElement)?.focus();
-        } else if (previousDialogId && !nextDialogId) {
+        if (previousDialogId && !nextDialogId) {
             const target = this.returnFocusId
                 ? this.accessible.get(this.returnFocusId)?.element
                 : this.returnFocus;
@@ -663,6 +670,8 @@ export class WebInputBridge implements WebInputBridgeContract {
             element.setAttribute('aria-expanded', String(control.expanded));
         else element.removeAttribute('aria-expanded');
         element.style.pointerEvents = control.pointerInteractive ? 'auto' : 'none';
+        if (control.pressedFeedback) element.setAttribute('data-canvas-ui-pressed-feedback', '');
+        else element.removeAttribute('data-canvas-ui-pressed-feedback');
         if (control.kind === 'switch') {
             element.setAttribute('role', 'switch');
             element.setAttribute('aria-checked', String(Boolean(control.checked)));

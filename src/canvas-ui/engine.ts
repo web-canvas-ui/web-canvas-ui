@@ -109,6 +109,7 @@ export class CanvasEngine {
     private listeningForPopups = false;
     private hadPopupOverlays = false;
     private accessibilityRevision = -1;
+    private accessibilityEnabled: boolean;
     private staticCacheEnabled = false;
 
     constructor(
@@ -117,8 +118,10 @@ export class CanvasEngine {
         onFrame?: CanvasFrameHandler,
         pixelRatio = 1,
         onEvent?: (event: CanvasUIEvent) => void,
+        accessibilityEnabled = false,
     ) {
         this.context = context;
+        this.accessibilityEnabled = accessibilityEnabled;
         this.state.reducedMotion =
             context.canvas.ownerDocument?.defaultView?.matchMedia?.(
                 '(prefers-reduced-motion: reduce)',
@@ -168,6 +171,21 @@ export class CanvasEngine {
 
     setReducedMotion(reduced: boolean): void {
         this.state.reducedMotion = reduced;
+    }
+
+    setAccessibilityEnabled(enabled: boolean): void {
+        if (this.accessibilityEnabled === enabled) return;
+        this.accessibilityEnabled = enabled;
+        if (enabled) {
+            const dialog = activeDialog(this.scene);
+            this.core.inputBridge.prepareAccessibility?.(
+                dialog ? accessibilityId(dialog) : undefined,
+            );
+            this.syncAccessibility();
+        } else {
+            this.core.inputBridge.prepareAccessibility?.(undefined);
+            this.core.inputBridge.syncAccessibility?.({ controls: [], order: [] });
+        }
     }
 
     private reconcile(): void {
@@ -250,7 +268,10 @@ export class CanvasEngine {
         if (this.state.activeScrollViewKeys.size) updateScrollViews(this.scene, this.state);
         if (this.state.activePopupKeys.size) updatePopupPositions(this.core);
         const dialog = activeDialog(this.scene);
-        this.core.inputBridge.prepareAccessibility?.(dialog ? accessibilityId(dialog) : undefined);
+        if (this.accessibilityEnabled)
+            this.core.inputBridge.prepareAccessibility?.(
+                dialog ? accessibilityId(dialog) : undefined,
+            );
         syncTextControls(this.core, this.state, descriptions, () => this.syncAccessibility());
         syncImages(this.core, this.state, normalized);
         syncVideos(this.core, this.state);
@@ -449,9 +470,10 @@ export class CanvasEngine {
                 mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
             updateTextControlVisibility(this.core, this.state);
         }
-        this.core.inputBridge.syncAccessibility?.(
-            accessibilitySnapshot(this.core, this.state, () => this.syncAccessibility()),
-        );
+        if (this.accessibilityEnabled)
+            this.core.inputBridge.syncAccessibility?.(
+                accessibilitySnapshot(this.core, this.state, () => this.syncAccessibility()),
+            );
         if (
             this.core.inputBridge.syncPopupOverlays &&
             (this.state.activePopupKeys.size || this.hadPopupOverlays)

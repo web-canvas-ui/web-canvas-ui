@@ -24,6 +24,8 @@ Every visible component except `<Canvas>` supports the following transform props
 
 Keyboard support for Tabs, Collapse, Carousel, Video, and custom-drawn controls is not yet included. Test keyboard and screen-reader behavior in your application.
 
+In Worker mode, clicking the Canvas outside an empty text input may temporarily put a space in its native overlay until it is focused again, to clear the system caret indicator. The component value and change callbacks remain unchanged, but direct DOM and assistive-technology readers can observe the space.
+
 ### Null and undefined props
 
 The engine detects known invalid `null` or `undefined` props, logs the component and property in English, and skips the affected component instead of blocking other components. This does not cover every possible runtime error or invalid value inside application callbacks. Valid optional and nullable values continue to work normally. Correcting the prop restores the component on the next update.

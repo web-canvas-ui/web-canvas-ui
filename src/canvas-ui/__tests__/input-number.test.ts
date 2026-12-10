@@ -146,6 +146,11 @@ describe('InputNumber', () => {
             }),
         ]);
         expect(layout()?.width).toBe(136);
+        expect(
+            snapshot()
+                .controls.filter((control) => control.label.includes('Quantity'))
+                .map((control) => control.pressedFeedback),
+        ).toEqual([true, true]);
         snapshot()
             .controls.find((c) => c.label === 'Increase Quantity')
             ?.activate?.();

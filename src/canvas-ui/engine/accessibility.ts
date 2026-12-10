@@ -174,6 +174,7 @@ export function accessibilitySnapshot(
                                 (direction === 1 ? value >= bound : value <= bound)),
                         hidePointerFocusRing: true,
                         pointerInteractive: true,
+                        pressedFeedback: true,
                         layout: textControlLayout(
                             node,
                             {
