@@ -188,6 +188,7 @@ describe('native video fullscreen', () => {
             style: { cssText: '' },
             getAttribute: vi.fn(() => null),
             setAttribute: vi.fn(),
+            removeAttribute: vi.fn(),
             remove: vi.fn(),
             requestFullscreen: vi.fn(() => Promise.resolve()),
         });
@@ -211,6 +212,7 @@ describe('native video fullscreen', () => {
         expect(doc.body.appendChild).toHaveBeenCalledWith(video);
         expect(video.requestFullscreen).toHaveBeenCalledOnce();
         expect(video.controls).toBe(true);
+        expect(video.getAttribute).not.toHaveBeenCalledWith('controlslist');
 
         doc.fullscreenElement = video;
         doc.dispatchEvent(new Event('fullscreenchange'));
@@ -255,6 +257,7 @@ describe('native video fullscreen', () => {
         node.setProps({ src: managed.src, paused: true, currentTime: 5, muted: true, loop: true });
         state.videoNodes.push(node);
         state.videoElements.set(node, managed);
+        video.muted = true;
         enterVideoFullscreen(managed, node);
         doc.fullscreenElement = video;
         doc.dispatchEvent(new Event('fullscreenchange'));
@@ -282,6 +285,54 @@ describe('native video fullscreen', () => {
         expect(video.paused).toBe(false);
         expect(video.currentTime).toBe(10);
     });
+
+    it('preserves a native unmute when muted is not explicitly controlled', () => {
+        const { doc, video, managed, node } = setupFullscreen();
+        const scene = new SceneNode('root');
+        const core = { scene } as EngineCore;
+        const state = new EngineState();
+        node.setProps({ src: managed.src });
+        state.videoNodes.push(node);
+        state.videoElements.set(node, managed);
+        video.muted = true;
+        enterVideoFullscreen(managed, node);
+        doc.fullscreenElement = video;
+        doc.dispatchEvent(new Event('fullscreenchange'));
+
+        video.muted = false;
+        advanceVideos(core, state);
+        expect(video.muted).toBe(false);
+        doc.fullscreenElement = null;
+        doc.dispatchEvent(new Event('fullscreenchange'));
+        advanceVideos(core, state);
+        expect(video.muted).toBe(false);
+    });
+
+    it.each([true, false])(
+        'preserves native mute changes when the muted prop is %s',
+        (initialMuted) => {
+            const { doc, video, managed, node } = setupFullscreen();
+            const scene = new SceneNode('root');
+            const core = { scene } as EngineCore;
+            const state = new EngineState();
+            node.setProps({ src: managed.src, muted: initialMuted });
+            state.videoNodes.push(node);
+            state.videoElements.set(node, managed);
+            video.muted = initialMuted;
+            enterVideoFullscreen(managed, node);
+            doc.fullscreenElement = video;
+            doc.dispatchEvent(new Event('fullscreenchange'));
+
+            video.muted = !initialMuted;
+            advanceVideos(core, state);
+            expect(video.muted).toBe(!initialMuted);
+            video.dispatchEvent(new Event('volumechange'));
+            doc.fullscreenElement = null;
+            doc.dispatchEvent(new Event('fullscreenchange'));
+            advanceVideos(core, state);
+            expect(video.muted).toBe(!initialMuted);
+        },
+    );
 
     it('uses the native WebKit video fullscreen fallback when standard fullscreen is unavailable', () => {
         const { video, managed, node } = setupFullscreen();

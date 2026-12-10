@@ -275,10 +275,31 @@ export function gridScrollbarMetrics(props: Record<string, unknown>) {
     const contentHeight = number(props._gridContentHeight, height);
     const width = number(props._gridWidth, number(props.width, 0));
     const maxScroll = Math.max(0, contentHeight - height);
+    const trackWidth =
+        props.showScrollbar === false
+            ? 0
+            : Math.max(0, Math.min(width, number(props.scrollbarWidth, 6)));
     const thumbHeight =
-        maxScroll > 0 ? Math.min(height, Math.max(18, (height * height) / contentHeight)) : height;
-    const trackX = Math.max(0, width - 6);
+        maxScroll > 0
+            ? Math.min(
+                  height,
+                  Math.max(
+                      1,
+                      number(props.scrollbarThumbMinHeight, 18),
+                      (height * height) / contentHeight,
+                  ),
+              )
+            : height;
+    const trackX = Math.max(0, width - trackWidth);
     const thumbY =
         maxScroll > 0 ? ((height - thumbHeight) * number(props._scrollTop, 0)) / maxScroll : 0;
-    return { width, height, maxScroll, thumbHeight, trackX, thumbY };
+    return {
+        width,
+        height,
+        maxScroll: trackWidth > 0 ? maxScroll : 0,
+        thumbHeight,
+        trackX,
+        thumbY,
+        trackWidth,
+    };
 }

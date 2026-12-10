@@ -20,6 +20,7 @@ import { syncImages } from './engine/images';
 import { advanceVideos, syncVideos } from './engine/videos';
 import { prepare } from './engine/layout';
 import { advanceCarousels } from './engine/carousel';
+import { changeCarousel } from './engine/carousel';
 import {
     advanceGlassButtonHover,
     advanceGlassTabs,
@@ -297,6 +298,29 @@ export class CanvasEngine {
                 this.state.activeSliderPointerId = null;
             }
         });
+    }
+
+    controlCarousel(
+        controllerId: string,
+        action: 'previous' | 'next' | 'go-to',
+        index?: number,
+    ): void {
+        let target: SceneNode | undefined;
+        this.scene.traverse((node) => {
+            if (node.type === 'carousel' && node.props._workerCarouselControllerId === controllerId)
+                target = node;
+        });
+        if (!target) throw new Error(`Carousel controller ${controllerId} is not mounted.`);
+        const current = number(target.props._activeIndex, 0);
+        if (action === 'go-to' && index !== undefined) {
+            changeCarousel(this.core, this.state, target, index);
+        } else if (action === 'previous') {
+            changeCarousel(this.core, this.state, target, current - 1);
+        } else if (action === 'next') {
+            changeCarousel(this.core, this.state, target, current + 1);
+        } else {
+            throw new TypeError('Carousel go-to command requires an index.');
+        }
     }
 
     private refreshTableWindow(body: SceneNode): void {

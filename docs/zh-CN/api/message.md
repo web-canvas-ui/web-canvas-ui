@@ -9,7 +9,7 @@ title: Message 全局消息
 使用命令式方法在页面顶部显示临时消息。它使用独立的固定定位 Canvas，不依赖页面已有的 Canvas。
 
 ```tsx
-import { message } from '@web-canvas-ui/react';
+import { message } from '@web-canvas-ui/react/apis';
 
 message.success('保存成功');
 const handle = message.warning('请检查输入', {

@@ -19,6 +19,7 @@ export interface VideoProps extends TransformProps {
     /** Start playback as soon as the frame draws; browsers still require `muted` for autoplay. */
     autoplay?: boolean;
     loop?: boolean;
+    /** Mutes the video. Default: true; native fullscreen controls can change it. */
     muted?: boolean;
     /** Declarative play/pause: `false` plays, `true` pauses; native fullscreen controls take precedence. */
     paused?: boolean;
@@ -61,7 +62,7 @@ export interface VideoDrawProps extends VideoProps {
 }
 
 /**
- * Applies the declarative playback control (`muted`/`loop`/`currentTime`/`paused`/`autoplay`)
+ * Applies the declarative playback control (`loop`/`currentTime`/`paused`/`autoplay`)
  * to the pooled element. Runs in the engine's per-frame advance pass — never in the draw path —
  * so painting (including image export through `renderTo`) cannot mutate playback state.
  */
@@ -70,7 +71,6 @@ export function applyVideoControl(
     props: VideoProps,
     beforeSeek?: () => void,
 ): void {
-    if (typeof props.muted === 'boolean') video.muted = props.muted;
     if (typeof props.loop === 'boolean') video.loop = props.loop;
     if (typeof props.currentTime === 'number' && Number.isFinite(props.currentTime)) {
         // Only seek on an actual change, otherwise the per-frame seek would fight playback.
@@ -119,8 +119,13 @@ export function drawVideo(context: CanvasRenderingContext2D, props: VideoDrawPro
     // save/restore pair only wraps the media paint so an unready video with no controls leaves
     // the context untouched.
     const workerProxy = 'workerProxy' in video && video.workerProxy === true;
+    const pictureInPicture = 'pictureInPicture' in video && video.pictureInPicture === true;
     const useVideoElement =
-        !workerProxy && video.readyState >= 2 && !video.seeking && video.videoWidth > 0;
+        !pictureInPicture &&
+        !workerProxy &&
+        video.readyState >= 2 &&
+        !video.seeking &&
+        video.videoWidth > 0;
     const source: CanvasImageSource | undefined = useVideoElement
         ? (video as unknown as CanvasImageSource)
         : props._videoFrame;
@@ -143,6 +148,7 @@ export function drawVideo(context: CanvasRenderingContext2D, props: VideoDrawPro
     // screen: a paused clip shows its toggle and an empty track from the very first frame.
     if (
         props.controls === true &&
+        !pictureInPicture &&
         (props.controlsOnHover !== true || props._videoControlsVisible === true)
     ) {
         drawVideoControls(context, props, video, width, height);

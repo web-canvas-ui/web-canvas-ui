@@ -18,6 +18,7 @@ title: 'Carousel 和 CarouselItem'
 | `Carousel`     | `transitionDuration`                         | `number`                  | `450`                                                      | 横向滑动过渡时长，单位毫秒；设为 `0` 可立即切换。    |
 | `Carousel`     | `loop`                                       | `boolean`                 | `true`                                                     | 到达末项后是否循环回首项。                           |
 | `Carousel`     | `showArrows` / `showDots`                    | `boolean`                 | `true`                                                     | 是否显示左右切换箭头和底部指示点。                   |
+| `Carousel`     | `controller`                                 | `CarouselController`      | —                                                          | 提供 `previous()`、`next()` 和 `goTo(index)`。       |
 | `Carousel`     | `backgroundColor`                            | `string`                  | `"transparent"`                                            | 轮播视口背景色。                                     |
 | `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string`                  | 主题 / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | 箭头、普通指示点和当前指示点颜色；所列颜色为后备值。 |
 | `Carousel`     | `onChange`                                   | `(index: number) => void` | —                                                          | 当前项变化回调。                                     |
@@ -35,4 +36,17 @@ title: 'Carousel 和 CarouselItem'
 ```
 
 Angular 使用 `<canvas-carousel>` 和 `<canvas-carousel-item>`，受控索引变化使用 `(activeIndexChange)`。
+
+```tsx
+import { createCarouselController } from '@web-canvas-ui/react/apis';
+
+const controller = createCarouselController();
+
+<Button text="上一张" onClick={controller.previous} />
+<Button text="下一张" onClick={controller.next} />
+<Carousel controller={controller} width={320} height={180}>
+    {/* CarouselItem */}
+</Carousel>
+```
+
 {% endraw %}

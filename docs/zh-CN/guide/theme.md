@@ -58,6 +58,7 @@ title: '主题'
 | Switch                                      | `--canvas-ui-switch-on`、`--canvas-ui-switch-off`、`--canvas-ui-switch-thumb`                                                                                                                                                                                                                        |
 | Tabs                                        | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                            |
 | Video                                       | `--canvas-ui-video-controls-bar`、`--canvas-ui-video-controls-color`、`--canvas-ui-video-controls-track`                                                                                                                                                                                             |
+| ScrollView                                  | `--canvas-ui-scrollbar-track`、`--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
 
 自定义某个应用主题时，可在自己的 CSS 覆盖所需变量，例如 `.brand { --canvas-ui-button-background: #6d4aff; }`。Upload 的按钮复用按钮背景和文字变量，文件名及删除图标使用 `--canvas-ui-input-color`；只有传入 `borderColor` 时才绘制边框。
 {% endraw %}

@@ -20,6 +20,7 @@ export interface WorkerVideoState {
     muted: boolean;
     loop: boolean;
     fullscreen?: boolean;
+    pictureInPicture?: boolean;
     error?: string;
     loadFailed?: boolean;
 }
@@ -31,6 +32,10 @@ export interface WorkerCallbackReference {
 
 export interface WorkerFormControllerReference {
     __canvasWorkerFormController: string;
+}
+
+export interface WorkerCarouselControllerReference {
+    __canvasWorkerCarouselController: string;
 }
 
 export interface WorkerSerializedVNode {
@@ -77,6 +82,12 @@ export type WorkerRequest =
     | { type: 'video-frame'; id: string; frame: ImageBitmap; state: WorkerVideoState }
     | { type: 'image-fallback-error'; id: string; src: string }
     | { type: 'form-set-field'; id: string; name: string; value: unknown }
+    | {
+          type: 'carousel-command';
+          id: string;
+          action: 'previous' | 'next' | 'go-to';
+          index?: number;
+      }
     | { type: 'set-theme-colors'; colors: Record<string, string> }
     | { type: 'set-static-cache'; enabled: boolean }
     | { type: 'request-render' }

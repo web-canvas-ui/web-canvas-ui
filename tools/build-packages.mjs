@@ -28,6 +28,7 @@ function stageSource(framework) {
         'scene.ts',
         'types.ts',
         'video-assets.ts',
+        'apis.ts',
         'components',
         'glass-components',
         'engine',
@@ -62,7 +63,7 @@ function writeConfig(path, framework, angular = false) {
             {
                 compilerOptions,
                 ...(angular ? { angularCompilerOptions: { compilationMode: 'partial' } } : {}),
-                files: [`./${framework}/index.ts`],
+                files: [`./${framework}/index.ts`, './apis.ts'],
             },
             null,
             4,
@@ -106,11 +107,17 @@ function manifest(framework) {
                       default: './svelte/index.js',
                   }
                 : { types: './types/' + framework + '/index.d.ts', import: './index.js' },
+            './apis': {
+                types: svelte ? './apis.d.ts' : './types/apis.d.ts',
+                import: './apis.js',
+            },
             './theme.css': './theme.css',
             './package.json': './package.json',
         },
         files: [
             'index.js',
+            'apis.js',
+            'apis.d.ts',
             'types',
             'theme.css',
             ...(svelte
@@ -187,8 +194,14 @@ try {
                 );
             }
             const entry = angular
-                ? join(compiled, 'angular', 'index.js')
-                : join(input, framework, 'index.ts');
+                ? {
+                      index: join(compiled, 'angular', 'index.js'),
+                      apis: join(compiled, 'apis.js'),
+                  }
+                : {
+                      index: join(input, framework, 'index.ts'),
+                      apis: join(input, 'apis.ts'),
+                  };
             if (angular) {
                 for (const name of ['runtime.ts', 'input-bridge.ts']) {
                     cpSync(join(source, 'worker', name), join(compiled, 'worker', name));
@@ -201,7 +214,11 @@ try {
                 build: {
                     outDir: out,
                     emptyOutDir: false,
-                    lib: { entry, formats: ['es'], fileName: () => 'index.js' },
+                    lib: {
+                        entry,
+                        formats: ['es'],
+                        fileName: (_format, entryName) => `${entryName}.js`,
+                    },
                     rollupOptions: {
                         external: (id) =>
                             id === 'react' ||

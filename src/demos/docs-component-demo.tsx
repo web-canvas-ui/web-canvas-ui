@@ -52,8 +52,8 @@ import {
     Tooltip,
     Upload,
     Video,
-    message,
 } from '../canvas-ui/react';
+import { message } from '../canvas-ui/apis';
 import { ICON_NAMES } from '../canvas-ui/components/Icon';
 import type { IconName, IconVariant } from '../canvas-ui/react';
 

@@ -1,16 +1,56 @@
 import { StrictMode, useState, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-    Canvas, Group, Stack, Flex,
-    Input, InputNumber, Rect, Text, Slider, Textarea, Switch,
-    Button, Grid, GridItem, Collapse, CollapseItem,
-    Tabs, TabItem, Progress, Image, DatePicker, Radio, Checkbox,
-    Upload, Carousel, CarouselItem, CustomDraw,Icon,Circle,
-    Video,Dialog,Dropdown,Popover,PopoverContent,Tooltip,Alert,message,
-    Menu,Table,ScrollView,Pagination,
-    GlassButton, GlassTabs, GlassCard, GlassSlider, GlassSwitch,
-    GlassRadio, GlassCheckbox, GlassInput
+    Canvas,
+    Group,
+    Stack,
+    Flex,
+    Input,
+    InputNumber,
+    Rect,
+    Text,
+    Slider,
+    Textarea,
+    Switch,
+    Button,
+    Grid,
+    GridItem,
+    Collapse,
+    CollapseItem,
+    Tabs,
+    TabItem,
+    Progress,
+    Image,
+    DatePicker,
+    Radio,
+    Checkbox,
+    Upload,
+    Carousel,
+    CarouselItem,
+    CustomDraw,
+    Icon,
+    Circle,
+    Video,
+    Dialog,
+    Dropdown,
+    Popover,
+    PopoverContent,
+    Tooltip,
+    Alert,
+    Menu,
+    Table,
+    ScrollView,
+    Pagination,
+    GlassButton,
+    GlassTabs,
+    GlassCard,
+    GlassSlider,
+    GlassSwitch,
+    GlassRadio,
+    GlassCheckbox,
+    GlassInput,
 } from '../canvas-ui/react';
+import { createCarouselController, message } from '../canvas-ui/apis';
 import type { TableColumn, TableRow } from '../canvas-ui/react';
 import './index.css';
 import videoSrc from '../assets/test.mp4?url';
@@ -37,6 +77,7 @@ function generateData(count: number): TableRow[] {
 }
 
 function DemoApp() {
+    const carouselController = useMemo(createCarouselController, []);
     const [count, setCount] = useState(0);
     const [volume, setVolume] = useState(40);
     const [dark, setDark] = useState(false);
@@ -44,7 +85,34 @@ function DemoApp() {
     const [data, setData] = useState<{ id: number; name: string; value: number }[]>([]);
     const [paused, setPaused] = useState(true);
     const [open, setOpen] = useState(false);
-    const [dropdownData] = useState<string[]>(['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini']);
+    const [dropdownData] = useState<string[]>([
+        'Apple',
+        'Banana',
+        'Cherry',
+        'Date',
+        'Elderberry',
+        'Fig',
+        'Grape',
+        'Honeydew',
+        'Indian Fig',
+        'Jackfruit',
+        'Kiwi',
+        'Lemon',
+        'Mango',
+        'Nectarine',
+        'Orange',
+        'Papaya',
+        'Quince',
+        'Raspberry',
+        'Strawberry',
+        'Tangerine',
+        'Ugli Fruit',
+        'Vanilla Bean',
+        'Watermelon',
+        'Xigua',
+        'Yellow Passion Fruit',
+        'Zucchini',
+    ]);
     const [popoverOpen, setPopoverOpen] = useState(false);
     const [quantity, setQuantity] = useState<number | null>(2);
     const [stackHorizontal, setStackHorizontal] = useState(false);
@@ -70,28 +138,43 @@ function DemoApp() {
     const [span2Width, setSpan2Width] = useState(100);
     const [radioValue, setRadioValue] = useState('Medium');
     const [checkboxValues, setCheckboxValues] = useState<string[]>(['SMS']);
-    const grid = useMemo(() => (
-        <Grid x={760} y={280} columns={3} width={395} height={300} cellHeight={150} gap={8} virtual>
-            <GridItem columnSpan={2} backgroundColor={'#ccc'}>
-                <Rect width={span2Width} height={40} color="red" />
-                <Text y={6} width={span2Width} text="跨两列的内容组" />
-                <Text y={24} textAlign={'center'} width={span2Width} text="跨两列的内容组" />
-            </GridItem>
-            <GridItem backgroundColor={'#ddd'}>
-                <Rect width={80} height={40} color="#d5e5ff" />
-                <Text y={6} text="1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组" />
-            </GridItem>
-            {data.map((item) => (
-                <GridItem key={item.id} backgroundColor={'#ddd'}>
-                    <Rect width={80} height={40} color="#d5e5ff" />
-                    <Text y={6} text={item.name} />
+    const grid = useMemo(
+        () => (
+            <Grid
+                x={760}
+                y={280}
+                columns={3}
+                width={395}
+                height={300}
+                cellHeight={150}
+                gap={8}
+                virtual
+            >
+                <GridItem columnSpan={2} backgroundColor={'#ccc'}>
+                    <Rect width={span2Width} height={40} color="red" />
+                    <Text y={6} width={span2Width} text="跨两列的内容组" />
+                    <Text y={24} textAlign={'center'} width={span2Width} text="跨两列的内容组" />
                 </GridItem>
-            ))}
-        </Grid>
-    ), [data, span2Width]);
+                <GridItem backgroundColor={'#ddd'}>
+                    <Rect width={80} height={40} color="#d5e5ff" />
+                    <Text
+                        y={6}
+                        text="1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组1列的内容组"
+                    />
+                </GridItem>
+                {data.map((item) => (
+                    <GridItem key={item.id} backgroundColor={'#ddd'}>
+                        <Rect width={80} height={40} color="#d5e5ff" />
+                        <Text y={6} text={item.name} />
+                    </GridItem>
+                ))}
+            </Grid>
+        ),
+        [data, span2Width],
+    );
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
-        const [tableData] = useState(() => generateData(TOTAL_ROWS));
+    const [tableData] = useState(() => generateData(TOTAL_ROWS));
     const [filter, setFilter] = useState('');
     const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
     const [borderColor, setBorderColor] = useState('#e5e7eb');
@@ -114,49 +197,53 @@ function DemoApp() {
     }, [data, filter]);
     const totalWidth = COLUMNS.reduce((sum, c) => sum + c.width, 0) + 56; // + selection column
 
-
     const items = [
-    {
-        key: 'docs',
-        label: '文档',
-        icon: 'folder',
-        children: [
-            { key: 'intro', label: '简介' },
-            {
-                key: 'components',
-                label: '组件',
-                children: [{ key: 'input', label: 'Input' }],
-            },
-        ],
-    },
-    {
-    key: 'sub1',
-    label: 'Navigation One',
-    children: [
-      {
-        key: 'g1',
-        label: 'Item 1',
-        type: 'group',
-        icon: 'folder',
-        children: [
-          { key: '1', label: 'Option 1' },
-          { key: '2', label: 'Option 2' },
-        ],
-      },
-      {
-        key: 'g2',
-        label: 'Item 2',
-        type: 'group',
-        children: [
-          { key: '3', label: 'Option 3' },
-          { key: '4', label: 'Option 4' },
-        ],
-      },
-    ],
-  },
-];
+        {
+            key: 'docs',
+            label: '文档',
+            icon: 'folder',
+            children: [
+                { key: 'intro', label: '简介' },
+                {
+                    key: 'components',
+                    label: '组件',
+                    children: [{ key: 'input', label: 'Input' }],
+                },
+            ],
+        },
+        {
+            key: 'sub1',
+            label: 'Navigation One',
+            children: [
+                {
+                    key: 'g1',
+                    label: 'Item 1',
+                    type: 'group',
+                    icon: 'folder',
+                    children: [
+                        { key: '1', label: 'Option 1' },
+                        { key: '2', label: 'Option 2' },
+                    ],
+                },
+                {
+                    key: 'g2',
+                    label: 'Item 2',
+                    type: 'group',
+                    children: [
+                        { key: '3', label: 'Option 3' },
+                        { key: '4', label: 'Option 4' },
+                    ],
+                },
+            ],
+        },
+    ];
 
-    const getGridItemWidth = ({ width, columns, gap, columnSpan }: {
+    const getGridItemWidth = ({
+        width,
+        columns,
+        gap,
+        columnSpan,
+    }: {
         width: number;
         columns: number;
         gap: number;
@@ -164,12 +251,12 @@ function DemoApp() {
     }) => {
         const cellWidth = (width - gap * (columns - 1)) / columns;
         return cellWidth * columnSpan + gap * (columnSpan - 1);
-    }
+    };
 
     useEffect(() => {
         const w = getGridItemWidth({ width: 395, columns: 3, gap: 8, columnSpan: 2 });
         setSpan2Width(w);
-        const array = []
+        const array = [];
         for (let i = 0; i < 10000; i++) {
             array.push({
                 id: i,
@@ -178,25 +265,25 @@ function DemoApp() {
             });
         }
         setData(array);
-    },[])
+    }, []);
     const onBtnClick = () => {
         setOpen(!open);
-    }
+    };
 
-    const onCanvasEvent = (event:any) => {
+    const onCanvasEvent = (event: any) => {
         console.log('Canvas event:', event);
-    }
+    };
     const handleFiles = (files: File[]) => {
         console.log('Selected files:', files);
-    }
+    };
     const setActiveIndex = (index: number) => {
         console.log('Active carousel index:', index);
-    }
+    };
 
     const onThemeClick = (bool: boolean) => {
         setTheme(bool ? 'dark' : 'theme-light');
         setDark(bool);
-    }
+    };
 
     return (
         <div style={{ fontFamily: 'sans-serif', padding: 24 }}>
@@ -205,7 +292,17 @@ function DemoApp() {
                 Everything below is rendered onto a single HTML5 <code>&lt;canvas&gt;</code> by the
                 engine — try the button, slider, switch and input.
             </p>
-            <p style={{ marginTop: 0, color: '#333', fontSize: 12,position: 'fixed', top: 140, left: 50,zIndex: 1000 }}>
+            <p
+                style={{
+                    marginTop: 0,
+                    color: '#333',
+                    fontSize: 12,
+                    position: 'fixed',
+                    top: 140,
+                    left: 50,
+                    zIndex: 1000,
+                }}
+            >
                 Render: <span ref={performanceRef}>warming up…</span>
             </p>
             <Canvas
@@ -233,10 +330,7 @@ function DemoApp() {
                     const durations = samples.durations.sort((a, b) => a - b);
                     const averageDuration =
                         durations.reduce((sum, value) => sum + value, 0) / durations.length;
-                    const p95 =
-                        durations[
-                            Math.ceil(durations.length * 0.95) - 1
-                        ];
+                    const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
                     const averageRatio =
                         samples.ratios.reduce((sum, value) => sum + value, 0) /
                         samples.ratios.length;
@@ -261,7 +355,15 @@ function DemoApp() {
                         radius={12}
                         stroke={border}
                     />
-                    <Text x={40} y={44} fontSize={24} width={250} maxLines={1} color={fg} text={`${name || 'world'}!`} />
+                    <Text
+                        x={40}
+                        y={44}
+                        fontSize={24}
+                        width={250}
+                        maxLines={1}
+                        color={fg}
+                        text={`${name || 'world'}!`}
+                    />
                     <Text
                         x={40}
                         y={82}
@@ -279,7 +381,12 @@ function DemoApp() {
                         onChange={setName}
                         color={'#333'}
                     />
-                    <Button x={360} y={128} text="Click me" onClick={() => setCount((c) => c + 1)} />
+                    <Button
+                        x={360}
+                        y={128}
+                        text="Click me"
+                        onClick={() => setCount((c) => c + 1)}
+                    />
 
                     <Slider
                         x={40}
@@ -295,7 +402,9 @@ function DemoApp() {
                     <Text x={96} y={264} fontSize={14} color={fg} text="Dark mode" />
 
                     <Circle x={96} y={364} radius={30} color="#1677ff" />
-                    <Button x={150} y={364} onClick={onBtnClick}>弹窗</Button>
+                    <Button x={150} y={364} onClick={onBtnClick}>
+                        弹窗
+                    </Button>
                     <Dialog
                         open={open}
                         title="Delete item?"
@@ -305,14 +414,14 @@ function DemoApp() {
                         onCancel={() => setOpen(false)}
                     >
                         <Text width={340} text={'This action cannot be undone.'}></Text>
-                    <Input
-                        y={60}
-                        width={280}
-                        placeholder="Type a name…"
-                        value={name}
-                        onChange={setName}
-                        color={'#333'}
-                    />
+                        <Input
+                            y={60}
+                            width={280}
+                            placeholder="Type a name…"
+                            value={name}
+                            onChange={setName}
+                            color={'#333'}
+                        />
                     </Dialog>
                     <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile">
                         <TabItem id="profile" title="Profile">
@@ -323,62 +432,189 @@ function DemoApp() {
                             <Input x={12} y={20} placeholder="姓名" />
                         </TabItem>
                     </Tabs>
-                    <Textarea x={16} y={524} fontSize={24} width={280} rows={2} value={name} onChange={setName} />
-                    <Dropdown x={16} y={624} options={dropdownData} searchable clearable maxVisibleOptions={4} />
-                    <Popover open={popoverOpen} x={20} y={680} trigger="click" onOpenChange={(open) => console.log(open)}>
+                    <Textarea
+                        x={16}
+                        y={524}
+                        fontSize={24}
+                        width={280}
+                        rows={2}
+                        value={name}
+                        onChange={setName}
+                    />
+                    <Dropdown
+                        x={16}
+                        y={624}
+                        options={dropdownData}
+                        searchable
+                        clearable
+                        maxVisibleOptions={4}
+                    />
+                    <Popover
+                        open={popoverOpen}
+                        x={20}
+                        y={680}
+                        trigger="click"
+                        onOpenChange={(open) => console.log(open)}
+                    >
                         <Button text="Popover" onClick={() => setPopoverOpen(true)} />
                         <PopoverContent width={240} height={120}>
                             <Input x={12} y={12} width={216} placeholder="姓名" />
-                            <Button x={12} y={60} text="确认" onClick={() => setPopoverOpen(false)} />
+                            <Button
+                                x={12}
+                                y={60}
+                                text="确认"
+                                onClick={() => setPopoverOpen(false)}
+                            />
                         </PopoverContent>
                     </Popover>
-                    <DatePicker x={150} y={680} visible={true}/>
+                    <DatePicker x={150} y={680} visible={true} />
                     <Tooltip x={20} y={740} text="保存当前修改">
                         <Button text="Tooltip" />
                     </Tooltip>
                     <Alert x={20} y={800} title="信息提示" type="info" />
-                    <Alert x={20} y={850} title="保存成功" type="success" closable closeLabel="关闭成功提示" />
+                    <Alert
+                        x={20}
+                        y={850}
+                        title="保存成功"
+                        type="success"
+                        closable
+                        closeLabel="关闭成功提示"
+                    />
                     <Alert x={20} y={900} title="请注意" type="warning" />
-                    <Alert x={20} y={950} title="保存失败" description="请检查输入后重试。" type="error" closable closeLabel="关闭错误提示" />
-                    <InputNumber x={20} y={1030} width={200} ariaLabel="数量" min={0} max={10} step={0.5} value={quantity} onChange={setQuantity} />
+                    <Alert
+                        x={20}
+                        y={950}
+                        title="保存失败"
+                        description="请检查输入后重试。"
+                        type="error"
+                        closable
+                        closeLabel="关闭错误提示"
+                    />
+                    <InputNumber
+                        x={20}
+                        y={1030}
+                        width={200}
+                        ariaLabel="数量"
+                        min={0}
+                        max={10}
+                        step={0.5}
+                        value={quantity}
+                        onChange={setQuantity}
+                    />
                     <Text x={20} y={1075} color={fg} text={`数量：${quantity ?? '未填写'}`} />
                 </Group>
-                <Progress x={425} y={50} value={56} borderRadius={6} showText/>
-                <Image x={525} y={130} src={'https://picsum.photos/id/123/220/100'} width={220} height={100} />
-                <Collapse x={425} y={240} width={320} defaultActiveKeys={['details']} accordion>
-                    <CollapseItem id="details" title="Details" height={72}>
-                        <Text x={12} y={8} text="Panel content" />
-                        <Input x={12} y={24} placeholder="姓名" />
-                    </CollapseItem>
-                    <CollapseItem id="more" title="More">
-                        <Input x={12} y={8} placeholder="姓名" />
-                    </CollapseItem>
-                    <CollapseItem id="more2" title="More2" height={72}>
-                        <Input x={12} y={8} placeholder="姓名2" />
-                    </CollapseItem>
-                </Collapse>
-                <Radio x={425} y={440} options={['Small', 'Medium', 'Large']} value={radioValue} onChange={setRadioValue} />
-                <Checkbox x={425} y={480} options={['Email', 'SMS']} value={checkboxValues} onChange={setCheckboxValues} />
-                <Upload x={425} y={510} height={60} accept="image/*" icon={'search'} text={'上传'} multiple onChange={files => handleFiles(files)} />
-                
-                <Carousel x={425} y={650} width={320} height={180} onChange={setActiveIndex} autoplay={false}>
+                <Progress x={425} y={50} value={56} borderRadius={6} showText />
+                <Image
+                    x={525}
+                    y={130}
+                    src={'https://picsum.photos/id/123/220/100'}
+                    width={220}
+                    height={100}
+                />
+                <Flex x={425} y={240} width={320} wrap>
+                    <Collapse width={320} defaultActiveKeys={['details']} accordion>
+                        <CollapseItem id="details" title="Details" height={72}>
+                            <Text x={12} y={8} text="Panel content" />
+                            <Input x={12} y={24} placeholder="姓名" />
+                        </CollapseItem>
+                        <CollapseItem id="more" title="More">
+                            <Input x={12} y={8} placeholder="姓名" />
+                        </CollapseItem>
+                        <CollapseItem id="more2" title="More2" height={72}>
+                            <Input x={12} y={8} placeholder="姓名2" />
+                        </CollapseItem>
+                    </Collapse>
+                    <Radio
+                        y={40}
+                        options={['Small', 'Medium', 'Large', 'Large2', 'Large3']}
+                        value={radioValue}
+                        onChange={setRadioValue}
+                    />
+                    <Checkbox
+                        y={60}
+                        options={['Email', 'SMS', 'SMS2', 'SMS3']}
+                        value={checkboxValues}
+                        onChange={setCheckboxValues}
+                    />
+                </Flex>
+                <Upload
+                    x={425}
+                    y={550}
+                    height={60}
+                    accept="image/*"
+                    icon={'search'}
+                    text={'上传'}
+                    multiple
+                    onChange={(files) => handleFiles(files)}
+                />
+                <Carousel
+                    x={425}
+                    y={650}
+                    width={320}
+                    height={180}
+                    controller={carouselController}
+                    onChange={setActiveIndex}
+                    autoplay={false}
+                >
                     <CarouselItem>
-                        <Image width={320} height={180} src='https://picsum.photos/id/1/200/300' objectFit="cover" />
+                        <Image
+                            width={320}
+                            height={180}
+                            src="https://picsum.photos/id/1/200/300"
+                            objectFit="cover"
+                        />
                     </CarouselItem>
                     <CarouselItem>
-                        <Image width={320} height={180} src="https://image.taixg.cn/202506/1750046321943.jpg" objectFit="cover" />
+                        <Image
+                            width={320}
+                            height={180}
+                            src="https://image.taixg.cn/202506/1750046321943.jpg"
+                            objectFit="cover"
+                        />
                     </CarouselItem>
                 </Carousel>
-                <ScrollView x={425} y={880} width={280} height={380} onScroll={(top) => console.log(top)}>
+                <Button
+                    x={425}
+                    y={840}
+                    width={72}
+                    text="上一张"
+                    onClick={carouselController.previous}
+                />
+                <Button
+                    x={505}
+                    y={840}
+                    width={72}
+                    text="下一张"
+                    onClick={carouselController.next}
+                />
+                <ScrollView
+                    x={425}
+                    y={880}
+                    width={280}
+                    height={380}
+                    scrollbarWidth={10}
+                    scrollbarThumbColor="red"
+                    scrollbarTrackColor={
+                        {
+    type: 'linear',
+    direction: 'vertical',
+    stops: [
+        { offset: 0, color: '#333' },
+        { offset: 1, color: '#1677ff' },
+    ],
+}
+                    }
+                    scrollbarRadius={5}
+                    scrollbarThumbInset={2}
+                    onScroll={(top) => console.log(top)}
+                >
                     <Text x={12} y={12} text="联系方式" />
                     <Input x={12} y={60} placeholder="姓名" />
                     <Input x={12} y={100} placeholder="邮箱" />
                     <Stack x={12} y={140} gap={24}>
-                        {
-                            filteredData.map((item, index) => (
-                                <Input key={index} placeholder={`邮箱${index + 1}`} />
-                            ))
-                        }
+                        {filteredData.map((item, index) => (
+                            <Input key={index} placeholder={`邮箱${index + 1}`} />
+                        ))}
                     </Stack>
                 </ScrollView>
                 <CustomDraw
@@ -399,8 +635,6 @@ function DemoApp() {
                 />
                 <Icon name="home" x={825} y={104} size={24} variant="solid" color="#1677ff" />
                 <Icon name="heart" x={945} y={224} variant="solid" color="#e74c3c" />
-
-
                 {grid}
                 <Video
                     x={760}
@@ -412,10 +646,13 @@ function DemoApp() {
                     paused={paused}
                     onPausedChange={setPaused}
                     controls
+                    muted={false}
                     controlsOnHover
                     loop
                 />
-                <Button x={1080} y={590} width={100} onClick={() => setPaused((p) => !p)} >{paused ? '播放' : '暂停'}</Button>
+                <Button x={1080} y={590} width={100} onClick={() => setPaused((p) => !p)}>
+                    {paused ? '播放' : '暂停'}
+                </Button>
                 <Video
                     x={760}
                     y={790}
@@ -423,15 +660,29 @@ function DemoApp() {
                     width={320}
                     height={180}
                     objectFit="cover"
-                    muted
                     loop
                 />
-                <Stack x={760} y={1020} direction={stackHorizontal ? 'horizontal' : 'vertical'} gap={12} align="center">
+                <Stack
+                    x={760}
+                    y={1020}
+                    direction={stackHorizontal ? 'horizontal' : 'vertical'}
+                    gap={12}
+                    align="center"
+                >
                     <Text color={fg} text="Stack 自动排列" />
                     <Input width={180} placeholder="在 Stack 中输入" />
-                    <Button text={stackHorizontal ? '切换纵向' : '切换横向'} onClick={() => setStackHorizontal((value) => !value)} />
+                    <Button
+                        text={stackHorizontal ? '切换纵向' : '切换横向'}
+                        onClick={() => setStackHorizontal((value) => !value)}
+                    />
                 </Stack>
-                <Button x={760} y={1190} width={160} text={flexNarrow ? '加宽 Flex' : '缩窄 Flex'} onClick={() => setFlexNarrow((value) => !value)} />
+                <Button
+                    x={760}
+                    y={1190}
+                    width={160}
+                    text={flexNarrow ? '加宽 Flex' : '缩窄 Flex'}
+                    onClick={() => setFlexNarrow((value) => !value)}
+                />
                 <Flex x={760} y={1240} width={flexNarrow ? 220 : 360} align="center" gap={10} wrap>
                     <Input flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
                     <Button width={80} text="搜索" onClick={() => message.info('搜索')} />
@@ -439,10 +690,8 @@ function DemoApp() {
                     <Flex width={360} gap={10} align="center" wrap>
                         <Input width={100} flexGrow={1} flexShrink={1} placeholder="Flex 搜索2" />
                         <Button width={80} text="搜索2" onClick={() => message.info('搜索2')} />
-                        <Button width={80}>
-                            筛选2
-                        </Button>
-                    </Flex> 
+                        <Button width={80}>筛选2</Button>
+                    </Flex>
                 </Flex>
                 <Menu
                     x={20}
@@ -453,35 +702,35 @@ function DemoApp() {
                     defaultExpandedKeys={['docs', 'components']}
                     defaultSelectedKey="input"
                     onSelect={(key) => console.log(key)}
-                />;
-
-                                    <Table
-                                        x={600}
-                                        y={1440}
-                                        width={totalWidth}
-                                        height={520}
-                                        columns={COLUMNS}
-                                        rows={filteredData}
-                                        selectable
-                                        selectedRowKeys={selectedKeys}
-                                        onSelectionChange={setSelectedKeys}
-                                        rowHeight={44}
-                                        headerHeight={44}
-                                        emptyText="No matching users"
-                                        borderColor={borderColor}
-                                        borderWidth={borderWidth}
-                                        showRowBorder={showRowBorder}
-                                        showVerticalBorder={showVerticalBorder}
-                                    />
-                    <Pagination
-                        x={600}
-                        y={1880}
-                        total={100}
-                        current={page}
-                        pageSize={pageSize}
-                        onChange={(newPage) => setPage(newPage)}
-                        onPageSizeChange={(newPageSize) => setPageSize(newPageSize)}
-                    />
+                />
+                ;
+                <Table
+                    x={600}
+                    y={1440}
+                    width={totalWidth}
+                    height={520}
+                    columns={COLUMNS}
+                    rows={filteredData}
+                    selectable
+                    selectedRowKeys={selectedKeys}
+                    onSelectionChange={setSelectedKeys}
+                    rowHeight={44}
+                    headerHeight={44}
+                    emptyText="No matching users"
+                    borderColor={borderColor}
+                    borderWidth={borderWidth}
+                    showRowBorder={showRowBorder}
+                    showVerticalBorder={showVerticalBorder}
+                />
+                <Pagination
+                    x={600}
+                    y={1880}
+                    total={100}
+                    current={page}
+                    pageSize={pageSize}
+                    onChange={(newPage) => setPage(newPage)}
+                    onPageSizeChange={(newPageSize) => setPageSize(newPageSize)}
+                />
                 {/* Glass Components Demo Section */}
                 <Stack x={16} y={1480} gap={24}>
                     <Text fontSize={20} color={fg} text="Glass Components" />
@@ -495,10 +744,7 @@ function DemoApp() {
                         ariaLabel="玻璃输入框"
                         clearable
                     />
-                    <GlassButton
-                        text="Click me"
-                        onClick={() => setCount((c) => c + 1)}
-                    />
+                    <GlassButton text="Click me" onClick={() => setCount((c) => c + 1)} />
                     <GlassSlider
                         width={280}
                         min={0}
@@ -507,11 +753,7 @@ function DemoApp() {
                         onChange={setVolume}
                         ariaLabel="玻璃滑块"
                     />
-                    <GlassSwitch
-                        checked={dark}
-                        onChange={setDark}
-                        ariaLabel="玻璃开关"
-                    />
+                    <GlassSwitch checked={dark} onChange={setDark} ariaLabel="玻璃开关" />
                     <Text fontSize={14} color={fg} text="Dark mode" />
                     <GlassTabs
                         width={240}
@@ -525,8 +767,8 @@ function DemoApp() {
                     <GlassCard width={200} height={132}>
                         <Text x={18} y={24} text="玻璃卡片" fontSize={18} color={fg} />
                         <GlassButton
-                             x={18}
-                             y={48}
+                            x={18}
+                            y={48}
                             width={130}
                             text="试试点击"
                             onClick={() => {

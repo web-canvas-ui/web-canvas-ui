@@ -1,7 +1,4 @@
 export { Canvas } from './Canvas';
-export { createFormController } from '../components/Form';
-export { message } from '../components/Message';
-export type { MessageHandle, MessageOptions } from '../components/Message';
 export {
     Alert,
     Button,
@@ -62,6 +59,8 @@ export type {
     CanvasFrameHandler,
     CanvasFrameNode,
     CanvasFrameNodeTransform,
+    CanvasLinearGradient,
+    CanvasPaint,
     ButtonProps,
     GlassButtonProps,
     GlassTabsProps,
@@ -78,10 +77,7 @@ export type {
     FormProps,
     FormItemProps,
     FormRule,
-    FormValue,
-    FormValues,
     FormErrors,
-    FormController,
     GridProps,
     ScrollViewProps,
     StackProps,

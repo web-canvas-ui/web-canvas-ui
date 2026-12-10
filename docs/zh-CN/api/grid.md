@@ -33,8 +33,6 @@ title: 'Grid'
 </Grid>
 ```
 
-拖动滚动条时，如果 Worker 处理速度跟不上，可能合并中间的指针移动事件。指针事件和 `onScroll` 报告实际处理的位置，包括最终位置，而不是每一次鼠标移动。
-
 Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">`，并在对应组件中导入 `Grid`。
 
 给 Grid 设置 `height` 后，内容超出视口时可以滚轮滚动，子项会被裁剪在固定高度内：

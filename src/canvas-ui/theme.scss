@@ -162,6 +162,8 @@ $text-placeholder-dark: #8c8c8c;
 
   --canvas-ui-slider-track: #{$gray-150};
   --canvas-ui-slider-active: #{$primary};
+  --canvas-ui-scrollbar-track: rgba(0, 0, 0, 0.08);
+  --canvas-ui-scrollbar-thumb: rgba(0, 0, 0, 0.35);
   --canvas-ui-slider-thumb: #{$white};
 
   --canvas-ui-switch-on: #{$primary};
@@ -254,6 +256,8 @@ $text-placeholder-dark: #8c8c8c;
 
   --canvas-ui-slider-track: #{$gray-700};
   --canvas-ui-slider-active: #{$primary-dark};
+  --canvas-ui-scrollbar-track: rgba(255, 255, 255, 0.08);
+  --canvas-ui-scrollbar-thumb: rgba(255, 255, 255, 0.35);
 
   --canvas-ui-switch-on: #{$primary};
   --canvas-ui-switch-off: #{$gray-700};

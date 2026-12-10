@@ -2,6 +2,50 @@ export function number(value: unknown, fallback: number): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+export function paint(
+    context: CanvasRenderingContext2D,
+    value: unknown,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    fallback: string,
+): string | CanvasGradient {
+    if (typeof value === 'string') return value;
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('type' in value) ||
+        value.type !== 'linear' ||
+        !('stops' in value) ||
+        !Array.isArray(value.stops) ||
+        !value.stops.length
+    )
+        return fallback;
+    const direction =
+        'direction' in value && typeof value.direction === 'string' ? value.direction : 'vertical';
+    const gradient =
+        direction === 'horizontal'
+            ? context.createLinearGradient(x, y, x + width, y)
+            : direction === 'diagonal'
+              ? context.createLinearGradient(x, y, x + width, y + height)
+              : context.createLinearGradient(x, y, x, y + height);
+    for (const stop of value.stops) {
+        if (
+            typeof stop !== 'object' ||
+            stop === null ||
+            typeof stop.offset !== 'number' ||
+            !Number.isFinite(stop.offset) ||
+            stop.offset < 0 ||
+            stop.offset > 1 ||
+            typeof stop.color !== 'string'
+        )
+            return fallback;
+        gradient.addColorStop(stop.offset, stop.color);
+    }
+    return gradient;
+}
+
 export function string(value: unknown, fallback: string): string {
     return typeof value === 'string' ? value : fallback;
 }

@@ -52,6 +52,7 @@ import { drawTextarea } from './components/Textarea';
 import { SceneNode, sceneNodesByType } from './scene';
 import { controlSize } from './engine/nodes';
 import { nodeTransform } from './engine/transform';
+import { gridScrollbarMetrics } from './engine/vnodes';
 import type { CanvasRenderStats, ComponentKind, Transform } from './types';
 import { choiceOptions, optionLayoutWidth } from './components/ChoiceGroup';
 import type { RectProps } from './components/Rect';
@@ -83,8 +84,10 @@ import type { CollapseItemDrawProps } from './components/Collapse';
 import {
     fitText,
     measureTextWidth,
+    paint,
     setThemeCanvasSource,
     TEXT_LINE_HEIGHT,
+    themeColor,
 } from './components/draw-utils';
 import { textInputHeight } from './components/Input/size';
 import { transformBounds } from './engine/spatial-index';
@@ -2285,20 +2288,46 @@ function drawGridItemBackground(context: CanvasRenderingContext2D, node: SceneNo
 }
 
 function drawGridScrollbar(context: CanvasRenderingContext2D, node: SceneNode): void {
+    const metrics = gridScrollbarMetrics(node.props);
     const height = number(node.props.height, 0);
     const contentHeight = number(node.props._gridContentHeight, height);
-    if (height <= 0 || contentHeight <= height) return;
-    const width = number(node.props._gridWidth, number(node.props.width, 0));
-    const trackWidth = 6;
-    const trackX = Math.max(0, width - trackWidth);
-    const thumbHeight = Math.min(height, Math.max(18, (height * height) / contentHeight));
-    const maxScroll = contentHeight - height;
-    const thumbY = ((height - thumbHeight) * number(node.props._scrollTop, 0)) / maxScroll;
-    context.fillStyle = 'rgba(0, 0, 0, 0.08)';
-    context.fillRect(trackX, 0, trackWidth, height);
-    context.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    if (height <= 0 || contentHeight <= height || metrics.maxScroll <= 0) return;
+    const { trackWidth, trackX, thumbHeight, thumbY } = metrics;
+    const radius = Math.max(0, Math.min(number(node.props.scrollbarRadius, 3), trackWidth / 2));
+    const inset = Math.max(0, Math.min(number(node.props.scrollbarThumbInset, 1), trackWidth / 2));
+    context.fillStyle = paint(
+        context,
+        node.props.scrollbarTrackColor,
+        trackX,
+        0,
+        trackWidth,
+        height,
+        themeColor(context, '--canvas-ui-scrollbar-track', 'rgba(0, 0, 0, 0.08)'),
+    );
+    if (radius > 0) {
+        context.beginPath();
+        context.roundRect(trackX, 0, trackWidth, height, radius);
+        context.fill();
+    } else {
+        context.fillRect(trackX, 0, trackWidth, height);
+    }
+    context.fillStyle = paint(
+        context,
+        node.props.scrollbarThumbColor,
+        trackX + inset,
+        thumbY,
+        Math.max(0, trackWidth - inset * 2),
+        thumbHeight,
+        themeColor(context, '--canvas-ui-scrollbar-thumb', 'rgba(0, 0, 0, 0.35)'),
+    );
     context.beginPath();
-    context.roundRect(trackX + 1, thumbY, trackWidth - 2, thumbHeight, 3);
+    context.roundRect(
+        trackX + inset,
+        thumbY,
+        Math.max(0, trackWidth - inset * 2),
+        thumbHeight,
+        Math.max(0, radius - inset),
+    );
     context.fill();
 }
 

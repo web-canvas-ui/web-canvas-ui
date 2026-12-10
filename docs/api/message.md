@@ -9,7 +9,7 @@ title: Message
 Show temporary messages at the top of the page using an independent, fixed-position Canvas. No existing Canvas is required.
 
 ```tsx
-import { message } from '@web-canvas-ui/react';
+import { message } from '@web-canvas-ui/react/apis';
 
 message.success('Saved');
 const handle = message.warning('Check your input', {

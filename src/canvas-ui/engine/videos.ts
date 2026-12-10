@@ -7,7 +7,16 @@ import type { EngineCore, EngineState } from './state';
 
 type NativeFullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 const remoteVideoIds = new WeakMap<SceneNode, string>();
+const videoMutedProps = new WeakMap<ManagedVideo, boolean | undefined>();
 let nextRemoteVideoId = 1;
+
+function syncVideoMuted(managed: ManagedVideo, node: SceneNode): void {
+    const muted = typeof node.props.muted === 'boolean' ? node.props.muted : undefined;
+    if (!videoMutedProps.has(managed) || videoMutedProps.get(managed) !== muted) {
+        managed.video.muted = muted ?? true;
+        videoMutedProps.set(managed, muted);
+    }
+}
 
 function setVideoLoadError(node: SceneNode, src: string, failed: boolean): void {
     if (node.props.src === src && (node.props._videoLoadError === true) !== failed) {
@@ -188,6 +197,7 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                 );
                 state.videoElements.set(node, managed);
             }
+            syncVideoMuted(managed, node);
             node.props._videoElement = managed.video;
             node.props._videoFrame = managed.frame;
             node.props._workerVideoId = remoteVideoIds.get(node);
@@ -219,9 +229,16 @@ export function syncVideos(core: EngineCore, state: EngineState): void {
                 // media is still traveling), so without this nudge on `seeked` the new frame
                 // would never paint and a paused clip would sit blank after a seek.
                 () => markVideoPaintDirty(node),
+                true,
+                undefined,
+                () => {
+                    node.props._videoFrame = state.videoElements.get(node)?.frame;
+                    markVideoPaintDirty(node);
+                },
             );
             state.videoElements.set(node, managed);
         }
+        syncVideoMuted(managed, node);
         // `replaceProps` rebuilds the props object every reconcile, so re-inject the draw prop.
         node.props._videoElement = managed.video;
         node.props._videoFrame = managed.frame;
@@ -254,13 +271,33 @@ export function advanceVideos(_core: EngineCore, state: EngineState): void {
         const props = node.props as unknown as VideoProps;
         // Native media events are queued: applying stale playback/seek props before they
         // arrive would undo a fullscreen control gesture.
-        const controlProps = managed.fullscreenCleanup
-            ? { ...props, paused: undefined, autoplay: false, currentTime: undefined }
-            : props;
+        const controlProps =
+            managed.fullscreenCleanup || managed.pictureInPicture
+                ? { ...props, paused: undefined, autoplay: false, currentTime: undefined }
+                : props;
         applyVideoControl(video, controlProps, () => {
             managed.captureFrame();
             node.props._videoFrame = managed.frame;
         });
+        if (managed.pictureInPicture) {
+            if (
+                managed.pictureInPicturePaused !== undefined &&
+                managed.pictureInPicturePaused !== video.paused
+            ) {
+                node.setProps({ paused: video.paused });
+                (node.props.onPausedChange as ((paused: boolean) => void) | undefined)?.(
+                    video.paused,
+                );
+            }
+            managed.pictureInPicturePaused = video.paused;
+            const frame = state.videoFrames.get(node);
+            if (frame) {
+                frame.time = video.currentTime;
+                frame.duration = video.duration;
+                frame.playing = !video.paused && !video.ended;
+            }
+            continue;
+        }
         const frame = state.videoFrames.get(node);
         if (!frame || frame.src !== src) {
             // First draw of this node (or a src switch): the frame is on screen now.

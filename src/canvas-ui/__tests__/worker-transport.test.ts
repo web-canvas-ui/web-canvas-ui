@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     start: vi.fn(),
     bridgeMount: vi.fn(),
     bridgeUpdate: vi.fn(),
+    controlCarousel: vi.fn(),
 }));
 
 vi.mock('../engine', () => ({
@@ -37,6 +38,7 @@ vi.mock('../engine', () => ({
         setAccessibilityEnabled = mocks.setAccessibilityEnabled;
         requestRender = mocks.requestRender;
         start = mocks.start;
+        controlCarousel = mocks.controlCarousel;
     },
 }));
 
@@ -51,7 +53,8 @@ vi.mock('../input-bridge', () => ({
 
 import { WorkerCanvasEngine } from '../worker/client';
 import { WorkerInputBridge } from '../worker/input-bridge';
-import { createFormController } from '../components/Form/form';
+import { createFormController } from '../components/Form/controller';
+import { createCarouselController } from '../components/Carousel/controller';
 import { SceneNode } from '../scene';
 import { textControlLayout } from '../engine/nodes';
 import { nodeTransform } from '../engine/transform';
@@ -112,6 +115,7 @@ class MockImage extends MockElement {
 }
 
 class MockVideo extends MockElement {
+    controlsList = new Set<string>();
     src = '';
     preload = '';
     playsInline = false;
@@ -157,6 +161,7 @@ function mediaFixture(onReady?: () => void, accessibility = false) {
                     beginPath: vi.fn(),
                     arc: vi.fn(),
                     fill: vi.fn(),
+                    drawImage: vi.fn(),
                     moveTo: vi.fn(),
                     lineTo: vi.fn(),
                     stroke: vi.fn(),
@@ -291,6 +296,40 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('controls a Carousel through a mounted controller', async () => {
+        const { engine, update, worker, scope } = await workerRuntimeFixture();
+        const controller = createCarouselController();
+        await update([
+            {
+                type: 'carousel',
+                key: 'carousel',
+                props: { width: 100, height: 80, controller },
+                children: [
+                    { type: 'carouselItem', key: 'one', props: {}, children: [] },
+                    { type: 'carouselItem', key: 'two', props: {}, children: [] },
+                ],
+            },
+        ]);
+
+        controller.previous();
+        controller.next();
+        controller.goTo(1);
+        const commands = worker.messages.filter((message) => message.type === 'carousel-command');
+        expect(commands).toMatchObject([
+            { action: 'previous' },
+            { action: 'next' },
+            { action: 'go-to', index: 1 },
+        ]);
+        scope.onmessage?.({ data: commands[0] });
+        expect(mocks.controlCarousel).toHaveBeenCalledWith(
+            expect.stringMatching(/^carousel-/),
+            'previous',
+            undefined,
+        );
+        engine.destroy();
+        expect(() => controller.next()).toThrow('not attached');
+    });
+
     it('skips nullish CustomDraw props before serializing without dropping siblings', async () => {
         const log = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { update, engine } = await workerRuntimeFixture();
@@ -1447,6 +1486,59 @@ describe('worker component transport', () => {
                 (message) => message.type === 'video-state' && Boolean(message.state.error),
             ),
         ).toBe(false);
+        engine.destroy();
+    });
+
+    it('reports native video mute changes to the worker while paused', () => {
+        const { worker, engine, videos } = mediaFixture();
+        worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-mute', src: 'clip.mp4' });
+        const video = videos[0];
+        video.muted = false;
+        video.dispatchEvent(new Event('volumechange'));
+        expect(worker.messages.at(-1)).toMatchObject({
+            type: 'video-state',
+            id: 'video-mute',
+            state: { muted: false, paused: true },
+        });
+        worker.emit({ type: 'bridge', method: 'unmount-video', id: 'video-mute' });
+        const messageCount = worker.messages.length;
+        video.dispatchEvent(new Event('volumechange'));
+        expect(worker.messages).toHaveLength(messageCount);
+        engine.destroy();
+    });
+
+    it('stops frame capture while native picture-in-picture is active and resumes on exit', () => {
+        const requestFrame = vi.fn(() => 7);
+        const cancelFrame = vi.fn();
+        vi.stubGlobal('requestAnimationFrame', requestFrame);
+        vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+        const bitmap = vi.fn(async () => new MockBitmap());
+        vi.stubGlobal('createImageBitmap', bitmap);
+        const { worker, engine, videos } = mediaFixture();
+        worker.emit({ type: 'bridge', method: 'mount-video', id: 'video-pip', src: 'clip.mp4' });
+        const video = videos[0];
+        video.readyState = 2;
+        video.paused = false;
+        video.dispatchEvent(new Event('play'));
+        expect(requestFrame).toHaveBeenCalledOnce();
+
+        video.dispatchEvent(new Event('enterpictureinpicture'));
+        expect(cancelFrame).toHaveBeenCalledWith(7);
+        const frameCount = bitmap.mock.calls.length;
+        worker.emit({
+            type: 'bridge',
+            method: 'video-command',
+            id: 'video-pip',
+            command: 'capture',
+        });
+        expect(bitmap).toHaveBeenCalledTimes(frameCount);
+
+        video.dispatchEvent(new Event('leavepictureinpicture'));
+        expect(bitmap).toHaveBeenCalledTimes(frameCount + 1);
+        expect(worker.messages.at(-1)).toMatchObject({
+            type: 'video-state',
+            state: { pictureInPicture: false },
+        });
         engine.destroy();
     });
 

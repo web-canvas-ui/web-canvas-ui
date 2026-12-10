@@ -20,15 +20,35 @@ During scrolling, text overlays that remain outside the viewport avoid detailed 
 </ScrollView>
 ```
 
-| Prop            | Type                          | Required | Description                                                                  |
-| --------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------- |
-| `width`         | `number`                      | Yes      | Viewport width in logical pixels; positive and finite.                       |
-| `height`        | `number`                      | Yes      | Viewport height in logical pixels; positive and finite.                      |
-| `contentHeight` | `number`                      | No       | Override the automatically measured content height; non-negative and finite. |
-| `onScroll`      | `(scrollTop: number) => void` | No       | Called when user scrolling changes the offset, in logical pixels.            |
-| `children`      | Child components              | No       | Canvas components positioned in the content coordinate system.               |
+| Prop                      | Type                             | Required | Description                                                                  |
+| ------------------------- | -------------------------------- | -------- | ---------------------------------------------------------------------------- |
+| `width`                   | `number`                         | Yes      | Viewport width in logical pixels; positive and finite.                       |
+| `height`                  | `number`                         | Yes      | Viewport height in logical pixels; positive and finite.                      |
+| `contentHeight`           | `number`                         | No       | Override the automatically measured content height; non-negative and finite. |
+| `showScrollbar`           | `boolean`                        | No       | Whether to draw and drag the vertical scrollbar; defaults to `true`.         |
+| `scrollbarWidth`          | `number`                         | No       | Scrollbar track width in logical pixels; defaults to `6`.                    |
+| `scrollbarThumbMinHeight` | `number`                         | No       | Minimum thumb height in logical pixels; defaults to `18`.                    |
+| `scrollbarTrackColor`     | `string \| CanvasLinearGradient` | No       | Scrollbar track color or gradient; defaults to the current theme.            |
+| `scrollbarThumbColor`     | `string \| CanvasLinearGradient` | No       | Scrollbar thumb color or gradient; defaults to the current theme.            |
+| `scrollbarRadius`         | `number`                         | No       | Track and thumb corner radius; defaults to `3`.                              |
+| `scrollbarThumbInset`     | `number`                         | No       | Horizontal thumb inset; defaults to `1`.                                     |
+| `onScroll`                | `(scrollTop: number) => void`    | No       | Called when user scrolling changes the offset, in logical pixels.            |
+| `children`                | Child components                 | No       | Canvas components positioned in the content coordinate system.               |
 
 Without `contentHeight`, the engine measures the lowest visible child boundary after layout, including nested groups, component dimensions, rotation and scaling. For example, an untransformed child at `y={300}` with height `40` has a bottom edge at `340`; a 200-pixel viewport can scroll 140 pixels. A nested clipped container contributes its viewport, not its offscreen contents. Dynamic layout changes are remeasured.
+
+Gradient colors use serializable Canvas gradient descriptions:
+
+```tsx
+scrollbarThumbColor={{
+    type: 'linear',
+    direction: 'vertical',
+    stops: [
+        { offset: 0, color: '#69b1ff' },
+        { offset: 1, color: '#1677ff' },
+    ],
+}}
+```
 
 Measurement uses component bounds, not pixel inspection. In particular, drawing outside `CustomDraw`'s declared width and height is not measurable; use `contentHeight` when the declared bounds do not describe the content. Coordinates above `y=0` are clipped and cannot be reached by scrolling upward. The override replaces the measured height, so make it large enough for all content.
 

@@ -135,6 +135,14 @@ export interface CanvasWheelEvent {
     preventDefault(): void;
 }
 
+export interface CanvasLinearGradient {
+    type: 'linear';
+    direction?: 'vertical' | 'horizontal' | 'diagonal';
+    stops: Array<{ offset: number; color: string }>;
+}
+
+export type CanvasPaint = string | CanvasLinearGradient;
+
 export type {
     AlertProps,
     AlertType,
@@ -176,10 +184,7 @@ export type {
     FormProps,
     FormItemProps,
     FormRule,
-    FormValue,
-    FormValues,
     FormErrors,
-    FormController,
     IconName,
     IconProps,
     IconVariant,
@@ -399,6 +404,7 @@ export interface CanvasVideoState {
     ended: boolean;
     muted: boolean;
     loop: boolean;
+    pictureInPicture?: boolean;
     play(): Promise<void>;
     pause(): void;
 }
@@ -410,6 +416,8 @@ export interface CanvasVideoResource {
     captureFrame(): void;
     enterFullscreen?(): void;
     fullscreenCleanup?: () => void;
+    pictureInPicture?: boolean;
+    pictureInPicturePaused?: boolean;
     dispose(): void;
 }
 

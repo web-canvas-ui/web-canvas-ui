@@ -69,6 +69,8 @@
   --canvas-ui-icon-color: #333333;
   --canvas-ui-slider-track: #f0f0f0;
   --canvas-ui-slider-active: #1668dc;
+  --canvas-ui-scrollbar-track: rgba(0, 0, 0, 0.08);
+  --canvas-ui-scrollbar-thumb: rgba(0, 0, 0, 0.35);
   --canvas-ui-slider-thumb: #ffffff;
   --canvas-ui-switch-on: #1668dc;
   --canvas-ui-switch-off: #d9d9d9;
@@ -146,6 +148,8 @@
   --canvas-ui-icon-color: #e6e6e6;
   --canvas-ui-slider-track: #434343;
   --canvas-ui-slider-active: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
+  --canvas-ui-scrollbar-track: rgba(255, 255, 255, 0.08);
+  --canvas-ui-scrollbar-thumb: rgba(255, 255, 255, 0.35);
   --canvas-ui-switch-on: #1668dc;
   --canvas-ui-switch-off: #434343;
   --canvas-ui-tabs-background: #1f1f1f;

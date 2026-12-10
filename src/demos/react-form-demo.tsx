@@ -13,9 +13,9 @@ import {
     Text,
     Textarea,
     Upload,
-    createFormController,
 } from '../canvas-ui/react';
-import type { FormValues } from '../canvas-ui/react';
+import { createFormController } from '../canvas-ui/apis';
+import type { FormValues } from '../canvas-ui/apis';
 import '../canvas-ui/theme.css';
 
 const initialValues: FormValues = {

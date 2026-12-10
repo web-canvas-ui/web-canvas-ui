@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../../engine';
 import { compileChildren, Rect, ScrollView } from '../../react/components';
 import { compileVueChildren } from '../../vue/compile';
+import { gridScrollbarMetrics } from '../vnodes';
+import { paint } from '../../components/draw-utils';
 import { Rect as VueRect, ScrollView as VueScrollView } from '../../vue/components';
 import type {
     AccessibilitySnapshot,
@@ -89,6 +91,62 @@ function setup() {
 }
 
 describe('ScrollView', () => {
+    it('creates serializable scrollbar gradients from paint props', () => {
+        const gradient = { addColorStop: vi.fn() };
+        const context = {
+            createLinearGradient: vi.fn(() => gradient),
+        } as unknown as CanvasRenderingContext2D;
+        expect(
+            paint(
+                context,
+                {
+                    type: 'linear',
+                    direction: 'horizontal',
+                    stops: [
+                        { offset: 0, color: '#1677ff' },
+                        { offset: 1, color: '#69b1ff' },
+                    ],
+                },
+                10,
+                20,
+                8,
+                100,
+                '#000',
+            ),
+        ).toBe(gradient);
+        expect(context.createLinearGradient).toHaveBeenCalledWith(10, 20, 18, 20);
+        expect(gradient.addColorStop).toHaveBeenCalledTimes(2);
+        expect(paint(context, { type: 'linear', stops: [] }, 0, 0, 1, 1, '#fallback')).toBe(
+            '#fallback',
+        );
+    });
+
+    it('derives scrollbar geometry and hit metrics from style props', () => {
+        const props = {
+            width: 200,
+            height: 100,
+            _gridWidth: 200,
+            _gridContentHeight: 400,
+            _scrollTop: 150,
+            scrollbarWidth: 12,
+            scrollbarThumbMinHeight: 30,
+        };
+        expect(gridScrollbarMetrics(props)).toMatchObject({
+            width: 200,
+            height: 100,
+            maxScroll: 300,
+            thumbHeight: 30,
+            trackX: 188,
+            trackWidth: 12,
+            thumbY: 35,
+        });
+        expect(gridScrollbarMetrics({ ...props, showScrollbar: false })).toMatchObject({
+            maxScroll: 0,
+            trackWidth: 0,
+            trackX: 200,
+        });
+    });
+
     it('measures visible nested and transformed geometry using actual component dimensions', () => {
         const { engine } = setup();
         engine.update([
@@ -253,6 +311,21 @@ describe('ScrollView', () => {
         const pick = vi.mocked(bridge.pickFiles);
         pick.mock.calls[0][2]([new File(['ok'], 'one.txt', { type: 'text/plain' })]);
         expect(view.props._gridContentHeight).toBe(188);
+    });
+
+    it('does not accept scrollbar dragging when the scrollbar is hidden', () => {
+        const { engine, pointer, wheel } = setup();
+        engine.update([
+            node(
+                'scrollView',
+                { width: 200, height: 100, contentHeight: 300, showScrollbar: false },
+                [],
+            ),
+        ]);
+        engine.pointerDown(pointer(197, 50));
+        expect(engine.isScrollbarDragging(1)).toBe(false);
+        wheel(20, 50, 100);
+        expect(engine.scene.children[0].props._scrollTop).toBeGreaterThan(0);
     });
 
     it('keeps form input positions consistent after clamping on content changes', () => {

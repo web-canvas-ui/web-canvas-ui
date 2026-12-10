@@ -2,7 +2,7 @@ import React from 'react';
 import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
-import { createFormController } from '../components/Form';
+import { createFormController } from '../components/Form/controller';
 import { drawText } from '../components/Text';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { validateFormField } from '../engine/forms';

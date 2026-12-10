@@ -1,16 +1,10 @@
-import type {
-    FormController,
-    FormErrors,
-    FormProps,
-    FormRule,
-    FormValue,
-    FormValues,
-} from '../components/Form';
+import type { FormErrors, FormProps, FormRule } from '../components/Form';
+import type { FormController, FormValue, FormValues } from '../components/Form/controller';
 import {
     bindFormController,
     unbindFormController,
     type FormBinding,
-} from '../components/Form/form';
+} from '../components/Form/controller';
 import type { ComponentKind, VNode } from '../types';
 import { IDENTITY_TRANSFORM } from '../types';
 import type { EngineCore, EngineState } from './state';

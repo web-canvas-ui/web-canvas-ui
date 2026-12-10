@@ -11,11 +11,11 @@ import type {
     CanvasNodePropValue,
     ComponentKind,
     CustomDrawClickEvent,
-    FormValues,
     FormErrors,
     MenuItemData,
     UploadRejection,
 } from '../types';
+import type { FormValues } from '../components/Form/controller';
 
 const NODE_REF = Symbol('canvas-ui-angular-node');
 
@@ -47,6 +47,13 @@ const PROP_KEYS = [
     'width',
     'height',
     'contentHeight',
+    'showScrollbar',
+    'scrollbarWidth',
+    'scrollbarThumbMinHeight',
+    'scrollbarTrackColor',
+    'scrollbarThumbColor',
+    'scrollbarRadius',
+    'scrollbarThumbInset',
     'color',
     'radius',
     'stroke',
@@ -233,6 +240,13 @@ export abstract class CanvasNodeDirective {
     @AngularInput() width?: CanvasNodePropValue<'width'>;
     @AngularInput() height?: CanvasNodePropValue<'height'>;
     @AngularInput() contentHeight?: CanvasNodePropValue<'contentHeight'>;
+    @AngularInput() showScrollbar?: CanvasNodePropValue<'showScrollbar'>;
+    @AngularInput() scrollbarWidth?: CanvasNodePropValue<'scrollbarWidth'>;
+    @AngularInput() scrollbarThumbMinHeight?: CanvasNodePropValue<'scrollbarThumbMinHeight'>;
+    @AngularInput() scrollbarTrackColor?: CanvasNodePropValue<'scrollbarTrackColor'>;
+    @AngularInput() scrollbarThumbColor?: CanvasNodePropValue<'scrollbarThumbColor'>;
+    @AngularInput() scrollbarRadius?: CanvasNodePropValue<'scrollbarRadius'>;
+    @AngularInput() scrollbarThumbInset?: CanvasNodePropValue<'scrollbarThumbInset'>;
     @AngularInput() color?: CanvasNodePropValue<'color'>;
     @AngularInput() radius?: CanvasNodePropValue<'radius'>;
     @AngularInput() stroke?: CanvasNodePropValue<'stroke'>;

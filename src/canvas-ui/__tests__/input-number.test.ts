@@ -2,7 +2,7 @@ import React from 'react';
 import { h } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
-import { createFormController } from '../components/Form';
+import { createFormController } from '../components/Form/controller';
 import { stepNumber } from '../components/InputNumber';
 import { InputNumber, compileChildren } from '../react/components';
 import { InputNumber as VueInputNumber } from '../vue/components';

@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added `ScrollView` scrollbar styling props for visibility, width, minimum thumb height, track and thumb colors, radius, and thumb inset.
+- Added serializable linear gradient support for ScrollView scrollbar track and thumb colors.
+- Added `createCarouselController()` with `previous()`, `next()`, and `goTo(index)` navigation for React, Vue, Svelte, and Angular.
+- Added the `@web-canvas-ui/<framework>/apis` package subpath for `createFormController()`, `createCarouselController()`, and `message`.
+
+### Changed
+
+- Video components now mute by default while allowing an explicit `muted={false}` to enable sound.
+- Native Video fullscreen and Picture-in-Picture controls now retain user mute and play/pause changes without declarative props immediately overriding them.
+- Picture-in-Picture pauses redundant Canvas frame capture and drawing, keeps the last frame visible in the original video area, hides original Canvas controls, and resumes drawing when Picture-in-Picture closes.
+- Native fullscreen playback-rate controls are hidden without affecting playback, seeking, mute, or fullscreen controls.
+- Form and Carousel controller implementations now live in dedicated `controller.ts` modules; form, carousel, and message APIs are separated from component exports.
+
+### Fixed
+
+- Kept the original Video region visible after entering Picture-in-Picture.
+- Prevented fullscreen mute and playback-speed controls from fighting the engine's declarative playback state.
+- Prevented PiP play/pause actions from being reverted on the next animation frame.
+
+### Compatibility notes
+
+- Import `createFormController`, `createCarouselController`, and `message` from each framework's `/apis` subpath.
+- `ScrollView` scrollbar gradient colors use plain serializable `{ type: 'linear', direction, stops }` objects so they can cross the Worker boundary.
+
+### Tests
+
+- Added coverage for Video mute defaults, fullscreen/PiP playback synchronization, retained PiP frames, Worker PiP suspension/resume, Carousel controllers, and ScrollView scrollbar colors and gradients.
+- Verified all four framework packages, the new `/apis` subpath, package exports, and Angular 17 linking.
+
 ## Released — 2.0.1
 
 ### Fixed

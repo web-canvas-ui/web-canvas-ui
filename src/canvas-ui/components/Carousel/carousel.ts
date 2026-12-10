@@ -1,6 +1,7 @@
 import type { TransformProps } from '../../types';
 import { number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
+import type { CarouselController } from './controller';
 
 export interface CarouselProps extends TransformProps {
     width: number;
@@ -17,6 +18,7 @@ export interface CarouselProps extends TransformProps {
     arrowColor?: string;
     dotColor?: string;
     activeDotColor?: string;
+    controller?: CarouselController;
     children?: unknown;
     onChange?: (index: number) => void;
 }

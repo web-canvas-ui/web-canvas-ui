@@ -1,7 +1,7 @@
 import { CanvasEngine } from '../engine';
 import { nodeTransform } from '../engine/transform';
-import { createFormController } from '../components/Form/form';
-import type { FormController, FormValue } from '../components/Form/form';
+import { createFormController } from '../components/Form/controller';
+import type { FormController, FormValue } from '../components/Form/controller';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { createHitSnapshot } from '../engine/hit-test';
 import type { CanvasEventTarget, CanvasPointerEvent, CanvasWheelEvent, VNode } from '../types';
@@ -550,6 +550,8 @@ scope.onmessage = ({ data }) => {
             }
         } else if (data.type === 'set-static-cache') engine?.setStaticCacheEnabled(data.enabled);
         else if (data.type === 'request-render') engine?.requestRender();
+        else if (data.type === 'carousel-command')
+            engine?.controlCarousel(data.id, data.action, data.index);
         else if (data.type === 'set-transform') engine?.setNodeTransform(data.key, data.transform);
         else if (data.type === 'set-transforms') engine?.setNodeTransforms(data.updates);
         else if (data.type === 'clear-transform') engine?.clearNodeTransform(data.key);

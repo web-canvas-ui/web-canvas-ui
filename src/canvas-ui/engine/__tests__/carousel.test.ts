@@ -3,6 +3,11 @@ import { SceneNode } from '../../scene';
 import { advanceCarousels, changeCarousel, transitionProgress } from '../carousel';
 import { EngineState } from '../state';
 import type { CarouselTransition, EngineCore } from '../state';
+import {
+    bindCarouselController,
+    createCarouselController,
+    unbindCarouselController,
+} from '../../components/Carousel/controller';
 
 // --- fixtures ---------------------------------------------------------------
 
@@ -69,6 +74,7 @@ describe('changeCarousel', () => {
                 _activeIndex: 0,
                 onChange: (i: number) => seen.push(i),
             });
+
             return { core: makeCore(f.scene), carousel: f.carousel };
         })();
 
@@ -138,6 +144,28 @@ describe('changeCarousel', () => {
         changeCarousel(makeCore(scene), state, carousel, 1);
 
         expect(seen).toEqual([]);
+    });
+});
+
+describe('carousel controller', () => {
+    it('forwards previous, next and indexed navigation after it is attached', () => {
+        const controller = createCarouselController();
+        const previous = vi.fn();
+        const next = vi.fn();
+        const goTo = vi.fn();
+        expect(() => controller.next()).toThrow('not attached');
+
+        bindCarouselController(controller, { owner: 'one', previous, next, goTo });
+        controller.previous();
+        controller.next();
+        controller.goTo(3);
+
+        expect(previous).toHaveBeenCalledOnce();
+        expect(next).toHaveBeenCalledOnce();
+        expect(goTo).toHaveBeenCalledWith(3);
+        expect(() => controller.goTo(1.5)).toThrow('integer');
+        unbindCarouselController(controller, 'one');
+        expect(() => controller.previous()).toThrow('not attached');
     });
 });
 

@@ -253,6 +253,10 @@ export class WorkerInputBridge implements WebInputBridge {
         const video = this.videos.get(id);
         if (!video) return;
         video.state.apply(value);
+        if (!video.resource.pictureInPicture && value.pictureInPicture === true)
+            video.resource.pictureInPicturePaused = value.paused;
+        video.resource.pictureInPicture = value.pictureInPicture === true;
+        if (value.pictureInPicture !== true) video.resource.pictureInPicturePaused = undefined;
         if (value.fullscreen === false) video.resource.fullscreenCleanup = undefined;
         if (value.error) {
             if (value.loadFailed) video.loaded = false;
@@ -271,6 +275,10 @@ export class WorkerInputBridge implements WebInputBridge {
             return;
         }
         video.state.apply(state);
+        if (!video.resource.pictureInPicture && state.pictureInPicture === true)
+            video.resource.pictureInPicturePaused = state.paused;
+        video.resource.pictureInPicture = state.pictureInPicture === true;
+        if (state.pictureInPicture !== true) video.resource.pictureInPicturePaused = undefined;
         if (video.resource.frame instanceof ImageBitmap)
             video.retiredFrames.push(video.resource.frame);
         video.resource.frame = frame;
@@ -380,8 +388,9 @@ class RemoteVideoState implements CanvasVideoState {
     paused = true;
     ended = false;
     private time = 0;
-    private isMuted = false;
+    private isMuted = true;
     private isLooping = false;
+    pictureInPicture = false;
     private readonly send: (
         command: 'play' | 'pause' | 'seek' | 'muted' | 'loop' | 'capture' | 'fullscreen',
         value?: number | boolean,
@@ -448,6 +457,7 @@ class RemoteVideoState implements CanvasVideoState {
         this.ended = state.ended;
         this.isMuted = state.muted;
         this.isLooping = state.loop;
+        this.pictureInPicture = state.pictureInPicture === true;
     }
 }
 

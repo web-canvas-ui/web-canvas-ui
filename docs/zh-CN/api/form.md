@@ -111,5 +111,5 @@ title: 'Form 和 FormItem'
 - `onValuesChange(values)` 在字段改变时触发；重置按钮恢复当前 `initialValues` / 控件初值并清除错误，调用 `onReset()`。移除的字段不会出现在提交值中。若回调中有错误，请使用按钮的 `formAction` 而不是自行调用提交。
 - Angular 使用 `<canvas-form>`、`<canvas-form-item>`，事件为 `(formSubmit)`、`(formInvalid)`、`(valuesChange)` 和 `(formReset)`。`formSubmit` 校验通过时传入 `values`，普通校验未通过时传入 `{ values, errors }`；异常时改为触发 `formInvalid`，传入 `{ errors, values }`。
 
-通过各框架入口导出的 `createFormController()` 创建控制器并传给 `Form` 的 `controller`。表单挂载后可调用 `controller.getValues()`、`controller.getFieldValue('email')` 和 `controller.setFieldValue('email', 'a@example.com')`。设置会触发 `onValuesChange` 和提交后的重新校验，但不触发该控件的 `onChange`；读取的数组为副本。未知字段、类型不匹配、未挂载或同一控制器绑定多个表单都会报错。Angular 使用 `[controller]`。
+通过框架的 `/apis` 入口（例如 `@web-canvas-ui/react/apis`）导出的 `createFormController()` 创建控制器并传给 `Form` 的 `controller`。表单挂载后可调用 `controller.getValues()`、`controller.getFieldValue('email')` 和 `controller.setFieldValue('email', 'a@example.com')`。设置会触发 `onValuesChange` 和提交后的重新校验，但不触发该控件的 `onChange`；读取的数组为副本。未知字段、类型不匹配、未挂载或同一控制器绑定多个表单都会报错。Angular 使用 `[controller]`。
 {% endraw %}

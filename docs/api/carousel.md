@@ -21,6 +21,7 @@ title: 'Carousel and CarouselItem'
 | `Carousel`     | `backgroundColor`                            | `string`                  | `"transparent"`                                             | Viewport background color.                                                  |
 | `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string`                  | theme / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | Arrow, inactive dot and active dot colors; the listed colors are fallbacks. |
 | `Carousel`     | `onChange`                                   | `(index: number) => void` | —                                                           | Fires when the active index changes.                                        |
+| `Carousel`     | `controller`                                 | `CarouselController`      | —                                                           | Exposes `previous()`, `next()`, and `goTo(index)`.                          |
 | `CarouselItem` | Children                                     | Canvas UI components      | —                                                           | Content shown for this slide.                                               |
 
 ```tsx
@@ -35,4 +36,17 @@ title: 'Carousel and CarouselItem'
 ```
 
 Angular uses `<canvas-carousel>` and `<canvas-carousel-item>`; controlled index changes use `(activeIndexChange)`.
+
+```tsx
+import { createCarouselController } from '@web-canvas-ui/react/apis';
+
+const controller = createCarouselController();
+
+<Button text="Previous" onClick={controller.previous} />
+<Button text="Next" onClick={controller.next} />
+<Carousel controller={controller} width={320} height={180}>
+    {/* CarouselItem */}
+</Carousel>
+```
+
 {% endraw %}

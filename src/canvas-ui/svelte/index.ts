@@ -1,8 +1,5 @@
 export { default as Canvas } from './Canvas.svelte';
 export { default as Alert } from './Alert.svelte';
-export { createFormController } from '../components/Form';
-export { message } from '../components/Message';
-export type { MessageHandle, MessageOptions } from '../components/Message';
 export { default as Group } from './Group.svelte';
 export { default as Form } from './Form.svelte';
 export { default as FormItem } from './FormItem.svelte';
@@ -59,14 +56,13 @@ export type {
     CanvasFrameHandler,
     CanvasFrameNode,
     CanvasFrameNodeTransform,
+    CanvasLinearGradient,
+    CanvasPaint,
     GroupProps,
     FormProps,
     FormItemProps,
     FormRule,
-    FormValue,
-    FormValues,
     FormErrors,
-    FormController,
     GridProps,
     ScrollViewProps,
     StackProps,

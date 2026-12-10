@@ -222,6 +222,8 @@ export function nullishPropProblem(
                     : undefined)
             );
         }
+        case 'carousel':
+            return optional(type, props, ['controller']);
         case 'form':
             return optional(type, props, ['controller']);
         case 'formItem': {

@@ -1,4 +1,4 @@
-import type { CanvasVideoResource } from './types';
+import type { CanvasVideoResource, CanvasVideoState } from './types';
 
 export type VideoLoadListener = (error: Error | null) => void;
 export type VideoTimeListener = (currentTime: number, duration: number) => void;
@@ -41,6 +41,16 @@ function configureVideoElement(
     // `autoplay` or `paused: false`, so simply mounting a <Video> cannot trigger policy errors.
     video.preload = 'auto';
     video.playsInline = true; // required for inline playback on mobile
+    video.muted = true;
+    if (typeof video.setAttribute === 'function') {
+        const controls = new Set(
+            typeof video.getAttribute === 'function'
+                ? video.getAttribute('controlslist')?.split(/\s+/).filter(Boolean)
+                : undefined,
+        );
+        controls.add('noplaybackrate');
+        video.setAttribute('controlslist', [...controls].join(' '));
+    }
     video.crossOrigin = 'anonymous'; // keep the destination canvas untainted
     let canRetryWithoutCors = allowNonCorsRetry;
     const onLoadedData = () => {
@@ -169,6 +179,7 @@ export function createCanvasVideo(
     onSeeked?: () => void,
     allowNonCorsRetry = true,
     onNonCorsRetry?: () => void,
+    onPictureInPictureChange?: (active: boolean) => void,
 ): ManagedVideo {
     const video = document.createElement('video');
     const detach = configureVideoElement(
@@ -182,6 +193,28 @@ export function createCanvasVideo(
         allowNonCorsRetry,
         onNonCorsRetry,
     );
+    const onEnterPictureInPicture = () => {
+        try {
+            managed.captureFrame();
+        } catch (error) {
+            console.error(
+                '[canvas-ui] Failed to retain the video frame for Picture-in-Picture:',
+                error,
+            );
+        }
+        managed.pictureInPicture = true;
+        managed.pictureInPicturePaused = video.paused;
+        (video as CanvasVideoState).pictureInPicture = true;
+        onPictureInPictureChange?.(true);
+    };
+    const onLeavePictureInPicture = () => {
+        managed.pictureInPicture = false;
+        managed.pictureInPicturePaused = undefined;
+        (video as CanvasVideoState).pictureInPicture = false;
+        onPictureInPictureChange?.(false);
+    };
+    video.addEventListener('enterpictureinpicture', onEnterPictureInPicture);
+    video.addEventListener('leavepictureinpicture', onLeavePictureInPicture);
     video.src = src;
     const managed: ManagedVideo = {
         src,
@@ -189,7 +222,13 @@ export function createCanvasVideo(
         nativeElement: video,
         frame: undefined,
         captureFrame: () => {
-            if (video.readyState < 2 || video.seeking || !video.videoWidth || !video.videoHeight)
+            if (
+                managed.pictureInPicture ||
+                video.readyState < 2 ||
+                video.seeking ||
+                !video.videoWidth ||
+                !video.videoHeight
+            )
                 return;
             const canvas = isCanvasElement(managed.frame)
                 ? managed.frame
@@ -204,6 +243,8 @@ export function createCanvasVideo(
         dispose: () => {
             managed.fullscreenCleanup?.();
             detach();
+            video.removeEventListener('enterpictureinpicture', onEnterPictureInPicture);
+            video.removeEventListener('leavepictureinpicture', onLeavePictureInPicture);
             video.pause();
             video.removeAttribute('src');
             video.load(); // releases the decoder and the network stream

@@ -1,12 +1,18 @@
 import { invertPoint } from '../engine/transform';
 import { skipNullishNode } from '../engine/nullish-props';
-import { bindFormController, unbindFormController } from '../components/Form/form';
-import type { FormController, FormValues } from '../components/Form/form';
+import { bindFormController, unbindFormController } from '../components/Form/controller';
+import type { FormController, FormValues } from '../components/Form/controller';
 import { createCanvasVideo } from '../video-assets';
 import type { ManagedVideo } from '../video-assets';
 import { WebInputBridge } from '../input-bridge';
 import { videoControlsLayout } from '../components/Video/logic';
 import { drawCarouselControls } from '../components/Carousel';
+import {
+    bindCarouselController,
+    isCarouselController,
+    unbindCarouselController,
+} from '../components/Carousel/controller';
+import type { CarouselController } from '../components/Carousel/controller';
 import { invalidateThemeColors, setThemeCanvasSource } from '../components/draw-utils';
 import type {
     AccessibilitySnapshot,
@@ -28,6 +34,7 @@ import type {
     WorkerRequest,
     WorkerResponse,
     WorkerFormControllerReference,
+    WorkerCarouselControllerReference,
     WorkerVNode,
     WorkerVideoState,
     WorkerMediaLayout,
@@ -107,6 +114,8 @@ export class WorkerCanvasEngine {
     private readonly formControllerIds = new WeakMap<object, string>();
     private readonly formControllers = new Map<string, FormController>();
     private readonly formValues = new Map<string, FormValues>();
+    private readonly carouselControllerIds = new WeakMap<object, string>();
+    private readonly carouselControllers = new Map<string, CarouselController>();
     private readonly treeNodes = new Map<string, VNode>();
     private readonly virtualGridIds = new WeakMap<VNode, number>();
     private activeVirtualGridIds = new Set<number>();
@@ -114,6 +123,7 @@ export class WorkerCanvasEngine {
     private customHitDescriptors: CustomHitDescriptor[] = [];
     private nextCallbackId = 1;
     private nextFormControllerId = 1;
+    private nextCarouselControllerId = 1;
     private updateQueue = Promise.resolve();
     private nextRefreshId = 1;
     private activeRefreshId: number | null = null;
@@ -343,6 +353,10 @@ export class WorkerCanvasEngine {
             this.formValues.delete(id);
         }
         this.formControllers.clear();
+        for (const [id, controller] of this.carouselControllers) {
+            unbindCarouselController(controller, id);
+        }
+        this.carouselControllers.clear();
         this.callbacks.clear();
         this.treeNodes.clear();
         this.activeVirtualGridIds.clear();
@@ -786,6 +800,7 @@ export class WorkerCanvasEngine {
         force: boolean,
     ): Promise<{ workerTree: WorkerVNode[]; activeGridIds: Set<number> }> {
         const activeFormControllerIds = new Set<string>();
+        const activeCarouselControllerIds = new Set<string>();
         const activeGridIds = new Set<number>();
         const encodeValue = async (
             value: unknown,
@@ -923,6 +938,18 @@ export class WorkerCanvasEngine {
                 props.controller = controllerReference;
                 props._workerFormControllerId = controllerId;
             }
+            let carouselControllerReference: WorkerCarouselControllerReference | undefined;
+            if (node.type === 'carousel' && isCarouselController(props.controller)) {
+                const controllerId = this.registerCarouselController(props.controller);
+                if (activeCarouselControllerIds.has(controllerId))
+                    throw new Error('A Carousel controller can only be attached to one Carousel.');
+                activeCarouselControllerIds.add(controllerId);
+                carouselControllerReference = {
+                    __canvasWorkerCarouselController: controllerId,
+                };
+                props.controller = carouselControllerReference;
+                props._workerCarouselControllerId = controllerId;
+            }
             if (node.type === 'customDraw') {
                 const draw = props.draw;
                 if (typeof draw !== 'function') {
@@ -959,8 +986,8 @@ export class WorkerCanvasEngine {
             const encodedProps: Record<string, unknown> = {};
             for (const [key, value] of Object.entries(props)) {
                 encodedProps[key] =
-                    key === 'controller' && controllerReference
-                        ? controllerReference
+                    key === 'controller' && (controllerReference ?? carouselControllerReference)
+                        ? (controllerReference ?? carouselControllerReference)
                         : await encodeValue(
                               value,
                               `${path}.${key}`,
@@ -994,7 +1021,30 @@ export class WorkerCanvasEngine {
             this.formControllers.delete(id);
             this.formValues.delete(id);
         }
+        for (const [id, controller] of this.carouselControllers) {
+            if (activeCarouselControllerIds.has(id)) continue;
+            unbindCarouselController(controller, id);
+            this.carouselControllers.delete(id);
+        }
         return { workerTree, activeGridIds };
+    }
+
+    private registerCarouselController(controller: CarouselController): string {
+        let id = this.carouselControllerIds.get(controller);
+        if (!id) {
+            id = `carousel-${this.nextCarouselControllerId++}`;
+            this.carouselControllerIds.set(controller, id);
+            this.carouselControllers.set(id, controller);
+        }
+        bindCarouselController(controller, {
+            owner: id,
+            previous: () =>
+                this.worker.postMessage({ type: 'carousel-command', id, action: 'previous' }),
+            next: () => this.worker.postMessage({ type: 'carousel-command', id, action: 'next' }),
+            goTo: (index) =>
+                this.worker.postMessage({ type: 'carousel-command', id, action: 'go-to', index }),
+        });
+        return id;
     }
 
     private registerCallback(
@@ -1309,15 +1359,35 @@ export class WorkerCanvasEngine {
             this.captureVideoFrame(id);
         };
         const onTimeUpdate = () => this.sendVideoState(id);
+        const onVolumeChange = () => this.sendVideoState(id);
+        const onEnterPictureInPicture = () => {
+            this.cancelVideoFrame(id);
+            managed.pictureInPicture = true;
+            managed.pictureInPicturePaused = video.paused;
+            this.sendVideoState(id);
+        };
+        const onLeavePictureInPicture = () => {
+            managed.pictureInPicture = false;
+            managed.pictureInPicturePaused = undefined;
+            this.sendVideoState(id);
+            this.captureVideoFrame(id);
+            this.scheduleVideoFrame(id);
+        };
         video.addEventListener('play', onPlay);
         video.addEventListener('pause', onPause);
         video.addEventListener('loadeddata', onLoadedData);
         video.addEventListener('timeupdate', onTimeUpdate);
+        video.addEventListener('volumechange', onVolumeChange);
+        video.addEventListener('enterpictureinpicture', onEnterPictureInPicture);
+        video.addEventListener('leavepictureinpicture', onLeavePictureInPicture);
         host.detach = () => {
             video.removeEventListener('play', onPlay);
             video.removeEventListener('pause', onPause);
             video.removeEventListener('loadeddata', onLoadedData);
             video.removeEventListener('timeupdate', onTimeUpdate);
+            video.removeEventListener('volumechange', onVolumeChange);
+            video.removeEventListener('enterpictureinpicture', onEnterPictureInPicture);
+            video.removeEventListener('leavepictureinpicture', onLeavePictureInPicture);
         };
         this.videos.set(id, host);
         this.sendVideoState(id);
@@ -1351,7 +1421,14 @@ export class WorkerCanvasEngine {
 
     private scheduleVideoFrame(id: string): void {
         const host = this.videos.get(id);
-        if (!host || host.fallback || host.video.paused || host.frameHandle !== null) return;
+        if (
+            !host ||
+            host.fallback ||
+            host.managed.pictureInPicture ||
+            host.video.paused ||
+            host.frameHandle !== null
+        )
+            return;
         const requestVideoFrame = host.video.requestVideoFrameCallback;
         if (typeof requestVideoFrame === 'function') {
             host.usesVideoFrameCallback = true;
@@ -1370,14 +1447,35 @@ export class WorkerCanvasEngine {
         }
     }
 
+    private cancelVideoFrame(id: string): void {
+        const host = this.videos.get(id);
+        if (!host || host.frameHandle === null) return;
+        if (host.usesVideoFrameCallback && host.video.cancelVideoFrameCallback)
+            host.video.cancelVideoFrameCallback(host.frameHandle);
+        else cancelAnimationFrame(host.frameHandle);
+        host.frameHandle = null;
+    }
+
     private captureVideoFrame(id: string): void {
         const host = this.videos.get(id);
-        if (!host || host.fallback || host.framePending || host.video.readyState < 2) return;
+        if (
+            !host ||
+            host.fallback ||
+            host.managed.pictureInPicture ||
+            host.framePending ||
+            host.video.readyState < 2
+        )
+            return;
         host.framePending = true;
         void createImageBitmap(host.video).then(
             (frame) => {
                 host.framePending = false;
-                if (this.disposed || this.videos.get(id) !== host || host.fallback) {
+                if (
+                    this.disposed ||
+                    this.videos.get(id) !== host ||
+                    host.fallback ||
+                    host.managed.pictureInPicture
+                ) {
                     frame.close();
                     return;
                 }
@@ -1386,7 +1484,11 @@ export class WorkerCanvasEngine {
                         type: 'video-frame',
                         id,
                         frame,
-                        state: this.readVideoState(host.video, Boolean(host.fullscreenCleanup)),
+                        state: this.readVideoState(
+                            host.video,
+                            Boolean(host.fullscreenCleanup),
+                            false,
+                        ),
                     },
                     [frame],
                 );
@@ -1401,14 +1503,22 @@ export class WorkerCanvasEngine {
     private sendVideoState(id: string, error?: unknown, loadFailed?: boolean): void {
         const host = this.videos.get(id);
         if (!host) return;
-        const state = this.readVideoState(host.video, Boolean(host.fullscreenCleanup));
+        const state = this.readVideoState(
+            host.video,
+            Boolean(host.fullscreenCleanup),
+            host.managed.pictureInPicture === true,
+        );
         if (error !== undefined && error !== null)
             state.error = error instanceof Error ? error.message : String(error);
         if (loadFailed !== undefined) state.loadFailed = loadFailed;
         this.post({ type: 'video-state', id, state });
     }
 
-    private readVideoState(video: HTMLVideoElement, fullscreen: boolean): WorkerVideoState {
+    private readVideoState(
+        video: HTMLVideoElement,
+        fullscreen: boolean,
+        pictureInPicture: boolean,
+    ): WorkerVideoState {
         return {
             readyState: video.readyState,
             seeking: video.seeking,
@@ -1421,6 +1531,7 @@ export class WorkerCanvasEngine {
             muted: video.muted,
             loop: video.loop,
             fullscreen,
+            pictureInPicture,
         };
     }
 
@@ -1480,11 +1591,7 @@ export class WorkerCanvasEngine {
         const host = this.videos.get(id);
         if (!host) return;
         host.fullscreenCleanup?.();
-        if (host.frameHandle !== null) {
-            if (host.usesVideoFrameCallback && host.video.cancelVideoFrameCallback)
-                host.video.cancelVideoFrameCallback(host.frameHandle);
-            else cancelAnimationFrame(host.frameHandle);
-        }
+        this.cancelVideoFrame(id);
         host.detach();
         host.managed.dispose();
         this.videos.delete(id);

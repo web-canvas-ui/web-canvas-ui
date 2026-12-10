@@ -10,6 +10,7 @@ import { SceneNode } from '../scene';
 import { syncVideos, advanceVideos } from '../engine/videos';
 import { EngineState } from '../engine/state';
 import type { EngineCore } from '../engine/state';
+import type { CanvasVideoState } from '../types';
 import { WorkerInputBridge } from '../worker/input-bridge';
 import { CanvasRenderer } from '../renderer';
 
@@ -17,8 +18,11 @@ class MockVideo extends EventTarget {
     preload = '';
     playsInline = false;
     crossOrigin: string | null = null;
+    controlsList = new Set<string>();
     src = '';
     readyState = 0;
+    videoWidth = 0;
+    videoHeight = 0;
     currentTime = 0;
     duration = 0;
     load = vi.fn();
@@ -32,6 +36,15 @@ class MockVideo extends EventTarget {
     removeAttribute(name: string): void {
         if (name === 'crossorigin') this.crossOrigin = null;
         if (name === 'src') this.src = '';
+        if (name === 'controlslist') this.controlsList.clear();
+    }
+
+    getAttribute(name: string): string | null {
+        return name === 'controlslist' ? [...this.controlsList].join(' ') || null : null;
+    }
+
+    setAttribute(name: string, value: string): void {
+        if (name === 'controlslist') this.controlsList = new Set(value.split(/\s+/));
     }
 }
 
@@ -46,6 +59,7 @@ describe('advanceVideos node cache', () => {
         const onLoad = vi.fn();
         const managed = createCanvasVideo('worker.mp4', onLoad, vi.fn(), undefined, false);
 
+        expect(video.controlsList.has('noplaybackrate')).toBe(true);
         video.dispatchEvent(new Event('error'));
         expect(video.crossOrigin).toBe('anonymous');
         expect(video.load).not.toHaveBeenCalled();
@@ -79,14 +93,73 @@ describe('advanceVideos node cache', () => {
         expect(scene.children[0].props._videoElement).toBe(
             state.videoElements.get(scene.children[0])?.video,
         );
+        expect(state.videoElements.get(scene.children[0])?.video.muted).toBe(true);
         advanceVideos(core, state);
         expect(state.videoFrames.size).toBe(1);
+
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'worker.mp4', muted: false }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        expect(post).toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'video-command', command: 'muted', value: false }),
+        );
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'worker.mp4' }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        expect(post).toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'video-command', command: 'muted', value: true }),
+        );
 
         scene.syncChildren([], () => {});
         syncVideos(core, state);
         expect(state.videoElements.size).toBe(0);
         expect(state.videoFrames.size).toBe(0);
         expect(post).toHaveBeenCalledWith(expect.objectContaining({ method: 'unmount-video' }));
+        inputBridge.destroy();
+    });
+
+    it('preserves worker fullscreen mute changes with an explicit muted prop', () => {
+        vi.stubGlobal('document', undefined);
+        const post = vi.fn();
+        const inputBridge = new WorkerInputBridge(post);
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene, inputBridge } as unknown as EngineCore;
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'worker.mp4', muted: false }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        const node = scene.children[0];
+        const managed = state.videoElements.get(node);
+        if (!managed?.enterFullscreen) throw new Error('Missing worker fullscreen bridge.');
+        managed.enterFullscreen();
+        const id = String(node.props._workerVideoId);
+        const videoState = {
+            readyState: 2,
+            seeking: false,
+            videoWidth: 320,
+            videoHeight: 180,
+            currentTime: 0,
+            duration: 10,
+            paused: true,
+            ended: false,
+            muted: true,
+            loop: false,
+        };
+        post.mockClear();
+        inputBridge.handleVideoState(id, { ...videoState, fullscreen: true });
+        advanceVideos(core, state);
+        inputBridge.handleVideoState(id, { ...videoState, fullscreen: false });
+        advanceVideos(core, state);
+        expect(managed.video.muted).toBe(true);
+        expect(post).not.toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'video-command', command: 'muted' }),
+        );
         inputBridge.destroy();
     });
 
@@ -285,6 +358,151 @@ describe('advanceVideos node cache', () => {
         expect(node.props._videoLoadError).not.toBe(true);
     });
 
+    it('stops drawing and dirtying frames while the video is in picture-in-picture', () => {
+        const video = new MockVideo();
+        const cachedFrame = Object.assign(
+            {},
+            {
+                width: 320,
+                height: 180,
+                getContext: () => ({ drawImage: vi.fn() }),
+            },
+        ) as unknown as HTMLCanvasElement;
+        video.readyState = 2;
+        video.videoWidth = 320;
+        video.videoHeight = 180;
+        video.paused = false;
+        vi.stubGlobal('document', {
+            createElement: (tag: string) => (tag === 'canvas' ? cachedFrame : video),
+        });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'pip.mp4' }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        const node = scene.children[0];
+        const context = {
+            beginPath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            drawImage: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+        };
+
+        video.dispatchEvent(new Event('enterpictureinpicture'));
+        expect(node.props._videoFrame).toBe(cachedFrame);
+        scene.dirty = false;
+        advanceVideos(core, state);
+        drawVideo(context as unknown as CanvasRenderingContext2D, {
+            src: 'pip.mp4',
+            controls: true,
+            _videoElement: node.props._videoElement as CanvasVideoState,
+            _videoFrame: node.props._videoFrame as CanvasImageSource,
+        });
+        expect(scene.dirty).toBe(false);
+        expect(context.drawImage).toHaveBeenCalledWith(
+            cachedFrame,
+            expect.any(Number),
+            expect.any(Number),
+            expect.any(Number),
+            expect.any(Number),
+        );
+        expect(context.beginPath).toHaveBeenCalledTimes(1);
+
+        video.dispatchEvent(new Event('leavepictureinpicture'));
+        expect(scene.dirty).toBe(true);
+        scene.dirty = false;
+        advanceVideos(core, state);
+        expect(scene.dirty).toBe(true);
+    });
+
+    it('does not overwrite playback controls while picture-in-picture is active', () => {
+        const video = new MockVideo();
+        video.paused = true;
+        vi.stubGlobal('document', { createElement: () => video });
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene } as EngineCore;
+        const onPausedChange = vi.fn();
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'a',
+                    props: { src: 'pip-playback.mp4', paused: true, onPausedChange },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        const node = scene.children[0];
+        video.dispatchEvent(new Event('enterpictureinpicture'));
+
+        video.paused = false;
+        advanceVideos(core, state);
+        expect(video.play).not.toHaveBeenCalled();
+        expect(video.pause).not.toHaveBeenCalled();
+        expect(node.props.paused).toBe(false);
+        expect(onPausedChange).toHaveBeenLastCalledWith(false);
+
+        video.paused = true;
+        advanceVideos(core, state);
+        expect(node.props.paused).toBe(true);
+        expect(onPausedChange).toHaveBeenLastCalledWith(true);
+    });
+
+    it('tracks worker picture-in-picture state from the native video bridge', () => {
+        vi.stubGlobal('document', undefined);
+        const post = vi.fn();
+        const inputBridge = new WorkerInputBridge(post);
+        const scene = new SceneNode('root');
+        const state = new EngineState();
+        const core = { scene, inputBridge } as unknown as EngineCore;
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'worker-pip.mp4' }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        const node = scene.children[0];
+        const managed = state.videoElements.get(node);
+        const id = String(node.props._workerVideoId);
+        const baseState = {
+            readyState: 2,
+            seeking: false,
+            videoWidth: 320,
+            videoHeight: 180,
+            currentTime: 1,
+            duration: 10,
+            paused: false,
+            ended: false,
+            muted: true,
+            loop: false,
+        };
+        inputBridge.handleVideoState(id, { ...baseState, pictureInPicture: true });
+        inputBridge.handleVideoState(id, {
+            ...baseState,
+            paused: true,
+            pictureInPicture: true,
+        });
+        expect(managed?.pictureInPicture).toBe(true);
+        expect(managed?.video.pictureInPicture).toBe(true);
+        advanceVideos(core, state);
+        expect(node.props.paused).toBe(true);
+        expect(post).not.toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'video-command', command: 'pause' }),
+        );
+        inputBridge.handleVideoState(id, { ...baseState, pictureInPicture: false });
+        expect(managed?.pictureInPicture).toBe(false);
+        expect(managed?.video.pictureInPicture).toBe(false);
+        advanceVideos(core, state);
+        inputBridge.destroy();
+    });
+
     it('advances cached nodes per frame and recycles trackers when syncVideos rebuilds the cache', () => {
         const video = new MockVideo();
         vi.stubGlobal('document', { createElement: () => video });
@@ -386,7 +604,6 @@ describe('advanceVideos node cache', () => {
                     props: {
                         src: 'control.mp4',
                         autoplay: true,
-                        muted: true,
                         loop: true,
                         currentTime: 5,
                     },
@@ -396,6 +613,7 @@ describe('advanceVideos node cache', () => {
             () => {},
         );
         syncVideos(core, state);
+        expect(video.muted).toBe(true);
 
         // The draw path only paints: it must not resume playback or touch element state.
         drawVideo({} as CanvasRenderingContext2D, { src: 'control.mp4', autoplay: true });
@@ -435,8 +653,41 @@ describe('advanceVideos node cache', () => {
             () => {},
         );
         syncVideos(core, state);
+        expect(video.muted).toBe(true);
         advanceVideos(core, state);
         expect(video.pause).toHaveBeenCalledOnce();
+        expect(video.muted).toBe(true);
+
+        scene.syncChildren(
+            [
+                {
+                    type: 'video',
+                    key: 'a',
+                    props: { src: 'pausing.mp4', paused: true, muted: false },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        syncVideos(core, state);
+        advanceVideos(core, state);
+        expect(video.muted).toBe(false);
+
+        video.muted = true;
+        syncVideos(core, state);
+        advanceVideos(core, state);
+        expect(video.muted).toBe(true);
+
+        scene.syncChildren(
+            [{ type: 'video', key: 'a', props: { src: 'pausing.mp4' }, children: [] }],
+            () => {},
+        );
+        syncVideos(core, state);
+        expect(video.muted).toBe(true);
+        video.muted = false;
+        syncVideos(core, state);
+        advanceVideos(core, state);
+        expect(video.muted).toBe(false);
 
         releaseCanvasVideo('pausing.mp4');
     });

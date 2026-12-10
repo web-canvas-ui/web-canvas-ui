@@ -15,7 +15,7 @@ Loads a video from `src` and paints its frames into the Canvas through the engin
 | `objectFit`          | `"contain" \| "cover" \| "fill" \| "none" \| "scale-down"` |       No | `"contain"`                | Video scaling and cropping mode, identical to `<Image>`.                                    |
 | `autoplay`           | `boolean`                                                  |       No | `false`                    | Start playback automatically; browsers require `muted` for autoplay to succeed.             |
 | `loop`               | `boolean`                                                  |       No | `false`                    | Restart from the beginning when playback ends.                                              |
-| `muted`              | `boolean`                                                  |       No | `false`                    | Mute the audio track.                                                                       |
+| `muted`              | `boolean`                                                  |       No | `true`                     | `true` mutes the audio; `false` allows sound.                                               |
 | `paused`             | `boolean`                                                  |       No | —                          | Declarative play/pause: `false` plays, `true` pauses; omitted leaves control to `autoplay`. |
 | `currentTime`        | `number`                                                   |       No | —                          | Seek target in seconds; set it once to jump, not on every frame.                            |
 | `controls`           | `boolean`                                                  |       No | `false`                    | Show the built-in controls bar and accept pointer input on its toggle and track.            |
@@ -49,7 +49,11 @@ When controlling `paused`, update its state in `onPausedChange` so the next upda
 
 The fullscreen button opens the current video in the browser's native fullscreen player. Fullscreen errors are reported through `onError`, or logged if no handler is provided.
 
-Browser autoplay policies apply: without `muted`, playback only starts after a user gesture. Worker rendering uses Canvas for same-origin or CORS-authorized videos. After a load failure it retries without CORS using a native video overlay; a definitive load failure displays `Video failed to load` and is reported through `onError`, or logged if no handler is provided. The initial CORS failure may still appear in the browser console. Overlay videos are not included in Canvas exports, and their stacking and clipping can differ from Canvas content. Angular uses `<canvas-video>`, with `(videoError)`, `(timeUpdate)`, `(pausedChange)` and `(seek)` event bindings.
+The native fullscreen mute button can change the audio state even when `muted` is set. Changing the `muted` prop applies the new value.
+
+While Picture-in-Picture is active, Canvas pauses frame drawing and extra captures for that video to reduce overhead. The native Picture-in-Picture play/pause controls remain in control; drawing resumes and synchronizes to the current frame when Picture-in-Picture closes.
+
+Browser autoplay policies apply: when `muted` is `false`, playback may require a user gesture. Worker rendering uses Canvas for same-origin or CORS-authorized videos. After a load failure it retries without CORS using a native video overlay; a definitive load failure displays `Video failed to load` and is reported through `onError`, or logged if no handler is provided. The initial CORS failure may still appear in the browser console. Overlay videos are not included in Canvas exports, and their stacking and clipping can differ from Canvas content. Angular uses `<canvas-video>`, with `(videoError)`, `(timeUpdate)`, `(pausedChange)` and `(seek)` event bindings.
 
 Worker videos redraw the Canvas when a new video frame arrives. The native overlay plays independently; when its Canvas controls are visible, their progress updates on media state events rather than every animation frame.
 {% endraw %}
