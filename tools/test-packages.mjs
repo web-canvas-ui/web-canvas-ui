@@ -8,10 +8,11 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext, Script } from 'node:vm';
 import { build } from 'vite';
+import { dirname } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(join(root, 'tools', 'angular-build', 'package.json'));
-const frameworks = ['react', 'vue', 'svelte', 'angular'];
+const frameworks = ['react', 'vue', 'svelte', 'angular', 'uniapp'];
 const glassComponents = [
     'GlassButton',
     'GlassTabs',
@@ -64,6 +65,15 @@ for (const framework of frameworks) {
     }
     const files = new Set(result.files.map((file) => file.path));
     assert.equal(result.name, `@web-canvas-ui/${framework}`);
+    assert(files.has('README.md'), `${framework}: missing README`);
+    if (framework === 'uniapp') {
+        assert.deepEqual(manifest.peerDependencies, { vue: '>=3.0.0' });
+        assert(manifest.keywords.includes('uni-app-x'), 'uniapp: missing uni-app-x keyword');
+        assert(
+            !files.has('worker/client.js') && !files.has('types/worker/client.d.ts'),
+            'uniapp: includes browser Worker adapter files',
+        );
+    }
     const buttonTypes =
         framework === 'svelte'
             ? 'glass-components/GlassButton/glass-button.d.ts'
@@ -107,9 +117,34 @@ for (const framework of frameworks) {
         );
         assert(worker, `${framework}: missing relative Worker runtime URL`);
         assert(files.has(worker[1]), `${framework}: missing Worker runtime ${worker[1]}`);
+    } else if (framework === 'uniapp') {
+        const entry = readFileSync(join(directory, 'index.js'), 'utf8');
+        assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
+        assert.doesNotMatch(
+            entry,
+            /\bnew Worker\b/,
+            'uniapp: contains browser Worker construction',
+        );
+        assert.doesNotMatch(
+            entry,
+            /transferControlToOffscreen/,
+            'uniapp: contains browser OffscreenCanvas transfer',
+        );
     } else {
         const entry = readFileSync(join(directory, 'index.js'), 'utf8');
         assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
+    }
+    for (const file of files) {
+        if (!file.endsWith('.js')) continue;
+        const source = readFileSync(join(directory, file), 'utf8');
+        for (const match of source.matchAll(/(?:from\s*|import\s*)["'](\.\/[^"']+)["']/g)) {
+            const specifier = match[1];
+            const target = join(dirname(file), specifier).replaceAll('\\', '/');
+            const resolved = [target, `${target}.js`, `${target}/index.js`].find((candidate) =>
+                files.has(candidate),
+            );
+            assert(resolved, `${framework}: ${file} imports unpublished ${specifier}`);
+        }
     }
     for (const other of frameworks.filter((name) => name !== framework)) {
         assert(
@@ -119,6 +154,13 @@ for (const framework of frameworks) {
             `${framework} includes the ${other} adapter`,
         );
     }
+}
+
+const uniappEntry = join(root, 'dist', 'packages', 'uniapp', 'index.js');
+const uniappExports = await import(pathToFileURL(uniappEntry));
+assert(uniappExports.Canvas && uniappExports.Video, 'uniapp: missing core public exports');
+for (const glassComponent of glassComponents) {
+    assert(uniappExports[glassComponent], `uniapp: missing ${glassComponent} export`);
 }
 
 for (const framework of ['react', 'vue']) {
@@ -186,4 +228,4 @@ const linked = await babel.transformAsync(angular, {
     plugins: [[linker.default, { linkerJitMode: false }]],
 });
 assert(!linked.code.includes('ɵɵngDeclareComponent'), 'Angular component was not linked');
-console.log('All four packages passed npm pack and entry checks; Angular 17 linking passed.');
+console.log('All five packages passed npm pack and entry checks; Angular 17 linking passed.');

@@ -112,6 +112,8 @@ export class CanvasEngine {
     private accessibilityRevision = -1;
     private accessibilityEnabled: boolean;
     private staticCacheEnabled = false;
+    private readonly requestFrame: (callback: FrameRequestCallback) => number;
+    private readonly cancelFrame: (handle: number) => void;
 
     constructor(
         context: CanvasRenderingContext2D,
@@ -120,6 +122,10 @@ export class CanvasEngine {
         pixelRatio = 1,
         onEvent?: (event: CanvasUIEvent) => void,
         accessibilityEnabled = false,
+        scheduler: {
+            requestAnimationFrame?: (callback: FrameRequestCallback) => number;
+            cancelAnimationFrame?: (handle: number) => void;
+        } = {},
     ) {
         this.context = context;
         this.accessibilityEnabled = accessibilityEnabled;
@@ -127,6 +133,16 @@ export class CanvasEngine {
             context.canvas.ownerDocument?.defaultView?.matchMedia?.(
                 '(prefers-reduced-motion: reduce)',
             ).matches === true;
+        this.requestFrame =
+            scheduler.requestAnimationFrame ??
+            (typeof globalThis.requestAnimationFrame === 'function'
+                ? (callback) => globalThis.requestAnimationFrame(callback)
+                : (callback) => globalThis.setTimeout(() => callback(Date.now()), 16));
+        this.cancelFrame =
+            scheduler.cancelAnimationFrame ??
+            (typeof globalThis.cancelAnimationFrame === 'function'
+                ? (handle) => globalThis.cancelAnimationFrame(handle)
+                : (handle) => globalThis.clearTimeout(handle));
         this.core = {
             scene: this.scene,
             renderer: this.renderer,
@@ -636,9 +652,9 @@ export class CanvasEngine {
                 this.render();
                 afterRender?.();
             }
-            if (this.running) this.animationFrame = requestAnimationFrame(frame);
+            if (this.running) this.animationFrame = this.requestFrame(frame);
         };
-        this.animationFrame = requestAnimationFrame(frame);
+        this.animationFrame = this.requestFrame(frame);
     }
 
     pointerDown(event: CanvasPointerEvent): void {
@@ -739,7 +755,7 @@ export class CanvasEngine {
 
     destroy(): void {
         this.running = false;
-        if (this.animationFrame !== null) cancelAnimationFrame(this.animationFrame);
+        if (this.animationFrame !== null) this.cancelFrame(this.animationFrame);
         this.animationFrame = null;
         this.themeObserver?.disconnect();
         this.themeObserver = null;

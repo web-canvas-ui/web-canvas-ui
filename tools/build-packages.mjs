@@ -10,7 +10,7 @@ const output = join(root, 'dist', 'packages');
 const angularTools = join(root, 'tools', 'angular-build');
 const stage = join(angularTools, '.stage');
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const frameworks = ['react', 'vue', 'svelte', 'angular'];
+const frameworks = ['react', 'vue', 'svelte', 'angular', 'uniapp'];
 
 function run(script, args, cwd = root) {
     execFileSync(process.execPath, [script, ...args], { cwd, stdio: 'inherit' });
@@ -32,13 +32,17 @@ function stageSource(framework) {
         'components',
         'glass-components',
         'engine',
-        'worker',
+        ...(framework === 'uniapp' ? [] : ['worker']),
         framework,
     ]) {
         cpSync(join(source, name), join(target, name), {
             recursive: true,
             filter: (path) => basename(path) !== '__tests__',
         });
+    }
+    if (framework === 'uniapp') {
+        cpSync(join(source, 'vue', 'components.ts'), join(target, 'uniapp', 'components.ts'));
+        cpSync(join(source, 'vue', 'compile.ts'), join(target, 'uniapp', 'compile.ts'));
     }
     return target;
 }
@@ -73,18 +77,26 @@ function writeConfig(path, framework, angular = false) {
 
 function manifest(framework) {
     const svelte = framework === 'svelte';
+    const keywords =
+        framework === 'uniapp'
+            ? [...new Set([...rootPackage.keywords, 'uni-app', 'uni-app-x', 'uts'])]
+            : rootPackage.keywords;
     const peers = {
         react: { react: '>=18.0.0' },
         vue: { vue: '>=3.0.0' },
         svelte: { svelte: '>=5.0.0' },
         angular: { '@angular/core': '>=17.0.0' },
+        uniapp: { vue: '>=3.0.0' },
     };
     return {
         name: `@web-canvas-ui/${framework}`,
         version: rootPackage.version,
-        description: `Canvas UI components for ${framework}`,
+        description:
+            framework === 'uniapp'
+                ? 'Canvas UI components for uni-app x'
+                : `Canvas UI components for ${framework}`,
         license: rootPackage.license,
-        keywords: rootPackage.keywords,
+        keywords,
         author: rootPackage.author,
         homepage: rootPackage.homepage,
         repository: {
@@ -117,11 +129,12 @@ function manifest(framework) {
         files: [
             'index.js',
             'apis.js',
-            'apis.d.ts',
+            '*.js',
             'types',
+            'README.md',
             'theme.css',
             ...(svelte
-                ? ['svelte', 'components', 'glass-components', 'engine', 'worker', '*.js', '*.d.ts']
+                ? ['svelte', 'components', 'glass-components', 'engine', 'worker', '*.d.ts']
                 : ['assets']),
         ],
         sideEffects: ['*.css'],
@@ -177,7 +190,7 @@ try {
                 : join(root, 'node_modules', 'typescript', 'bin', 'tsc');
             const compiled = angular ? join(stage, 'angular-compiled') : join(out, 'types');
             run(compiler, ['-p', config, '--outDir', compiled]);
-            if (!angular) {
+            if (!angular && framework !== 'uniapp') {
                 const client = join(input, 'worker', 'client.ts');
                 const clientSource = readFileSync(client, 'utf8');
                 const worker =

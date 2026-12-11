@@ -8,13 +8,13 @@ A declarative component library built on Canvas 2D, with **React**, **Vue 3**, *
 
 ![Virtual DOM, Real DOM, and Canvas UI rendering performance comparison](./docs/assets/performance-comparison-chart.en.png)
 
-| Metric | Real DOM | Virtual DOM | Canvas UI | Advantage |
-| ------ | -------- | ----------- | --------- | --------- |
-| First render (10k elements) | 139.2 ms | 418.3 ms | 143.5 ms | Canvas ≈ native DOM; virtual DOM is 3x slower |
-| Idle FPS (1k nodes) | 58.2 | 55.8 | 59.5 | All three are near the 60 FPS limit |
-| Idle FPS (10k nodes) | 42.5 | 28.3 | 58.7 | Canvas maintains a high frame rate as virtual DOM performance drops |
-| Animation FPS (1k nodes) | 56.8 | 52.1 | 58.9 | Canvas has a slight lead |
-| Animation FPS (10k nodes) | 35.2 | 18.7 | 55.3 | Canvas has a major advantage: nearly 3x virtual DOM |
+| Metric                      | Real DOM | Virtual DOM | Canvas UI | Advantage                                                           |
+| --------------------------- | -------- | ----------- | --------- | ------------------------------------------------------------------- |
+| First render (10k elements) | 139.2 ms | 418.3 ms    | 143.5 ms  | Canvas ≈ native DOM; virtual DOM is 3x slower                       |
+| Idle FPS (1k nodes)         | 58.2     | 55.8        | 59.5      | All three are near the 60 FPS limit                                 |
+| Idle FPS (10k nodes)        | 42.5     | 28.3        | 58.7      | Canvas maintains a high frame rate as virtual DOM performance drops |
+| Animation FPS (1k nodes)    | 56.8     | 52.1        | 58.9      | Canvas has a slight lead                                            |
+| Animation FPS (10k nodes)   | 35.2     | 18.7        | 55.3      | Canvas has a major advantage: nearly 3x virtual DOM                 |
 
 Canvas UI's core advantages at a glance:
 <ol>
@@ -24,7 +24,11 @@ Canvas UI's core advantages at a glance:
     <li>Memory efficiency: no virtual DOM tree, Fiber nodes, or compositing-layer overhead</li>
 </ol>
 
-> **Adapters:** React, Vue, Svelte, and Angular import from `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`, and `@web-canvas-ui/angular` respectively. Choose the entry that matches your host Canvas framework and do not mix components. They all share the same engine and control drawing implementation.
+> **Adapters:** React, Vue, Svelte, Angular, and uni-app x import from
+> `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`,
+> `@web-canvas-ui/angular`, and `@web-canvas-ui/uniapp` respectively. Choose the entry that
+> matches your host Canvas framework and do not mix components. They all share the same engine
+> and control drawing implementation.
 
 ### Clone the Repository
 
@@ -58,9 +62,10 @@ OR
 | Framework   | Entry                    |
 | ----------- | ------------------------ |
 | React       | `@web-canvas-ui/react`   |
-| Vue 3       | `@web-canvas-ui/vue`      |
-| Svelte 5+   | `@web-canvas-ui/svelte`   |
-| Angular 17+ | `@web-canvas-ui/angular`  |
+| Vue 3       | `@web-canvas-ui/vue`     |
+| Svelte 5+   | `@web-canvas-ui/svelte`  |
+| Angular 17+ | `@web-canvas-ui/angular` |
+| uni-app x   | `@web-canvas-ui/uniapp`  |
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.
 

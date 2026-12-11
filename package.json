@@ -14,7 +14,9 @@
         "vue",
         "react",
         "Svelte",
-        "Angular"
+        "Angular",
+        "uni-app",
+        "uni-app-x"
     ],
     "scripts": {
         "dev": "vite",

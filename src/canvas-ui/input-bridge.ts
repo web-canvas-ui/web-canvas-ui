@@ -33,6 +33,16 @@ let nextRadioGroupId = 0;
  * character index for one layout while the caret is painted for another, so the caret lands on the
  * wrong glyph (and typing looks one character behind). Pure so it can be checked without a DOM.
  */
+/**
+ * Every framework bridge that renders a native text overlay must apply this style inline.
+ * A plain VNode/editor style adapter must also:
+ * - reset `padding: 0` before spreading this result, so platform styles cannot shift text;
+ * - preserve the native caret by reporting `InputEvents.nativeCaret(true)`;
+ * - forward value, selection, horizontal-scroll and textarea-layout events;
+ * - restore the native selection after controlled value updates.
+ *
+ * These values are part of the Canvas/input coordinate contract, not visual defaults.
+ */
 export function overlayTextStyle(
     props: TextControlProps,
     multiline: boolean,
