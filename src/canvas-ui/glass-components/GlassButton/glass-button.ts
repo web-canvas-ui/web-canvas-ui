@@ -1,5 +1,5 @@
 import type { ButtonProps } from '../../components/Button';
-import { fitText, number } from '../../components/draw-utils';
+import { roundRectPath, fitText, number } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { prepareGlassSurface, refractBackdrop } from './logic';
 
@@ -56,7 +56,7 @@ export function drawGlassButton(
     destination.shadowOffsetY = pressed ? 1 : 6 - hover;
     destination.shadowOffsetX = 0;
     destination.beginPath();
-    destination.roundRect(0, 0, width, height, radius);
+    roundRectPath(destination, 0, 0, width, height, radius);
     destination.fillStyle = 'rgba(255, 255, 255, 0.06)';
     destination.fill();
     destination.shadowColor = 'transparent';
@@ -72,7 +72,7 @@ export function drawGlassButton(
     context.wordSpacing = destination.wordSpacing;
     context.textRendering = destination.textRendering;
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.clip();
     if (backdrop) {
         context.save();
@@ -119,7 +119,8 @@ export function drawGlassButton(
 
     function strokeInset(inset: number, lineWidth: number, color: string | CanvasGradient): void {
         context.beginPath();
-        context.roundRect(
+        roundRectPath(
+            context,
             inset,
             inset,
             Math.max(0, width - inset * 2),

@@ -2,6 +2,7 @@ import type { CanvasVideoState, TransformProps } from '../../types';
 import { createComponent } from '../shared';
 import { acquireCanvasVideoElement, peekCanvasVideo } from '../../video-assets';
 import {
+    roundRectPath,
     drawFitMedia,
     measureTextWidth,
     number,
@@ -212,13 +213,21 @@ function drawVideoControls(
         themeColor(context, '--canvas-ui-video-controls-track', VIDEO_CONTROLS_TRACK),
     );
     context.beginPath();
-    context.roundRect(layout.track.x, layout.track.y, layout.track.width, layout.track.height, 2);
+    roundRectPath(
+        context,
+        layout.track.x,
+        layout.track.y,
+        layout.track.width,
+        layout.track.height,
+        2,
+    );
     context.fill();
     const ratio = duration > 0 ? currentTime / duration : 0;
     if (ratio > 0) {
         context.fillStyle = foreground;
         context.beginPath();
-        context.roundRect(
+        roundRectPath(
+            context,
             layout.track.x,
             layout.track.y,
             layout.track.width * ratio,

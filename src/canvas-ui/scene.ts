@@ -119,6 +119,74 @@ function isEventCallbackChange(key: string, before: unknown, after: unknown): bo
     return typeof before === 'function' && typeof after === 'function';
 }
 
+function sameGradient(before: unknown, after: unknown): boolean {
+    if (
+        typeof before !== 'object' ||
+        before === null ||
+        typeof after !== 'object' ||
+        after === null ||
+        !('type' in before) ||
+        before.type !== 'linear' ||
+        !('type' in after) ||
+        after.type !== 'linear' ||
+        !('stops' in before) ||
+        !Array.isArray(before.stops) ||
+        !('stops' in after) ||
+        !Array.isArray(after.stops) ||
+        before.stops.length !== after.stops.length
+    )
+        return false;
+    const direction = (value: object) => ('direction' in value ? value.direction : undefined);
+    const stops = after.stops;
+    return (
+        direction(before) === direction(after) &&
+        before.stops.every((stop: unknown, index: number) => {
+            const other: unknown = stops[index];
+            return (
+                typeof stop === 'object' &&
+                stop !== null &&
+                typeof other === 'object' &&
+                other !== null &&
+                'offset' in stop &&
+                'offset' in other &&
+                stop.offset === other.offset &&
+                'color' in stop &&
+                'color' in other &&
+                stop.color === other.color
+            );
+        })
+    );
+}
+
+function sameSceneProp(
+    type: SceneNode['type'],
+    key: string,
+    before: unknown,
+    after: unknown,
+): boolean {
+    if (before === after || isEventCallbackChange(key, before, after)) return true;
+    if (type === 'table' && key === 'selectedRowKeys') return true;
+    if (type === 'carousel' && key === '_workerCarouselControllerId') return true;
+    if (
+        (isRadioKind(type) ||
+            isCheckboxKind(type) ||
+            type === 'dropdown' ||
+            type === 'glassTabs') &&
+        sameChoiceArray(key, before, after)
+    )
+        return true;
+    if (
+        ((type === 'popoverContent' && key === '_tooltipLines') ||
+            (type === 'collapse' && (key === '_activeKeys' || key === 'defaultActiveKeys')) ||
+            (type === 'menu' && (key === '_menuExpandedKeys' || key === 'defaultExpandedKeys')) ||
+            (isCheckboxKind(type) && key === 'default-value')) &&
+        sameArray(before, after)
+    )
+        return true;
+    if (type === 'tabs' && key === '_tabItems' && sameTabItems(before, after)) return true;
+    return type === 'scrollView' && key === 'scrollbarTrackColor' && sameGradient(before, after);
+}
+
 export class SceneNode {
     readonly children: SceneNode[] = [];
     parent: SceneNode | null = null;
@@ -127,6 +195,7 @@ export class SceneNode {
     revision = 0;
     hitRevision = 0;
     structureRevision = 0;
+    explicitDirtyRevision = 0;
     hitNeedsRebuild = true;
     hitChanges: Set<SceneNode> | null = null;
     paintOnlyDirty = false;
@@ -151,29 +220,7 @@ export class SceneNode {
         let partialSafeHitChanged = false;
         let partialPaintUnsafe = false;
         for (const key of keys) {
-            if (this.props[key] !== props[key]) {
-                if (isEventCallbackChange(key, this.props[key], props[key])) continue;
-                if (this.type === 'table' && key === 'selectedRowKeys') continue;
-                if (
-                    (isRadioKind(this.type) ||
-                        isCheckboxKind(this.type) ||
-                        this.type === 'dropdown' ||
-                        this.type === 'glassTabs') &&
-                    sameChoiceArray(key, this.props[key], props[key])
-                )
-                    continue;
-                if (
-                    ((this.type === 'popoverContent' && key === '_tooltipLines') ||
-                        (this.type === 'collapse' && key === '_activeKeys')) &&
-                    sameArray(this.props[key], props[key])
-                )
-                    continue;
-                if (
-                    this.type === 'tabs' &&
-                    key === '_tabItems' &&
-                    sameTabItems(this.props[key], props[key])
-                )
-                    continue;
+            if (!sameSceneProp(this.type, key, this.props[key], props[key])) {
                 changed = true;
                 const paintOnly =
                     PAINT_ONLY_PROPS.has(key) ||
@@ -220,13 +267,14 @@ export class SceneNode {
                     this,
                     geometryOnly && this.children.length === 0 && this.parent?.type !== 'collapse',
                 );
-            else this.markPaintDirty();
+            else this.propagatePaintDirty(this);
             if (partialSafeHitChanged && !partialPaintUnsafe && this.previousProps)
                 this.paintOnlyDirty = true;
         }
     }
 
     markDirty(): void {
+        this.explicitDirtyRevision++;
         this.markHitDirty(this, false);
     }
 
@@ -249,11 +297,16 @@ export class SceneNode {
     }
 
     markPaintDirty(origin: SceneNode = this): void {
+        origin.explicitDirtyRevision++;
+        this.propagatePaintDirty(origin);
+    }
+
+    private propagatePaintDirty(origin: SceneNode): void {
         this.dirty = true;
         if (this === origin) this.selfDirty = true;
         this.paintOnlyDirty = true;
         this.revision++;
-        this.parent?.markPaintDirty(origin);
+        this.parent?.propagatePaintDirty(origin);
     }
 
     private markStructureChanged(): void {
@@ -460,6 +513,58 @@ export class SceneNode {
         visitor(this);
         this.children.forEach((child) => child.traverse(visitor));
     }
+}
+
+interface ReconcileNodeState {
+    dirty: boolean;
+    selfDirty: boolean;
+    paintOnlyDirty: boolean;
+    previousProps: Record<string, unknown> | null;
+    props: Record<string, unknown>;
+    structureRevision: number;
+    explicitDirtyRevision: number;
+}
+
+export function captureReconcileState(root: SceneNode): Map<SceneNode, ReconcileNodeState> {
+    const state = new Map<SceneNode, ReconcileNodeState>();
+    root.traverse((node) => {
+        state.set(node, {
+            dirty: node.dirty,
+            selfDirty: node.selfDirty,
+            paintOnlyDirty: node.paintOnlyDirty,
+            previousProps: node.previousProps,
+            props: node.props,
+            structureRevision: node.structureRevision,
+            explicitDirtyRevision: node.explicitDirtyRevision,
+        });
+    });
+    return state;
+}
+
+export function discardTransientReconcileChanges(
+    root: SceneNode,
+    state: Map<SceneNode, ReconcileNodeState>,
+): void {
+    const visit = (node: SceneNode): void => {
+        node.children.forEach(visit);
+        const before = state.get(node);
+        if (!before) return;
+        if (
+            node.selfDirty &&
+            node.previousProps !== null &&
+            node.structureRevision === before.structureRevision &&
+            node.explicitDirtyRevision === before.explicitDirtyRevision &&
+            Object.keys({ ...before.props, ...node.props }).every((key) =>
+                sameSceneProp(node.type, key, before.props[key], node.props[key]),
+            )
+        ) {
+            node.selfDirty = before.selfDirty;
+            node.previousProps = before.previousProps;
+            node.paintOnlyDirty = before.paintOnlyDirty;
+        }
+        node.dirty = before.dirty || node.selfDirty || node.children.some((child) => child.dirty);
+    };
+    visit(root);
 }
 
 interface SceneTypeIndex {

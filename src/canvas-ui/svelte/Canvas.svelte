@@ -4,7 +4,7 @@
     import type { CanvasExportOptions } from '../canvas-handle';
     import { WorkerCanvasEngine } from '../worker/client';
     import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent } from '../types';
-    import { buildTree, canvasScopeKey, createRootScope } from './registry';
+    import { buildTree, canvasScopeKey, createBatchedRootScope } from './registry';
 
     interface Props {
         width: number;
@@ -41,7 +41,7 @@
     let overlayElement: HTMLDivElement;
     let engine: WorkerCanvasEngine | null = null;
     let actualPixelRatio = 1;
-    const scope = createRootScope(() => engine?.update(buildTree(scope)));
+    const scope = createBatchedRootScope(() => engine?.update(buildTree(scope)));
     setContext(canvasScopeKey, scope);
 
     const canvasStyle = $derived([

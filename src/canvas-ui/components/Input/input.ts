@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { number, string, themeColor, verticalScrollbarWidth } from '../draw-utils';
+import { roundRectPath, number, string, themeColor, verticalScrollbarWidth } from '../draw-utils';
 import { createComponent } from '../shared';
 import { measureTextareaLayout, type TextareaLayoutSnapshot } from './textarea-layout';
 import { textInputHeight } from './size';
@@ -63,7 +63,7 @@ export function drawInput(
         props._nativeCaret ?? (!multiline && props.type === 'email' && props._nativeEmailCaret);
 
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     if (!props._transparentSurface) {
         context.fillStyle = string(
             props.bgColor,
@@ -297,6 +297,6 @@ function drawTextareaScrollbar(
     context.fillRect(width - trackWidth, 0, trackWidth, height);
     context.fillStyle = 'rgba(0, 0, 0, 0.35)';
     context.beginPath();
-    context.roundRect(width - trackWidth + 1, thumbY, trackWidth - 2, thumbHeight, 2);
+    roundRectPath(context, width - trackWidth + 1, thumbY, trackWidth - 2, thumbHeight, 2);
     context.fill();
 }

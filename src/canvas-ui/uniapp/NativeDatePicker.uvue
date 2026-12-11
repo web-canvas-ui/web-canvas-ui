@@ -1,0 +1,21 @@
+<template>
+    <picker mode="date" fields="day" :value="value" :start="start" :end="end" :disabled="disabled"
+        @click="$emit('open')" @change="$emit('change', $event)" @cancel="$emit('cancel')">
+        <view style="width: 100%; height: 100%"></view>
+    </picker>
+</template>
+
+<script setup lang="ts">
+defineProps<{
+    value: string;
+    start?: string;
+    end?: string;
+    disabled: boolean;
+}>();
+
+defineEmits<{
+    open: [];
+    change: [event: { detail?: { value?: unknown } }];
+    cancel: [];
+}>();
+</script>

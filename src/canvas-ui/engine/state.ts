@@ -12,6 +12,7 @@ import type {
 import type { ManagedVideo } from '../video-assets';
 import type { VirtualGridLayout } from './vnodes';
 import type { FormState } from './forms';
+import type { UploadFileInfo } from '../components/Upload/upload';
 
 /** A text input/date/textarea currently mirrored into the DOM overlay bridge. */
 export interface MountedTextControl {
@@ -76,7 +77,7 @@ export interface EngineCore {
     readonly scene: SceneNode;
     readonly renderer: CanvasRenderer;
     readonly context: CanvasRenderingContext2D;
-    readonly inputBridge: WebInputBridge;
+    readonly inputBridge: WebInputBridge<File | UploadFileInfo>;
     pixelRatio: number;
     readonly onFrame?: CanvasFrameHandler;
     readonly onEvent?: (event: CanvasUIEvent) => void;

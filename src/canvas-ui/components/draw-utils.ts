@@ -2,6 +2,67 @@ export function number(value: unknown, fallback: number): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+export function roundRectPath(
+    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    radius: number,
+): void {
+    if (typeof context.roundRect === 'function') {
+        context.roundRect(x, y, width, height, radius);
+        return;
+    }
+    if (![x, y, width, height, radius].every(Number.isFinite)) return;
+    if (radius < 0) throw new RangeError('The corner radius must be non-negative.');
+    const r = Math.min(radius, Math.abs(width) / 2, Math.abs(height) / 2);
+    if (r === 0) {
+        context.rect(x, y, width, height);
+        return;
+    }
+    const dx = width < 0 ? -1 : 1;
+    const dy = height < 0 ? -1 : 1;
+    context.moveTo(x + dx * r, y);
+    context.lineTo(x + width - dx * r, y);
+    context.arcTo(x + width, y, x + width, y + dy * r, r);
+    context.lineTo(x + width, y + height - dy * r);
+    context.arcTo(x + width, y + height, x + width - dx * r, y + height, r);
+    context.lineTo(x + dx * r, y + height);
+    context.arcTo(x, y + height, x, y + height - dy * r, r);
+    context.lineTo(x, y + dy * r);
+    context.arcTo(x, y, x + dx * r, y, r);
+    context.closePath();
+}
+
+export function ellipsePath(
+    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radiusX: number,
+    radiusY: number,
+    rotation: number,
+    startAngle: number,
+    endAngle: number,
+    anticlockwise: boolean,
+): void {
+    if (typeof context.ellipse === 'function') {
+        context.ellipse(x, y, radiusX, radiusY, rotation, startAngle, endAngle, anticlockwise);
+        return;
+    }
+    if (![x, y, radiusX, radiusY, rotation, startAngle, endAngle].every(Number.isFinite)) return;
+    if (radiusX < 0 || radiusY < 0) throw new RangeError('Ellipse radii must be non-negative.');
+    context.save();
+    try {
+        context.translate(x, y);
+        context.rotate(rotation);
+        context.scale(radiusX, radiusY);
+        context.arc(0, 0, 1, startAngle, endAngle, anticlockwise);
+    } finally {
+        context.restore();
+    }
+}
+
 export function paint(
     context: CanvasRenderingContext2D,
     value: unknown,

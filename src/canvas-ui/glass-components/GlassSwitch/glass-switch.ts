@@ -1,5 +1,5 @@
 import { SWITCH_HEIGHT, SWITCH_WIDTH, type SwitchProps } from '../../components/Switch';
-import { number, themeColor } from '../../components/draw-utils';
+import { roundRectPath, number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
 
@@ -24,7 +24,7 @@ export function drawGlassSwitch(
     const position = Math.max(0, Math.min(1, number(props._glassPosition, props.checked ? 1 : 0)));
     context.save();
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = props.checked
         ? themeColor(context, '--canvas-ui-switch-on', '#1677ff')
         : 'rgba(80, 90, 105, 0.22)';

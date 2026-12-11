@@ -82,6 +82,7 @@ import type { VideoDrawProps } from './components/Video';
 import type { TabsDrawProps } from './components/Tabs';
 import type { CollapseItemDrawProps } from './components/Collapse';
 import {
+    roundRectPath,
     fitText,
     measureTextWidth,
     paint,
@@ -705,6 +706,7 @@ export class CanvasRenderer {
     ): Bounds | null {
         if (
             !this.staticCacheEnabled ||
+            typeof context.getTransform !== 'function' ||
             root.dirty !== true ||
             root.selfDirty ||
             !root.children.length
@@ -1674,6 +1676,8 @@ export class CanvasRenderer {
         if (
             !this.cacheEnabled ||
             node.props.virtual !== true ||
+            typeof context.getTransform !== 'function' ||
+            (!context.canvas.ownerDocument && typeof OffscreenCanvas === 'undefined') ||
             context.globalAlpha !== 1 ||
             context.globalCompositeOperation !== 'source-over' ||
             context.filter !== 'none' ||
@@ -2306,7 +2310,7 @@ function drawGridScrollbar(context: CanvasRenderingContext2D, node: SceneNode): 
     );
     if (radius > 0) {
         context.beginPath();
-        context.roundRect(trackX, 0, trackWidth, height, radius);
+        roundRectPath(context, trackX, 0, trackWidth, height, radius);
         context.fill();
     } else {
         context.fillRect(trackX, 0, trackWidth, height);
@@ -2321,7 +2325,8 @@ function drawGridScrollbar(context: CanvasRenderingContext2D, node: SceneNode): 
         themeColor(context, '--canvas-ui-scrollbar-thumb', 'rgba(0, 0, 0, 0.35)'),
     );
     context.beginPath();
-    context.roundRect(
+    roundRectPath(
+        context,
         trackX + inset,
         thumbY,
         Math.max(0, trackWidth - inset * 2),

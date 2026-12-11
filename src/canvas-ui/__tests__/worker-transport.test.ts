@@ -296,6 +296,44 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('does not send non-serializable event callback return values to the worker', async () => {
+        const { worker, engine } = mediaFixture();
+        engine.update([
+            {
+                type: 'button',
+                key: 'search',
+                props: { onClick: () => ({ close: () => {} }) },
+                children: [],
+            },
+        ]);
+        await vi.waitFor(() =>
+            expect(worker.messages.some((message) => message.type === 'update')).toBe(true),
+        );
+        const update = worker.messages.find((message) => message.type === 'update');
+        if (!update || update.type !== 'update') throw new Error('Missing worker update.');
+        const node = update.tree[0];
+        if (node.type === 'grid-reference') throw new Error('Missing Button node.');
+        const callbackId = node.props.onClick as {
+            __canvasWorkerCallback: number;
+        };
+
+        worker.emit({
+            type: 'callback',
+            requestId: 1,
+            callbackId: callbackId.__canvasWorkerCallback,
+            args: [],
+        });
+        await vi.waitFor(() =>
+            expect(worker.messages.some((message) => message.type === 'callback-result')).toBe(
+                true,
+            ),
+        );
+        const result = worker.messages.find((message) => message.type === 'callback-result');
+        expect(result).toEqual({ type: 'callback-result', requestId: 1 });
+        expect(() => structuredClone(result)).not.toThrow();
+        engine.destroy();
+    });
+
     it('controls a Carousel through a mounted controller', async () => {
         const { engine, update, worker, scope } = await workerRuntimeFixture();
         const controller = createCarouselController();

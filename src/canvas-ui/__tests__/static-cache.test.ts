@@ -105,6 +105,22 @@ function measureInk(text: string): TextMetrics {
 }
 
 describe('static layer cache', () => {
+    it('uses a full frame when the context cannot report its transform', () => {
+        const { context } = makeContext();
+        Object.defineProperty(context, 'getTransform', { value: undefined });
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [{ type: 'button', key: 'button', props: { width: 40, height: 20 }, children: [] }],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        root.children[0].setProps({ pressed: true });
+        expect(() => renderer.render(context, root)).not.toThrow();
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
     it('isolates nullish component errors and continues rendering siblings', () => {
         const vnode = (
             type: VNode['type'],
@@ -1486,6 +1502,112 @@ describe('static layer cache', () => {
         scroll.children[1].setProps({ visible: false });
         renderer.render(context, root);
         expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
+    it('does not repaint unchanged flex and stack layouts after a scene update', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        context.lineWidth = 1;
+        context.measureText = measureInk;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const tree = (text: string, width = 300, color = '#333'): VNode[] => [
+            { type: 'text', key: 'label', props: { x: 10, y: 10, text }, children: [] },
+            {
+                type: 'flex',
+                key: 'flex',
+                props: { x: 100, y: 100, width, gap: 10 },
+                children: [{
+                    type: 'stack',
+                    key: 'stack',
+                    props: { gap: 10 },
+                    children: [
+                        { type: 'button', key: 'a', props: { width: 80, text: 'A' }, children: [] },
+                        { type: 'button', key: 'b', props: { width: 80, text: 'B' }, children: [] },
+                    ],
+                }],
+            },
+            {
+                type: 'scrollView',
+                key: 'scroll',
+                props: {
+                    x: 500,
+                    y: 100,
+                    width: 100,
+                    height: 100,
+                    scrollbarTrackColor: {
+                        type: 'linear',
+                        direction: 'vertical',
+                        stops: [{ offset: 0, color }, { offset: 1, color: '#fff' }],
+                    },
+                },
+                children: [{ type: 'rect', key: null, props: { y: 150 }, children: [] }],
+            },
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree('Count: 1'));
+        engine.render();
+        engine.update(tree('Count: 2'));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(800 * 800 * 0.1);
+
+        engine.update(tree('Count: 3', 200));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+
+        engine.requestRender();
+        engine.update(tree('Count: 4', 200));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+
+        engine.update(tree('Count: 5', 200, '#444'));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+        engine.destroy();
+    });
+
+    it('preserves pending paint-only choice changes while recalculating flex layout', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        context.lineWidth = 1;
+        context.measureText = measureInk;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const tree = (value: string): VNode[] => [{
+            type: 'flex',
+            key: 'flex',
+            props: { x: 100, y: 100, width: 300 },
+            children: [{
+                type: 'radio',
+                key: 'choice',
+                props: { options: ['A', 'B'], value },
+                children: [],
+            }],
+        }];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree('A'));
+        engine.render();
+        const choice = engine.scene.children[0].children[0];
+        choice.setProps({ value: 'B' });
+        engine.update(tree('B'));
+        expect(choice.paintOnlyDirty).toBe(true);
+        expect(choice.previousProps?.value).toBe('A');
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        engine.destroy();
     });
 
     it('partially repaints ordinary button presses and switch changes', () => {

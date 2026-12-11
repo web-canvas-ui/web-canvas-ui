@@ -1,0 +1,665 @@
+import { createRenderer, h, nextTick, ref, type Component } from 'vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Canvas } from '../uniapp/Canvas';
+import { Button, Grid, GridItem, Text } from '../uniapp/components';
+import type { AccessibilitySnapshot, VNode, WebInputBridge } from '../types';
+
+const engine = vi.hoisted(() => ({
+    update: vi.fn(),
+    wheel: vi.fn(),
+    pointerDown: vi.fn(),
+    pointerMove: vi.fn(),
+    pointerUp: vi.fn(),
+    pointerLeave: vi.fn(),
+    bridge: null as WebInputBridge | null,
+}));
+vi.mock('../engine', () => ({
+    CanvasEngine: class {
+        scene = { traverse: () => {} };
+        constructor(_context: unknown, bridge: WebInputBridge) {
+            engine.bridge = bridge;
+        }
+        update = engine.update;
+        wheel = engine.wheel;
+        pointerDown = engine.pointerDown;
+        pointerMove = engine.pointerMove;
+        pointerUp = engine.pointerUp;
+        pointerLeave = engine.pointerLeave;
+        setStaticCacheEnabled() {}
+        start() {}
+        destroy() {}
+    },
+}));
+
+vi.mock('../uniapp/NativeDatePicker.uvue', async () => {
+    const { defineComponent, h } = await import('vue');
+    return {
+        default: defineComponent({
+            props: ['value', 'start', 'end', 'disabled'],
+            emits: ['open', 'change', 'cancel'],
+            setup: (props, { attrs, emit }) => () => h('picker', {
+                ...attrs,
+                ...props,
+                onOpen: () => emit('open'),
+                onChange: (event: unknown) => emit('change', event),
+                onCancel: () => emit('cancel'),
+            }),
+        }),
+    };
+});
+
+interface HostNode {
+    parent: HostNode | null;
+    children: HostNode[];
+    props: Record<string, unknown>;
+    getContext(): { canvas: { width: number; height: number }; scale(): void };
+}
+
+function node(): HostNode {
+    return {
+        parent: null,
+        children: [],
+        props: {},
+        getContext: () => ({ canvas: { width: 0, height: 0 }, scale: () => {} }),
+    };
+}
+
+const renderer = createRenderer<HostNode, HostNode>({
+    createElement: node,
+    createText: node,
+    createComment: node,
+    setText: () => {},
+    setElementText: () => {},
+    patchProp: (element, key, _old, value) => { element.props[key] = value; },
+    insert: (child, parent) => {
+        child.parent = parent;
+        parent.children.push(child);
+    },
+    remove: (child) => {
+        if (child.parent) child.parent.children = child.parent.children.filter((item) => item !== child);
+    },
+    parentNode: (element) => element.parent,
+    nextSibling: () => null,
+});
+
+afterEach(() => {
+    engine.update.mockReset();
+    engine.wheel.mockReset();
+    engine.pointerDown.mockReset();
+    engine.pointerMove.mockReset();
+    engine.pointerUp.mockReset();
+    engine.pointerLeave.mockReset();
+    engine.bridge = null;
+    vi.unstubAllGlobals();
+});
+
+describe('uni-app Canvas', () => {
+    it('lets pointer input reach canvas dropdowns beneath accessibility controls', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        engine.bridge?.syncAccessibility?.({
+            controls: [{
+                id: 'page-size',
+                kind: 'select',
+                label: 'Items per page',
+                disabled: false,
+                layout: { width: 120, height: 36, transform: [1, 0, 0, 1, 0, 0], visible: true },
+            }],
+            order: ['page-size'],
+        });
+        await nextTick();
+        expect(root.children[0].children[1].props.style).toMatchObject({ pointerEvents: 'none' });
+        app.unmount();
+    });
+
+    it('lets canvas gestures pass through GlassTabs accessibility controls', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const activate = vi.fn();
+        engine.bridge?.syncAccessibility?.({
+            controls: [{
+                id: 'tab',
+                kind: 'radio',
+                label: 'Week',
+                disabled: false,
+                pointerInteractive: false,
+                layout: { width: 80, height: 40, transform: [1, 0, 0, 1, 0, 0], visible: true },
+                activate,
+            }],
+            order: ['tab'],
+        });
+        await nextTick();
+        const tab = root.children[0].children[1];
+        expect(tab.props.style).toMatchObject({ pointerEvents: 'none' });
+        (tab.props.onClick as () => void)();
+        expect(activate).toHaveBeenCalledOnce();
+        app.unmount();
+    });
+
+    it('forwards button press feedback without invoking the click twice', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const activate = vi.fn();
+        const setPressed = vi.fn();
+        engine.bridge?.syncAccessibility?.({
+            controls: [{
+                id: 'button',
+                kind: 'button',
+                label: 'Save',
+                disabled: false,
+                layout: { width: 100, height: 36, transform: [1, 0, 0, 1, 0, 0], visible: true },
+                setPressed,
+                activate,
+            }],
+            order: ['button'],
+        });
+        await nextTick();
+        const button = root.children[0].children[1];
+        (button.props.onPointerdown as () => void)();
+        (button.props.onTouchstart as () => void)();
+        expect(setPressed).toHaveBeenCalledTimes(1);
+        expect(setPressed).toHaveBeenLastCalledWith(true);
+        expect(activate).not.toHaveBeenCalled();
+        (button.props.onTouchcancel as () => void)();
+        expect(setPressed).toHaveBeenLastCalledWith(false);
+        (button.props.onPointerdown as () => void)();
+        (button.props.onPointerup as () => void)();
+        (button.props.onClick as () => void)();
+        expect(setPressed.mock.calls.map(([pressed]) => pressed)).toEqual([true, false, true, false]);
+        expect(activate).toHaveBeenCalledOnce();
+        app.unmount();
+    });
+
+    it('forwards accessibility button hover to the canvas engine', async () => {
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+            getElementById: () => ({
+                getBoundingClientRect: () => ({ left: 30, top: 40, width: 200, height: 100 }),
+            }),
+        });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        engine.bridge?.syncAccessibility?.({
+            controls: [{
+                id: 'menu-item',
+                kind: 'button',
+                label: 'Menu item',
+                disabled: false,
+                layout: { width: 100, height: 36, transform: [1, 0, 0, 1, 0, 0], visible: true },
+            }],
+            order: ['menu-item'],
+        });
+        await nextTick();
+        const button = root.children[0].children[1];
+        (button.props.onPointermove as (event: unknown) => void)({
+            pointerType: 'mouse',
+            pointerId: 1,
+            clientX: 45,
+            clientY: 50,
+            currentTarget: {
+                getBoundingClientRect: () => ({ left: 100, top: 100, width: 100, height: 36 }),
+            },
+            preventDefault: () => {},
+        });
+        expect(engine.pointerMove).toHaveBeenCalledOnce();
+        expect(engine.pointerMove.mock.lastCall?.[0]).toMatchObject({
+            clientX: 45, clientY: 50, pointerType: 'mouse',
+        });
+        expect(engine.pointerMove.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 30, top: 40, width: 200, height: 100,
+        });
+        (button.props.onPointerleave as (event: unknown) => void)({ pointerType: 'mouse' });
+        expect(engine.pointerLeave).toHaveBeenCalledWith('mouse');
+        app.unmount();
+    });
+
+    it('shows and clears numeric stepper press feedback for pointer and touch', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const activate = vi.fn();
+        engine.bridge?.syncAccessibility?.({
+            controls: [{
+                id: 'increase',
+                kind: 'button',
+                label: 'Increase number',
+                disabled: false,
+                pressedFeedback: true,
+                layout: { width: 24, height: 18, transform: [1, 0, 0, 1, 100, 0], visible: true },
+                activate,
+            }, {
+                id: 'disabled',
+                kind: 'button',
+                label: 'Disabled',
+                disabled: true,
+                pressedFeedback: true,
+                layout: { width: 24, height: 18, transform: [1, 0, 0, 1, 100, 18], visible: true },
+            }, {
+                id: 'ordinary',
+                kind: 'button',
+                label: 'Ordinary',
+                disabled: false,
+                layout: { width: 24, height: 18, transform: [1, 0, 0, 1, 100, 36], visible: true },
+            }],
+            order: ['increase', 'disabled', 'ordinary'],
+        });
+        await nextTick();
+        const button = root.children[0].children[1];
+        const disabled = root.children[0].children[2];
+        const ordinary = root.children[0].children[3];
+        expect(disabled.props.onPointerdown).toBeUndefined();
+        expect(disabled.props.onTouchstart).toBeUndefined();
+        expect(ordinary.props.onPointerdown).toBeUndefined();
+        expect(ordinary.props.style).toMatchObject({ opacity: '0.001', background: 'transparent' });
+        expect(button.props.style).toMatchObject({ opacity: '0.001', background: 'transparent' });
+        (button.props.onPointerdown as () => void)();
+        await nextTick();
+        expect(button.props.style).toMatchObject({
+            opacity: '1',
+            background: 'rgba(22, 119, 255, 0.18)',
+        });
+        (button.props.onPointercancel as () => void)();
+        await nextTick();
+        expect(button.props.style).toMatchObject({ opacity: '0.001', background: 'transparent' });
+        (button.props.onTouchstart as () => void)();
+        await nextTick();
+        expect(button.props.style).toMatchObject({ opacity: '1' });
+        (button.props.onTouchend as () => void)();
+        (button.props.onClick as () => void)();
+        await nextTick();
+        expect(button.props.style).toMatchObject({ opacity: '0.001' });
+        expect(activate).toHaveBeenCalledOnce();
+        (button.props.onKeydown as (event: unknown) => void)({ key: ' ' });
+        await nextTick();
+        expect(button.props.style).toMatchObject({ opacity: '1' });
+        (button.props.onBlur as () => void)();
+        await nextTick();
+        expect(button.props.style).toMatchObject({ opacity: '0.001' });
+        app.unmount();
+    });
+
+    it('renders dropdown search above a popup pointer layer using canvas coordinates', async () => {
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+            getElementById: () => ({
+                getBoundingClientRect: () => ({ left: 30, top: 40, width: 200, height: 100 }),
+            }),
+        });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const change = vi.fn();
+        const keyDown = vi.fn();
+        const layout = {
+            width: 100,
+            height: 30,
+            transform: [1, 0, 0, 1, 10, 40] as [number, number, number, number, number, number],
+            visible: true,
+        };
+        engine.bridge?.syncAccessibility?.({
+            controls: [{ id: 'search', kind: 'search', label: 'Search', disabled: false, value: 'A', layout, change, keyDown }],
+            order: ['search'],
+            dropdownPopups: [{ id: 'dropdown', layout: { ...layout, height: 90 } }],
+        });
+        await nextTick();
+        const overlay = root.children[0].children[1];
+        const search = root.children[0].children[2];
+        expect(search.props).toMatchObject({
+            value: 'A',
+            placeholder: 'Search',
+            style: { backgroundColor: '#fff', color: '#333', zIndex: 1 },
+        });
+        expect(overlay.props.style).toMatchObject({ height: '90px', zIndex: 1 });
+        (search.props.onInput as (event: unknown) => void)({ detail: { value: 'Beta' } });
+        expect(change).toHaveBeenCalledWith('Beta');
+        (search.props.onKeydown as (event: unknown) => void)({
+            key: 'ArrowDown', preventDefault: () => {}, stopPropagation: () => {},
+        });
+        expect(keyDown).toHaveBeenCalledWith('ArrowDown');
+        (overlay.props.onPointerdown as (event: unknown) => void)({
+            currentTarget: {
+                getBoundingClientRect: () => ({ left: 100, top: 100, width: 100, height: 90 }),
+                setPointerCapture: () => {},
+            },
+            clientX: 45, clientY: 50, pointerType: 'mouse', pointerId: 1, button: 0,
+            preventDefault: () => {},
+        });
+        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 30, top: 40, width: 200, height: 100,
+        });
+        app.unmount();
+    });
+
+    it('measures the canvas instead of the popup when routing native touch events', async () => {
+        let reportBounds: ((bounds: {
+            left: number; top: number; width: number; height: number;
+        }) => void) | undefined;
+        const query = {
+            in: () => query,
+            select: () => ({
+                boundingClientRect: (callback: typeof reportBounds) => {
+                    reportBounds = callback;
+                    return query;
+                },
+            }),
+            exec: () => reportBounds?.({ left: 30, top: 40, width: 200, height: 100 }),
+        };
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+            createSelectorQuery: () => query,
+        });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        engine.bridge?.syncAccessibility?.({
+            controls: [],
+            order: [],
+            dropdownPopups: [{
+                id: 'dropdown',
+                layout: { width: 100, height: 90, transform: [1, 0, 0, 1, 10, 40], visible: true },
+            }],
+        });
+        await nextTick();
+        const overlay = root.children[0].children[1];
+        (overlay.props.onTouchstart as (event: unknown) => void)({
+            touches: [{ clientX: 45, clientY: 50 }],
+            currentTarget: {
+                getBoundingClientRect: () => ({ left: 100, top: 100, width: 100, height: 90 }),
+            },
+        });
+        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 30, top: 40, width: 200, height: 100,
+        });
+        app.unmount();
+    });
+
+    it('uses the date picker overlay and forwards its value, bounds and lifecycle', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const events = {
+            input: vi.fn(),
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+        };
+        const layout = {
+            width: 120,
+            height: 36,
+            transform: [1, 0, 0, 1, 10, 20] as [number, number, number, number, number, number],
+            visible: true,
+        };
+        engine.bridge!.mount('datePicker:test', {
+            value: '2026-03-01',
+            minDate: '2026-01-01',
+            maxDate: '2026-12-31',
+        }, layout, events);
+        await nextTick();
+        const picker = root.children[0].children[1];
+        expect(picker.props).toMatchObject({
+            value: '2026-03-01',
+            start: '2026-01-01',
+            end: '2026-12-31',
+            disabled: false,
+            style: { display: 'block', transform: 'matrix(1,0,0,1,10,20)' },
+        });
+        (picker.props.onOpen as () => void)();
+        (picker.props.onChange as (event: unknown) => void)({ detail: { value: '2026/4/12' } });
+        expect(events.focus).toHaveBeenCalledOnce();
+        expect(events.input).toHaveBeenCalledWith('2026-04-12', 10);
+        expect(events.blur).toHaveBeenCalledOnce();
+
+        (picker.props.onOpen as () => void)();
+        (picker.props.onCancel as () => void)();
+        expect(events.input).toHaveBeenCalledOnce();
+        expect(events.blur).toHaveBeenCalledTimes(2);
+
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        (picker.props.onOpen as () => void)();
+        (picker.props.onChange as (event: unknown) => void)({ detail: {} });
+        expect(error).toHaveBeenCalledOnce();
+        expect(events.input).toHaveBeenCalledOnce();
+        expect(events.blur).toHaveBeenCalledTimes(3);
+        error.mockRestore();
+
+        engine.bridge!.update('datePicker:test', { value: '2026-04-12', disabled: true }, {
+            ...layout,
+            visible: false,
+        });
+        await nextTick();
+        expect(picker.props).toMatchObject({
+            value: '2026-04-12',
+            disabled: true,
+            style: { display: 'none' },
+        });
+        (picker.props.onOpen as () => void)();
+        (picker.props.onChange as (event: unknown) => void)({ detail: { value: '2026-04-13' } });
+        expect(events.focus).toHaveBeenCalledTimes(3);
+        expect(events.input).toHaveBeenCalledOnce();
+        app.unmount();
+    });
+
+    it('reuses an unchanged virtual grid when another component changes', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const volume = ref(1);
+        const grid = h(Grid as Component, { virtual: true, height: 100 }, () =>
+            h(GridItem, {}, () => h(Text, { text: 'grid item' })),
+        );
+        const app = renderer.createApp({
+            setup: () => () =>
+                h(Canvas, { width: 200, height: 100 }, () => [
+                    grid,
+                    h(Text, { text: String(volume.value) }),
+                ]),
+        });
+        app.mount(node());
+        await nextTick();
+        await nextTick();
+        const first = (engine.update.mock.lastCall?.[0] as VNode[])[0];
+        volume.value = 2;
+        await nextTick();
+        const latest = engine.update.mock.lastCall?.[0] as VNode[];
+        expect(latest[0]).toBe(first);
+        expect(latest[1].props.text).toBe('2');
+        app.unmount();
+    });
+
+    it('updates a stable virtual grid when a reactive child changes', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const label = ref('first');
+        const grid = h(Grid as Component, { virtual: true, height: 100 }, () =>
+            h(GridItem, {}, () => h(Text, { text: label.value })),
+        );
+        const app = renderer.createApp({
+            setup: () => () => h(Canvas, { width: 200, height: 100 }, () => [grid]),
+        });
+        app.mount(node());
+        await nextTick();
+        await nextTick();
+        const first = (engine.update.mock.lastCall?.[0] as VNode[])[0];
+        label.value = 'second';
+        await nextTick();
+        const second = (engine.update.mock.lastCall?.[0] as VNode[])[0];
+        expect(second.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
+        expect(second.children[0].children[0].props.text).toBe('second');
+        app.unmount();
+    });
+
+    it('uses the latest callback even when all other props are unchanged', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const value = ref('old');
+        const calls: string[] = [];
+        const app = renderer.createApp({
+            setup: () => () => {
+                const current = value.value;
+                return h(Canvas, { width: 200, height: 100 }, () =>
+                    h(Button, { text: 'button', onClick: () => calls.push(current) }),
+                );
+            },
+        });
+        app.mount(node());
+        await nextTick();
+        await nextTick();
+        const tree = engine.update.mock.calls[0][0] as VNode[];
+        const click = tree[0].props.onClick as () => void;
+        value.value = 'new';
+        await nextTick();
+        click();
+        expect(calls).toEqual(['new']);
+        app.unmount();
+    });
+
+    it('updates callbacks and scene changes even when an overlay update is pending', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const value = ref('old');
+        const calls: string[] = [];
+        const app = renderer.createApp({
+            setup: () => () => {
+                const current = value.value;
+                return h(Canvas, { width: 200, height: 100 }, () => [
+                    h(Button, { text: 'button', onClick: () => calls.push(current) }),
+                    h(Text, { text: current }),
+                ]);
+            },
+        });
+        app.mount(node());
+        await nextTick();
+        await nextTick();
+        const initial = engine.update.mock.calls[0][0] as VNode[];
+        const click = initial[0].props.onClick as () => void;
+        engine.bridge?.syncAccessibility?.({ controls: [], order: [] } as AccessibilitySnapshot);
+        value.value = 'new';
+        await nextTick();
+        click();
+        const latest = engine.update.mock.lastCall?.[0] as VNode[];
+        expect(calls).toEqual(['new']);
+        expect(latest[1].props.text).toBe('new');
+        app.unmount();
+    });
+
+    it('uses the current canvas bounds for a wheel event without a preceding pointer event', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const canvas = root.children[0].children[0];
+        const onWheel = canvas.props.onWheel as (event: unknown) => void;
+        onWheel({
+            currentTarget: { getBoundingClientRect: () => ({ left: 30, top: 40, width: 200, height: 100 }) },
+            clientX: 50,
+            clientY: 60,
+            deltaY: 10,
+            preventDefault: () => {},
+        });
+        expect(engine.wheel.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 30, top: 40, width: 200, height: 100,
+        });
+        app.unmount();
+    });
+
+    it('lets slider pointer events reach the canvas and supports keyboard changes', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const change = vi.fn();
+        engine.bridge?.syncAccessibility?.({
+            controls: [{
+                id: 'slider',
+                kind: 'slider',
+                label: 'Volume',
+                layout: {
+                    width: 100,
+                    height: 32,
+                    transform: [1, 0, 0, 1, 0, 0],
+                    visible: true,
+                },
+                disabled: false,
+                min: 0,
+                max: 10,
+                step: 2,
+                value: 4,
+                change,
+            }],
+            order: ['slider'],
+        });
+        await nextTick();
+        const slider = root.children[0].children[1];
+        expect(slider.props.role).toBe('slider');
+        expect(slider.props['aria-valuenow']).toBe(4);
+        expect(slider.props.style).toMatchObject({ pointerEvents: 'none' });
+        const preventDefault = vi.fn();
+        const keydown = slider.props.onKeydown as (event: unknown) => void;
+        keydown({ key: 'ArrowRight', preventDefault });
+        expect(change).toHaveBeenLastCalledWith('6');
+        keydown({ key: 'Home', preventDefault });
+        expect(change).toHaveBeenLastCalledWith('0');
+        expect(preventDefault).toHaveBeenCalledTimes(2);
+        app.unmount();
+    });
+
+    it('queues touch events until asynchronous canvas bounds are available', async () => {
+        let reportBounds: ((bounds: { left: number; top: number; width: number; height: number }) => void) | undefined;
+        const query = {
+            in: () => query,
+            select: () => ({
+                boundingClientRect: (callback: typeof reportBounds) => {
+                    reportBounds = callback;
+                    return query;
+                },
+            }),
+            exec: () => {},
+        };
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+            createSelectorQuery: () => query,
+        });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const canvas = root.children[0].children[0];
+        const event = { changedTouches: [{ identifier: 1, clientX: 60, clientY: 70 }] };
+        (canvas.props.onTouchstart as (event: unknown) => void)(event);
+        (canvas.props.onTouchend as (event: unknown) => void)(event);
+        expect(engine.pointerDown).not.toHaveBeenCalled();
+        reportBounds?.({ left: 30, top: 40, width: 200, height: 100 });
+        expect(engine.pointerDown).toHaveBeenCalledOnce();
+        expect(engine.pointerUp).toHaveBeenCalledOnce();
+        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 30, top: 40, width: 200, height: 100,
+        });
+        app.unmount();
+    });
+});

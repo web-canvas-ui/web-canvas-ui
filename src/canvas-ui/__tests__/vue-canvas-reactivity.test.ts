@@ -1,7 +1,7 @@
-import { createRenderer, h, nextTick, ref } from 'vue';
+import { createRenderer, h, nextTick, ref, type Component } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas } from '../vue/Canvas';
-import { Dialog, Input, Pagination, Table } from '../vue/components';
+import { Dialog, Grid, GridItem, Input, Pagination, Table, Text } from '../vue/components';
 import { compileVueChildren } from '../vue/compile';
 
 const update = vi.hoisted(() => vi.fn());
@@ -65,6 +65,42 @@ afterEach(() => {
 });
 
 describe('Vue Canvas', () => {
+    it('reuses virtual grids until a reactive grid child changes', () => {
+        const label = ref('first');
+        const slot = vi.fn(() => h(GridItem, {}, () => h(Text, { text: label.value })));
+        const grid = h(Grid as Component, { virtual: true, height: 100 }, slot);
+        const first = compileVueChildren(grid)[0];
+        expect(compileVueChildren(grid)[0]).toBe(first);
+        expect(slot).toHaveBeenCalledTimes(1);
+
+        label.value = 'second';
+        const second = compileVueChildren(grid)[0];
+        expect(second).not.toBe(first);
+        expect(second.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
+        expect(second.children[0].children[0].props.text).toBe('second');
+        expect(first.children[0].children[0].props.text).toBe('first');
+        expect(slot).toHaveBeenCalledTimes(2);
+    });
+
+    it('updates a stable virtual grid when a slot dependency changes', async () => {
+        vi.stubGlobal('window', { devicePixelRatio: 1 });
+        const label = ref('first');
+        const grid = h(Grid as Component, { virtual: true, height: 100 }, () =>
+            h(GridItem, {}, () => h(Text, { text: label.value })),
+        );
+        const app = renderer.createApp({
+            setup: () => () => h(Canvas, { width: 400, height: 300 }, () => grid),
+        });
+        app.mount(hostNode());
+        const first = update.mock.lastCall?.[0][0];
+        label.value = 'second';
+        await nextTick();
+        const second = update.mock.lastCall?.[0][0];
+        expect(second.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
+        expect(second.children[0].children[0].props.text).toBe('second');
+        app.unmount();
+    });
+
     it('normalizes table and pagination attributes and retains event handlers', () => {
         const selectionChange = vi.fn();
         const pageChange = vi.fn();
@@ -99,7 +135,10 @@ describe('Vue Canvas', () => {
             showRowBorder: true,
             showVerticalBorder: false,
         });
-        expect(pagination.props).toMatchObject({ pageSize: 20, pageSizeOptions: [10, 20] });
+        expect(pagination.props).toMatchObject({
+            pageSize: 20,
+            pageSizeOptions: [10, 20],
+        });
         expect(table.props.onSelectionChange).toBe(selectionChange);
         expect(pagination.props.onChange).toBe(pageChange);
         expect(pagination.props.onPageSizeChange).toBe(sizeChange);

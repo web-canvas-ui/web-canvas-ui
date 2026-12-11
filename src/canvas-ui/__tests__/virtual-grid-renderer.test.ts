@@ -71,6 +71,20 @@ function makeGrid() {
 }
 
 describe('virtual grid rendering', () => {
+    it('draws directly when offscreen surfaces are unavailable', () => {
+        const { context, fill, drawImage } = makeContext();
+        Object.defineProperty(context.canvas, 'ownerDocument', { value: undefined });
+        vi.stubGlobal('OffscreenCanvas', undefined);
+        try {
+            const renderer = new CanvasRenderer();
+            expect(() => renderer.render(context, makeGrid())).not.toThrow();
+            expect(fill).toHaveBeenCalled();
+            expect(drawImage).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it.each([
         'glassButton',
         'glassCard',

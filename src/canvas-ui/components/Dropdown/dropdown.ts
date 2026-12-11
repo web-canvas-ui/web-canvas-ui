@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { fitText, number, string, themeColor } from '../draw-utils';
+import { roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 import { dropdownMetrics, normalizeDropdownOptions } from './logic';
 
@@ -160,7 +160,7 @@ function drawControlBox(
     focused: boolean,
 ): void {
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = string(
         props.bgColor,
         themeColor(context, '--canvas-ui-dropdown-background', '#fff'),

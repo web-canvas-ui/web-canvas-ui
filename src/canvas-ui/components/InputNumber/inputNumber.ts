@@ -1,6 +1,6 @@
 import type { InputProps, InputDrawProps } from '../Input';
 import { drawInput, textInputHeight } from '../Input';
-import { number, string, themeColor } from '../draw-utils';
+import { roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface InputNumberProps extends Omit<
@@ -33,7 +33,8 @@ export function drawInputNumber(
     const buttonWidth = Math.min(NUMBER_BUTTON_WIDTH, width);
     context.save();
     context.beginPath();
-    context.roundRect(
+    roundRectPath(
+        context,
         0,
         0,
         width,
@@ -55,7 +56,8 @@ export function drawInputNumber(
     context.restore();
 
     context.beginPath();
-    context.roundRect(
+    roundRectPath(
+        context,
         0,
         0,
         width,

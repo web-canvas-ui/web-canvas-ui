@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { fitText, number, string, themeColor } from '../draw-utils';
+import { roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface ButtonProps extends TransformProps {
@@ -28,7 +28,7 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
     const height = number(props.height, 40);
     const radius = number(props.borderRadius, 6);
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = props.pressed
         ? themeColor(context, '--canvas-ui-button-pressed-background', '#0958d9')
         : string(

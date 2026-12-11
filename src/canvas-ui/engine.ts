@@ -1,4 +1,10 @@
-import { descriptorKey, SceneNode, sceneNodesByType } from './scene';
+import {
+    captureReconcileState,
+    descriptorKey,
+    discardTransientReconcileChanges,
+    SceneNode,
+    sceneNodesByType,
+} from './scene';
 import { CanvasRenderer } from './renderer';
 import type {
     CanvasFrameContext,
@@ -50,6 +56,7 @@ import type { TextControlDescription } from './engine/state';
 import { EngineState } from './engine/state';
 import { attachForm, disposeForm } from './engine/forms';
 import type { EngineCore } from './engine/state';
+import type { UploadFileInfo } from './components/Upload/upload';
 
 function pickDefinedTransform(transform: CanvasFrameNodeTransform): CanvasFrameNodeTransform {
     const result: CanvasFrameNodeTransform = {};
@@ -117,7 +124,7 @@ export class CanvasEngine {
 
     constructor(
         context: CanvasRenderingContext2D,
-        inputBridge: WebInputBridge,
+        inputBridge: WebInputBridge<File | UploadFileInfo>,
         onFrame?: CanvasFrameHandler,
         pixelRatio = 1,
         onEvent?: (event: CanvasUIEvent) => void,
@@ -201,11 +208,13 @@ export class CanvasEngine {
             this.syncAccessibility();
         } else {
             this.core.inputBridge.prepareAccessibility?.(undefined);
-            this.core.inputBridge.syncAccessibility?.({ controls: [], order: [] });
+            if (this.core.inputBridge.requiresFunctionalControls) this.syncAccessibility();
+            else this.core.inputBridge.syncAccessibility?.({ controls: [], order: [] });
         }
     }
 
     private reconcile(): void {
+        const reconcileState = this.staticCacheEnabled ? captureReconcileState(this.scene) : null;
         const descriptions: TextControlDescription[] = [];
         this.state.activeVirtualGridKeys.clear();
         this.state.activeScrollViewKeys.clear();
@@ -292,6 +301,8 @@ export class CanvasEngine {
         syncTextControls(this.core, this.state, descriptions, () => this.syncAccessibility());
         syncImages(this.core, this.state, normalized);
         syncVideos(this.core, this.state);
+        // Layout and resource synchronization can temporarily remove and reapply computed props.
+        if (reconcileState) discardTransientReconcileChanges(this.scene, reconcileState);
         this.syncAccessibility();
     }
 
@@ -510,9 +521,14 @@ export class CanvasEngine {
                 mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
             updateTextControlVisibility(this.core, this.state);
         }
-        if (this.accessibilityEnabled)
+        if (this.accessibilityEnabled || this.core.inputBridge.requiresFunctionalControls)
             this.core.inputBridge.syncAccessibility?.(
-                accessibilitySnapshot(this.core, this.state, () => this.syncAccessibility()),
+                accessibilitySnapshot(
+                    this.core,
+                    this.state,
+                    () => this.syncAccessibility(),
+                    !this.accessibilityEnabled,
+                ),
             );
         if (
             this.core.inputBridge.syncPopupOverlays &&

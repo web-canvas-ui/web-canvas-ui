@@ -55,7 +55,7 @@ import type {
 
 export const vueKindSymbol = Symbol.for('rnative55.web-canvas-ui.vue-kind');
 
-type VueUiComponent<Props> =
+export type VueUiComponent<Props> =
     // The `{}` slots are Vue `DefineComponent` generic placeholders; the real prop shape
     // comes from the trailing `Readonly<Props>` argument.
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -64,7 +64,7 @@ type VueUiComponent<Props> =
         [vueKindSymbol]?: ComponentKind;
     };
 
-function createComponent<Props>(kind: ComponentKind): VueUiComponent<Props> {
+export function createComponent<Props>(kind: ComponentKind): VueUiComponent<Props> {
     const component = defineComponent({
         name: `Canvas${kind[0].toUpperCase()}${kind.slice(1)}`,
         inheritAttrs: false,

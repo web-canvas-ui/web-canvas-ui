@@ -1200,9 +1200,8 @@ export class WorkerCanvasEngine {
             return;
         }
         try {
-            const result = registered.callback(...(registered.restoreArgs?.(args) ?? args));
-            const value = await result;
-            this.post({ type: 'callback-result', requestId, value });
+            await registered.callback(...(registered.restoreArgs?.(args) ?? args));
+            this.post({ type: 'callback-result', requestId });
         } catch (error) {
             this.post({
                 type: 'callback-result',

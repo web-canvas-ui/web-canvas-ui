@@ -2,7 +2,7 @@ import type { TransformProps } from '../../types';
 import type { ChoiceOption } from '../../components/ChoiceGroup';
 import type { FormControlProps } from '../../components/Form/form';
 import { choiceOptions, radioSelection } from '../../components/ChoiceGroup';
-import { fitText, number } from '../../components/draw-utils';
+import { roundRectPath, fitText, number } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import type { SceneNode } from '../../scene';
 import { drawGlassButton } from '../GlassButton';
@@ -82,7 +82,7 @@ export function drawGlassTabs(context: CanvasRenderingContext2D, props: GlassTab
     const radius = height / 2;
     context.save();
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = 'rgba(80, 90, 105, 0.18)';
     context.fill();
     context.strokeStyle = 'rgba(255, 255, 255, 0.35)';

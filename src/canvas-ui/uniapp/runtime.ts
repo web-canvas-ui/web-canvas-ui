@@ -7,10 +7,30 @@ import type {
     TextControlProps,
     WebInputBridge,
 } from '../types';
+import type { UploadFileInfo } from '../components/Upload/upload';
+
+/** Web returns File objects; native platforms return uni.chooseFile temp-file objects. */
+export type UniAppFile = File | UploadFileInfo;
 
 export interface UniCanvasElement {
     width: number;
     height: number;
+    getBoundingClientRect?(): UniCanvasBounds;
+}
+
+export interface UniCanvasBounds {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+export interface UniSelectorQuery {
+    in(component: unknown): UniSelectorQuery;
+    select(selector: string): {
+        boundingClientRect(callback: (bounds: UniCanvasBounds | null) => void): UniSelectorQuery;
+    };
+    exec(): void;
 }
 
 export interface CanvasContext {
@@ -49,8 +69,9 @@ export interface UniTouchEvent {
 export interface UniAppRuntime {
     createCanvasContextAsync(options: UniCanvasContextOptions): void;
     getElementById?(id: string): UniCanvasElement | null;
+    createSelectorQuery?(): UniSelectorQuery;
     getDeviceInfo(): { devicePixelRatio?: number };
-    createVideoContext?(id: string): UniVideoContext | null;
+    createVideoContext?(id: string, component?: unknown): UniVideoContext | null;
 }
 
 export interface UniVideoContext {
@@ -94,15 +115,24 @@ export interface UniInputEntry {
     focus: boolean;
 }
 
-export class UniInputBridge implements WebInputBridge {
+export class UniInputBridge implements WebInputBridge<UniAppFile> {
     readonly deferImageErrors = false;
     readonly nativeEmailCaret = true;
+    readonly requiresFunctionalControls = true;
     private visible = true;
     private readonly mounted = new Map<string, UniInputEntry>();
     private readonly videos = new Map<string, UniVideoEntry>();
     private accessibility: AccessibilitySnapshot = { controls: [], order: [] };
+    private readonly onChange: () => void;
+    private readonly component?: unknown;
 
-    constructor(private readonly onChange: () => void = () => {}) {}
+    constructor(
+        onChange: () => void = () => {},
+        component?: unknown,
+    ) {
+        this.onChange = onChange;
+        this.component = component;
+    }
 
     mount(
         id: string,
@@ -255,7 +285,7 @@ export class UniInputBridge implements WebInputBridge {
     pickFiles(
         accept: string | undefined,
         multiple: boolean,
-        onChange: (files: File[]) => void,
+        onChange: (files: UniAppFile[]) => void,
     ): void {
         const runtime = (
             globalThis as typeof globalThis & {
@@ -265,15 +295,7 @@ export class UniInputBridge implements WebInputBridge {
                         type?: 'image' | 'video' | 'audio' | 'all';
                         extension?: string[];
                         success(result: {
-                            tempFiles: Array<
-                                | File
-                                | {
-                                      name: string;
-                                      path: string;
-                                      size: number;
-                                      type: string;
-                                  }
-                            >;
+                            tempFiles: UniAppFile[];
                         }): void;
                         fail(error: unknown): void;
                     }): void;
@@ -288,14 +310,9 @@ export class UniInputBridge implements WebInputBridge {
         runtime.chooseFile({
             count: multiple ? 100 : 1,
             type: chooseFileType(accept),
-            extension: accept
-                ?.split(',')
-                .map((value) => value.trim())
-                .filter((value) => value.startsWith('.') && value.length > 1)
-                .map((value) => value.slice(1))
-                .filter(Boolean),
+            extension: chooseFileExtensions(accept),
             success: ({ tempFiles }) => {
-                onChange(tempFiles.map(uniFile));
+                onChange(tempFiles);
             },
             fail: (error) => {
                 console.error('[canvas-ui/uniapp] Failed to choose files.', error);
@@ -311,6 +328,8 @@ export class UniInputBridge implements WebInputBridge {
         onFrame: UniVideoEntry['onFrame'],
     ): CanvasVideoResource {
         const runtime = getUniRuntime();
+        let currentTime = 0;
+        const videoContext = () => runtime.createVideoContext?.(id, this.component);
         const state: UniVideoEntry['state'] = {
             workerProxy: true,
             readyState: 0,
@@ -325,24 +344,26 @@ export class UniInputBridge implements WebInputBridge {
             loop: false,
             play: () => {
                 state.paused = false;
-                runtime.createVideoContext?.(id)?.play();
+                videoContext()?.play();
                 return Promise.resolve();
             },
             pause: () => {
                 state.paused = true;
-                runtime.createVideoContext?.(id)?.pause();
+                videoContext()?.pause();
             },
-            update: (next) => Object.assign(state, next),
+            update: ({ currentTime: nextTime, ...next }) => {
+                if (nextTime !== undefined) currentTime = nextTime;
+                Object.assign(state, next);
+            },
         };
         Object.defineProperty(state, 'currentTime', {
             get: () => currentTime,
             set: (value: number) => {
                 currentTime = value;
-                runtime.createVideoContext?.(id)?.seek(value);
+                videoContext()?.seek(value);
             },
             configurable: true,
         });
-        let currentTime = 0;
         const entry: UniVideoEntry = {
             id,
             src,
@@ -356,9 +377,9 @@ export class UniInputBridge implements WebInputBridge {
                 frame: undefined,
                 captureFrame: () => onLoad(null),
                 enterFullscreen: () =>
-                    runtime.createVideoContext?.(id)?.requestFullScreen?.({ direction: 90 }),
+                    videoContext()?.requestFullScreen?.({ direction: 90 }),
                 dispose: () => {
-                    runtime.createVideoContext?.(id)?.stop?.();
+                    videoContext()?.stop?.();
                     this.videos.delete(id);
                     this.onChange();
                 },
@@ -412,39 +433,11 @@ function chooseFileType(
             : 'all';
     }
 
-    function uniFile(
-        file:
-            | File
-            | {
-                  name: string;
-                  path: string;
-                  size: number;
-                  type: string;
-              },
-    ): File {
-        if (typeof File === 'function' && file instanceof File) return file;
-        const extension = file.name.split('.').at(-1)?.toLowerCase() ?? '';
-        const mimeTypes: Record<string, string> = {
-            jpg: 'image/jpeg',
-            jpeg: 'image/jpeg',
-            png: 'image/png',
-            gif: 'image/gif',
-            webp: 'image/webp',
-            mp4: 'video/mp4',
-            mov: 'video/quicktime',
-            mp3: 'audio/mpeg',
-            wav: 'audio/wav',
-            pdf: 'application/pdf',
-        };
-        const result =
-            typeof File === 'function'
-                ? new File([], file.name, { type: mimeTypes[extension] ?? file.type })
-                : ({ name: file.name, size: file.size, type: mimeTypes[extension] ?? file.type } as File);
-        Object.defineProperties(result, {
-            path: { value: file.path, enumerable: true },
-            size: { value: file.size, configurable: true },
-        });
-        return result;
+function chooseFileExtensions(accept: string | undefined): string[] | undefined {
+    const entries = accept?.split(',').map((value) => value.trim()).filter(Boolean);
+    if (!entries?.length || entries.some((value) => !value.startsWith('.') || value.length < 2))
+        return undefined;
+    return entries;
 }
 
 export function getUniRuntime(): UniAppRuntime {

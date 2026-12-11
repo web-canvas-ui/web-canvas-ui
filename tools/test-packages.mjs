@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
@@ -157,7 +157,20 @@ for (const framework of frameworks) {
 }
 
 const uniappEntry = join(root, 'dist', 'packages', 'uniapp', 'index.js');
-const uniappExports = await import(pathToFileURL(uniappEntry));
+const uniappTestEntry = join(dirname(uniappEntry), 'index.node-test.mjs');
+const uniappEntrySource = readFileSync(uniappEntry, 'utf8');
+const nodeCompatibleUniappEntry = uniappEntrySource.replace(
+    /^import ([\w$]+) from ["']\.\/uniapp\/NativeDatePicker\.uvue["'];$/m,
+    'const $1 = {};',
+);
+assert.notEqual(nodeCompatibleUniappEntry, uniappEntrySource, 'uniapp: missing native picker import');
+writeFileSync(uniappTestEntry, nodeCompatibleUniappEntry);
+let uniappExports;
+try {
+    uniappExports = await import(pathToFileURL(uniappTestEntry).href);
+} finally {
+    rmSync(uniappTestEntry, { force: true });
+}
 assert(uniappExports.Canvas && uniappExports.Video, 'uniapp: missing core public exports');
 for (const glassComponent of glassComponents) {
     assert(uniappExports[glassComponent], `uniapp: missing ${glassComponent} export`);

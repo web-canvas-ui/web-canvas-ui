@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import { createComponent } from '../../components/shared';
-import { number } from '../../components/draw-utils';
+import { roundRectPath, number } from '../../components/draw-utils';
 import { prepareGlassSurface, refractBackdrop } from '../GlassButton/logic';
 
 export interface GlassCardProps extends TransformProps {
@@ -24,7 +24,7 @@ export function drawGlassCard(context: CanvasRenderingContext2D, props: GlassCar
     context.shadowBlur = 18;
     context.shadowOffsetY = 8;
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = 'rgba(255, 255, 255, 0.18)';
     context.fill();
     context.restore();
@@ -33,7 +33,7 @@ export function drawGlassCard(context: CanvasRenderingContext2D, props: GlassCar
     const surface = layer.context;
     surface.save();
     surface.beginPath();
-    surface.roundRect(0, 0, width, height, radius);
+    roundRectPath(surface, 0, 0, width, height, radius);
     surface.clip();
     if (backdrop) {
         surface.save();
@@ -59,7 +59,8 @@ export function drawGlassCard(context: CanvasRenderingContext2D, props: GlassCar
     surface.fillStyle = highlight;
     surface.fillRect(0, 0, width, height);
     surface.beginPath();
-    surface.roundRect(
+    roundRectPath(
+        surface,
         0.5,
         0.5,
         Math.max(0, width - 1),

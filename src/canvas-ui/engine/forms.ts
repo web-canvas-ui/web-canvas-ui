@@ -1,9 +1,18 @@
-import type { FormErrors, FormProps, FormRule } from '../components/Form';
-import type { FormController, FormValue, FormValues } from '../components/Form/controller';
+import type {
+    FormErrors,
+    FormProps as SharedFormProps,
+    FormRule as SharedFormRule,
+} from '../components/Form';
+import type {
+    FormController as SharedFormController,
+    FormValue as SharedFormValue,
+    FormValues as SharedFormValues,
+} from '../components/Form/controller';
+import type { UploadFileInfo } from '../components/Upload/upload';
 import {
     bindFormController,
     unbindFormController,
-    type FormBinding,
+    type FormBinding as SharedFormBinding,
 } from '../components/Form/controller';
 import type { ComponentKind, VNode } from '../types';
 import { IDENTITY_TRANSFORM } from '../types';
@@ -13,6 +22,14 @@ import { isSliderKind, isSwitchKind, isCheckboxKind } from '../components/shared
 import { controlSize } from './nodes';
 import { multiplyTransform } from './transform';
 import { skipNodeForNullishProp, skipNullishNode } from './nullish-props';
+
+type FormFile = File | UploadFileInfo;
+type FormProps = SharedFormProps<FormFile>;
+type FormRule = SharedFormRule<FormFile>;
+type FormController = SharedFormController<FormFile>;
+type FormValue = SharedFormValue<FormFile>;
+type FormValues = SharedFormValues<FormFile>;
+type FormBinding = SharedFormBinding<FormFile>;
 
 interface Field {
     name: string;
@@ -77,6 +94,18 @@ function copyValues(values: FormValues): FormValues {
     );
 }
 
+function isFormFile(value: unknown): value is FormFile {
+    if (typeof File !== 'undefined' && value instanceof File) return true;
+    if (!value || typeof value !== 'object') return false;
+    const file = value as Partial<UploadFileInfo>;
+    return (
+        typeof file.name === 'string' &&
+        typeof file.path === 'string' &&
+        typeof file.size === 'number' &&
+        typeof file.type === 'string'
+    );
+}
+
 function isFormValue(value: unknown): value is FormValue {
     return (
         value === null ||
@@ -85,7 +114,7 @@ function isFormValue(value: unknown): value is FormValue {
         (typeof value === 'number' && Number.isFinite(value)) ||
         (Array.isArray(value) &&
             (value.every((item) => typeof item === 'string') ||
-                (typeof File !== 'undefined' && value.every((item) => item instanceof File))))
+                value.every(isFormFile)))
     );
 }
 
@@ -222,8 +251,7 @@ function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
     if (kind === 'upload')
         return (
             Array.isArray(value) &&
-            (value.length === 0 ||
-                (typeof File !== 'undefined' && value.every((item) => item instanceof File)))
+            value.every(isFormFile)
         );
     if (isSwitchKind(kind)) return typeof value === 'boolean';
     if (isSliderKind(kind)) return typeof value === 'number';

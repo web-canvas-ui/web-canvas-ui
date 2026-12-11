@@ -3,6 +3,7 @@ import { h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../engine';
 import { createFormController } from '../components/Form/controller';
+import type { UniAppFile } from '../uniapp/runtime';
 import { drawText } from '../components/Text';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { validateFormField } from '../engine/forms';
@@ -134,6 +135,22 @@ function setup() {
 }
 
 describe('form validation', () => {
+    it('retains uni-app path-based files in upload form fields', () => {
+        const { engine } = setup();
+        const controller = createFormController<UniAppFile>();
+        const initial = { name: 'first.png', path: '/first.png', size: 12, type: 'image' };
+        const next = { name: 'second.png', path: '/second.png', size: 24, type: 'image' };
+        engine.update([
+            node('form', { controller, initialValues: { upload: [initial] } }, [
+                node('formItem', { name: 'upload' }, [node('upload')]),
+            ]),
+        ]);
+        expect(controller.getFieldValue('upload')).toEqual([initial]);
+        controller.setFieldValue('upload', [next]);
+        expect(controller.getFieldValue('upload')).toEqual([next]);
+        engine.destroy();
+    });
+
     it('updates and resets a GlassInput form field', () => {
         const { engine, mounted, click } = setup();
         const controller = createFormController();

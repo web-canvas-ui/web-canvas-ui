@@ -51,7 +51,7 @@ import {
     GlassInput,
 } from '../canvas-ui/react';
 import { createCarouselController, message } from '../canvas-ui/apis';
-import type { TableColumn, TableRow } from '../canvas-ui/react';
+import type { CustomDrawClickEvent, TableColumn, TableRow } from '../canvas-ui/react';
 import './index.css';
 import videoSrc from '../assets/test.mp4?url';
 const TOTAL_ROWS = 500;
@@ -175,12 +175,12 @@ function DemoApp() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [tableData] = useState(() => generateData(TOTAL_ROWS));
-    const [filter, setFilter] = useState('');
+    const [filter] = useState('');
     const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-    const [borderColor, setBorderColor] = useState('#e5e7eb');
-    const [borderWidth, setBorderWidth] = useState(1);
-    const [showRowBorder, setShowRowBorder] = useState(false);
-    const [showVerticalBorder, setShowVerticalBorder] = useState(true);
+    const [borderColor] = useState('#e5e7eb');
+    const [borderWidth] = useState(1);
+    const [showRowBorder] = useState(false);
+    const [showVerticalBorder] = useState(true);
     const filteredData = useMemo(() => {
         let result = tableData;
         if (filter) {
@@ -194,7 +194,7 @@ function DemoApp() {
             );
         }
         return result;
-    }, [data, filter]);
+    }, [tableData, filter]);
     const totalWidth = COLUMNS.reduce((sum, c) => sum + c.width, 0) + 56; // + selection column
 
     const items = [
@@ -270,7 +270,7 @@ function DemoApp() {
         setOpen(!open);
     };
 
-    const onCanvasEvent = (event: any) => {
+    const onCanvasEvent = (event: CustomDrawClickEvent) => {
         console.log('Canvas event:', event);
     };
     const handleFiles = (files: File[]) => {
@@ -612,7 +612,7 @@ function DemoApp() {
                     <Input x={12} y={60} placeholder="姓名" />
                     <Input x={12} y={100} placeholder="邮箱" />
                     <Stack x={12} y={140} gap={24}>
-                        {filteredData.map((item, index) => (
+                        {filteredData.map((_, index) => (
                             <Input key={index} placeholder={`邮箱${index + 1}`} />
                         ))}
                     </Stack>

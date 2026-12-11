@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { number, string, themeColor } from '../draw-utils';
+import { roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface SliderProps extends TransformProps, FormControlProps {
@@ -31,14 +31,14 @@ export function drawSlider(context: CanvasRenderingContext2D, props: SliderProps
     const radius = Math.min(8, height / 3);
     const thumbX = radius + ratio * Math.max(0, width - radius * 2);
     context.beginPath();
-    context.roundRect(radius, centerY - 3, Math.max(0, width - radius * 2), 6, 3);
+    roundRectPath(context, radius, centerY - 3, Math.max(0, width - radius * 2), 6, 3);
     context.fillStyle = string(
         props.trackColor,
         themeColor(context, '--canvas-ui-slider-track', '#f0f0f0'),
     );
     context.fill();
     context.beginPath();
-    context.roundRect(radius, centerY - 3, Math.max(0, thumbX - radius), 6, 3);
+    roundRectPath(context, radius, centerY - 3, Math.max(0, thumbX - radius), 6, 3);
     context.fillStyle = string(
         props.activeColor,
         themeColor(context, '--canvas-ui-slider-active', '#1677ff'),

@@ -1,25 +1,34 @@
-export type FormValue = string | number | boolean | string[] | File[] | null;
-export type FormValues = Record<string, FormValue>;
+import type { UploadFileInfo } from '../Upload/upload';
 
-export interface FormController {
-    getValues(): FormValues;
-    getFieldValue(name: string): FormValue;
-    setFieldValue(name: string, value: FormValue): void;
+type FormFile = File | UploadFileInfo;
+export type FormValue<TFile extends FormFile = File> =
+    | string
+    | number
+    | boolean
+    | string[]
+    | TFile[]
+    | null;
+export type FormValues<TFile extends FormFile = File> = Record<string, FormValue<TFile>>;
+
+export interface FormController<TFile extends FormFile = File> {
+    getValues(): FormValues<TFile>;
+    getFieldValue(name: string): FormValue<TFile>;
+    setFieldValue(name: string, value: FormValue<TFile>): void;
 }
 
-export interface FormBinding extends FormController {
+export interface FormBinding<TFile extends FormFile = File> extends FormController<TFile> {
     owner: object;
 }
 
-const controllers = new WeakMap<FormController, FormBinding | null>();
+const controllers = new WeakMap<object, FormBinding<FormFile> | null>();
 
-export function createFormController(): FormController {
+export function createFormController<TFile extends FormFile = File>(): FormController<TFile> {
     const binding = () => {
         const current = controllers.get(controller);
         if (!current) throw new Error('Form controller is not attached to a mounted Form.');
-        return current;
+        return current as FormBinding<TFile>;
     };
-    const controller: FormController = {
+    const controller: FormController<TFile> = {
         getValues: () => binding().getValues(),
         getFieldValue: (name) => binding().getFieldValue(name),
         setFieldValue: (name, value) => binding().setFieldValue(name, value),
@@ -28,7 +37,10 @@ export function createFormController(): FormController {
     return controller;
 }
 
-export function bindFormController(controller: FormController, binding: FormBinding): void {
+export function bindFormController(
+    controller: FormController<FormFile>,
+    binding: FormBinding<FormFile>,
+): void {
     if (!controllers.has(controller))
         throw new TypeError('Use createFormController() to create a Form controller.');
     const current = controllers.get(controller);
@@ -37,6 +49,6 @@ export function bindFormController(controller: FormController, binding: FormBind
     controllers.set(controller, binding);
 }
 
-export function unbindFormController(controller: FormController, owner: object): void {
+export function unbindFormController(controller: FormController<FormFile>, owner: object): void {
     if (controllers.get(controller)?.owner === owner) controllers.set(controller, null);
 }

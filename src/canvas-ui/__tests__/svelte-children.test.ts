@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ComponentKind } from '../types';
 import {
     buildTree,
+    createBatchedRootScope,
     createChildScope,
     createDeferredChildScope,
     createRootScope,
@@ -10,6 +11,48 @@ import {
 } from '../svelte/registry';
 
 describe('Svelte child registration', () => {
+    it('coalesces synchronous updates and submits the latest scene', async () => {
+        const scenes: unknown[] = [];
+        const root = createBatchedRootScope(() => scenes.push(buildTree(root)));
+        const slider = registerNode(root, 'slider', { value: 1 });
+        slider.update({ value: 2 });
+        slider.update({ value: 3 });
+        expect(scenes).toEqual([]);
+        await Promise.resolve();
+        expect(scenes).toHaveLength(1);
+        expect(scenes[0]).toMatchObject([{ type: 'slider', props: { value: 3 } }]);
+
+        slider.update({ value: 4 });
+        await Promise.resolve();
+        expect(scenes).toHaveLength(2);
+    });
+
+    it('reuses unchanged virtual grids and invalidates them on nested changes', () => {
+        const root = createRootScope(() => {});
+        const gridScope = createChildScope(root);
+        const itemScope = createChildScope(gridScope);
+        registerNode(root, 'grid', { virtual: true }, gridScope);
+        registerNode(gridScope, 'gridItem', {}, itemScope);
+        const text = registerNode(itemScope, 'text', { text: 'first' });
+        const slider = registerNode(root, 'slider', { value: 1 });
+        const first = buildTree(root)[0];
+
+        slider.update({ value: 2 });
+        expect(buildTree(root)[0]).toBe(first);
+
+        text.update({ text: 'second' });
+        const second = buildTree(root)[0];
+        expect(second).not.toBe(first);
+        expect(second.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
+        expect(second.children[0].children[0].props.text).toBe('second');
+        expect(first.children[0].children[0].props.text).toBe('first');
+
+        text.dispose();
+        const third = buildTree(root)[0];
+        expect(third.props._gridCacheToken).not.toBe(second.props._gridCacheToken);
+        expect(third.children[0].children).toEqual([]);
+    });
+
     const leafKinds: ComponentKind[] = [
         'rect',
         'circle',
@@ -46,7 +89,10 @@ describe('Svelte child registration', () => {
         expect(buildTree(scope)).toEqual([]);
         expect(changed).not.toHaveBeenCalled();
 
-        const registration = registerNode(scope, kind, { key: 'one', text: 'original' });
+        const registration = registerNode(scope, kind, {
+            key: 'one',
+            text: 'original',
+        });
         expect(() => registration.update({ children })).toThrow('does not accept children');
         expect(buildTree(scope)[0]).toMatchObject({
             key: 'one',

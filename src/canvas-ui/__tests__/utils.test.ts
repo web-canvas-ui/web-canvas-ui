@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { measureLines, number, string, wrapText } from '../components/draw-utils';
+import { describe, expect, it, vi } from 'vitest';
+import {
+    ellipsePath,
+    measureLines,
+    number,
+    roundRectPath,
+    string,
+    wrapText,
+} from '../components/draw-utils';
+import { drawSlider } from '../components/Slider/slider';
 import { componentHeight, componentWidth } from '../components/size';
 
 // A measureText stub: every glyph is treated as 5px wide so wrapping is deterministic.
@@ -8,6 +16,84 @@ function makeContext(): CanvasRenderingContext2D {
         measureText: (text: string) => ({ width: text.length * 5 }),
     } as unknown as CanvasRenderingContext2D;
 }
+
+describe('rounded rectangle paths', () => {
+    function fallbackContext(): CanvasRenderingContext2D {
+        return {
+            moveTo: vi.fn(),
+            lineTo: vi.fn(),
+            arcTo: vi.fn(),
+            rect: vi.fn(),
+            closePath: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+    }
+
+    it('uses the native path when available', () => {
+        const context = fallbackContext();
+        context.roundRect = vi.fn();
+        roundRectPath(context, 1, 2, 20, 10, 4);
+        expect(context.roundRect).toHaveBeenCalledWith(1, 2, 20, 10, 4);
+        expect(context.arcTo).not.toHaveBeenCalled();
+    });
+
+    describe('ellipse paths', () => {
+        it('uses the native ellipse when available', () => {
+            const context = { ellipse: vi.fn() } as unknown as CanvasRenderingContext2D;
+            ellipsePath(context, 1, 2, 3, 4, 0.5, 0, Math.PI, true);
+            expect(context.ellipse).toHaveBeenCalledWith(1, 2, 3, 4, 0.5, 0, Math.PI, true);
+        });
+
+        it('constructs an ellipse with transformed arcs and restores the context', () => {
+            const context = {
+                save: vi.fn(),
+                translate: vi.fn(),
+                rotate: vi.fn(),
+                scale: vi.fn(),
+                arc: vi.fn(),
+                restore: vi.fn(),
+            } as unknown as CanvasRenderingContext2D;
+            ellipsePath(context, 1, 2, 3, 4, 0.5, 0, Math.PI, true);
+            expect(context.translate).toHaveBeenCalledWith(1, 2);
+            expect(context.rotate).toHaveBeenCalledWith(0.5);
+            expect(context.scale).toHaveBeenCalledWith(3, 4);
+            expect(context.arc).toHaveBeenCalledWith(0, 0, 1, 0, Math.PI, true);
+            expect(context.restore).toHaveBeenCalledOnce();
+            expect(() => ellipsePath(context, 0, 0, -1, 2, 0, 0, 1, false)).toThrow(RangeError);
+        });
+    });
+
+    it('constructs a clamped path without beginning or painting it', () => {
+        const context = fallbackContext();
+        roundRectPath(context, 10, 20, 20, 10, 30);
+        expect(context.moveTo).toHaveBeenCalledWith(15, 20);
+        expect(context.arcTo).toHaveBeenNthCalledWith(1, 30, 20, 30, 25, 5);
+        expect(context.arcTo).toHaveBeenCalledTimes(4);
+        expect(context.closePath).toHaveBeenCalledOnce();
+    });
+
+    it('preserves negative dimensions and handles square or invalid radii', () => {
+        const context = fallbackContext();
+        roundRectPath(context, 30, 20, -20, 10, 3);
+        expect(context.moveTo).toHaveBeenCalledWith(27, 20);
+        expect(context.arcTo).toHaveBeenNthCalledWith(1, 10, 20, 10, 23, 3);
+        roundRectPath(context, 0, 0, 0, 10, 5);
+        expect(context.rect).toHaveBeenCalledWith(0, 0, 0, 10);
+        expect(() => roundRectPath(context, 0, 0, 10, 10, -1)).toThrow(RangeError);
+    });
+
+    it('draws a slider when roundRect is unavailable', () => {
+        const context = Object.assign(fallbackContext(), {
+            beginPath: vi.fn(),
+            fill: vi.fn(),
+            stroke: vi.fn(),
+            arc: vi.fn(),
+            canvas: {},
+        });
+        drawSlider(context, { width: 100, height: 32, value: 50 });
+        expect(context.arcTo).toHaveBeenCalledTimes(8);
+        expect(context.fill).toHaveBeenCalledTimes(3);
+    });
+});
 
 describe('number coercion', () => {
     it('returns finite numbers as-is', () => {

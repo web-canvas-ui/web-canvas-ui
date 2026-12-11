@@ -4,19 +4,25 @@ export {
     createCarouselController,
     type CarouselController,
 } from '../components/Carousel/controller';
-export {
-    createFormController,
-    type FormController,
-    type FormValue,
-    type FormValues,
+import {
+    createFormController as createSharedFormController,
+    type FormController as SharedFormController,
+    type FormValue as SharedFormValue,
+    type FormValues as SharedFormValues,
 } from '../components/Form/controller';
+import type { UniAppFile } from './runtime';
+
+export type FormController = SharedFormController<UniAppFile>;
+export type FormValue = SharedFormValue<UniAppFile>;
+export type FormValues = SharedFormValues<UniAppFile>;
+export const createFormController = (): FormController => createSharedFormController<UniAppFile>();
 
 interface UniToastRuntime {
     showToast(options: {
         title: string;
         icon: 'none' | 'success' | 'error' | 'loading';
         duration: number;
-        complete?(): void;
+        fail?(error: unknown): void;
     }): void;
     hideToast?(): void;
 }
@@ -43,9 +49,11 @@ function show(type: AlertType, content: string, options: MessageOptions = {}): M
 
     currentClose?.();
     let closed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const close = () => {
         if (closed) return;
         closed = true;
+        if (timer !== undefined) clearTimeout(timer);
         if (currentClose === close) {
             runtime.hideToast?.();
             currentClose = null;
@@ -57,9 +65,12 @@ function show(type: AlertType, content: string, options: MessageOptions = {}): M
         title: content,
         icon: type === 'success' ? 'success' : type === 'error' ? 'error' : 'none',
         duration: duration > 0 ? Math.round(duration * 1000) : MAX_TIMEOUT,
-        complete: close,
+        fail: (error) => {
+            console.error('[canvas-ui/uniapp] Failed to show toast.', error);
+            close();
+        },
     });
-    if (duration > 0) setTimeout(close, duration * 1000);
+    if (!closed && duration > 0) timer = setTimeout(close, duration * 1000);
     return { close };
 }
 

@@ -1,6 +1,17 @@
-import { Comment, Fragment, Text as VueText, isVNode, type VNode as VueVNode } from 'vue';
+import {
+    Comment,
+    Fragment,
+    Text as VueText,
+    computed,
+    isVNode,
+    type ComputedRef,
+    type VNode as VueVNode,
+} from 'vue';
 import type { ComponentKind, VNode } from '../types';
 import { vueKindSymbol } from './components';
+
+const compiledGrids = new WeakMap<VueVNode, ComputedRef<VNode[]>>();
+let nextGridCacheToken = 1;
 
 function childrenOf(node: VueVNode): unknown[] {
     if (Array.isArray(node.children)) return node.children;
@@ -86,8 +97,23 @@ function compileChild(child: unknown, path: string): VNode[] {
         );
     }
 
+    if (kind === 'grid' && child.props?.virtual === true) {
+        let cached = compiledGrids.get(child);
+        if (!cached) {
+            cached = computed(() => compileNode(child, kind, path));
+            compiledGrids.set(child, cached);
+        }
+        return cached.value;
+    }
+
+    return compileNode(child, kind, path);
+}
+
+function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[] {
     const props = { ...(child.props ?? {}) } as Record<string, unknown>;
+    if (kind === 'grid' && props.virtual === true) props._gridCacheToken = nextGridCacheToken++;
     for (const [kebab, camel] of [
+        ['default-value', 'defaultValue'],
         ['flex-grow', 'flexGrow'],
         ['flex-shrink', 'flexShrink'],
         ['row-height', 'rowHeight'],

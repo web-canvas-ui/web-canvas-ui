@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { measureTextWidth, number, string, themeColor } from '../draw-utils';
+import { roundRectPath, measureTextWidth, number, string, themeColor } from '../draw-utils';
 
 export interface ChoiceOption {
     label: string;
@@ -101,7 +101,7 @@ export function drawChoiceGroup(
             }
         } else {
             context.beginPath();
-            context.roundRect(offsetX + 1, centerY - 8, 16, 16, 3);
+            roundRectPath(context, offsetX + 1, centerY - 8, 16, 16, 3);
             context.fill();
             context.stroke();
             if (isSelected) {

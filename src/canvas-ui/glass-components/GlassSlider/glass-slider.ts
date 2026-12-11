@@ -1,5 +1,5 @@
 import type { SliderProps } from '../../components/Slider';
-import { number, themeColor } from '../../components/draw-utils';
+import { roundRectPath, number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
 
@@ -55,7 +55,7 @@ export function drawGlassSlider(
     const trackWidth = Math.max(0, width - radius * 2);
     context.save();
     context.beginPath();
-    context.roundRect(radius, y - trackHeight / 2, trackWidth, trackHeight, trackHeight / 2);
+    roundRectPath(context, radius, y - trackHeight / 2, trackWidth, trackHeight, trackHeight / 2);
     context.fillStyle = 'rgba(80, 90, 105, 0.22)';
     context.fill();
     context.strokeStyle = 'rgba(255, 255, 255, 0.45)';
@@ -63,7 +63,14 @@ export function drawGlassSlider(
     context.stroke();
     if (x > radius) {
         context.beginPath();
-        context.roundRect(radius, y - trackHeight / 2, x - radius, trackHeight, trackHeight / 2);
+        roundRectPath(
+            context,
+            radius,
+            y - trackHeight / 2,
+            x - radius,
+            trackHeight,
+            trackHeight / 2,
+        );
         context.fillStyle = themeColor(context, '--canvas-ui-slider-active', '#1677ff');
         context.fill();
     }

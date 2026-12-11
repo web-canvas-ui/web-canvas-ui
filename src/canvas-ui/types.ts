@@ -339,6 +339,7 @@ export interface AccessibleControl {
     error?: string;
     pointerInteractive?: boolean;
     pressedFeedback?: boolean;
+    setPressed?: (pressed: boolean) => void;
     activate?: () => void;
     focus?: () => void;
     change?: (value: string) => void;
@@ -350,13 +351,17 @@ export interface AccessibleControl {
 export interface AccessibilitySnapshot {
     controls: AccessibleControl[];
     order: string[];
+    dropdownPopups?: Array<{ id: string; layout: InputLayout }>;
     alerts?: Array<{ id: string; text: string; assertive: boolean }>;
     dialog?: { id: string; label: string; cancel: () => void };
 }
 
-export interface WebInputBridge {
+export interface WebInputBridge<
+    TFile extends File | import('./components/Upload/upload').UploadFileInfo = File,
+> {
     readonly deferImageErrors?: boolean;
     readonly nativeEmailCaret?: boolean;
+    readonly requiresFunctionalControls?: boolean;
     mount(
         id: string,
         props: TextControlProps,
@@ -370,7 +375,7 @@ export interface WebInputBridge {
     pickFiles(
         accept: string | undefined,
         multiple: boolean,
-        onChange: (files: File[]) => void,
+        onChange: (files: TFile[]) => void,
     ): void;
     setOverlayVisible(visible: boolean): void;
     prepareAccessibility?(dialogId: string | undefined): void;

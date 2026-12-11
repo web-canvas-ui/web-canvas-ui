@@ -12,7 +12,9 @@ import {
     type VNode as VueVNode,
 } from 'vue';
 import { CanvasEngine } from '../engine';
+import NativeDatePicker from './NativeDatePicker.uvue';
 import type {
+    AccessibleControl,
     CanvasEventTarget,
     CanvasFrameHandler,
     CanvasPointerEvent,
@@ -40,6 +42,7 @@ import {
     type CanvasContext,
     type UniInputEntry,
     type UniCanvasElement,
+    type UniAppFile,
     type UniTouchEvent,
 } from './runtime';
 
@@ -103,7 +106,7 @@ export interface UniAppCanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
-    inputBridge?: WebInputBridge;
+    inputBridge?: WebInputBridge<UniAppFile>;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
@@ -125,7 +128,7 @@ export const Canvas = defineComponent({
         accessibility: { type: Boolean, default: false },
         staticCache: { type: Boolean, default: false },
         inputBridge: {
-            type: Object as PropType<WebInputBridge>,
+            type: Object as PropType<WebInputBridge<UniAppFile>>,
             default: undefined,
         },
         onReady: { type: Function as PropType<() => void>, default: undefined },
@@ -138,18 +141,79 @@ export const Canvas = defineComponent({
         const canvasId = `web-canvas-ui-${++nextCanvasId}`;
         const activePointers = new Set<number>();
         const inputRevision = ref(0);
+        const pressedControl = ref<string | null>(null);
+        let activePressedControl: AccessibleControl | null = null;
+        const releasePressed = (id: string) => {
+            if (activePressedControl?.id !== id) return;
+            activePressedControl.setPressed?.(false);
+            activePressedControl = null;
+            pressedControl.value = null;
+        };
+        const startPressed = (control: AccessibleControl) => {
+            if (control.disabled || (!control.pressedFeedback && !control.setPressed)) return;
+            if (activePressedControl?.id === control.id) return;
+            if (activePressedControl) releasePressed(activePressedControl.id);
+            activePressedControl = control;
+            pressedControl.value = control.id;
+            control.setPressed?.(true);
+        };
         let canvasBounds = { left: 0, top: 0, width: props.width, height: props.height };
         let context: CanvasRenderingContext2D | null = null;
         let engine: CanvasEngine | null = null;
         let mounted = false;
         let renderedTree: ReturnType<typeof compileVueChildren> = [];
         let pixelRatio = 1;
-        let ownedBridge: WebInputBridge | null = null;
+        let ownedBridge: WebInputBridge<UniAppFile> | null = null;
         let defaultInputBridge: UniInputBridge | null = null;
-        let nativeInputRenderPending = false;
         let carouselBindings = new Map<string, CarouselController>();
         let engineTree: ReturnType<typeof compileVueChildren> = [];
         const composingInputs = new Set<string>();
+        let pendingTouchEvents: Array<() => void> | null = null;
+        let touchBoundsReady = false;
+        type Callback = (...args: unknown[]) => unknown;
+        type CallbackSlot = { current: Callback; invoke: Callback };
+        let callbacks = new Map<string, CallbackSlot>();
+        const callbackFreeNodes = new WeakSet<VNode>();
+        let callbackDrawChanged = false;
+
+        const stabilizeCallbacks = (nodes: VNode[]): VNode[] => {
+            const nextCallbacks = new Map<string, CallbackSlot>();
+            const visit = (children: VNode[], parent: string): VNode[] =>
+                children.map((node, index) => {
+                    if (callbackFreeNodes.has(node)) return node;
+                    const path = `${parent}/${index}:${node.type}:${JSON.stringify(node.key)}`;
+                    let nextProps = node.props;
+                    for (const [name, value] of Object.entries(node.props)) {
+                        if (typeof value !== 'function') continue;
+                        const key = `${path}:${name}`;
+                        let slot = callbacks.get(key);
+                        if (!slot) {
+                            slot = {
+                                current: value as Callback,
+                                invoke: (...args) => Reflect.apply(slot!.current, undefined, args),
+                            };
+                        } else if (slot.current !== value) {
+                            slot.current = value as Callback;
+                            if (!/^on[A-Z]/.test(name)) callbackDrawChanged = true;
+                        }
+                        nextCallbacks.set(key, slot);
+                        if (nextProps === node.props) nextProps = { ...node.props };
+                        nextProps[name] = slot.invoke;
+                    }
+                    const nextChildren = visit(node.children, path);
+                    if (
+                        nextProps === node.props &&
+                        nextChildren.every((child, childIndex) => child === node.children[childIndex])
+                    ) {
+                        callbackFreeNodes.add(node);
+                        return node;
+                    }
+                    return { ...node, props: nextProps, children: nextChildren };
+                });
+            const result = visit(nodes, 'root');
+            callbacks = nextCallbacks;
+            return result;
+        };
 
         const target: CanvasEventTarget = {
             get width() {
@@ -170,10 +234,15 @@ export const Canvas = defineComponent({
             event: UniTouchEvent,
             pointerType: 'touch' | 'mouse' = 'touch',
             ended = false,
+            overlay = false,
         ): CanvasPointerEvent | null => {
             const point = getTouchPoint(event);
             if (!point) return null;
-            const bounds = event.currentTarget?.getBoundingClientRect?.();
+            const element = canvasRef.value as UniCanvasElement | null;
+            const bounds =
+                element?.getBoundingClientRect?.() ??
+                getUniRuntime().getElementById?.(canvasId)?.getBoundingClientRect?.() ??
+                (overlay ? undefined : event.currentTarget?.getBoundingClientRect?.());
             if (bounds)
                 canvasBounds = {
                     left: bounds.left,
@@ -181,6 +250,7 @@ export const Canvas = defineComponent({
                     width: bounds.width ?? canvasBounds.width,
                     height: bounds.height ?? canvasBounds.height,
                 };
+            if (bounds) touchBoundsReady = true;
             const coordinates = touchCoordinates(point);
             return {
                 currentTarget: target,
@@ -195,26 +265,72 @@ export const Canvas = defineComponent({
                 preventDefault: () => event.preventDefault?.(),
             };
         };
-        const touchStart = (event: UniTouchEvent) => {
-            const normalized = pointerEvent(event);
-            if (normalized) engine?.pointerDown(normalized);
+        const touchStart = (event: UniTouchEvent, overlay = false) => {
+            const normalized = pointerEvent(event, 'touch', false, overlay);
+            if (!normalized) return;
+            const down = () => engine?.pointerDown(normalized);
+            if (pendingTouchEvents) {
+                pendingTouchEvents.push(down);
+                return;
+            }
+            if (touchBoundsReady) {
+                down();
+                return;
+            }
+            const query = getUniRuntime().createSelectorQuery?.();
+            if (!query) {
+                console.error('[canvas-ui/uniapp] Cannot determine canvas bounds for touch events.');
+                return;
+            }
+            pendingTouchEvents = [down];
+            const scopedQuery = instance?.proxy ? query.in(instance.proxy) : query;
+            scopedQuery.select(`#${canvasId}`).boundingClientRect((bounds) => {
+                const events = pendingTouchEvents;
+                pendingTouchEvents = null;
+                if (!mounted || !events) return;
+                if (!bounds || !bounds.width || !bounds.height) {
+                    console.error('[canvas-ui/uniapp] Failed to measure canvas bounds.');
+                    return;
+                }
+                canvasBounds = bounds;
+                touchBoundsReady = true;
+                events.forEach((dispatch) => dispatch());
+            }).exec();
         };
-        const touchMove = (event: UniTouchEvent) => {
-            const normalized = pointerEvent(event);
-            if (normalized) engine?.pointerMove(normalized);
+        const touchMove = (event: UniTouchEvent, overlay = false) => {
+            const normalized = pointerEvent(event, 'touch', false, overlay);
+            if (!normalized) return;
+            const move = () => engine?.pointerMove(normalized);
+            if (pendingTouchEvents) pendingTouchEvents.push(move);
+            else if (touchBoundsReady) move();
         };
-        const touchEnd = (event: UniTouchEvent) => {
-            const normalized = pointerEvent(event, 'touch', true);
-            if (normalized) engine?.pointerUp(normalized);
-            activePointers.clear();
+        const touchEnd = (event: UniTouchEvent, overlay = false) => {
+            const normalized = pointerEvent(event, 'touch', true, overlay);
+            const end = () => {
+                if (normalized) engine?.pointerUp(normalized);
+                activePointers.clear();
+                touchBoundsReady = false;
+            };
+            if (pendingTouchEvents) pendingTouchEvents.push(end);
+            else end();
         };
-        const touchCancel = (event: UniTouchEvent) => {
-            const normalized = pointerEvent(event, 'touch', true);
-            if (normalized) engine?.pointerUp(normalized, true);
-            activePointers.clear();
+        const touchCancel = (event: UniTouchEvent, overlay = false) => {
+            const normalized = pointerEvent(event, 'touch', true, overlay);
+            const cancel = () => {
+                if (normalized) engine?.pointerUp(normalized, true);
+                activePointers.clear();
+                touchBoundsReady = false;
+            };
+            if (pendingTouchEvents) pendingTouchEvents.push(cancel);
+            else cancel();
         };
-        const mousePointerEvent = (event: PointerEvent): CanvasPointerEvent => {
-            const bounds = (event.currentTarget as Element | null)?.getBoundingClientRect();
+        const mousePointerEvent = (event: PointerEvent, overlay = false): CanvasPointerEvent => {
+            const bounds =
+                (canvasRef.value as UniCanvasElement | null)?.getBoundingClientRect?.() ??
+                getUniRuntime().getElementById?.(canvasId)?.getBoundingClientRect?.() ??
+                (overlay
+                    ? undefined
+                    : (event.currentTarget as Element | null)?.getBoundingClientRect());
             if (bounds)
                 canvasBounds = {
                     left: bounds.left,
@@ -235,25 +351,40 @@ export const Canvas = defineComponent({
                 preventDefault: () => event.preventDefault(),
             };
         };
-        const pointerDown = (event: PointerEvent) => {
+        const pointerDown = (event: PointerEvent, overlay = false) => {
             if (event.pointerType === 'touch') return;
             if (event.button === 0)
                 (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
-            engine?.pointerDown(mousePointerEvent(event));
+            engine?.pointerDown(mousePointerEvent(event, overlay));
         };
-        const pointerMove = (event: PointerEvent) => {
-            if (event.pointerType !== 'touch') engine?.pointerMove(mousePointerEvent(event));
+        const pointerMove = (event: PointerEvent, overlay = false) => {
+            if (event.pointerType !== 'touch')
+                engine?.pointerMove(mousePointerEvent(event, overlay));
         };
-        const pointerUp = (event: PointerEvent) => {
-            if (event.pointerType !== 'touch') engine?.pointerUp(mousePointerEvent(event));
+        const pointerUp = (event: PointerEvent, overlay = false) => {
+            if (event.pointerType !== 'touch') engine?.pointerUp(mousePointerEvent(event, overlay));
         };
-        const pointerCancel = (event: PointerEvent) => {
-            if (event.pointerType !== 'touch') engine?.pointerUp(mousePointerEvent(event), true);
+        const pointerCancel = (event: PointerEvent, overlay = false) => {
+            if (event.pointerType !== 'touch')
+                engine?.pointerUp(mousePointerEvent(event, overlay), true);
         };
         const pointerLeave = (event: PointerEvent) => {
             if (event.pointerType !== 'touch') engine?.pointerLeave(event.pointerType);
         };
-        const wheel = (event: WheelEvent) => {
+        const wheel = (event: WheelEvent, overlay = false) => {
+            const bounds =
+                (canvasRef.value as UniCanvasElement | null)?.getBoundingClientRect?.() ??
+                getUniRuntime().getElementById?.(canvasId)?.getBoundingClientRect?.() ??
+                (overlay
+                    ? undefined
+                    : (event.currentTarget as Element | null)?.getBoundingClientRect());
+            if (bounds)
+                canvasBounds = {
+                    left: bounds.left,
+                    top: bounds.top,
+                    width: bounds.width,
+                    height: bounds.height,
+                };
             engine?.wheel({
                 currentTarget: target,
                 clientX: event.clientX,
@@ -370,10 +501,7 @@ export const Canvas = defineComponent({
             context = nextContext as unknown as CanvasRenderingContext2D;
             defaultInputBridge = props.inputBridge
                 ? null
-                : new UniInputBridge(() => {
-                      nativeInputRenderPending = true;
-                      inputRevision.value++;
-                  });
+                : new UniInputBridge(() => inputRevision.value++, instance?.proxy);
             ownedBridge = defaultInputBridge;
             const ratio = getUniRuntime().getDeviceInfo().devicePixelRatio ?? 1;
             pixelRatio = ratio;
@@ -431,14 +559,11 @@ export const Canvas = defineComponent({
             });
         });
         onUpdated(() => {
-            if (nativeInputRenderPending) {
-                nativeInputRenderPending = false;
-                return;
-            }
             if (!equivalentTree(renderedTree, engineTree)) {
                 engine?.update(renderedTree);
                 engineTree = renderedTree;
-            }
+            } else if (callbackDrawChanged) engine?.requestRender();
+            callbackDrawChanged = false;
             syncCarouselControllers(renderedTree);
         });
         watch(
@@ -460,56 +585,230 @@ export const Canvas = defineComponent({
         );
         onBeforeUnmount(() => {
             mounted = false;
+            pendingTouchEvents = null;
             activePointers.clear();
+            if (activePressedControl) releasePressed(activePressedControl.id);
             destroyEngine();
         });
 
         return (): VueVNode => {
-            renderedTree = compileVueChildren(slots.default?.() ?? []);
+            renderedTree = stabilizeCallbacks(compileVueChildren(slots.default?.() ?? []));
             const nativeInputs = defaultInputBridge
                 ?.entries()
                 .map((entry) => renderNativeInput(entry));
             const accessibilityControls = defaultInputBridge
                 ?.accessibilitySnapshot()
                 .controls.map((control) =>
-                    h('button', {
-                        key: control.id,
-                        'aria-label': control.label,
-                        'aria-checked':
-                            control.checked === undefined ? undefined : String(control.checked),
-                        'aria-disabled':
-                            control.disabled ? 'true' : undefined,
-                        role:
-                            control.kind === 'switch'
-                                ? 'switch'
-                                : control.kind === 'radio'
-                                  ? 'radio'
+                    control.kind === 'search'
+                        ? h('input', {
+                              key: control.id,
+                              value: String(control.value ?? ''),
+                              placeholder: control.label,
+                              'aria-label': control.label,
+                              disabled: control.disabled,
+                              focus: true,
+                              autofocus: true,
+                              onFocus: control.focus,
+                              onBlur: control.blur,
+                              onInput: (event: {
+                                  detail?: { value?: string };
+                                  target?: { value?: string };
+                              }) => {
+                                  const value = event.detail?.value ?? event.target?.value;
+                                  if (typeof value !== 'string') {
+                                      console.error(
+                                          '[canvas-ui/uniapp] Invalid dropdown search value.',
+                                          event,
+                                      );
+                                      return;
+                                  }
+                                  control.change?.(value);
+                              },
+                              onKeydown: (event: KeyboardEvent) => {
+                                  if (event.isComposing) return;
+                                  if (event.key === 'Escape' && control.close) {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      control.close();
+                                  } else if (
+                                      event.key === 'ArrowDown' ||
+                                      event.key === 'ArrowUp' ||
+                                      event.key === 'Enter'
+                                  ) {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      control.keyDown?.(event.key);
+                                  }
+                              },
+                              style: {
+                                  position: 'absolute',
+                                  left: '0',
+                                  top: '0',
+                                  width: `${control.layout.width}px`,
+                                  height: `${control.layout.height}px`,
+                                  transform: `matrix(${control.layout.transform.join(',')})`,
+                                  transformOrigin: '0 0',
+                                  display: control.layout.visible ? 'block' : 'none',
+                                  margin: '0',
+                                  padding: '0 8px',
+                                  border: '0',
+                                  outline: 'none',
+                                  backgroundColor: '#fff',
+                                  color: '#333',
+                                  fontSize: '14px',
+                                  fontFamily: 'sans-serif',
+                                  boxShadow: 'inset 0 -1px #e3e7ed',
+                                  boxSizing: 'border-box',
+                                  zIndex: (control.layout.popupLayer ?? 0) + 1,
+                              },
+                          })
+                        : h('button', {
+                              key: control.id,
+                              'aria-label': control.label,
+                              'aria-checked':
+                                  control.checked === undefined
+                                      ? undefined
+                                      : String(control.checked),
+                              'aria-disabled': control.disabled ? 'true' : undefined,
+                              'aria-valuemin': control.kind === 'slider' ? control.min : undefined,
+                              'aria-valuemax': control.kind === 'slider' ? control.max : undefined,
+                              'aria-valuenow':
+                                  control.kind === 'slider' ? control.value : undefined,
+                              'aria-orientation': control.vertical ? 'vertical' : undefined,
+                              role:
+                                  control.kind === 'switch'
+                                      ? 'switch'
+                                      : control.kind === 'radio'
+                                        ? 'radio'
+                                        : control.kind === 'slider'
+                                          ? 'slider'
+                                          : undefined,
+                              disabled: control.disabled,
+                              onClick: control.activate,
+                              onFocus: control.focus,
+                              onBlur: () => {
+                                  releasePressed(control.id);
+                                  control.blur?.();
+                              },
+                              onPointerdown:
+                                  (control.pressedFeedback || control.setPressed) && !control.disabled
+                                      ? () => startPressed(control)
+                                      : undefined,
+                              onTouchstart:
+                                  (control.pressedFeedback || control.setPressed) && !control.disabled
+                                      ? () => startPressed(control)
+                                      : undefined,
+                              onPointerup: control.pressedFeedback || control.setPressed
+                                  ? () => releasePressed(control.id)
                                   : undefined,
-                        disabled: control.disabled,
-                        onClick: control.activate,
-                        onFocus: control.focus,
-                        onBlur: control.blur,
-                        onKeydown: (event: KeyboardEvent) => {
-                            const key = event.key;
-                            if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter')
-                                control.keyDown?.(key);
-                        },
+                              onPointercancel: control.pressedFeedback || control.setPressed
+                                  ? () => releasePressed(control.id)
+                                  : undefined,
+                              onPointermove: (event: PointerEvent) => pointerMove(event, true),
+                              onPointerleave: (event: PointerEvent) => {
+                                  releasePressed(control.id);
+                                  pointerLeave(event);
+                              },
+                              onTouchend: control.pressedFeedback || control.setPressed
+                                  ? () => releasePressed(control.id)
+                                  : undefined,
+                              onTouchcancel: control.pressedFeedback || control.setPressed
+                                  ? () => releasePressed(control.id)
+                                  : undefined,
+                              onKeydown: (event: KeyboardEvent) => {
+                                  const key = event.key;
+                                  if (key === 'Enter' || key === ' ') startPressed(control);
+                                  if (
+                                      control.kind === 'slider' &&
+                                      !control.disabled &&
+                                      !control.keyDown
+                                  ) {
+                                      const min = control.min ?? 0;
+                                      const max = control.max ?? 100;
+                                      const step = control.step ?? 1;
+                                      const value = Number(control.value ?? min);
+                                      let next: number;
+                                      if (key === 'Home') next = min;
+                                      else if (key === 'End') next = max;
+                                      else if (key === 'ArrowRight' || key === 'ArrowUp')
+                                          next =
+                                              min + (Math.round((value - min) / step) + 1) * step;
+                                      else if (key === 'ArrowLeft' || key === 'ArrowDown')
+                                          next =
+                                              min + (Math.round((value - min) / step) - 1) * step;
+                                      else return;
+                                      event.preventDefault();
+                                      control.change?.(String(Math.max(min, Math.min(max, next))));
+                                      return;
+                                  }
+                                  if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter')
+                                      control.keyDown?.(key);
+                              },
+                              onKeyup: (event: KeyboardEvent) => {
+                                  if (event.key === 'Enter' || event.key === ' ')
+                                      releasePressed(control.id);
+                              },
+                              style: {
+                                  position: 'absolute',
+                                  left: '0',
+                                  top: '0',
+                                  width: `${control.layout.width}px`,
+                                  height: `${control.layout.height}px`,
+                                  transform: `matrix(${control.layout.transform.join(',')})`,
+                                  transformOrigin: '0 0',
+                                  display: control.layout.visible ? 'block' : 'none',
+                                  opacity:
+                                      control.pressedFeedback &&
+                                      !control.disabled &&
+                                      pressedControl.value === control.id
+                                          ? '1'
+                                          : '0.001',
+                                  padding: '0',
+                                  border: '0',
+                                  margin: '0',
+                                  background:
+                                      control.pressedFeedback &&
+                                      !control.disabled &&
+                                      pressedControl.value === control.id
+                                          ? 'rgba(22, 119, 255, 0.18)'
+                                          : 'transparent',
+                                  zIndex: control.layout.popupLayer ?? 1,
+                                  pointerEvents:
+                                      control.kind === 'slider' ||
+                                      control.kind === 'select' ||
+                                      control.pointerInteractive === false
+                                          ? 'none'
+                                          : undefined,
+                              },
+                          }),
+                );
+            const dropdownPopups = defaultInputBridge
+                ?.accessibilitySnapshot()
+                .dropdownPopups?.map(({ id, layout }) =>
+                    h('view', {
+                        key: `${id}:popup`,
+                        'aria-hidden': 'true',
                         style: {
                             position: 'absolute',
                             left: '0',
                             top: '0',
-                            width: `${control.layout.width}px`,
-                            height: `${control.layout.height}px`,
-                            transform: `matrix(${control.layout.transform.join(',')})`,
+                            width: `${layout.width}px`,
+                            height: `${layout.height}px`,
+                            transform: `matrix(${layout.transform.join(',')})`,
                             transformOrigin: '0 0',
-                            display: control.layout.visible ? 'block' : 'none',
-                            opacity: '0.001',
-                            padding: '0',
-                            border: '0',
-                            margin: '0',
-                            background: 'transparent',
-                            zIndex: control.layout.popupLayer ?? 1,
+                            clipPath: layout.clipPath ?? '',
+                            zIndex: (layout.popupLayer ?? 0) + 1,
                         },
+                        onTouchstart: (event: UniTouchEvent) => touchStart(event, true),
+                        onTouchmove: (event: UniTouchEvent) => touchMove(event, true),
+                        onTouchend: (event: UniTouchEvent) => touchEnd(event, true),
+                        onTouchcancel: (event: UniTouchEvent) => touchCancel(event, true),
+                        onPointerdown: (event: PointerEvent) => pointerDown(event, true),
+                        onPointermove: (event: PointerEvent) => pointerMove(event, true),
+                        onPointerup: (event: PointerEvent) => pointerUp(event, true),
+                        onPointercancel: (event: PointerEvent) => pointerCancel(event, true),
+                        onPointerleave: pointerLeave,
+                        onWheel: (event: WheelEvent) => wheel(event, true),
                     }),
                 );
             const nativeVideos =
@@ -630,12 +929,69 @@ export const Canvas = defineComponent({
                     }),
                     ...(nativeInputs ?? []),
                     ...nativeVideos.filter(Boolean),
+                    ...(dropdownPopups ?? []),
                     ...(accessibilityControls ?? []),
                 ],
             );
         };
 
         function renderNativeInput(entry: UniInputEntry): VueVNode {
+            if (entry.id.startsWith('datePicker:')) {
+                const finish = () => {
+                    if (defaultInputBridge?.entry(entry.id)?.focus)
+                        defaultInputBridge.didBlur(entry.id);
+                };
+                return h(NativeDatePicker, {
+                    key: entry.id,
+                    value: entry.props.value ?? entry.props.defaultValue ?? '',
+                    start: 'minDate' in entry.props ? entry.props.minDate : undefined,
+                    end: 'maxDate' in entry.props ? entry.props.maxDate : undefined,
+                    disabled: entry.props.disabled ?? false,
+                    'aria-label': entry.props.ariaLabel || entry.props.placeholder || 'Select date',
+                    onOpen: () => {
+                        const current = defaultInputBridge?.entry(entry.id);
+                        if (
+                            current &&
+                            !current.props.disabled &&
+                            current.layout.visible &&
+                            !current.focus
+                        )
+                            defaultInputBridge?.didFocus(entry.id);
+                    },
+                    onChange: (event: { detail?: { value?: unknown } }) => {
+                        const current = defaultInputBridge?.entry(entry.id);
+                        if (!current || current.props.disabled || !current.layout.visible) {
+                            finish();
+                            return;
+                        }
+                        const value = event.detail?.value;
+                        const match =
+                            typeof value === 'string'
+                                ? /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(value)
+                                : null;
+                        if (!match) {
+                            console.error('[canvas-ui/uniapp] Invalid date picker value.', event);
+                            finish();
+                            return;
+                        }
+                        const date = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+                        defaultInputBridge?.input(entry.id, date, date.length);
+                        finish();
+                    },
+                    onCancel: finish,
+                    style: {
+                        position: 'absolute',
+                        left: '0',
+                        top: '0',
+                        display: entry.layout.visible ? 'block' : 'none',
+                        width: `${entry.layout.width}px`,
+                        height: `${entry.layout.height}px`,
+                        transform: `matrix(${entry.layout.transform.join(',')})`,
+                        transformOrigin: '0 0',
+                        zIndex: entry.layout.popupLayer ?? 1,
+                    },
+                });
+            }
             const multiline = entry.id.startsWith('textarea:');
             const controlProps = entry.props as TextControlProps & {
                 cursorPos?: number;
@@ -814,7 +1170,8 @@ export const Canvas = defineComponent({
                     zIndex: entry.layout.popupLayer ?? 1,
                     pointerEvents: 'auto',
                     boxSizing: 'border-box',
-                    ...(entry.props.clearable &&
+                    ...('clearable' in entry.props &&
+                    entry.props.clearable &&
                     entry.props.value &&
                     !entry.props.disabled &&
                     !controlProps.readOnly

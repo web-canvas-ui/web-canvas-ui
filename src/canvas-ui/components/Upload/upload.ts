@@ -1,10 +1,18 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { fitText, number, string, themeColor } from '../draw-utils';
+import { roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
 import { drawIcon, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 
-export interface UploadProps extends TransformProps, FormControlProps {
+export interface UploadFileInfo {
+    name: string;
+    path: string;
+    size: number;
+    type: string;
+}
+
+export interface UploadProps<TFile extends File | UploadFileInfo = File>
+    extends TransformProps, FormControlProps {
     width?: number;
     height?: number;
     text?: string;
@@ -12,8 +20,8 @@ export interface UploadProps extends TransformProps, FormControlProps {
     iconSize?: number;
     accept?: string;
     multiple?: boolean;
-    value?: File[];
-    defaultValue?: File[];
+    value?: TFile[];
+    defaultValue?: TFile[];
     maxSize?: number;
     disabled?: boolean;
     backgroundColor?: string;
@@ -21,12 +29,12 @@ export interface UploadProps extends TransformProps, FormControlProps {
     borderColor?: string;
     borderRadius?: number;
     fontSize?: number;
-    onChange?: (files: File[]) => void;
-    onReject?: (files: UploadRejection[]) => void;
+    onChange?: (files: TFile[]) => void;
+    onReject?: (files: UploadRejection<TFile>[]) => void;
 }
 
-export interface UploadRejection {
-    file: File;
+export interface UploadRejection<TFile extends File | UploadFileInfo = File> {
+    file: TFile;
     reason: 'type' | 'size';
 }
 
@@ -44,7 +52,7 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
     const height = number(props.height, 40);
     const radius = number(props.borderRadius, 6);
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = string(
         props.backgroundColor,
         themeColor(context, '--canvas-ui-button-background', '#1677ff'),

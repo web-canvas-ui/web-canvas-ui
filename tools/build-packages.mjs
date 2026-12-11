@@ -41,7 +41,13 @@ function stageSource(framework) {
         });
     }
     if (framework === 'uniapp') {
-        cpSync(join(source, 'vue', 'components.ts'), join(target, 'uniapp', 'components.ts'));
+        const uniappComponents = join(target, 'uniapp', 'components.ts');
+        cpSync(join(source, 'vue', 'components.ts'), join(target, 'uniapp', 'vue-components.ts'));
+        const uniappComponentSource = readFileSync(uniappComponents, 'utf8').replaceAll(
+            "'../vue/components'",
+            "'./vue-components'",
+        );
+        writeFileSync(uniappComponents, uniappComponentSource);
         cpSync(join(source, 'vue', 'compile.ts'), join(target, 'uniapp', 'compile.ts'));
     }
     return target;
@@ -136,6 +142,7 @@ function manifest(framework) {
             ...(svelte
                 ? ['svelte', 'components', 'glass-components', 'engine', 'worker', '*.d.ts']
                 : ['assets']),
+            ...(framework === 'uniapp' ? ['uniapp/*.uvue'] : []),
         ],
         sideEffects: ['*.css'],
         peerDependencies: peers[framework],
@@ -238,10 +245,18 @@ try {
                             id.startsWith('react/') ||
                             id === 'vue' ||
                             id.startsWith('@angular/') ||
-                            id === 'tslib',
+                            id === 'tslib' ||
+                            (framework === 'uniapp' && id.endsWith('.uvue')),
                     },
                 },
             });
+            if (framework === 'uniapp') {
+                mkdirSync(join(out, 'uniapp'), { recursive: true });
+                cpSync(
+                    join(source, 'uniapp', 'NativeDatePicker.uvue'),
+                    join(out, 'uniapp', 'NativeDatePicker.uvue'),
+                );
+            }
             if (angular) {
                 cpSync(compiled, join(out, 'types'), {
                     recursive: true,

@@ -1,4 +1,4 @@
-import { activateButton } from '../components/Button';
+import { activateButton, setButtonPressed } from '../components/Button';
 import { alertCloseBounds, closeAlert } from '../components/Alert';
 import {
     checkboxSelection,
@@ -77,14 +77,17 @@ export function accessibilitySnapshot(
     core: EngineCore,
     state: EngineState,
     changed: () => void,
+    functionalOnly = false,
 ): AccessibilitySnapshot {
     const scene = core.scene;
     const modal = activeDialog(scene);
     const controls: AccessibleControl[] = [];
+    const dropdownPopups: NonNullable<AccessibilitySnapshot['dropdownPopups']> = [];
     const alerts: NonNullable<AccessibilitySnapshot['alerts']> = [];
     const order: string[] = [];
     let currentNode: SceneNode | null = null;
     const add = (control: AccessibleControl) => {
+        if (functionalOnly && control.kind !== 'search' && !control.pressedFeedback) return;
         if (!control.layout.visible) return;
         const node = currentNode;
         const popup = node ? popupForNode(node) : null;
@@ -121,27 +124,31 @@ export function accessibilitySnapshot(
 
     sceneNodesByType(
         scene,
-        'input',
-        'glassInput',
-        'inputNumber',
-        'textarea',
-        'datePicker',
-        'alert',
-        'scrollView',
-        'button',
-        'glassButton',
-        'upload',
-        'switch',
-        'glassSwitch',
-        'radio',
-        'glassRadio',
-        'glassTabs',
-        'checkbox',
-        'glassCheckbox',
-        'slider',
-        'glassSlider',
-        'dropdown',
-        'menu',
+        ...(functionalOnly
+            ? (['dropdown', 'inputNumber'] as const)
+            : ([
+                  'input',
+                  'glassInput',
+                  'inputNumber',
+                  'textarea',
+                  'datePicker',
+                  'alert',
+                  'scrollView',
+                  'button',
+                  'glassButton',
+                  'upload',
+                  'switch',
+                  'glassSwitch',
+                  'radio',
+                  'glassRadio',
+                  'glassTabs',
+                  'checkbox',
+                  'glassCheckbox',
+                  'slider',
+                  'glassSlider',
+                  'dropdown',
+                  'menu',
+              ] as const)),
     ).forEach((node) => {
         if (!hasVisibleAncestors(node)) return;
         currentNode = node;
@@ -153,7 +160,8 @@ export function accessibilitySnapshot(
             node.type === 'datePicker'
         ) {
             const inputId = node.props._canvasInputId;
-            if (typeof inputId === 'string' && layout(node, modal).visible) order.push(inputId);
+            if (!functionalOnly && typeof inputId === 'string' && layout(node, modal).visible)
+                order.push(inputId);
             if (node.type === 'inputNumber' && typeof inputId === 'string') {
                 const { width, height } = controlSize(node);
                 for (const [direction, offset, text] of [
@@ -312,6 +320,12 @@ export function accessibilitySnapshot(
                 label: label(node, String(node.props.text || 'Button')),
                 layout: layout(node, modal),
                 disabled,
+                ...(core.inputBridge.requiresFunctionalControls
+                    ? {
+                          setPressed: (pressed: boolean) =>
+                              setButtonPressed(node, pressed && node.props.disabled !== true),
+                      }
+                    : {}),
                 activate: action(() => activateButton(node)),
             });
         } else if (node.type === 'upload') {
@@ -416,6 +430,7 @@ export function accessibilitySnapshot(
                         ? selected.includes(option.value)
                         : selected === option.value,
                     group: id,
+                    ...(glass ? { pointerInteractive: false } : {}),
                     ...(node.props._hidePointerFocusRing === true
                         ? { hidePointerFocusRing: true }
                         : {}),
@@ -472,6 +487,21 @@ export function accessibilitySnapshot(
             const width = number(node.props.width, 200);
             const height = number(node.props.height, 36);
             const transform = nodeTransform(node);
+            if (core.inputBridge.requiresFunctionalControls && node.props.open && !disabled) {
+                const popupHeight = dropdownMetrics(node.props).popupHeight;
+                const popupLayout = textControlLayout(
+                    node,
+                    {
+                        width,
+                        height: popupHeight,
+                        transform: multiplyTransform(transform, { y: height }),
+                        visible: true,
+                    },
+                    modal,
+                );
+                if (popupHeight > 0 && popupLayout.visible)
+                    dropdownPopups.push({ id, layout: popupLayout });
+            }
             add({
                 id,
                 kind: 'select',
@@ -639,7 +669,7 @@ export function accessibilitySnapshot(
         }
     });
 
-    if (modal) {
+    if (modal && !functionalOnly) {
         const nodes = sceneNodesInOrder(scene);
         for (let index = nodes.length - 1; index >= 0; index--) {
             if (hasVisibleAncestors(nodes[index])) {
@@ -683,7 +713,8 @@ export function accessibilitySnapshot(
         controls,
         order,
         alerts,
-        dialog: modal
+        ...(core.inputBridge.requiresFunctionalControls ? { dropdownPopups } : {}),
+        dialog: modal && !functionalOnly
             ? {
                   id: accessibilityId(modal),
                   label: label(modal, String(modal.props.title ?? 'Dialog')),

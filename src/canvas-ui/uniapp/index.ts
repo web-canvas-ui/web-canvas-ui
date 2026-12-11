@@ -4,3 +4,10 @@ export * from './components';
 export * from './runtime';
 export type { CanvasFrameContext, CanvasFrameHandler, CanvasFrameNode } from '../types';
 export type * from '../types';
+export type {
+    UniAppUploadProps as UploadProps,
+    UniAppUploadRejection as UploadRejection,
+    UniAppFormProps as FormProps,
+    UniAppFormItemProps as FormItemProps,
+    UniAppFormRule as FormRule,
+} from './components';

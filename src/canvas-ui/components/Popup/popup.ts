@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { number, themeColor } from '../draw-utils';
+import { roundRectPath, number, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export type PopupPlacement = 'top' | 'bottom' | 'left' | 'right';
@@ -42,7 +42,7 @@ export function drawPopupContent(
     const height = number(props.height, 0);
     const tooltip = Array.isArray(props._tooltipLines);
     context.beginPath();
-    context.roundRect(0, 0, width, height, 6);
+    roundRectPath(context, 0, 0, width, height, 6);
     context.fillStyle = tooltip
         ? themeColor(context, '--canvas-ui-tooltip-background', '#262626')
         : themeColor(context, '--canvas-ui-popover-background', '#fff');

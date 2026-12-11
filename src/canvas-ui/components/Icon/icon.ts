@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { number, string, themeColor } from '../draw-utils';
+import { ellipsePath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export const ICON_NAMES = [
@@ -675,8 +675,7 @@ function drawSolidGlyph(
         const extent = 24 + padding * 2;
         const ownerDocument = context.canvas.ownerDocument;
         if (ownerDocument) layer = ownerDocument.createElement('canvas');
-        else if (typeof OffscreenCanvas !== 'undefined')
-            layer = new OffscreenCanvas(1, 1);
+        else if (typeof OffscreenCanvas !== 'undefined') layer = new OffscreenCanvas(1, 1);
         else throw new Error('Unable to create a canvas for solid icon cutouts.');
         layer.width = Math.max(1, Math.ceil(extent * resolution));
         layer.height = layer.width;
@@ -866,5 +865,5 @@ function traceArc(
     let delta = Math.atan2(cross, dot);
     if (sweep && delta < 0) delta += Math.PI * 2;
     if (!sweep && delta > 0) delta -= Math.PI * 2;
-    context.ellipse(centerX, centerY, rx, ry, angle, startAngle, startAngle + delta, !sweep);
+    ellipsePath(context, centerX, centerY, rx, ry, angle, startAngle, startAngle + delta, !sweep);
 }

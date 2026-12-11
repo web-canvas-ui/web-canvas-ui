@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { string, themeColor } from '../draw-utils';
+import { roundRectPath, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface SwitchProps extends TransformProps, FormControlProps {
@@ -23,7 +23,7 @@ export function drawSwitch(context: CanvasRenderingContext2D, props: SwitchProps
     const radius = height / 2;
     const checked = Boolean(props.checked);
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = checked
         ? string(props.onColor, themeColor(context, '--canvas-ui-switch-on', '#1677ff'))
         : string(props.offColor, themeColor(context, '--canvas-ui-switch-off', '#d9d9d9'));

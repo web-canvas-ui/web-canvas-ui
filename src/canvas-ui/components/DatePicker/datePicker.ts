@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { number, string, themeColor } from '../draw-utils';
+import { roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface DatePickerProps extends TransformProps, FormControlProps {
@@ -37,7 +37,7 @@ export function drawDatePicker(
     const radius = Math.max(0, Math.min(number(props.borderRadius, 4), width / 2, height / 2));
     const value = String(props.value ?? '');
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = string(
         props.bgColor,
         themeColor(context, '--canvas-ui-input-background', '#fff'),

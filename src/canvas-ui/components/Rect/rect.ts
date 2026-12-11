@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { number, string, themeColor } from '../draw-utils';
+import { roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface RectProps extends TransformProps {
@@ -18,7 +18,7 @@ export function drawRect(context: CanvasRenderingContext2D, props: RectProps): v
     const height = number(props.height, 40);
     const radius = Math.max(0, Math.min(number(props.radius, 0), width / 2, height / 2));
     context.beginPath();
-    context.roundRect(0, 0, width, height, radius);
+    roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = string(
         props.color,
         themeColor(context, '--canvas-ui-rect-background', 'transparent'),
