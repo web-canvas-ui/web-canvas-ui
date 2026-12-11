@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Released — 2.0.2
 
 ### Added
 
