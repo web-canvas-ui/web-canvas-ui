@@ -16,7 +16,7 @@ Every visible component except `<Canvas>` supports the following transform props
 | `scaleX`   | `number`  |     `1` | Horizontal transform scale.                                                                              |
 | `scaleY`   | `number`  |     `1` | Vertical transform scale.                                                                                |
 | `visible`  | `boolean`          |  `true` | Whether the component is drawn; when `false`, its children are also hidden and do not respond to clicks. |
-| `key`      | `string \| number` |       — | Stable node key for reconciliation and for `onFrame` lookups (`getNode` / `setNodeTransform`). React and Vue use their native `key` prop; Svelte and Angular accept it as a component prop/input. |
+| `key`      | `string \| number` |       — | Stable node key for reconciliation and for `onFrame` lookups (`getNode` / `setNodeTransform`). React, Vue, and uni-app x use their native `key` prop; Svelte and Angular accept it as a component prop/input. |
 
 ### Keyboard and accessibility
 

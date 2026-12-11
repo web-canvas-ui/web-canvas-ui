@@ -1,10 +1,10 @@
-# Web Canvas UI (React, Vue 3, Svelte, Angular)
+# Web Canvas UI (React, Vue 3, Svelte, Angular, uni-app x)
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)
 
 📚 [문서](https://web-canvas-ui.github.io/web-canvas-ui/)
 
-Canvas 2D 기반 선언형 컴포넌트 라이브러리로 **React**, **Vue 3**, **Svelte 5+**, **Angular 17+** 어댑터를 제공합니다. 각 프레임워크는 독립된 entry에서 import하고 네이티브 컴포넌트/템플릿 문법을 사용합니다. 하위 Canvas engine과 컨트롤 렌더링 로직은 공통으로 사용되며, 컨트롤의 외형은 Canvas가 그립니다.
+Canvas 2D 기반 선언형 컴포넌트 라이브러리로 **React**, **Vue 3**, **Svelte 5+**, **Angular 17+**, **uni-app x** 어댑터를 제공합니다. 각 프레임워크는 독립된 entry에서 import하고 네이티브 컴포넌트/템플릿 문법을 사용합니다. 하위 Canvas engine과 컨트롤 렌더링 로직은 공통으로 사용되며, 컨트롤의 외형은 Canvas가 그립니다.
 
 ![가상 DOM, 실제 DOM 및 Canvas UI 렌더링 성능 비교](./docs/assets/performance-comparison-chart.ko.png)
 
@@ -24,7 +24,7 @@ Canvas UI의 핵심 장점은 다음과 같습니다:
     <li>메모리 효율: 가상 DOM 트리, Fiber 노드, 합성 레이어 오버헤드가 없음</li>
 </ol>
 
-> **어댑터 안내:** React, Vue, Svelte, Angular는 각각 `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`, `@web-canvas-ui/angular`에서 import합니다. 호스트 Canvas 프레임워크에 맞는 entry를 선택하고 어댑터 간 컴포넌트를 섞어 쓰지 마세요. 모든 어댑터는 동일한 engine과 컨트롤 렌더링 구현을 공유합니다.
+> **어댑터 안내:** React, Vue, Svelte, Angular, uni-app x는 각각 `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`, `@web-canvas-ui/angular`, `@web-canvas-ui/uniapp`에서 import합니다. 호스트 프로젝트에 맞는 entry를 선택하고 어댑터 간 컴포넌트를 섞어 쓰지 마세요. 모든 어댑터는 동일한 engine과 컨트롤 렌더링 구현을 공유합니다.
 
 ### 프로젝트 복제
 
@@ -53,7 +53,7 @@ npm run dev
 
 ## 환경 및 import
 
-`web-canvas-ui`는 “코어 엔진 + 프레임워크 어댑터” 아키텍처를 사용합니다. 최적의 성능과 네이티브 개발 경험을 위해 호스트 Canvas 프로젝트가 해당 프레임워크(React 18+, Vue 3, Svelte 5+, Angular 17+)에 맞게 설정되어 있는지 확인하세요.
+`web-canvas-ui`는 “코어 엔진 + 프레임워크 어댑터” 아키텍처를 사용합니다. uni-app x 프로젝트에는 `@web-canvas-ui/uniapp`을 사용하고, 다른 entry는 각각 React 18+, Vue 3, Svelte 5+, Angular 17+에 사용하세요.
 
 | 프레임워크  | Entry                    |
 | ----------- | ------------------------ |
@@ -61,5 +61,6 @@ npm run dev
 | Vue 3       | `@web-canvas-ui/vue`      |
 | Svelte 5+   | `@web-canvas-ui/svelte`   |
 | Angular 17+ | `@web-canvas-ui/angular`  |
+| uni-app x   | `@web-canvas-ui/uniapp`   |
 
 컴포넌트는 해당 어댑터의 Canvas 컨테이너 안에 배치하고, 해당 프레임워크 entry가 export하는 scene 컴포넌트를 사용해야 합니다. Canvas scene 안에 일반 DOM 요소를 넣지 마세요.

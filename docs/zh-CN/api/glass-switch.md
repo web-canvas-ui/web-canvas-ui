@@ -27,6 +27,6 @@ title: 'GlassSwitch'
 支持鼠标、触摸及原生无障碍开关的键盘操作。启用减少动态效果时，圆钮移动和悬停反馈立即切换。
 圆钮折射同一 Canvas 中先前绘制的内容，不能采样外部 DOM；所在虚拟网格不使用位图缓存。
 开启轨道使用 `--canvas-ui-switch-on` 主题颜色，不提供普通 Switch 的颜色属性。
-支持 React、Vue、Svelte 和 Angular；Angular 选择器为 `canvas-glass-switch`，
+支持 React、Vue、Svelte、Angular 和 uni-app x；Angular 选择器为 `canvas-glass-switch`，
 通过 `(checkedChange)` 接收状态。
 {% endraw %}

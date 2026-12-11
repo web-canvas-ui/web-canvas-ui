@@ -23,6 +23,6 @@ layout, disabled states, form integration and keyboard accessibility follow [Che
 in Checkbox. The check mark uses `--canvas-ui-choice-active`; `activeColor` and `borderColor`
 are not supported. Individual options can be disabled. Reduced motion makes hover feedback
 immediate. The glass samples prior Canvas content, not external DOM; containing virtual grids
-bypass bitmap caching. Available in React, Vue, Svelte and Angular (`canvas-glass-checkbox`,
+bypass bitmap caching. Available in React, Vue, Svelte, Angular, and uni-app x (`canvas-glass-checkbox`,
 `(change)`).
 {% endraw %}

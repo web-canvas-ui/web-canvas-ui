@@ -10,7 +10,7 @@ Used to group, position, and transform children. Supports [Common Props](common.
 
 | Prop     | Type                                                          | Description                 |
 | -------- | ------------------------------------------------------------- | --------------------------- |
-| Children | React children / Vue/Svelte slot / Angular content projection | Child Canvas UI components. |
+| Children | React children / Vue and uni-app x slot / Svelte children / Angular content projection | Child Canvas UI components. |
 
 ```tsx
 <Group x={20} y={30} scaleX={1.2}>

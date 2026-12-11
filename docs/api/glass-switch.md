@@ -28,6 +28,6 @@ Supports mouse, touch and keyboard through its native accessible switch. Reduced
 the thumb's movement and hover response immediate. The thumb refracts previously drawn Canvas
 content, not external DOM; its containing virtual grid does not use bitmap caching.
 The enabled track uses `--canvas-ui-switch-on`; the standard Switch color props are not supported.
-React, Vue, Svelte and Angular are supported. Angular uses `canvas-glass-switch` and emits
+React, Vue, Svelte, Angular, and uni-app x are supported. Angular uses `canvas-glass-switch` and emits
 `(checkedChange)`.
 {% endraw %}

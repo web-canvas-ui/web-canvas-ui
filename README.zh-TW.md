@@ -1,10 +1,10 @@
-# Web Canvas UI (React, Vue 3, Svelte, Angular)
+# Web Canvas UI (React、Vue 3、Svelte、Angular、uni-app x)
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)
 
 📚 [文件](https://web-canvas-ui.github.io/web-canvas-ui/)
 
-基於 Canvas 2D 的宣告式元件庫，提供 **React**、**Vue 3**、**Svelte 5+** 和 **Angular 17+** 介面卡。各框架從獨立入口匯入並使用原生元件/範本語法；底層 Canvas engine 和控制項繪製邏輯共用，控制項外觀由 Canvas 繪製。
+基於 Canvas 2D 的宣告式元件庫，提供 **React**、**Vue 3**、**Svelte 5+**、**Angular 17+** 和 **uni-app x** 介面卡。各框架從獨立入口匯入並使用原生元件/範本語法；底層 Canvas engine 和控制項繪製邏輯共用，控制項外觀由 Canvas 繪製。
 
 ![虛擬 DOM、真實 DOM 與 Canvas UI 繪製效能比較](./docs/assets/performance-comparison-chart.zh-TW.png)
 
@@ -24,7 +24,7 @@ Canvas UI 的核心優勢一目了然：
     <li>記憶體效率：沒有虛擬 DOM 樹、Fiber 節點或合成圖層的額外負擔</li>
 </ol>
 
-> **介面卡說明：** React、Vue、Svelte、Angular 分別從 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 匯入。請根據主 Canvas 框架選擇入口，不要混用元件。它們共用同一套 engine 和控制項繪製實作。
+> **介面卡說明：** React、Vue、Svelte、Angular 和 uni-app x 分別從 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 和 `@web-canvas-ui/uniapp` 匯入。請根據主 Canvas 專案選擇入口，不要混用元件。它們共用同一套 engine 和控制項繪製實作。
 
 ### 複製專案
 
@@ -53,7 +53,7 @@ npm run dev
 
 ## 環境與匯入
 
-`web-canvas-ui` 採用「核心引擎 + 框架介面卡」架構。為了獲得最佳效能和原生開發體驗，請確認主 Canvas 專案已設定對應框架：React 18+、Vue 3、Svelte 5+ 或 Angular 17+。
+`web-canvas-ui` 採用「核心引擎 + 框架介面卡」架構。uni-app x 專案請使用 `@web-canvas-ui/uniapp`；其他入口分別適用於 React 18+、Vue 3、Svelte 5+ 和 Angular 17+。
 
 | 框架        | 入口                     |
 | ----------- | ------------------------ |
@@ -61,5 +61,6 @@ npm run dev
 | Vue 3       | `@web-canvas-ui/vue`      |
 | Svelte 5+   | `@web-canvas-ui/svelte`   |
 | Angular 17+ | `@web-canvas-ui/angular`  |
+| uni-app x      | `@web-canvas-ui/uniapp`   |
 
 元件必須放在對應介面卡的 Canvas 容器內，並使用該框架入口匯出的場景元件。不要在 Canvas 場景裡放一般 DOM 元素。

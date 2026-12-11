@@ -1,10 +1,10 @@
-# Web Canvas UI (React, Vue 3, Svelte, Angular)
+# Web Canvas UI (React, Vue 3, Svelte, Angular, uni-app x)
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)
 
 📚 [Documentation](https://web-canvas-ui.github.io/web-canvas-ui/)
 
-A declarative component library built on Canvas 2D, with **React**, **Vue 3**, **Svelte 5+**, and **Angular 17+** adapters. Each framework imports from its own entry and uses native component/template syntax, while the underlying Canvas engine and control drawing logic are shared. Controls are drawn by Canvas.
+A declarative component library built on Canvas 2D, with adapters for **React**, **Vue 3**, **Svelte 5+**, **Angular 17+**, and **uni-app x**. Each framework imports from its own entry and uses native component/template syntax, while the underlying Canvas engine and control drawing logic are shared. Controls are drawn by Canvas.
 
 ![Virtual DOM, Real DOM, and Canvas UI rendering performance comparison](./docs/assets/performance-comparison-chart.en.png)
 
@@ -57,7 +57,7 @@ OR
 
 ## Environment and Imports
 
-`web-canvas-ui` uses a “core engine + framework adapters” architecture. For the best performance and native development experience, make sure your host Canvas project is configured for the corresponding framework: React 18+, Vue 3, Svelte 5+, or Angular 17+.
+`web-canvas-ui` uses a “core engine + framework adapters” architecture. Use `@web-canvas-ui/uniapp` in a uni-app x project; the other entries require React 18+, Vue 3, Svelte 5+, or Angular 17+ as appropriate.
 
 | Framework   | Entry                    |
 | ----------- | ------------------------ |
@@ -69,8 +69,9 @@ OR
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.
 
-The React and Vue packages use an inline Worker. If your site uses a Content Security Policy,
-allow `blob:` in `worker-src`. The packages are ESM and still require an ESM-aware bundler.
+The React, Vue, Svelte, and Angular packages use an inline Worker. If your site uses a Content
+Security Policy, allow `blob:` in `worker-src`; uni-app x uses its native Canvas runtime instead.
+All packages are ESM and require a compatible build setup.
 
 The worker's Canvas 2D context requests low-latency rendering and avoids the frequent-readback
 hint while retaining transparency and sRGB colors. Browsers may ignore these hints; they do not

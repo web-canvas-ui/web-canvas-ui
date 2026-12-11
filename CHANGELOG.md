@@ -1,5 +1,13 @@
 # Changelog
 
+## Released — 2.0.3
+
+- Optimize performance
+
+### Fixed
+
+- Prevented Worker callback results containing non-serializable values, such as a `MessageHandle`, from causing a `DataCloneError`.
+
 ## Released — 2.0.2
 
 ### Added

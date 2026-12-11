@@ -25,5 +25,5 @@ Canvas 中已经绘制的内容，不会采样外部 DOM。请将背景放在卡
 ```
 
 通用变换属性会作用于整张卡片及子组件；卡片本身没有点击事件或悬停动画。
-支持 React、Vue、Svelte 和 Angular；Angular 选择器为 `canvas-glass-card`。
+支持 React、Vue、Svelte、Angular 和 uni-app x；Angular 选择器为 `canvas-glass-card`。
 {% endraw %}

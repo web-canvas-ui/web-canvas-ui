@@ -35,6 +35,6 @@ As with GlassButton, the thumb samples earlier
 Canvas content rather than DOM elements. Its containing virtual grid cannot use bitmap caching.
 The filled track uses the `--canvas-ui-slider-active` theme color; the track and thumb do not
 accept the standard Slider's color props.
-React, Vue, Svelte, and Angular are supported; the Angular selector is `canvas-glass-slider`,
+React, Vue, Svelte, Angular, and uni-app x are supported; the Angular selector is `canvas-glass-slider`,
 and `(valueChange)` emits the value.
 {% endraw %}

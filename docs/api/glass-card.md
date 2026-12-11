@@ -26,6 +26,6 @@ than a plain rectangle and disables virtual-grid bitmap caching for its containi
 ```
 
 Common transform props apply to the entire card and its children. The card itself has no click
-handler or hover animation. React, Vue, Svelte, and Angular are supported; the Angular selector
-is `canvas-glass-card`.
+handler or hover animation. React, Vue, Svelte, Angular, and uni-app x are supported; the Angular
+selector is `canvas-glass-card`.
 {% endraw %}

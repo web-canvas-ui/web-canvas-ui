@@ -1,10 +1,10 @@
-# Web Canvas UI (React, Vue 3, Svelte, Angular)
+# Web Canvas UI (React、Vue 3、Svelte、Angular、uni-app x)
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)
 
 📚 [中文文档站](https://web-canvas-ui.github.io/web-canvas-ui/zh-CN/)
 
-基于 Canvas 2D 的声明式组件库，提供 **React**、**Vue 3**、**Svelte 5+** 和 **Angular 17+** 适配器。各框架从独立入口导入并使用原生组件/模板语法；底层 Canvas engine 和控件绘制逻辑共用。控件外观由 Canvas 绘制。
+基于 Canvas 2D 的声明式组件库，提供 **React**、**Vue 3**、**Svelte 5+**、**Angular 17+** 和 **uni-app x** 适配器。各框架从独立入口导入并使用原生组件/模板语法；底层 Canvas engine 和控件绘制逻辑共用。控件外观由 Canvas 绘制。
 
 
 ![虚拟 DOM、真实 DOM 与 Canvas UI 渲染性能对比](./docs/assets/performance-comparison-chart.zh-CN.png)
@@ -26,7 +26,7 @@ Canvas UI 核心优势一眼可见：
 </ol>
 
 
-> **适配器说明：** React、Vue、Svelte、Angular 分别从 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 导入。请根据主Canvas框架选择入口，不要混用组件。它们可以复用同一套 engine 和控件绘制实现。
+> **适配器说明：** React、Vue、Svelte、Angular 和 uni-app x 分别从 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 和 `@web-canvas-ui/uniapp` 导入。请根据主 Canvas 框架选择入口，不要混用组件。它们共用同一套 engine 和控件绘制实现。
 
 ### 克隆项目
 
@@ -55,7 +55,7 @@ OR
 
 ## 环境与导入
 
-`web-canvas-ui`采用了“核心引擎 + 框架适配器”的架构设计。为了让你获得最佳的性能和原生开发体验，并确保主Canvas项目已配置相应框架：React 18+、Vue 3、Svelte 5+ 或 Angular 17+。
+`web-canvas-ui`采用“核心引擎 + 框架适配器”的架构。uni-app x 项目请使用 `@web-canvas-ui/uniapp`；其他入口分别适用于 React 18+、Vue 3、Svelte 5+ 和 Angular 17+ 项目。
 
 | 框架        | 入口                     |
 | ----------- | ------------------------ |
@@ -63,9 +63,11 @@ OR
 | Vue 3       | `@web-canvas-ui/vue`     |
 | Svelte 5+   | `@web-canvas-ui/svelte`  |
 | Angular 17+ | `@web-canvas-ui/angular` |
+| uni-app x   | `@web-canvas-ui/uniapp`  |
 
 组件必须放在对应适配器的 Canvas 容器内，并使用该框架入口导出的场景组件。不要在 Canvas 场景里放普通 DOM 元素。
 
-React 和 Vue 包使用内联 Worker。如果站点配置了内容安全策略（CSP），请在 `worker-src` 中允许 `blob:`。这些包仍为 ESM，需要支持 ESM 的打包工具。
+React、Vue、Svelte 和 Angular 包使用内联 Worker。如果站点配置了内容安全策略（CSP），请在
+`worker-src` 中允许 `blob:`；uni-app x 使用原生 Canvas 运行时。所有包均为 ESM，需要兼容的构建环境。
 
 Worker 的 Canvas 2D 上下文会请求低延迟渲染、避免频繁像素读取提示，并保留透明度和 sRGB 色彩。浏览器可以忽略这些提示；它们不能保证 GPU 加速，低延迟渲染也可能在部分设备上出现画面撕裂。

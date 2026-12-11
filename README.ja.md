@@ -1,10 +1,10 @@
-# Web Canvas UI (React, Vue 3, Svelte, Angular)
+# Web Canvas UI (React, Vue 3, Svelte, Angular, uni-app x)
 
 [English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [繁體中文](./README.zh-TW.md) · [Русский](./README.ru.md) · [简体中文](./README.zh-CN.md)
 
 📚 [ドキュメント](https://web-canvas-ui.github.io/web-canvas-ui/)
 
-Canvas 2D ベースの宣言的コンポーネントライブラリで、**React**、**Vue 3**、**Svelte 5+**、**Angular 17+** のアダプターを提供します。各フレームワークは専用のエントリからインポートし、ネイティブのコンポーネント／テンプレート構文を使用します。内部の Canvas エンジンとコントロール描画ロジックは共通で、コントロールの外観は Canvas が描画します。
+Canvas 2D ベースの宣言的コンポーネントライブラリで、**React**、**Vue 3**、**Svelte 5+**、**Angular 17+**、**uni-app x** のアダプターを提供します。各フレームワークは専用のエントリからインポートし、ネイティブのコンポーネント／テンプレート構文を使用します。内部の Canvas エンジンとコントロール描画ロジックは共通で、コントロールの外観は Canvas が描画します。
 
 ![仮想 DOM・実 DOM・Canvas UI の描画性能比較](./docs/assets/performance-comparison-chart.ja.png)
 
@@ -24,7 +24,7 @@ Canvas UI の主な利点は一目瞭然です：
     <li>メモリ効率：仮想 DOM ツリー、Fiber ノード、コンポジットレイヤーのオーバーヘッドなし</li>
 </ol>
 
-> **アダプターについて：** React、Vue、Svelte、Angular は、それぞれ `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` からインポートします。ホスト Canvas プロジェクトのフレームワークに合ったエントリを選び、アダプター間でコンポーネントを混在させないでください。各アダプターは同じエンジンとコントロール描画実装を共有します。
+> **アダプターについて：** React、Vue、Svelte、Angular、uni-app x は、それぞれ `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular`、`@web-canvas-ui/uniapp` からインポートします。ホスト Canvas プロジェクトに合ったエントリを選び、アダプター間でコンポーネントを混在させないでください。各アダプターは同じエンジンとコントロール描画実装を共有します。
 
 ### プロジェクトのクローン
 
@@ -53,7 +53,7 @@ npm run dev
 
 ## 環境とインポート
 
-`web-canvas-ui` は「コアエンジン + フレームワークアダプター」のアーキテクチャを採用しています。最適なパフォーマンスとネイティブな開発体験のため、ホスト Canvas プロジェクトが対応するフレームワーク（React 18+、Vue 3、Svelte 5+、Angular 17+）用に設定されていることを確認してください。
+`web-canvas-ui` は「コアエンジン + フレームワークアダプター」のアーキテクチャを採用しています。uni-app x プロジェクトでは `@web-canvas-ui/uniapp` を使用してください。ほかのエントリは React 18+、Vue 3、Svelte 5+、Angular 17+ に対応します。
 
 | フレームワーク | エントリ                 |
 | -------------- | ------------------------ |
@@ -61,5 +61,6 @@ npm run dev
 | Vue 3          | `@web-canvas-ui/vue`     |
 | Svelte 5+      | `@web-canvas-ui/svelte`  |
 | Angular 17+    | `@web-canvas-ui/angular` |
+| uni-app x      | `@web-canvas-ui/uniapp`  |
 
 コンポーネントは対応するアダプターの Canvas コンテナ内に配置し、そのフレームワークのエントリからエクスポートされたシーンコンポーネントを使用してください。Canvas シーン内に通常の DOM 要素を配置しないでください。

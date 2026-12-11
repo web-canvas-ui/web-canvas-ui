@@ -8,11 +8,13 @@ title: 'Canvas'
 
 创建 Canvas 场景。尺寸为逻辑像素，实际位图会乘以像素比。
 
-可见画布会移交给 Worker。`getCanvas()` 返回的 HTML 元素仍可用于事件和图像导出，但不能在主线程直接获取绘图上下文或修改位图尺寸。请通过 Canvas 的 `width`、`height` 属性调整尺寸；调整时会保留现有场景状态。
+下文有关 Worker、`getCanvas()` 和 HTML 元素的说明适用于 React、Vue、Svelte 和 Angular 适配器。uni-app x 使用主线程上的原生 Canvas，句柄提供 `getContext()` 而非 `getCanvas()`；适配器专属 API 请参阅 [uni-app x 指南](../guide/uniapp.html)。
+
+对于 Web 适配器，可见画布会移交给 Worker。`getCanvas()` 返回的 HTML 元素仍可用于事件和图像导出，但不能在主线程直接获取绘图上下文或修改位图尺寸。请通过 Canvas 的 `width`、`height` 属性调整尺寸；调整时会保留现有场景状态。
 
 引擎为命中测试维护空间索引：纯绘制变化可复用索引，少量叶节点的几何变化会增量更新，结构或更复杂的变化则按需重建。Canvas 不再根据位图视口跳过节点绘制，但位图尺寸外的像素仍然不可见。[ScrollView](scroll-view.html) 可在自己的视口内跳过部分已知边界的离屏内容。
 
-`accessibility` 用于启用供辅助技术使用的 DOM 无障碍控件，默认关闭。关闭时不会创建这些辅助控件；文本编辑所需的原生透明输入仍会保留。
+Web 适配器的 `accessibility` 用于启用供辅助技术使用的 DOM 无障碍控件，默认关闭；uni-app x 使用原生无障碍元素。关闭时不会创建 Web 辅助控件；文本编辑所需的原生透明输入仍会保留。
 
 `staticCache` 可选择启用静态层缓存，其他子树变化时复用连续、未变化的顶层子树，默认关闭。保留的离屏层 RGBA 像素合计最多 32 MiB，不包括临时缓冲和 GPU 额外开销。仅支持由 Group、Rect、Circle、Text、Button、Switch、Slider、Progress、Input、Checkbox 和 Radio 组成的场景；其他场景回退普通绘制。尺寸、字体、主题变化及显式 `requestRender()` 会使缓存失效，导出始终使用普通绘制。外部代码修改 Canvas 上下文（尤其是裁剪区域）时不要启用此功能。合成时可能产生轻微像素取整差异。符合条件的纯绘制更新、轮播切换和 ScrollView 滚动仅清空并重绘受影响区域；不安全或全局变化仍重绘整张画布。
 
@@ -24,18 +26,18 @@ Menu 的悬停、选择、展开及滚动，以及符合条件的 Pagination 更
 | --------------------------------------------------- | ----------------------------------------------------------------------------- | ---: | ---------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------- |
 | `width`                                             | `number`                                                                      |   是 |                                                                — | Canvas 逻辑宽度。                                                                                          |
 | `height`                                            | `number`                                                                      |   是 |                                                                — | Canvas 逻辑高度。                                                                                          |
-| 像素比                                              | 自动                                                                          |    — | 自动读取 `window.devicePixelRatio`，且至少为 `1`；无需传入属性。 | Canvas 绘制分辨率比例。                                                                                    |
-| `className`（React/Angular）/ `class`（Vue/Svelte） | `string`                                                                      |   否 |                                                                — | 外层容器的 CSS class。                                                                                     |
+| 像素比                                              | 自动                                                                          |    — | Web 读取 `window.devicePixelRatio`；uni-app x 读取 `uni.getDeviceInfo().devicePixelRatio`；无需传入属性。 | Canvas 绘制分辨率比例。 |
+| `className`（React/Angular）/ `class`（Vue/Svelte/uni-app x） | `string`                                                                  |   否 |                                                                — | 外层容器的 CSS class。                                                                                     |
 | `style`                                             | 对应框架的样式对象或字符串                                                    |   否 |                                                                — | 外层容器样式；容器的 `position`、`width`、`height` 由组件设置。                                            |
 | `ariaLabel`                                         | `string`                                                                      |   否 |                                                       `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
 | `accessibility`                                     | `boolean`                                                                     |   否 |                                                          `false` | 为辅助技术创建 DOM 无障碍控件。                                                                            |
 | `staticCache`                                       | `boolean`                                                                     |   否 |                                                          `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
-| `onReady`                                           | `() => void`                                                                  |   否 |                                                                — | Worker 完成 Canvas 首次绘制后调用一次；不会等待远程媒体加载。                                              |
+| `onReady`                                           | `() => void`                                                                  |   否 |                                                                — | Web 在 Worker 首次绘制后调用；uni-app x 在 Canvas 引擎初始化后调用。远程媒体可能仍在加载。 |
 | `onFrame`                                           | `(time: number, context: CanvasFrameContext) => void`                         |   否 |                                                                — | 在每帧渲染前执行的回调；`time` 为动画帧时间戳，`context` 提供 `deltaTime` 与按 `key` 操作节点的方法。      |
 | `onEvent`                                           | `(event: CanvasUIEvent) => void`                                              |   否 |                                                                — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
-| 子组件                                              | React children / Vue 默认 slot / Svelte children / Angular content projection |   否 |                                                                — | Canvas UI 组件树。                                                                                         |
+| 子组件                                              | React children / Vue 与 uni-app x 默认 slot / Svelte children / Angular content projection |   否 |                                                                — | Canvas UI 组件树。 |
 
-`onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次，表示画布至少已绘制一帧；远程图片和视频此时仍可能加载中。
+Web 适配器的 `onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次；uni-app x 则在 Canvas 引擎初始化后调用。远程图片和视频此时仍可能加载中。
 
 `onFrame` 会在每帧渲染前执行，接收 `(time, context)`。其中 `context`（`CanvasFrameContext`）提供以下成员：
 

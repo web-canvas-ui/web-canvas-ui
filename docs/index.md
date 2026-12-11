@@ -5,7 +5,7 @@ title: Home
 
 <section class="home-hero">
     <div class="hero-copy">
-        <p class="eyebrow">CANVAS-POWERED UI · FOUR FRAMEWORKS</p>
+        <p class="eyebrow">CANVAS-POWERED UI · FIVE ADAPTERS</p>
         <h1>One Canvas engine.<br /><span>Your framework of choice.</span></h1>
         <p class="hero-description">
             Build responsive, interactive interfaces with familiar component APIs — rendered on a
@@ -49,7 +49,7 @@ title: Home
         <article class="feature-card">
             <span class="feature-number">02</span>
             <h3>Native framework syntax</h3>
-            <p>Build scenes with the React, Vue, Svelte or Angular patterns you already know.</p>
+            <p>Build scenes with React, Vue, Svelte, Angular, or uni-app x.</p>
         </article>
         <article class="feature-card">
             <span class="feature-number">03</span>
@@ -70,6 +70,7 @@ title: Home
         <a class="framework-card" href="{{ '/guide/vue.html' | relative_url }}"><span class="framework-mark vue-mark">V</span><span><strong>Vue</strong><small>Vue 3</small></span><span class="framework-arrow">→</span></a>
         <a class="framework-card" href="{{ '/guide/svelte.html' | relative_url }}"><span class="framework-mark svelte-mark">S</span><span><strong>Svelte</strong><small>Svelte 5+</small></span><span class="framework-arrow">→</span></a>
         <a class="framework-card" href="{{ '/guide/angular.html' | relative_url }}"><span class="framework-mark angular-mark">A</span><span><strong>Angular</strong><small>Angular 17+</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/guide/uniapp.html' | relative_url }}"><span class="framework-mark">U</span><span><strong>uni-app x</strong><small>Native Canvas</small></span><span class="framework-arrow">→</span></a>
     </div>
 </section>
 

@@ -5,7 +5,7 @@ title: 首页
 
 <section class="home-hero">
     <div class="hero-copy">
-        <p class="eyebrow">Canvas UI · 支持四种框架</p>
+        <p class="eyebrow">Canvas UI · 支持五种适配器</p>
         <h1>一个 Canvas 引擎。<br /><span>熟悉的框架，随你选择。</span></h1>
         <p class="hero-description">
             使用熟悉的组件 API 构建响应式交互界面，并由共享的 Canvas 2D 引擎统一渲染。
@@ -48,7 +48,7 @@ title: 首页
         <article class="feature-card">
             <span class="feature-number">02</span>
             <h3>原生框架语法</h3>
-            <p>使用熟悉的 React、Vue、Svelte 或 Angular 方式构建场景。</p>
+            <p>使用 React、Vue、Svelte、Angular 或 uni-app x 构建 Canvas 场景。</p>
         </article>
         <article class="feature-card">
             <span class="feature-number">03</span>
@@ -69,6 +69,7 @@ title: 首页
         <a class="framework-card" href="{{ '/zh-CN/guide/vue.html' | relative_url }}"><span class="framework-mark vue-mark">V</span><span><strong>Vue</strong><small>Vue 3</small></span><span class="framework-arrow">→</span></a>
         <a class="framework-card" href="{{ '/zh-CN/guide/svelte.html' | relative_url }}"><span class="framework-mark svelte-mark">S</span><span><strong>Svelte</strong><small>Svelte 5+</small></span><span class="framework-arrow">→</span></a>
         <a class="framework-card" href="{{ '/zh-CN/guide/angular.html' | relative_url }}"><span class="framework-mark angular-mark">A</span><span><strong>Angular</strong><small>Angular 17+</small></span><span class="framework-arrow">→</span></a>
+        <a class="framework-card" href="{{ '/zh-CN/guide/uniapp.html' | relative_url }}"><span class="framework-mark">U</span><span><strong>uni-app x</strong><small>原生 Canvas</small></span><span class="framework-arrow">→</span></a>
     </div>
 </section>
 

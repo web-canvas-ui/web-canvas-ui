@@ -5,12 +5,12 @@ title: Components and API
 
 # Components and API
 
-The framework adapters share component concepts and prop types. For framework-specific child and event binding syntax, see the corresponding quick start. Components must be placed inside the matching framework's `Canvas`.
+The framework adapters share component concepts and prop types. For framework-specific child and event binding syntax, see the corresponding quick start. Components must be placed inside the matching framework's `Canvas`; see the [uni-app x quick start](../guide/uniapp.html) for its native Canvas adapter.
 
 Start with [common props](common.html), then choose a component for its props, defaults, and examples.
 
 The existing controls are standard components. Glass components are a separate visual family,
-rendered by the same Canvas 2D engine and available in all four framework adapters.
+rendered by the same Canvas 2D engine and available in all five adapter entries.
 
 ## Glass components
 

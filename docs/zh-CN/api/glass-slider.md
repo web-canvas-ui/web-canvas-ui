@@ -31,6 +31,6 @@ title: 'GlassSlider'
 范围、步长和禁用状态的变更仍立即生效。
 所在虚拟网格不使用位图缓存。已选轨道使用 `--canvas-ui-slider-active` 主题颜色；
 轨道和滑块不提供普通 Slider 的颜色属性。
-支持 React、Vue、Svelte 和 Angular；Angular 选择器为 `canvas-glass-slider`，
+支持 React、Vue、Svelte、Angular 和 uni-app x；Angular 选择器为 `canvas-glass-slider`，
 可通过 `(valueChange)` 接收数值。
 {% endraw %}

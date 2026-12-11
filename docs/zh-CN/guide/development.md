@@ -6,7 +6,7 @@ title: '组件开发指南'
 {% raw %}
 # Canvas 组件开发指南
 
-本文面向本仓库的组件开发者，说明如何新增一个同时支持 React、Vue、Svelte 和 Angular 的 Canvas 组件。路径均相对于仓库根目录。
+本文面向本仓库的组件开发者，说明如何新增一个同时支持 React、Vue、Svelte、Angular 和 uni-app x 的 Canvas 组件。路径均相对于仓库根目录。
 
 ## 1. 先理解数据流
 
@@ -17,7 +17,8 @@ title: '组件开发指南'
 
 - 各框架组件只负责把声明转换成共享的 `VNode`，绘制和交互逻辑放在 `src/canvas-ui` 的共享代码中。不要在同一个 Canvas 中混用不同框架的组件。
 - `src/canvas-ui/types.ts` 是组件种类和属性映射的公共契约；`src/canvas-ui/scene.ts` 负责按类型和 key 复用节点；`src/canvas-ui/renderer.ts` 按种类选择绘制函数。
-- 四个适配器统一使用 Worker 渲染：主线程准备 VNode，再交给 Worker；Worker 在通过 `transferControlToOffscreen()` 转交的画布上运行 `CanvasEngine`，管理场景状态、命中测试和绘制。主线程负责 DOM 事件和原生输入覆盖层。Worker 回调通过异步消息桥接；浏览器必须支持 `Worker` 和 `transferControlToOffscreen()`，不提供主线程渲染回退。
+- React、Vue、Svelte 和 Angular 使用 Worker 渲染：主线程准备 VNode，再交给 Worker；Worker 在通过 `transferControlToOffscreen()` 转交的画布上运行 `CanvasEngine`，管理场景状态、命中测试和绘制。主线程负责 DOM 事件和原生输入覆盖层。Worker 回调通过异步消息桥接；这些 Web 适配器要求浏览器支持 `Worker` 和 `transferControlToOffscreen()`，没有主线程渲染回退。
+- uni-app x 使用原生 Canvas 运行时，并在主线程运行 `CanvasEngine`。它的输入、文件、日期、视频和消息集成使用 uni-app API，不走 Web Worker 路径；请在各目标平台验证原生 API 支持。
 - 渲染器已经处理节点的平移、旋转、缩放、可见性和禁用态透明度。绘制函数在节点局部坐标系中从 `(0, 0)` 开始绘制，不要重复应用 `x`、`y` 等变换。
 - 下面的示例是**无子节点、无交互**的 `Badge`。容器、可交互组件及浏览器资源型组件还需要后续章节中的条件步骤。
 
@@ -80,9 +81,9 @@ import type { BadgeProps } from './components/Badge';
 
 纯容器可能只组织子节点、不需要自己的绘制函数；参考 `Group`。需要裁剪、特殊绘制顺序或浮层时，参考 `renderer.ts` 中的 Grid、Carousel 和 Dialog，不能只添加普通绘制映射。
 
-## 3. 四个框架接入
+## 3. 五个适配器接入
 
-组件必须从每个框架自己的入口导出；只添加共享类型和渲染注册并不会自动生成四套框架组件。
+组件必须从每个适配器自己的入口导出；只添加共享类型和渲染注册并不会自动生成框架组件。
 
 ### React
 
@@ -145,7 +146,11 @@ Vue 的 `createComponent` 是该适配器内的工厂，不是 React 共享组�
 4. 事件也需要检查 `getProps()` 的回调分发与 `@Output()`：通用 `change`、`click` 等已有实现，但新事件或新参数形状需要显式接入，不能只在 Props 中声明。需要双向绑定时还要处理对应的 `*Change` 输出。参考 `dispatchChange`、`dispatchTimeUpdate`。
 5. 如果是容器，将 kind 加入 `src/canvas-ui/angular/Canvas.ts` 的 `compileFrom` 子节点递归条件。
 
-完成后，在各自 Canvas 内分别使用 `<Badge ... />`（React、Vue、Svelte）或 `<canvas-badge ...></canvas-badge>`（Angular）。同一个场景只使用当前框架入口的组件。
+### uni-app x
+
+`src/canvas-ui/uniapp/index.ts` 复用 Vue 场景组件和 Vue 子节点编译器，`src/canvas-ui/uniapp/Canvas.ts` 负责原生 Canvas 生命周期与事件处理。大多数共享叶子组件通过 `src/canvas-ui/uniapp/components.ts` 导出；只有需要平台 API 或覆盖层时才添加适配器专属原生逻辑。除了测试，还应在目标平台验证原生交互。
+
+完成后，在各自 Canvas 内使用 `<Badge ... />`（React、Vue、Svelte、uni-app x）或 `<canvas-badge ...></canvas-badge>`（Angular）。同一个场景只使用当前适配器入口的组件。
 
 ## 4. 按需接入交互、状态和生命周期
 
@@ -189,7 +194,7 @@ Canvas 的 `onEvent` 是引擎级事件流，并不等于给新组件自动添�
 
 - 在 `src/canvas-ui/__tests__` 或 `src/canvas-ui/engine/__tests__` 增加 Vitest 测试：默认值、边界、绘制参数、节点协调；交互组件再覆盖命中、禁用、状态与回调。
 - 测试环境是 Node，不是 jsdom。优先测试纯函数，Canvas/DOM 依赖按现有测试使用 mock；浏览器中的原生输入、字体、滚动、设备像素比和 pointer 行为还需要实际页面验证。
-- 在四个框架的 Canvas 中验证导入、Props、更新、卸载和事件；测试公开类型及对应框架的构建。增加必要的使用示例和 Props 表，更新适用的 README、主题变量说明。
+- 在五个适配器的 Canvas 中验证导入、Props、更新、卸载和事件；测试公开类型及对应包的构建，并在目标平台验证 uni-app 原生 API。增加必要的使用示例和 Props 表，更新适用的 README、主题变量说明。
 - 定向运行测试，例如 `npm test -- src/canvas-ui/__tests__/scene-and-node.test.ts`；提交前按改动范围运行 `npm run typecheck`、`npm test`、`npm run eslint:check`、`npm run format:check`。涉及构建或公开包时运行 `npm run build`、`npm run build:packages` 和 `npm run test:packages`；构建脚本会生成或覆盖构建产物。
 
 ## 6. 提交前清单
@@ -197,7 +202,7 @@ Canvas 的 `onEvent` 是引擎级事件流，并不等于给新组件自动添�
 - [ ] `components/<Component>/` 包含 Props、组件标记、绘制函数、入口及必要的 `logic.ts`。
 - [ ] `components/types.ts` 和 `types.ts` 的导出、`ComponentKind`、`CanvasComponentProps` 一致。
 - [ ] 可绘制组件已注册到 `renderer.ts` 的 `DrawPropsMap` 和 `drawComponent`。
-- [ ] React、Vue、Svelte、Angular 组件、类型和各自公开入口均已接入；新增属性及事件已按需接通。
+- [ ] React、Vue、Svelte、Angular、uni-app x 组件、类型和各自公开入口均已接入；新增属性及事件已按需接通。
 - [ ] 交互组件的命中尺寸、事件路由、禁用态和状态生命周期完整；资源及原生元素可卸载。
 - [ ] 必要的主题、使用说明、测试和框架示例已更新。
 {% endraw %}

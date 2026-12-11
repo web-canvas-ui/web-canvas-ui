@@ -12,7 +12,7 @@ Theme colors are centralized in [`theme.scss`](https://github.com/web-canvas-ui/
 @import '@web-canvas-ui/react/theme.css';
 ```
 
-Replace `react` with `vue`, `svelte`, or `angular` for the other packages. After editing `theme.scss`, run `npm run build:theme` to regenerate the CSS. The compiled CSS custom properties apply to React, Vue, Svelte, and Angular, and provide `.dark` and `[data-theme="dark"]` dark themes. Colors passed explicitly to a component take precedence over theme variables.
+Replace `react` with `vue`, `svelte`, or `angular` for the other web packages. On native uni-app x targets, the Canvas context may not expose page CSS custom properties; set component color props explicitly for consistent cross-platform colors. After editing `theme.scss`, run `npm run build:theme` to regenerate the CSS. The compiled CSS custom properties apply to React, Vue, Svelte, and Angular, and provide `.dark` and `[data-theme="dark"]` dark themes. Colors passed explicitly to a component take precedence over theme variables.
 
 Five built-in primary palettes are provided: blue, green, purple, orange, and red. Add the corresponding class to the outer Canvas container to switch palettes; they also combine with the dark theme:
 

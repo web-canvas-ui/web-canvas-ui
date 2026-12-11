@@ -6,7 +6,7 @@ title: 'Component Development Guide'
 {% raw %}
 # Canvas Component Development Guide
 
-This guide is for component developers in this repository. It explains how to add a Canvas component that supports React, Vue, Svelte, and Angular. All paths are relative to the repository root.
+This guide is for component developers in this repository. It explains how to add a Canvas component that supports React, Vue, Svelte, Angular, and uni-app x. All paths are relative to the repository root.
 
 ## 1. Understand the Data Flow First
 
@@ -17,7 +17,8 @@ Framework component -> VNode -> prepare layout -> SceneNode reconciliation -> Ca
 
 - Framework components are only responsible for converting declarations into the shared `VNode`. Drawing and interaction logic belong in the shared code under `src/canvas-ui`. Do not mix components from different frameworks in the same Canvas.
 - `src/canvas-ui/types.ts` is the public contract for component kinds and props; `src/canvas-ui/scene.ts` reuses nodes by type and key; `src/canvas-ui/renderer.ts` selects drawing functions by kind.
-- All four adapters use the Worker renderer: VNodes are prepared on the main thread, then the Worker owns `CanvasEngine`, scene state, hit testing, and drawing directly on the Canvas transferred with `transferControlToOffscreen()`. The main thread handles DOM events and native input overlays. Worker callbacks are asynchronous bridges; browsers must support `Worker` and `transferControlToOffscreen()` (there is no main-thread rendering fallback).
+- React, Vue, Svelte, and Angular use the Worker renderer: VNodes are prepared on the main thread, then the Worker owns `CanvasEngine`, scene state, hit testing, and drawing directly on the Canvas transferred with `transferControlToOffscreen()`. The main thread handles DOM events and native input overlays. Worker callbacks are asynchronous bridges; browsers must support `Worker` and `transferControlToOffscreen()` (there is no main-thread rendering fallback for these web adapters).
+- Uni-app x uses the native Canvas runtime and runs `CanvasEngine` on the main thread. Its input, file, date, video, and message integrations use uni-app APIs; they do not follow the web Worker path. Verify native API support on each target platform.
 - The renderer already handles node translation, rotation, scaling, visibility, and disabled-state opacity. Drawing functions start drawing at `(0, 0)` in the node's local coordinate system; do not apply transforms such as `x` and `y` again.
 - The example below is a `Badge` with **no children and no interaction**. Containers, interactive components, and components that use browser resources also require the conditional steps in later sections.
 
@@ -80,9 +81,9 @@ Add `badge: BadgeProps;` to `DrawPropsMap` and `badge: drawBadge,` to `drawCompo
 
 A pure container may only organize child nodes and not need its own drawing function; refer to `Group`. For clipping, special drawing order, or overlays, refer to Grid, Carousel, and Dialog in `renderer.ts`; adding only a regular drawing mapping is not enough.
 
-## 3. Integrate with the Four Frameworks
+## 3. Integrate with the Five Adapters
 
-The component must be exported from each framework's own entry point; adding only the shared types and renderer registration will not automatically generate four framework components.
+The component must be exported from each adapter's own entry point; adding only the shared types and renderer registration will not automatically generate framework components.
 
 ### React
 
@@ -145,7 +146,11 @@ Add `export { default as Badge } from './Badge.svelte';` to `src/canvas-ui/svelt
 4. Events also require checking the callback dispatch in `getProps()` and `@Output()`: generic `change`, `click`, and other events already have implementations, but new events or argument shapes must be explicitly wired up and cannot only be declared in Props. For two-way binding, also handle the corresponding `*Change` output. Refer to `dispatchChange` and `dispatchTimeUpdate`.
 5. For a container, add its kind to the child-recursion condition in `compileFrom` in `src/canvas-ui/angular/Canvas.ts`.
 
-After completing the integration, use `<Badge ... />` (React, Vue, Svelte) or `<canvas-badge ...></canvas-badge>` (Angular) inside the respective Canvas. Use components from the current framework's entry point in any one scene.
+### Uni-app x
+
+The uni-app x entry in `src/canvas-ui/uniapp/index.ts` reuses Vue scene components and the Vue child compiler, while `src/canvas-ui/uniapp/Canvas.ts` owns native Canvas lifecycle and event handling. Most shared leaf components are exposed through `src/canvas-ui/uniapp/components.ts`; add adapter-specific native behavior only when the component needs platform APIs or overlays. Verify native interactions on target platforms as well as in tests.
+
+After completing the integration, use `<Badge ... />` (React, Vue, Svelte, and uni-app x) or `<canvas-badge ...></canvas-badge>` (Angular) inside the respective Canvas. Use components from the current adapter's entry point in any one scene.
 
 ## 4. Integrate Interaction, State, and Lifecycle as Needed
 
@@ -189,7 +194,7 @@ The repository CI uses Node.js 24 and npm. To prepare the environment for the fi
 
 - Add Vitest tests under `src/canvas-ui/__tests__` or `src/canvas-ui/engine/__tests__` for defaults, boundaries, drawing parameters, and node reconciliation; for interactive components, also cover hit testing, disabled state, state, and callbacks.
 - The test environment is Node, not jsdom. Prefer testing pure functions and mock Canvas/DOM dependencies as existing tests do; native input, fonts, scrolling, device pixel ratio, and pointer behavior in the browser also need to be verified on an actual page.
-- In the Canvas for all four frameworks, verify imports, Props, updates, unmounting, and events; test public types and builds for the corresponding frameworks. Add necessary usage examples and Props tables, and update the applicable README and theme-variable documentation.
+- In the Canvas for all five adapters, verify imports, Props, updates, unmounting, and events; test public types and builds for the corresponding packages. Also verify uni-app native APIs on target platforms. Add necessary usage examples and Props tables, and update the applicable README and theme-variable documentation.
 - Run targeted tests, for example `npm test -- src/canvas-ui/__tests__/scene-and-node.test.ts`; before submitting, run `npm run typecheck`, `npm test`, `npm run eslint:check`, and `npm run format:check` according to the scope of the changes. For changes involving builds or public packages, run `npm run build`, `npm run build:packages`, and `npm run test:packages`; build scripts generate or overwrite build artifacts.
 
 ## 6. Pre-Submission Checklist
@@ -197,7 +202,7 @@ The repository CI uses Node.js 24 and npm. To prepare the environment for the fi
 - [ ] `components/<Component>/` contains Props, the component marker, drawing function, entry point, and `logic.ts` if needed.
 - [ ] Exports in `components/types.ts` and `types.ts`, `ComponentKind`, and `CanvasComponentProps` are consistent.
 - [ ] Drawable components are registered in `DrawPropsMap` and `drawComponent` in `renderer.ts`.
-- [ ] Components, types, and public entry points are integrated for React, Vue, Svelte, and Angular; new props and events are wired up as needed.
+- [ ] Components, types, and public entry points are integrated for React, Vue, Svelte, Angular, and uni-app x; new props and events are wired up as needed.
 - [ ] Interactive components have complete hit-test dimensions, event routing, disabled-state handling, and state lifecycle; resources and native elements can be unmounted.
 - [ ] Necessary themes, usage documentation, tests, and framework examples are updated.
 {% endraw %}

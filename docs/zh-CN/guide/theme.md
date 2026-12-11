@@ -12,7 +12,7 @@ title: '主题'
 @import '@web-canvas-ui/react/theme.css';
 ```
 
-上例使用 React 包；其他框架请将 `react` 替换为 `vue`、`svelte` 或 `angular`。修改 `theme.scss` 后运行 `npm run build:theme` 重新生成 CSS。编译后的 CSS 自定义属性适用于 React、Vue、Svelte 和 Angular，并提供 `.dark` 与 `[data-theme="dark"]` 深色主题。组件显式传入的颜色属性优先于主题变量。
+上例使用 React 包；其他 Web 框架请将 `react` 替换为 `vue`、`svelte` 或 `angular`。在 uni-app x 原生平台上，Canvas 上下文可能无法读取页面 CSS 自定义属性；为保证跨平台颜色一致，请显式设置组件颜色属性。修改 `theme.scss` 后运行 `npm run build:theme` 重新生成 CSS。编译后的 CSS 自定义属性适用于 React、Vue、Svelte 和 Angular，并提供 `.dark` 与 `[data-theme="dark"]` 深色主题。组件显式传入的颜色属性优先于主题变量。
 
 内置主色主题为蓝、绿、紫、橙、红，给 Canvas 外层容器添加对应 class 即可切换；可以与深色主题组合：
 
