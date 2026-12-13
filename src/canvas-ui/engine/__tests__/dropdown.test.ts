@@ -30,6 +30,7 @@ function setup(props: Record<string, unknown>) {
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
     const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    engine.setAccessibilityEnabled(true);
     const vnode: VNode = { type: 'dropdown', key: null, props, children: [] };
     engine.update([vnode]);
     const pointer = (x: number, y: number, pointerType = 'mouse') =>

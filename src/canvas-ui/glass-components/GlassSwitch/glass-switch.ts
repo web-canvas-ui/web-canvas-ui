@@ -2,6 +2,7 @@ import { SWITCH_HEIGHT, SWITCH_WIDTH, type SwitchProps } from '../../components/
 import { roundRectPath, number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
+import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-theme';
 
 export type GlassSwitchProps = Omit<SwitchProps, 'onColor' | 'offColor' | 'thumbColor'>;
 export type GlassSwitchDrawProps = GlassSwitchProps & {
@@ -28,7 +29,10 @@ export function drawGlassSwitch(
     context.fillStyle = props.checked
         ? themeColor(context, '--canvas-ui-switch-on', '#1677ff')
         : 'rgba(80, 90, 105, 0.22)';
+    context.save();
+    if (props.checked) context.globalAlpha *= GLASS_ACTIVE_TRACK_OPACITY;
     context.fill();
+    context.restore();
     context.strokeStyle = 'rgba(255, 255, 255, 0.45)';
     context.lineWidth = 1;
     context.stroke();

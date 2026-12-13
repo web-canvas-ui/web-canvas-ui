@@ -33,4 +33,12 @@ title: 'Upload'
 ```
 
 文件名和删除按钮显示在上传按钮下方。单选替换原文件，多选追加文件；`accept` 和 `maxSize` 同时用于客户端校验。应用仍需在服务器端校验文件。Angular 使用 `<canvas-upload>`、`(change)` 和 `(reject)`。
+
+### React Native
+
+请安装包的 peer 依赖，包括 `@react-native-documents/picker` 和 `react-native-video`（第 6 版），
+并完成对应的 iOS/Android 原生配置。iOS 和 Android 返回 `UploadFileInfo` 对象
+（`name`、`path`、`size`、`type`），React Native Web 返回浏览器 `File` 对象。原生选择器显示所有文件类型，
+选择后再按 `accept` 校验；无法获取文件大小时不会选中该文件，并会记录错误。上传界面是原生覆盖层，
+不包含在 Canvas 导出和玻璃背景采样中，层级和裁剪也可能与 Canvas 内容不同。
 {% endraw %}

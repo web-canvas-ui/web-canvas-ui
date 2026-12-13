@@ -285,8 +285,8 @@ function formErrorNode(item: VNode, controls: VNode[], message: string, value?: 
 }
 
 export function prepareForm(
-    core: EngineCore,
-    state: EngineState,
+    core: Pick<EngineCore, 'refreshVirtualGrids'>,
+    state: Pick<EngineState, 'forms' | 'activeFormKeys'>,
     vnode: VNode,
     path: string,
 ): VNode[] {

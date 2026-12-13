@@ -16,4 +16,6 @@ title: 'Rect'
 | `radius`      | `number` |                    `0` | 圆角半径。                   |
 | `stroke`      | `string` |                      — | 描边颜色；不传时不绘制描边。 |
 | `strokeWidth` | `number` |                    `1` | 描边宽度。                   |
+
+React Native 使用 WebGPU 居中绘制描边；描边宽度必须为正，颜色支持十六进制、`transparent`、`black` 或 `white`。
 {% endraw %}

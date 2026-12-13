@@ -8,8 +8,7 @@ vi.mock('../glass-components/GlassButton/logic', () => ({
 }));
 
 describe('GlassCard', () => {
-    it('blurs the current backdrop and paints a translucent white surface', () => {
-        const colors: unknown[] = [];
+    it('preserves backdrop detail and clips the lens without transforming its children', () => {
         const gradient = { addColorStop: vi.fn() };
         const surface = {
             save: vi.fn(),
@@ -18,10 +17,9 @@ describe('GlassCard', () => {
             roundRect: vi.fn(),
             clip: vi.fn(),
             drawImage: vi.fn(),
-            fillRect() {
-                colors.push(this.fillStyle);
-            },
+            fillRect: vi.fn(),
             createLinearGradient: () => gradient,
+            createRadialGradient: () => gradient,
             fillStyle: undefined as unknown,
             lineWidth: 0,
             strokeStyle: '',
@@ -52,8 +50,9 @@ describe('GlassCard', () => {
 
         drawGlassCard(context, { width: 200, height: 100 });
 
-        expect(refractBackdrop).toHaveBeenCalledWith(context, 200, 100, false);
-        expect(surface.filter).toBe('blur(10px)');
+        expect(surface.roundRect).toHaveBeenCalledWith(0, 0, 200, 100, 18);
+        expect(surface.clip).toHaveBeenCalledOnce();
+        expect(Number.parseFloat(surface.filter.slice(5))).toBeLessThan(1);
         expect(surface.drawImage).toHaveBeenCalledWith(
             backdropCanvas,
             0,
@@ -65,7 +64,6 @@ describe('GlassCard', () => {
             200,
             100,
         );
-        expect(colors).toContain('rgba(255, 255, 255, 0.32)');
         expect(context.drawImage).toHaveBeenCalledWith(layerCanvas, 0, 0, 400, 200, 0, 0, 200, 100);
     });
 });

@@ -30,6 +30,7 @@ function setupDemo(component = 'scroll-view') {
     const canvas = {
         dataset: { component, lang: 'en' },
         style: {},
+        classList: { add: vi.fn(), remove: vi.fn() },
         parentElement: { clientWidth: 328 },
         getContext: () => context,
         closest: () => ({ querySelector: () => status }),
@@ -43,7 +44,10 @@ function setupDemo(component = 'scroll-view') {
         devicePixelRatio: 1,
         addEventListener: () => {},
     };
-    const document = { querySelectorAll: () => [canvas] };
+    const document = {
+        addEventListener: () => {},
+        querySelectorAll: (selector: string) => (selector === '.demo-canvas' ? [canvas] : []),
+    };
     class ResizeObserver {
         observe() {}
     }

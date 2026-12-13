@@ -33,4 +33,6 @@ title: 'Dialog'
 ```
 
 Angular 使用 `<canvas-dialog>`，对应 `open` 输入及 `(confirm)` / `(cancel)` 输出。
+
+React Native 使用原生覆盖层显示遮罩和对话框框架，裁剪的内容区使用独立 WebGPU Canvas。最上层打开的对话框会阻挡当前 Canvas 的其他交互；打开嵌套对话框会报错。覆盖层内容不会包含在 Canvas 导出中。
 {% endraw %}

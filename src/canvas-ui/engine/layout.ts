@@ -2,7 +2,9 @@ import { descriptorKey } from '../scene';
 import type { SceneNode } from '../scene';
 import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode } from '../types';
 import { measureLines, measureTextWidth, number } from '../components/draw-utils';
+import { validateStackProps } from './stack';
 import { measureTextBox } from '../components/Text';
+import { validateAlert } from '../components/Alert/alert';
 import { textInputHeight } from '../components/Input';
 import { isCheckboxKind, isInputKind, isRadioKind, isSwitchKind } from '../components/shared';
 import { NUMBER_BUTTON_WIDTH, validateInputNumber } from '../components/InputNumber';
@@ -168,32 +170,7 @@ export function prepare(
                     );
             }
         }
-        if (vnode.type === 'alert') {
-            if (typeof props.title !== 'string')
-                throw new TypeError('Alert title must be a string.');
-            if (props.description !== undefined && typeof props.description !== 'string')
-                throw new TypeError('Alert description must be a string.');
-            if (
-                props.type !== undefined &&
-                (typeof props.type !== 'string' ||
-                    !['info', 'success', 'warning', 'error'].includes(props.type))
-            )
-                throw new TypeError('Alert type must be info, success, warning, or error.');
-            if (props.closable !== undefined && typeof props.closable !== 'boolean')
-                throw new TypeError('Alert closable must be a boolean.');
-            if (props.closeLabel !== undefined && typeof props.closeLabel !== 'string')
-                throw new TypeError('Alert closeLabel must be a string.');
-            if (props.onClose !== undefined && typeof props.onClose !== 'function')
-                throw new TypeError('Alert onClose must be a function.');
-            for (const key of ['width', 'height'] as const) {
-                const value = props[key];
-                if (
-                    value !== undefined &&
-                    (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
-                )
-                    throw new RangeError(`Alert ${key} must be a positive finite number.`);
-            }
-        }
+        if (vnode.type === 'alert') validateAlert(props);
         if (vnode.type === 'formItem' && props._formItemManaged !== true) {
             throw new Error('<FormItem> must be used inside <Form>.');
         }
@@ -209,35 +186,8 @@ export function prepare(
             (vnode.type !== 'dialog' || props.open === true);
         const nextProps = { ...props };
         if (vnode.type === 'stack' || vnode.type === 'flex') {
-            const name = vnode.type === 'stack' ? 'Stack' : 'Flex';
-            if (
-                props.direction !== undefined &&
-                props.direction !== 'horizontal' &&
-                props.direction !== 'vertical'
-            )
-                throw new TypeError(`${name} direction must be horizontal or vertical.`);
-            if (
-                props.align !== undefined &&
-                props.align !== 'start' &&
-                props.align !== 'center' &&
-                props.align !== 'end'
-            )
-                throw new TypeError(`${name} align must be start, center, or end.`);
-            for (const key of ['gap', 'width', 'height'] as const) {
-                const value = props[key];
-                if (
-                    value !== undefined &&
-                    (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
-                )
-                    throw new RangeError(`${name} ${key} must be a non-negative finite number.`);
-            }
+            validateStackProps(props, vnode.type);
             if (vnode.type === 'flex') {
-                if (props.wrap !== undefined && typeof props.wrap !== 'boolean')
-                    throw new TypeError('Flex wrap must be a boolean.');
-                const dimension = props.direction === 'vertical' ? 'height' : 'width';
-                const mainSize = props[dimension];
-                if (typeof mainSize !== 'number' || mainSize <= 0)
-                    throw new RangeError(`Flex ${dimension} must be a positive finite number.`);
                 state.activeFlexKeys.add(path);
             } else state.activeStackKeys.add(path);
         }

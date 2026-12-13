@@ -19,6 +19,35 @@ export interface AlertProps extends TransformProps {
 
 export const Alert = createComponent<AlertProps>('alert');
 
+export function validateAlert(
+    props: Record<string, unknown>,
+): asserts props is Record<string, unknown> &
+    Pick<AlertProps, 'title' | 'description' | 'width' | 'height'> {
+    if (typeof props.title !== 'string') throw new TypeError('Alert title must be a string.');
+    if (props.description !== undefined && typeof props.description !== 'string')
+        throw new TypeError('Alert description must be a string.');
+    if (
+        props.type !== undefined &&
+        (typeof props.type !== 'string' ||
+            !['info', 'success', 'warning', 'error'].includes(props.type))
+    )
+        throw new TypeError('Alert type must be info, success, warning, or error.');
+    if (props.closable !== undefined && typeof props.closable !== 'boolean')
+        throw new TypeError('Alert closable must be a boolean.');
+    if (props.closeLabel !== undefined && typeof props.closeLabel !== 'string')
+        throw new TypeError('Alert closeLabel must be a string.');
+    if (props.onClose !== undefined && typeof props.onClose !== 'function')
+        throw new TypeError('Alert onClose must be a function.');
+    for (const key of ['width', 'height'] as const) {
+        const value = props[key];
+        if (
+            value !== undefined &&
+            (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+        )
+            throw new RangeError(`Alert ${key} must be a positive finite number.`);
+    }
+}
+
 export function alertSize(props: { width?: unknown; height?: unknown; description?: unknown }): {
     width: number;
     height: number;
@@ -55,17 +84,18 @@ export function closeAlert(node: SceneNode, closedAlerts: Set<string>, refresh: 
     if (typeof callback === 'function') callback();
 }
 
-const colors: Record<AlertType, { background: string; border: string; icon: string }> = {
-    info: { background: '#e6f4ff', border: '#91caff', icon: '#1677ff' },
-    success: { background: '#f6ffed', border: '#b7eb8f', icon: '#389e0d' },
-    warning: { background: '#fffbe6', border: '#ffe58f', icon: '#d48806' },
-    error: { background: '#fff2f0', border: '#ffccc7', icon: '#cf1322' },
-};
+export const alertColors: Record<AlertType, { background: string; border: string; icon: string }> =
+    {
+        info: { background: '#e6f4ff', border: '#91caff', icon: '#1677ff' },
+        success: { background: '#f6ffed', border: '#b7eb8f', icon: '#389e0d' },
+        warning: { background: '#fffbe6', border: '#ffe58f', icon: '#d48806' },
+        error: { background: '#fff2f0', border: '#ffccc7', icon: '#cf1322' },
+    };
 
 export function drawAlert(context: CanvasRenderingContext2D, props: AlertProps): void {
     const { width, height } = alertSize(props);
     const type = props.type ?? 'info';
-    const palette = colors[type];
+    const palette = alertColors[type];
     context.save();
     context.beginPath();
     roundRectPath(context, 0, 0, width, height, Math.min(6, width / 2, height / 2));

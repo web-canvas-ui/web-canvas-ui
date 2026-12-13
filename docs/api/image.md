@@ -21,4 +21,6 @@ Loads an image from `src` and draws it into the Canvas at the specified size. `o
 ```
 
 Worker rendering uses Canvas for same-origin or CORS-authorized images. If loading fails, it retries with a native image overlay without CORS; `onError` fires only if that retry also fails. The browser may still log the initial CORS failure. Carousel arrows and dots remain visible over overlay images. Overlay images are not included in Canvas exports, and their stacking and clipping can differ from other Canvas content.
+
+React Native uses a native image overlay. Its stacking, clipping, and appearance through glass effects can differ from Canvas-drawn content.
 {% endraw %}

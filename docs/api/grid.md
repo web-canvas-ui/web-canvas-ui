@@ -8,6 +8,8 @@ title: 'Grid'
 
 Places children in order into fixed-size cells, wrapping to the next row once a row fills the specified column count. `Grid` does not draw a background; it is a layout container and can use transform props like `Group`.
 
+React Native supports scrolling, virtualization, spans and Grid transforms using separate native canvas layers. Fixed-height content and popups are clipped to the scroll viewport. These layers are not included in the parent Canvas export, and their stacking may differ from Canvas content; transformed grids without a fixed height are subject to the device WebGPU texture size limit.
+
 | Prop         | Type                          | Required | Default | Description                                                                                                                                                                                                             |
 | ------------ | ----------------------------- | -------: | ------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `columns`    | `number`                      |      Yes |       — | Columns per row; must be a positive integer.                                                                                                                                                                            |

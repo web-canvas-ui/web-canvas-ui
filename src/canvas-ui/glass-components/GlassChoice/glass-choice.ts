@@ -53,12 +53,13 @@ function drawGlassChoice(
             _externalHoverTransform: true,
         });
         if (selected) {
-            const active = option.disabled
-                ? string(
-                      props.disabledColor,
-                      themeColor(context, '--canvas-ui-choice-disabled', '#bfbfbf'),
-                  )
-                : themeColor(context, '--canvas-ui-choice-active', '#1677ff');
+            const active =
+                props.disabled || option.disabled
+                    ? string(
+                          props.disabledColor,
+                          themeColor(context, '--canvas-ui-choice-disabled', '#bfbfbf'),
+                      )
+                    : themeColor(context, '--canvas-ui-choice-active', '#1677ff');
             context.beginPath();
             if (kind === 'radio') {
                 context.arc(8, 8, 4, 0, Math.PI * 2);

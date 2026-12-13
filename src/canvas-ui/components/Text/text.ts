@@ -16,12 +16,15 @@ export interface TextProps extends TransformProps {
     fontSize?: number;
     /** Wrap width. Falls back to the box the parent container hands down when unset. */
     width?: number;
+    /** Maximum text height, used to determine the line limit when maxLines is not set. */
+    height?: number;
     /**
      * Maximum number of wrapped lines; the last one is cut with an ellipsis. Falls back to the number
      * of lines that fit the container's box, and to "no limit" when neither is declared.
      */
     maxLines?: number;
     fontFamily?: string;
+    fontWeight?: 'normal' | 'bold';
     color?: string;
     baseline?: CanvasTextBaseline;
     textAlign?: CanvasTextAlign;
@@ -39,7 +42,6 @@ export type TextDrawProps = TextProps & {
     _availableWidth?: number;
     _availableHeight?: number;
     _formErrorText?: boolean;
-    fontWeight?: 'bold';
 };
 
 const DEFAULT_FONT_SIZE = 16;
@@ -75,7 +77,7 @@ export function measureTextBox(props: TextDrawProps): TextBox {
     const width = number(props.width, number(props._availableWidth, 0));
     const maxLines = number(
         props.maxLines,
-        lineBudget(number(props._availableHeight, 0), fontSize),
+        lineBudget(number(props.height, number(props._availableHeight, 0)), fontSize),
     );
     const lines = measureLines(measure, text, width, maxLines);
     return {

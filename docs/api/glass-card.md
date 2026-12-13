@@ -6,7 +6,7 @@ title: 'GlassCard'
 {% raw %}
 # `<GlassCard>`
 
-A stationary frosted, translucent white glass container for Canvas components. Children use coordinates relative to the
+A stationary glass container with a clear center, refractive edges and soft highlights. Children use coordinates relative to the
 card and remain interactive; they are not clipped to the rounded card boundary. Like
 [GlassButton](glass-button.html), the card samples and refracts content already drawn in the
 same Canvas, not DOM elements. Draw the background before the card. Glass rendering costs more

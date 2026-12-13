@@ -56,4 +56,13 @@ While Picture-in-Picture is active, Canvas pauses frame drawing and extra captur
 Browser autoplay policies apply: when `muted` is `false`, playback may require a user gesture. Worker rendering uses Canvas for same-origin or CORS-authorized videos. After a load failure it retries without CORS using a native video overlay; a definitive load failure displays `Video failed to load` and is reported through `onError`, or logged if no handler is provided. The initial CORS failure may still appear in the browser console. Overlay videos are not included in Canvas exports, and their stacking and clipping can differ from Canvas content. Angular uses `<canvas-video>`, with `(videoError)`, `(timeUpdate)`, `(pausedChange)` and `(seek)` event bindings.
 
 Worker videos redraw the Canvas when a new video frame arrives. The native overlay plays independently; when its Canvas controls are visible, their progress updates on media state events rather than every animation frame.
+
+### React Native
+
+Install the package's peer dependencies, including `react-native-video` (version 6) and
+`@react-native-documents/picker`, and complete their native iOS/Android setup. Video uses a native
+player overlay (an HTML video element on React Native Web), not a WebGPU texture. It is therefore
+excluded from Canvas exports and glass backdrop sampling, and its stacking and clipping can differ
+from Canvas content. Playback, seeking and fullscreen use the platform player; fullscreen controls
+may vary by platform.
 {% endraw %}

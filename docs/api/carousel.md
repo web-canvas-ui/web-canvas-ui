@@ -37,6 +37,8 @@ title: 'Carousel and CarouselItem'
 
 Angular uses `<canvas-carousel>` and `<canvas-carousel-item>`; controlled index changes use `(activeIndexChange)`.
 
+React Native respects the system reduced-motion setting and switches slides instantly when it is enabled.
+
 ```tsx
 import { createCarouselController } from '@web-canvas-ui/react/apis';
 

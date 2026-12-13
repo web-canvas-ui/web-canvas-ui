@@ -55,4 +55,6 @@ scrollbarThumbColor={{
 可使用鼠标滚轮、拖动滚动条滑块，或聚焦滚动控件后使用上下方向键。嵌套 ScrollView 到达边界时，滚轮会交给外层 ScrollView；如果该方向没有可滚动的容器，滚轮可继续滚动页面。触屏可拖动滚动条，但暂不支持在内容区域滑动。子组件始终保持挂载；该组件不提供虚拟滚动，大量等高列表可考虑 [Grid 虚拟化](grid.html)。
 
 Vue 使用 `<ScrollView :width="280" :height="180" :content-height="400">`。Angular 导入 `ScrollView`，使用 `<canvas-scroll-view [width]="280" [height]="180" [contentHeight]="400">`，滚动回调使用 `[onScroll]`。Svelte 从对应框架入口导入 `ScrollView`。
+
+React Native 使用原生滚动视口、独立的 WebGPU 画布和可拖动的滚动条。滚动条渐变使用 React Native 的实验性背景图支持。弹层会被视口裁剪，内容也不包含在父 Canvas 导出中。自动内容高度基于 RN 场景未变换的边界，边界不足时请指定 `contentHeight`。内容过高时受设备 WebGPU 纹理尺寸上限限制。
 {% endraw %}

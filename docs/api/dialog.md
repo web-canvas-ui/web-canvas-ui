@@ -33,4 +33,6 @@ The confirmation dialog overlays the Canvas centered by default, painting a mask
 ```
 
 Angular uses `<canvas-dialog>`, with the `open` input and `(confirm)` / `(cancel)` outputs.
+
+React Native renders the mask and dialog chrome as native overlays, with a separate WebGPU canvas for the clipped content. The topmost open dialog blocks the rest of its Canvas; opening a nested dialog throws an error. Overlay content is not included in Canvas exports.
 {% endraw %}

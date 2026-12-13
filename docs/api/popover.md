@@ -31,4 +31,6 @@ title: Popover
 `PopoverContent` requires `width` and `height`. Its children use coordinates relative to the panel and are clipped to it. The panel may extend outside a ScrollView, but never outside the Canvas; a panel larger than the Canvas is clipped. Moving or scrolling the trigger updates its position. Click outside or press Escape to close; hover panels also close when pointer and focus leave. A controlled `open` value must be updated by the caller in `onOpenChange`.
 
 Vue uses `:default-open`; Angular uses `<canvas-popover>` and `<canvas-popover-content>` with `[onOpenChange]` or `(openChange)`. Svelte exports both components.
+
+React Native renders the panel in a separate WebGPU canvas inside a native overlay, so it is not included in the parent Canvas export. Outside presses within the Canvas dismiss it; on the web, presses outside the Canvas also dismiss it. A popover inside a React Native ScrollView is clipped to its viewport.
 {% endraw %}

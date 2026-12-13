@@ -928,6 +928,7 @@ describe('static layer cache', () => {
             },
             destroy: vi.fn(),
         });
+        engine.setAccessibilityEnabled(true);
         engine.update([
             {
                 type: 'pagination',
@@ -1011,6 +1012,7 @@ describe('static layer cache', () => {
             destroy: vi.fn(),
         };
         const engine = new CanvasEngine(context, bridge);
+        engine.setAccessibilityEnabled(true);
         const rows = Array.from({ length: 20 }, (_, i) => ({ key: String(i), name: `Row ${i}` }));
         engine.update([
             {

@@ -1,0 +1,27 @@
+{
+    "compilerOptions": {
+        "baseUrl": ".",
+        "ignoreDeprecations": "6.0",
+        "paths": {
+            "react": ["node_modules/@types/react/index.d.ts"],
+            "react/*": ["node_modules/@types/react/*"],
+            "react-native": ["node_modules/react-native"],
+            "react-native-video": ["node_modules/react-native-video"],
+            "@react-native-documents/picker": ["node_modules/@react-native-documents/picker"],
+            "react-native-webgpu": ["node_modules/react-native-webgpu"]
+        },
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "jsx": "react-jsx",
+        "strict": true,
+        "skipLibCheck": true,
+        "declaration": true,
+        "emitDeclarationOnly": true,
+        "declarationDir": "../../dist/packages/react-native/types",
+        "rootDir": "../..",
+        "verbatimModuleSyntax": true,
+        "types": ["react", "@webgpu/types"]
+    },
+    "include": ["../../src/canvas-ui/react-native"]
+}

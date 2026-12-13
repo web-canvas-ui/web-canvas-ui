@@ -34,6 +34,8 @@ title: Alert 提示
 
 关闭后组件自动隐藏，普通更新不会重新显示；如需再次显示，请先移除并重新挂载，或更换 `key`。关闭按钮支持键盘操作。提示通过无障碍状态信息暴露；警告和错误使用更高优先级。
 
+React Native 需启用 Canvas 的 `accessibility` 才会提供状态和关闭控件。实时播报取决于平台支持，请使用目标读屏器测试。
+
 Vue 使用 `:closable="true"` 和 `close-label`；Angular 使用 `<canvas-alert>`，通过 `[onClose]` 或 `(close)` 接收关闭事件；Svelte 从对应适配器导入 `Alert`。
 
 主题可通过 `--canvas-ui-alert-color` 和 `--canvas-ui-alert-{info,success,warning,error}-{background,border,icon}` 覆盖。

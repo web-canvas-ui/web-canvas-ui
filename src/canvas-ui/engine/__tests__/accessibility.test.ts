@@ -44,6 +44,7 @@ function setup() {
         { canvas: { width: 600, height: 400 } } as CanvasRenderingContext2D,
         bridge,
     );
+    engine.setAccessibilityEnabled(true);
     return { engine, bridge, text, layouts, textEvents, snapshot: () => snapshot };
 }
 
@@ -221,6 +222,7 @@ describe('accessible control descriptors', () => {
             1,
             onEvent,
         );
+        engine.setAccessibilityEnabled(true);
         engine.update([
             { type: 'button', key: 'target', props: { width: 20, height: 20 }, children: [] },
         ]);

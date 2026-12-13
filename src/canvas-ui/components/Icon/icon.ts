@@ -736,10 +736,43 @@ function drawSolidGlyph(
     }
 }
 
-function tracePath(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    path: string,
-): void {
+export type IconPath =
+    | CanvasRenderingContext2D
+    | OffscreenCanvasRenderingContext2D
+    | Pick<
+          CanvasPath,
+          'moveTo' | 'lineTo' | 'closePath' | 'quadraticCurveTo' | 'bezierCurveTo' | 'ellipse'
+      >;
+
+export function traceIconOutline(context: IconPath, name: string): void {
+    if (!Object.prototype.hasOwnProperty.call(ICON_GLYPHS, name)) {
+        throw new Error(`Unknown Canvas UI icon: ${name}.`);
+    }
+    const glyph = ICON_GLYPHS[name as IconName];
+    for (const path of glyph.paths) tracePath(context, path);
+    for (const [x, y, radius] of glyph.circles ?? []) {
+        context.moveTo(x + radius, y);
+        context.ellipse(x, y, radius, radius, 0, 0, Math.PI * 2);
+    }
+}
+
+export function solidIconParts(name: string) {
+    if (!Object.prototype.hasOwnProperty.call(ICON_GLYPHS, name)) {
+        throw new Error(`Unknown Canvas UI icon: ${name}.`);
+    }
+    const glyph = ICON_GLYPHS[name as IconName];
+    const solid = SOLID_GLYPHS[name as IconName];
+    if (!solid) return undefined;
+    return {
+        paths: (solid.paths ?? glyph.paths).flatMap((path) => path.split(/(?=M)/)),
+        fill: solid.fill,
+        cut: solid.cut ?? [],
+        circles: glyph.circles ?? [],
+        cutCircles: solid.cutCircles ?? [],
+    };
+}
+
+export function tracePath(context: IconPath, path: string): void {
     const tokens = path.match(/[A-Z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [];
     let x = 0;
     let y = 0;
@@ -812,7 +845,7 @@ function tracePath(
 }
 
 function traceArc(
-    context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    context: IconPath,
     startX: number,
     startY: number,
     radiusX: number,
@@ -865,5 +898,19 @@ function traceArc(
     let delta = Math.atan2(cross, dot);
     if (sweep && delta < 0) delta += Math.PI * 2;
     if (!sweep && delta > 0) delta -= Math.PI * 2;
-    ellipsePath(context, centerX, centerY, rx, ry, angle, startAngle, startAngle + delta, !sweep);
+    if ('save' in context) {
+        ellipsePath(
+            context,
+            centerX,
+            centerY,
+            rx,
+            ry,
+            angle,
+            startAngle,
+            startAngle + delta,
+            !sweep,
+        );
+    } else {
+        context.ellipse(centerX, centerY, rx, ry, angle, startAngle, startAngle + delta, !sweep);
+    }
 }

@@ -147,6 +147,14 @@ describe('GlassButton backdrop lens', () => {
         expect(first).toMatchObject({ width: 240, height: 80 });
         expect(targets[0].setTransform.mock.calls[1]).toEqual([0, -1, 1, 0, -10, 100]);
         expect(targets[0].drawImage.mock.calls[0][0]).toBe(canvas);
+        const columns = targets[1].drawImage.mock.calls;
+        const center = columns.find((call) => call[5] <= 120 && call[5] + call[7] > 120)!;
+        expect(columns[0][2]).toBeGreaterThan(0);
+        expect(columns[0][4]).toBeLessThan(80);
+        expect(center[2]).toBe(0);
+        expect(center[4]).toBe(80);
+        expect(columns[0][7]).toBeLessThan(center[7]);
+        expect(columns.reduce((sum, strip) => sum + strip[7], 0)).toBe(240);
         expect(
             targets[0].drawImage.mock.calls.length + targets[1].drawImage.mock.calls.length,
         ).toBeLessThanOrEqual(97);

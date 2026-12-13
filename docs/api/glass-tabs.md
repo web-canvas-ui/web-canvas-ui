@@ -38,4 +38,14 @@ it expand with a spring response. The lens jumps immediately
 when the system requests reduced motion. The selector can be used as a single-choice `FormItem`
 field. Vue, Svelte, and Angular are supported; the Angular selector is `canvas-glass-tabs` and
 selection changes can use `(valueChange)`.
+
+In React Native Web, an outside pointer press triggers form blur validation. On native platforms,
+wrap the area containing the Canvas and its surrounding controls in `CanvasTouchRoot` to detect
+outside touches:
+
+```tsx
+<CanvasTouchRoot style={{ flex: 1 }}>
+    {/* Canvas and surrounding native controls */}
+</CanvasTouchRoot>
+```
 {% endraw %}

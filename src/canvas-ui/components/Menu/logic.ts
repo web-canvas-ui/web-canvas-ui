@@ -33,7 +33,9 @@ type MenuMetricProps = Pick<
     _menuScrollTop?: number;
 };
 
-export function validateMenuProps(props: Record<string, unknown>): void {
+export function validateMenuProps(
+    props: Record<string, unknown>,
+): asserts props is Record<string, unknown> & MenuProps {
     const items = props.items;
     if (!Array.isArray(items)) throw new TypeError('Menu items must be an array.');
 

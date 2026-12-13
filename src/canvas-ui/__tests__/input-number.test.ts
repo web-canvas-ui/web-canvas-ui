@@ -59,6 +59,7 @@ function setup() {
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
     const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    engine.setAccessibilityEnabled(true);
     const events = () => {
         const event = [...mounted.values()][0];
         if (!event) throw new Error('Input is not mounted.');

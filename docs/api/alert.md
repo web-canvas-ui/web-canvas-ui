@@ -33,6 +33,8 @@ Display an inline Canvas message in one of four states, with an optional close b
 
 Closing hides the component automatically; ordinary updates do not reopen it. To show it again, unmount and remount it or change its `key`. The close button supports keyboard activation. Messages are exposed as accessible status information, with higher priority for warnings and errors.
 
+On React Native, enable Canvas `accessibility` for the status and close controls. Live-region announcements depend on platform support; test with the target screen reader.
+
 Vue uses `:closable="true"` and `close-label`; Angular uses `<canvas-alert>` with `[onClose]` or `(close)`; Svelte exports `Alert` from its adapter.
 
 Customize the theme with `--canvas-ui-alert-color` and `--canvas-ui-alert-{info,success,warning,error}-{background,border,icon}`.

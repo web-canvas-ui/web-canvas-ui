@@ -144,7 +144,7 @@ export class CanvasEngine {
             scheduler.requestAnimationFrame ??
             (typeof globalThis.requestAnimationFrame === 'function'
                 ? (callback) => globalThis.requestAnimationFrame(callback)
-                : (callback) => globalThis.setTimeout(() => callback(Date.now()), 16));
+                : (callback) => Number(globalThis.setTimeout(() => callback(Date.now()), 16)));
         this.cancelFrame =
             scheduler.cancelAnimationFrame ??
             (typeof globalThis.cancelAnimationFrame === 'function'

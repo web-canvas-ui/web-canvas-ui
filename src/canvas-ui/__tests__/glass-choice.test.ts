@@ -78,4 +78,37 @@ describe('glass choice drawing', () => {
             target.fillText.mock.invocationCallOrder[1],
         );
     });
+
+    it.each(['radio', 'checkbox'] as const)(
+        'uses the disabled theme color for disabled selected %s marks',
+        (kind) => {
+            const colors: string[] = [];
+            const target = {
+                canvas: {},
+                fillStyle: '',
+                strokeStyle: '',
+                save: vi.fn(),
+                restore: vi.fn(),
+                translate: vi.fn(),
+                scale: vi.fn(),
+                beginPath: vi.fn(),
+                arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                fillText: vi.fn(),
+                fill: vi.fn(() => colors.push(target.fillStyle)),
+                stroke: vi.fn(() => colors.push(target.strokeStyle)),
+            };
+            const context = target as unknown as CanvasRenderingContext2D;
+            setWorkerThemeColors({
+                '--canvas-ui-choice-active': '#2468ac',
+                '--canvas-ui-choice-disabled': '#888888',
+            });
+            if (kind === 'radio')
+                drawGlassRadio(context, { options: ['A'], value: 'A', disabled: true });
+            else drawGlassCheckbox(context, { options: ['A'], value: ['A'], disabled: true });
+            expect(colors).toContain('#888888');
+            expect(colors).not.toContain('#2468ac');
+        },
+    );
 });

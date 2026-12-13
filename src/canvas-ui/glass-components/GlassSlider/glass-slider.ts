@@ -2,6 +2,7 @@ import type { SliderProps } from '../../components/Slider';
 import { roundRectPath, number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
+import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-theme';
 
 export type GlassSliderProps = Omit<SliderProps, 'trackColor' | 'activeColor' | 'thumbColor'>;
 export type GlassSliderDrawProps = GlassSliderProps & {
@@ -72,7 +73,10 @@ export function drawGlassSlider(
             trackHeight / 2,
         );
         context.fillStyle = themeColor(context, '--canvas-ui-slider-active', '#1677ff');
+        context.save();
+        context.globalAlpha *= GLASS_ACTIVE_TRACK_OPACITY;
         context.fill();
+        context.restore();
     }
     context.translate(x, y);
     const dragScale = 1 + 0.75 * Math.max(0, Math.min(1, number(props._dragProgress, 0)));

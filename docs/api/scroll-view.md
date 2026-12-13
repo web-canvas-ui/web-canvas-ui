@@ -57,4 +57,6 @@ Use the mouse wheel, drag the scrollbar thumb, or focus the scroll control and u
 During a scrollbar drag, the Worker may coalesce intermediate pointer moves when rendering falls behind. Pointer events and `onScroll` report positions actually processed, including the final position, rather than every mouse movement.
 
 Vue uses `<ScrollView :width="280" :height="180" :content-height="400">`. Angular imports `ScrollView` and uses `<canvas-scroll-view [width]="280" [height]="180" [contentHeight]="400">`; use `[onScroll]` for the callback. Svelte exports `ScrollView` from its framework entry.
+
+React Native uses a native scrolling viewport with a separate WebGPU canvas and a draggable scrollbar. Gradient scrollbar paints use React Native's experimental background-image support. Popup overlays are clipped to the viewport, and its content is not included in the parent Canvas export. Automatic content height uses the RN scene's untransformed bounds; specify `contentHeight` when those bounds are insufficient. Very tall content is subject to the device's maximum WebGPU texture size.
 {% endraw %}

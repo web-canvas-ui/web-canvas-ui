@@ -2194,18 +2194,6 @@ function outsideViewport(
     transform: Transform,
     viewport: Bounds,
 ): boolean {
-    if (PARTIAL_REPAINT_TYPES.has(node.type)) {
-        const { width, height } = controlSize(node);
-        const padding = Math.max(48, width * 0.2, height * 0.25);
-        return boundsOutsideViewport(
-            viewport,
-            transform,
-            -padding,
-            -padding,
-            width + padding * 2,
-            height + padding * 2,
-        );
-    }
     if (
         (node.type !== 'rect' &&
             node.type !== 'circle' &&

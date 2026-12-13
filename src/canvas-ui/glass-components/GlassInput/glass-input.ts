@@ -26,6 +26,7 @@ export function drawGlassInput(
     drawInput(context, {
         ...props,
         borderColor: props.borderColor ?? 'rgba(255, 255, 255, 0.65)',
+        focusBorderColor: props.focusBorderColor ?? 'rgba(100, 116, 139, 0.85)',
         _transparentSurface: true,
     });
 }

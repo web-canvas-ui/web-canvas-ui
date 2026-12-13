@@ -36,4 +36,13 @@ title: 'GlassTabs'
 系统启用减少动态效果时选中镜片直接跳转。
 可作为 `FormItem` 的单选字段使用。Vue、Svelte 和 Angular 均支持；Angular 选择器为
 `canvas-glass-tabs`，选中值变化可使用 `(valueChange)`。
+
+React Native Web 中点击画布外部会触发表单失焦校验。原生平台请用 `CanvasTouchRoot`
+包住 Canvas 和周围的原生控件，以检测外部触摸：
+
+```tsx
+<CanvasTouchRoot style={{ flex: 1 }}>
+    {/* Canvas 和周围的原生控件 */}
+</CanvasTouchRoot>
+```
 {% endraw %}

@@ -1,4 +1,6 @@
 import { number } from '../components/draw-utils';
+import { popupPosition } from '../components/Popup/placement';
+import type { PopupPlacement } from '../components/Popup/popup';
 import { sceneNodesByType, type SceneNode } from '../scene';
 import type { CanvasEventTarget, Transform } from '../types';
 import {
@@ -92,46 +94,9 @@ export function updatePopupPositions(core: EngineCore): boolean {
         }
         const width = number(content.props.width, 0);
         const height = number(content.props.height, 0);
-        const gap = 6;
-        let placement = node.props.placement ?? (node.type === 'tooltip' ? 'top' : 'bottom');
-        if (
-            placement === 'top' &&
-            anchor.top - gap - height < 0 &&
-            anchor.bottom + gap + height <= canvasHeight
-        )
-            placement = 'bottom';
-        else if (
-            placement === 'bottom' &&
-            anchor.bottom + gap + height > canvasHeight &&
-            anchor.top - gap - height >= 0
-        )
-            placement = 'top';
-        else if (
-            placement === 'left' &&
-            anchor.left - gap - width < 0 &&
-            anchor.right + gap + width <= canvasWidth
-        )
-            placement = 'right';
-        else if (
-            placement === 'right' &&
-            anchor.right + gap + width > canvasWidth &&
-            anchor.left - gap - width >= 0
-        )
-            placement = 'left';
-        const desiredX =
-            placement === 'left'
-                ? anchor.left - gap - width
-                : placement === 'right'
-                  ? anchor.right + gap
-                  : (anchor.left + anchor.right - width) / 2;
-        const desiredY =
-            placement === 'top'
-                ? anchor.top - gap - height
-                : placement === 'bottom'
-                  ? anchor.bottom + gap
-                  : (anchor.top + anchor.bottom - height) / 2;
-        const x = Math.max(0, Math.min(Math.max(0, canvasWidth - width), desiredX));
-        const y = Math.max(0, Math.min(Math.max(0, canvasHeight - height), desiredY));
+        const placement = (node.props.placement ??
+            (node.type === 'tooltip' ? 'top' : 'bottom')) as PopupPlacement;
+        const { x, y } = popupPosition(anchor, width, height, canvasWidth, canvasHeight, placement);
         if (
             content.props.visible !== true ||
             content.props._popupX !== x ||

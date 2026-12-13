@@ -22,5 +22,10 @@
         "erasableSyntaxOnly": true,
         "noFallthroughCasesInSwitch": true
     },
-    "include": ["src"]
+    "include": ["src"],
+    "exclude": [
+        "src/canvas-ui/react-native",
+        "src/canvas-ui/__tests__/react-native-*.test.ts",
+        "src/demos/ReactNativeDemo.tsx"
+    ]
 }

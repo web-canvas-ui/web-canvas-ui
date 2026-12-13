@@ -33,4 +33,14 @@ Draws a file-picker button. A built-in vector icon and the label are drawn toget
 ```
 
 Files and removal buttons appear below the picker. Single selection replaces the file; multiple selection appends. `accept` and `maxSize` are checked locally; validate files on the server too. Angular uses `<canvas-upload>`, `(change)` and `(reject)`.
+
+### React Native
+
+Install the package's peer dependencies, including `@react-native-documents/picker` and
+`react-native-video` (version 6), and complete their native iOS/Android setup. On iOS and Android,
+the picker returns `UploadFileInfo` objects (`name`, `path`, `size`, `type`); React Native Web returns
+browser `File` objects. Native pickers show all file types and apply `accept` after selection;
+files without size metadata cannot be selected and the error is logged. The upload UI is a native
+overlay, so it is excluded from Canvas exports and glass backdrop sampling, and its stacking and
+clipping can differ from Canvas content.
 {% endraw %}

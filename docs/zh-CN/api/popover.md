@@ -31,4 +31,6 @@ title: Popover 交互浮层
 `PopoverContent` 必须设置 `width`、`height`，子组件坐标相对于面板，并裁剪在面板内。浮层可以超出 ScrollView，但不能超出 Canvas；面板比 Canvas 大时会被裁剪。触发控件移动或滚动时浮层跟随。点击外部或按 Esc 关闭；悬停模式下鼠标和焦点离开后也会关闭。受控 `open` 需要调用方在 `onOpenChange` 中自行更新。
 
 Vue 使用 `:default-open`；Angular 使用 `<canvas-popover>` 和 `<canvas-popover-content>`，回调用 `[onOpenChange]` 或 `(openChange)`；Svelte 导出这两个组件。
+
+React Native 在原生覆盖层内使用独立的 WebGPU 画布绘制面板，因此父 Canvas 导出不包含该面板。点击 Canvas 内的外部区域可关闭；网页端点击 Canvas 外部也可关闭。React Native ScrollView 内的弹层会被视口裁剪。
 {% endraw %}

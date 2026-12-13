@@ -5,7 +5,8 @@
     "homepage": "https://web-canvas-ui.github.io/web-canvas-ui/",
     "type": "module",
     "workspaces": [
-        "tools/angular-build"
+        "tools/angular-build",
+        "tools/react-native-build"
     ],
     "keywords": [
         "web",
@@ -21,7 +22,7 @@
     "scripts": {
         "dev": "vite",
         "build": "npm run build:theme && tsc && vite build",
-        "build:theme": "sass --no-source-map src/canvas-ui/theme.scss src/canvas-ui/theme.css",
+        "build:theme": "node tools/build-theme.mjs",
         "build:docs-icon": "node tools/build-docs-icon.mjs",
         "build:docs-demos": "node tools/build-docs-component-demo.mjs",
         "check:docs-demos": "node tools/build-docs-component-demo.mjs --check",

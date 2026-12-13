@@ -11,18 +11,23 @@ afterEach(() => {
 });
 
 describe('GlassSwitch drawing', () => {
-    it('uses the switch theme and positions a glass thumb at the animated location', () => {
-        const fills: string[] = [];
+    it('uses the theme for the translucent on track and positions the glass thumb', () => {
+        const fills: { color: string; alpha: number }[] = [];
+        const alphas: number[] = [];
         const target = {
             canvas: {},
             fillStyle: '',
             strokeStyle: '',
             lineWidth: 0,
-            save: vi.fn(),
-            restore: vi.fn(),
+            globalAlpha: 1,
+            save: vi.fn(() => alphas.push(target.globalAlpha)),
+            restore: vi.fn(() => {
+                const alpha = alphas.pop();
+                if (alpha !== undefined) target.globalAlpha = alpha;
+            }),
             beginPath: vi.fn(),
             roundRect: vi.fn(),
-            fill: vi.fn(() => fills.push(target.fillStyle)),
+            fill: vi.fn(() => fills.push({ color: target.fillStyle, alpha: target.globalAlpha })),
             stroke: vi.fn(),
             translate: vi.fn(),
             scale: vi.fn(),
@@ -30,7 +35,7 @@ describe('GlassSwitch drawing', () => {
         const context = target as unknown as CanvasRenderingContext2D;
         setWorkerThemeColors({ '--canvas-ui-switch-on': '#2468ac' });
         drawGlassSwitch(context, { checked: true, _glassPosition: 0.5, _hoverProgress: 0.6 });
-        expect(fills).toEqual(['#2468ac']);
+        expect(fills[0]).toEqual({ color: '#2468ac', alpha: 0.6 });
         expect(context.roundRect).toHaveBeenCalledWith(0, 0, 44, 24, 12);
         expect(context.translate).toHaveBeenCalledWith(22, 12);
         expect(context.scale).toHaveBeenCalledWith(1.75, 1.75);
@@ -40,5 +45,7 @@ describe('GlassSwitch drawing', () => {
         );
         drawGlassSwitch(context, { checked: true, _glassPosition: 1 });
         expect(context.scale).toHaveBeenLastCalledWith(1, 1);
+        drawGlassSwitch(context, { checked: false });
+        expect(fills[2]).toEqual({ color: 'rgba(80, 90, 105, 0.22)', alpha: 1 });
     });
 });

@@ -133,7 +133,7 @@ function DemoApp() {
     const fg = dark ? '#f5f5f5' : '#222';
     const muted = dark ? '#aaa' : '#666';
     const width = 1400;
-    const height = 2600;
+    const height = 6200;
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);
     const [radioValue, setRadioValue] = useState('Medium');
@@ -309,7 +309,7 @@ function DemoApp() {
                 width={width}
                 height={height}
                 staticCache
-                accessibility
+                accessibility={true}
                 onFrame={(time, context) => {
                     const stats = context.renderStats;
                     const samples = performanceSamplesRef.current;
@@ -503,292 +503,357 @@ function DemoApp() {
                     />
                     <Text x={20} y={1075} color={fg} text={`数量：${quantity ?? '未填写'}`} />
                 </Group>
-                <Progress x={425} y={50} value={56} borderRadius={6} showText />
-                <Image
-                    x={525}
-                    y={130}
-                    src={'https://picsum.photos/id/123/220/100'}
-                    width={220}
-                    height={100}
+                <Rect
+                    x={16}
+                    y={1120}
+                    width={1368}
+                    height={1100}
+                    color={dark ? '#242424' : '#ffffff'}
+                    radius={16}
+                    stroke={border}
                 />
-                <Flex x={425} y={240} width={320} wrap>
-                    <Collapse width={320} defaultActiveKeys={['details']} accordion>
-                        <CollapseItem id="details" title="Details" height={72}>
-                            <Text x={12} y={8} text="Panel content" />
-                            <Input x={12} y={24} placeholder="姓名" />
-                        </CollapseItem>
-                        <CollapseItem id="more" title="More">
-                            <Input x={12} y={8} placeholder="姓名" />
-                        </CollapseItem>
-                        <CollapseItem id="more2" title="More2" height={72}>
-                            <Input x={12} y={8} placeholder="姓名2" />
-                        </CollapseItem>
-                    </Collapse>
-                    <Radio
-                        y={40}
-                        options={['Small', 'Medium', 'Large', 'Large2', 'Large3']}
-                        value={radioValue}
-                        onChange={setRadioValue}
+                <Text x={44} y={1144} fontSize={18} color={fg} text="展示、轮播与滚动" />
+                <Group x={-381} y={1120}>
+                    <Progress x={425} y={50} value={56} borderRadius={6} showText />
+                    <Image
+                        x={881}
+                        y={130}
+                        src={'https://picsum.photos/id/123/220/100'}
+                        width={220}
+                        height={100}
                     />
-                    <Checkbox
-                        y={60}
-                        options={['Email', 'SMS', 'SMS2', 'SMS3']}
-                        value={checkboxValues}
-                        onChange={setCheckboxValues}
-                    />
-                </Flex>
-                <Upload
-                    x={425}
-                    y={550}
-                    height={60}
-                    accept="image/*"
-                    icon={'search'}
-                    text={'上传'}
-                    multiple
-                    onChange={(files) => handleFiles(files)}
-                />
-                <Carousel
-                    x={425}
-                    y={650}
-                    width={320}
-                    height={180}
-                    controller={carouselController}
-                    onChange={setActiveIndex}
-                    autoplay={false}
-                >
-                    <CarouselItem>
-                        <Image
-                            width={320}
-                            height={180}
-                            src="https://picsum.photos/id/1/200/300"
-                            objectFit="cover"
+                    <Flex x={425} y={240} width={320} wrap>
+                        <Collapse width={320} defaultActiveKeys={['details']} accordion>
+                            <CollapseItem id="details" title="Details" height={72}>
+                                <Text x={12} y={8} text="Panel content" />
+                                <Input x={12} y={24} placeholder="姓名" />
+                            </CollapseItem>
+                            <CollapseItem id="more" title="More">
+                                <Input x={12} y={8} placeholder="姓名" />
+                            </CollapseItem>
+                            <CollapseItem id="more2" title="More2" height={72}>
+                                <Input x={12} y={8} placeholder="姓名2" />
+                            </CollapseItem>
+                        </Collapse>
+                        <Radio
+                            y={40}
+                            options={['Small', 'Medium', 'Large', 'Large2', 'Large3']}
+                            value={radioValue}
+                            onChange={setRadioValue}
                         />
-                    </CarouselItem>
-                    <CarouselItem>
-                        <Image
-                            width={320}
-                            height={180}
-                            src="https://image.taixg.cn/202506/1750046321943.jpg"
-                            objectFit="cover"
+                        <Checkbox
+                            y={60}
+                            options={['Email', 'SMS', 'SMS2', 'SMS3']}
+                            value={checkboxValues}
+                            onChange={setCheckboxValues}
                         />
-                    </CarouselItem>
-                </Carousel>
-                <Button
-                    x={425}
-                    y={840}
-                    width={72}
-                    text="上一张"
-                    onClick={carouselController.previous}
-                />
-                <Button
-                    x={505}
-                    y={840}
-                    width={72}
-                    text="下一张"
-                    onClick={carouselController.next}
-                />
-                <ScrollView
-                    x={425}
-                    y={880}
-                    width={280}
-                    height={380}
-                    scrollbarWidth={10}
-                    scrollbarThumbColor="red"
-                    scrollbarTrackColor={
-                        {
-    type: 'linear',
-    direction: 'vertical',
-    stops: [
-        { offset: 0, color: '#333' },
-        { offset: 1, color: '#1677ff' },
-    ],
-}
-                    }
-                    scrollbarRadius={5}
-                    scrollbarThumbInset={2}
-                    onScroll={(top) => console.log(top)}
-                >
-                    <Text x={12} y={12} text="联系方式" />
-                    <Input x={12} y={60} placeholder="姓名" />
-                    <Input x={12} y={100} placeholder="邮箱" />
-                    <Stack x={12} y={140} gap={24}>
-                        {filteredData.map((_, index) => (
-                            <Input key={index} placeholder={`邮箱${index + 1}`} />
-                        ))}
-                    </Stack>
-                </ScrollView>
-                <CustomDraw
-                    x={825}
-                    y={24}
-                    key={'custom-draw'}
-                    width={160}
-                    height={100}
-                    onClick={onCanvasEvent}
-                    draw={(ctx, { width, height }) => {
-                        ctx.strokeStyle = '#1668dc';
-                        ctx.lineWidth = 3;
-                        ctx.beginPath();
-                        ctx.moveTo(0, 0);
-                        ctx.lineTo(width, height);
-                        ctx.stroke();
-                    }}
-                />
-                <Icon name="home" x={825} y={104} size={24} variant="solid" color="#1677ff" />
-                <Icon name="heart" x={945} y={224} variant="solid" color="#e74c3c" />
-                {grid}
-                <Video
-                    x={760}
-                    y={590}
-                    src={videoSrc}
-                    width={320}
-                    height={180}
-                    objectFit="cover"
-                    paused={paused}
-                    onPausedChange={setPaused}
-                    controls
-                    muted={false}
-                    controlsOnHover
-                    loop
-                />
-                <Button x={1080} y={590} width={100} onClick={() => setPaused((p) => !p)}>
-                    {paused ? '播放' : '暂停'}
-                </Button>
-                <Video
-                    x={760}
-                    y={790}
-                    src={videoSrc}
-                    width={320}
-                    height={180}
-                    objectFit="cover"
-                    loop
-                />
-                <Stack
-                    x={760}
-                    y={1020}
-                    direction={stackHorizontal ? 'horizontal' : 'vertical'}
-                    gap={12}
-                    align="center"
-                >
-                    <Text color={fg} text="Stack 自动排列" />
-                    <Input width={180} placeholder="在 Stack 中输入" />
-                    <Button
-                        text={stackHorizontal ? '切换纵向' : '切换横向'}
-                        onClick={() => setStackHorizontal((value) => !value)}
-                    />
-                </Stack>
-                <Button
-                    x={760}
-                    y={1190}
-                    width={160}
-                    text={flexNarrow ? '加宽 Flex' : '缩窄 Flex'}
-                    onClick={() => setFlexNarrow((value) => !value)}
-                />
-                <Flex x={760} y={1240} width={flexNarrow ? 220 : 360} align="center" gap={10} wrap>
-                    <Input flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
-                    <Button width={80} text="搜索" onClick={() => message.info('搜索')} />
-                    <Button width={80} text="筛选" onClick={() => message.info('筛选')} />
-                    <Flex width={360} gap={10} align="center" wrap>
-                        <Input width={100} flexGrow={1} flexShrink={1} placeholder="Flex 搜索2" />
-                        <Button width={80} text="搜索2" onClick={() => message.info('搜索2')} />
-                        <Button width={80}>筛选2</Button>
                     </Flex>
-                </Flex>
-                <Menu
-                    x={20}
-                    y={1140}
-                    width={240}
-                    height={320}
-                    items={items}
-                    defaultExpandedKeys={['docs', 'components']}
-                    defaultSelectedKey="input"
-                    onSelect={(key) => console.log(key)}
-                />
-                ;
-                <Table
-                    x={600}
-                    y={1440}
-                    width={totalWidth}
-                    height={520}
-                    columns={COLUMNS}
-                    rows={filteredData}
-                    selectable
-                    selectedRowKeys={selectedKeys}
-                    onSelectionChange={setSelectedKeys}
-                    rowHeight={44}
-                    headerHeight={44}
-                    emptyText="No matching users"
-                    borderColor={borderColor}
-                    borderWidth={borderWidth}
-                    showRowBorder={showRowBorder}
-                    showVerticalBorder={showVerticalBorder}
-                />
-                <Pagination
-                    x={600}
-                    y={1880}
-                    total={100}
-                    current={page}
-                    pageSize={pageSize}
-                    onChange={(newPage) => setPage(newPage)}
-                    onPageSizeChange={(newPageSize) => setPageSize(newPageSize)}
-                />
-                {/* Glass Components Demo Section */}
-                <Stack x={16} y={1480} gap={24}>
-                    <Text fontSize={20} color={fg} text="Glass Components" />
-                    <Text fontSize={14} color={muted} text="玻璃态组件演示" />
-                    <Circle radius={30} color="red" />
-                    <GlassInput
+                    <Upload
+                        x={881}
+                        y={240}
+                        height={60}
+                        accept="image/*"
+                        icon={'search'}
+                        text={'上传'}
+                        multiple
+                        onChange={(files) => handleFiles(files)}
+                    />
+                    <Carousel
+                        x={425}
+                        y={650}
+                        width={320}
+                        height={180}
+                        controller={carouselController}
+                        onChange={setActiveIndex}
+                        autoplay={false}
+                    >
+                        <CarouselItem>
+                            <Image
+                                width={320}
+                                height={180}
+                                src="https://picsum.photos/id/1/200/300"
+                                objectFit="cover"
+                            />
+                        </CarouselItem>
+                        <CarouselItem>
+                            <Image
+                                width={320}
+                                height={180}
+                                src="https://image.taixg.cn/202506/1750046321943.jpg"
+                                objectFit="cover"
+                            />
+                        </CarouselItem>
+                    </Carousel>
+                    <Button
+                        x={425}
+                        y={840}
+                        width={72}
+                        text="上一张"
+                        onClick={carouselController.previous}
+                    />
+                    <Button
+                        x={505}
+                        y={840}
+                        width={72}
+                        text="下一张"
+                        onClick={carouselController.next}
+                    />
+                    <ScrollView
+                        x={831}
+                        y={650}
                         width={280}
-                        value={name}
-                        onChange={setName}
-                        placeholder="玻璃输入框"
-                        ariaLabel="玻璃输入框"
-                        clearable
+                        height={380}
+                        scrollbarWidth={10}
+                        scrollbarThumbColor="red"
+                        scrollbarTrackColor={{
+                            type: 'linear',
+                            direction: 'vertical',
+                            stops: [
+                                { offset: 0, color: '#333' },
+                                { offset: 1, color: '#1677ff' },
+                            ],
+                        }}
+                        scrollbarRadius={5}
+                        scrollbarThumbInset={2}
+                        onScroll={(top) => console.log(top)}
+                    >
+                        <Text x={12} y={12} text="联系方式" />
+                        <Input x={12} y={60} placeholder="姓名" />
+                        <Input x={12} y={100} placeholder="邮箱" />
+                        <Stack x={12} y={140} gap={24}>
+                            {filteredData.map((_, index) => (
+                                <Input key={index} placeholder={`邮箱${index + 1}`} />
+                            ))}
+                        </Stack>
+                    </ScrollView>
+                </Group>
+                <Rect
+                    x={16}
+                    y={2260}
+                    width={1368}
+                    height={1450}
+                    color={dark ? '#242424' : '#ffffff'}
+                    radius={16}
+                    stroke={border}
+                />
+                <Text x={44} y={2284} fontSize={18} color={fg} text="布局、绘制与媒体" />
+                <Group x={-716} y={2260}>
+                    <CustomDraw
+                        x={825}
+                        y={24}
+                        key={'custom-draw'}
+                        width={160}
+                        height={100}
+                        onClick={onCanvasEvent}
+                        draw={(ctx, { width, height }) => {
+                            ctx.strokeStyle = '#1668dc';
+                            ctx.lineWidth = 3;
+                            ctx.beginPath();
+                            ctx.moveTo(0, 0);
+                            ctx.lineTo(width, height);
+                            ctx.stroke();
+                        }}
                     />
-                    <GlassButton text="Click me" onClick={() => setCount((c) => c + 1)} />
-                    <GlassSlider
-                        width={280}
-                        min={0}
-                        max={100}
-                        value={volume}
-                        onChange={setVolume}
-                        ariaLabel="玻璃滑块"
+                    <Icon name="home" x={825} y={104} size={24} variant="solid" color="#1677ff" />
+                    <Icon name="heart" x={945} y={224} variant="solid" color="#e74c3c" />
+                    {grid}
+                    <Video
+                        x={760}
+                        y={590}
+                        src={videoSrc}
+                        width={320}
+                        height={180}
+                        objectFit="cover"
+                        paused={paused}
+                        onPausedChange={setPaused}
+                        controls
+                        muted={false}
+                        controlsOnHover
+                        loop
                     />
-                    <GlassSwitch checked={dark} onChange={setDark} ariaLabel="玻璃开关" />
-                    <Text fontSize={14} color={fg} text="Dark mode" />
-                    <GlassTabs
-                        width={240}
-                        defaultValue="week"
-                        options={[
-                            { label: '日', value: 'day' },
-                            { label: '周', value: 'week' },
-                            { label: '月', value: 'month' },
-                        ]}
+                    <Button x={1080} y={590} width={100} onClick={() => setPaused((p) => !p)}>
+                        {paused ? '播放' : '暂停'}
+                    </Button>
+                    <Video
+                        x={760}
+                        y={790}
+                        src={videoSrc}
+                        width={320}
+                        height={180}
+                        objectFit="cover"
+                        loop
                     />
-                    <GlassCard width={200} height={132}>
-                        <Text x={18} y={24} text="玻璃卡片" fontSize={18} color={fg} />
-                        <GlassButton
-                            x={18}
-                            y={48}
-                            width={130}
-                            text="试试点击"
-                            onClick={() => {
-                                message.info('卡片按钮');
-                            }}
+                    <Stack
+                        x={1100}
+                        y={1020}
+                        direction={stackHorizontal ? 'horizontal' : 'vertical'}
+                        gap={12}
+                        align="center"
+                    >
+                        <Text color={fg} text="Stack 自动排列" />
+                        <Input width={180} placeholder="在 Stack 中输入" />
+                        <Button
+                            text={stackHorizontal ? '切换纵向' : '切换横向'}
+                            onClick={() => setStackHorizontal((value) => !value)}
                         />
-                    </GlassCard>
-                    <GlassRadio
-                        options={['单选一', '单选二', '单选三']}
-                        defaultValue="单选一"
-                        color={fg}
-                        ariaLabel="玻璃单选框"
+                    </Stack>
+                    <Button
+                        x={1100}
+                        y={1190}
+                        width={160}
+                        text={flexNarrow ? '加宽 Flex' : '缩窄 Flex'}
+                        onClick={() => setFlexNarrow((value) => !value)}
                     />
-                    <GlassCheckbox
-                        options={['多选一', '多选二', '多选三']}
-                        defaultValue={['多选一']}
-                        color={fg}
-                        ariaLabel="玻璃多选框"
+                    <Flex
+                        x={1100}
+                        y={1240}
+                        width={flexNarrow ? 220 : 360}
+                        align="center"
+                        gap={10}
+                        wrap
+                    >
+                        <Input flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
+                        <Button width={80} text="搜索" onClick={() => message.info('搜索')} />
+                        <Button width={80} text="筛选" onClick={() => message.info('筛选')} />
+                        <Flex width={360} gap={10} align="center" wrap>
+                            <Input
+                                width={100}
+                                flexGrow={1}
+                                flexShrink={1}
+                                placeholder="Flex 搜索2"
+                            />
+                            <Button width={80} text="搜索2" onClick={() => message.info('搜索2')} />
+                            <Button width={80}>筛选2</Button>
+                        </Flex>
+                    </Flex>
+                </Group>
+                <Rect
+                    x={16}
+                    y={3740}
+                    width={1368}
+                    height={1020}
+                    color={dark ? '#242424' : '#ffffff'}
+                    radius={16}
+                    stroke={border}
+                />
+                <Text x={44} y={3764} fontSize={18} color={fg} text="导航与数据" />
+                <Group x={24} y={2660}>
+                    <Menu
+                        x={20}
+                        y={1140}
+                        width={240}
+                        height={320}
+                        items={items}
+                        defaultExpandedKeys={['docs', 'components']}
+                        defaultSelectedKey="input"
+                        onSelect={(key) => console.log(key)}
                     />
-                </Stack>
+                </Group>
+                ;
+                <Group x={-200} y={2360}>
+                    <Table
+                        x={600}
+                        y={1440}
+                        width={totalWidth}
+                        height={520}
+                        columns={COLUMNS}
+                        rows={filteredData}
+                        selectable
+                        selectedRowKeys={selectedKeys}
+                        onSelectionChange={setSelectedKeys}
+                        rowHeight={44}
+                        headerHeight={44}
+                        emptyText="No matching users"
+                        borderColor={borderColor}
+                        borderWidth={borderWidth}
+                        showRowBorder={showRowBorder}
+                        showVerticalBorder={showVerticalBorder}
+                    />
+                    <Pagination
+                        x={600}
+                        y={1880}
+                        total={100}
+                        current={page}
+                        pageSize={pageSize}
+                        onChange={(newPage) => setPage(newPage)}
+                        onPageSizeChange={(newPageSize) => setPageSize(newPageSize)}
+                    />
+                </Group>
+                {/* Glass Components Demo Section */}
+                <Rect
+                    x={16}
+                    y={4800}
+                    width={1368}
+                    height={900}
+                    color={dark ? '#242424' : '#ffffff'}
+                    radius={16}
+                    stroke={border}
+                />
+                <Group x={28} y={3320}>
+                    <Circle x={42} y={1744} radius={32} color={dark ? '#32487a' : '#95baff'} />
+                    <Circle x={105} y={1725} radius={30} color={dark ? '#265954' : '#85e1ce'} />
+                    <Circle x={68} y={2050} radius={61} color={dark ? '#32487a' : '#a9c4ff'} />
+                    <Circle x={155} y={2072} radius={59} color={dark ? '#704870' : '#f5abd3'} />
+                    <Circle x={210} y={2020} radius={40} color={dark ? '#265954' : '#88dece'} />
+                    <Stack x={16} y={1480} gap={24}>
+                        <Text fontSize={20} color={fg} text="Glass Components" />
+                        <Text fontSize={14} color={muted} text="玻璃态组件演示" />
+                        <Circle radius={30} color="red" />
+                        <GlassInput
+                            width={280}
+                            value={name}
+                            onChange={setName}
+                            placeholder="玻璃输入框"
+                            ariaLabel="玻璃输入框"
+                            borderRadius={16}
+                            clearable
+                        />
+                        <GlassButton text="Click me" onClick={() => setCount((c) => c + 1)} />
+                        <GlassSlider
+                            width={280}
+                            min={0}
+                            max={100}
+                            value={volume}
+                            onChange={setVolume}
+                            ariaLabel="玻璃滑块"
+                        />
+                        <GlassSwitch checked={dark} onChange={onThemeClick} ariaLabel="玻璃开关" />
+                        <Text fontSize={14} color={fg} text="Dark mode" />
+                        <GlassTabs
+                            width={240}
+                            defaultValue="week"
+                            options={[
+                                { label: '日', value: 'day' },
+                                { label: '周', value: 'week' },
+                                { label: '月', value: 'month' },
+                            ]}
+                        />
+                        <GlassCard width={200} height={132}>
+                            <Text x={18} y={24} text="玻璃卡片" fontSize={18} color={fg} />
+                            <GlassButton
+                                x={18}
+                                y={48}
+                                width={130}
+                                text="试试点击"
+                                onClick={() => {
+                                    message.info('卡片按钮');
+                                }}
+                            />
+                        </GlassCard>
+                        <GlassRadio
+                            options={['单选一', '单选二', '单选三']}
+                            defaultValue="单选一"
+                            color={fg}
+                            ariaLabel="玻璃单选框"
+                        />
+                        <GlassCheckbox
+                            options={['多选一', '多选二', '多选三']}
+                            defaultValue={['多选一']}
+                            color={fg}
+                            ariaLabel="玻璃多选框"
+                        />
+                    </Stack>
+                </Group>
             </Canvas>
         </div>
     );

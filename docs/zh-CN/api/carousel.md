@@ -37,6 +37,8 @@ title: 'Carousel 和 CarouselItem'
 
 Angular 使用 `<canvas-carousel>` 和 `<canvas-carousel-item>`，受控索引变化使用 `(activeIndexChange)`。
 
+React Native 会遵循系统的减少动态效果设置；启用后轮播项立即切换。
+
 ```tsx
 import { createCarouselController } from '@web-canvas-ui/react/apis';
 

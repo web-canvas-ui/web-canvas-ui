@@ -52,6 +52,7 @@ function setup() {
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
     const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    engine.setAccessibilityEnabled(true);
     const pointer = (x: number, y: number): CanvasPointerEvent => ({
         currentTarget: canvas,
         clientX: x,

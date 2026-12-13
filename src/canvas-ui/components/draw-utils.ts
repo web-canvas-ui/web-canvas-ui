@@ -267,7 +267,7 @@ export function measureTextWidth(text: string, font: string): number {
     return context.measureText(text).width;
 }
 
-function estimateTextWidth(text: string, font: string): number {
+export function estimateTextWidth(text: string, font: string): number {
     const fontSize = Number(font.match(/(?:^|\s)(\d+(?:\.\d+)?)px(?:\s|$)/)?.[1]) || 14;
     return Array.from(text).reduce((total, character) => {
         const isWide = WIDE_CHARACTER.test(character);

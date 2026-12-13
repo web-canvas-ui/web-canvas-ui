@@ -106,7 +106,7 @@
   </p>
   <Canvas
     width={1400}
-    height={2600}
+    height={6200}
     staticCache
     accessibility
     {onFrame}
@@ -117,7 +117,7 @@
     <Group x={16} y={16}>
       <Rect
         width={1368}
-        height={2568}
+        height={6168}
         color={dark ? "#1f1f1f" : "#fafafa"}
         radius={12}
         stroke={dark ? "#444" : "#e5e5e5"}
@@ -267,9 +267,12 @@
       <Text x={20} y={1075} color={fg} text={`数量：${quantity ?? "未填写"}`} />
     </Group>
 
+    <Rect x={16} y={1120} width={1368} height={1100} color={dark ? "#242424" : "#ffffff"} radius={16} stroke={dark ? "#444" : "#e5e5e5"} />
+    <Text x={44} y={1144} fontSize={18} color={fg} text="展示、轮播与滚动" />
+    <Group x={-381} y={1120}>
     <Progress x={425} y={50} value={56} borderRadius={6} showText />
     <Image
-      x={525}
+      x={881}
       y={130}
       src="https://picsum.photos/id/123/220/100"
       width={220}
@@ -307,8 +310,8 @@
       />
     </Flex>
     <Upload
-      x={425}
-      y={550}
+      x={881}
+      y={240}
       height={60}
       accept="image/*"
       icon="search"
@@ -351,8 +354,8 @@
     />
     <Button x={505} y={840} width={72} text="下一张" onClick={carousel.next} />
     <ScrollView
-      x={425}
-      y={880}
+      x={831}
+      y={650}
       width={280}
       height={380}
       scrollbarWidth={10}
@@ -375,6 +378,10 @@
           />{/each}
       </Stack>
     </ScrollView>
+    </Group>
+    <Rect x={16} y={2260} width={1368} height={1450} color={dark ? "#242424" : "#ffffff"} radius={16} stroke={dark ? "#444" : "#e5e5e5"} />
+    <Text x={44} y={2284} fontSize={18} color={fg} text="布局、绘制与媒体" />
+    <Group x={-716} y={2260}>
     <CustomDraw
       x={825}
       y={24}
@@ -460,7 +467,7 @@
       loop
     />
     <Stack
-      x={760}
+      x={1100}
       y={1020}
       direction={stackHorizontal ? "horizontal" : "vertical"}
       gap={12}
@@ -476,14 +483,14 @@
       />
     </Stack>
     <Button
-      x={760}
+      x={1100}
       y={1190}
       width={160}
       text={flexNarrow ? "加宽 Flex" : "缩窄 Flex"}
       onClick={() => (flexNarrow = !flexNarrow)}
     />
     <Flex
-      x={760}
+      x={1100}
       y={1240}
       width={flexNarrow ? 220 : 360}
       align="center"
@@ -504,6 +511,10 @@
         <Button width={80} text="筛选2" />
       </Flex>
     </Flex>
+    </Group>
+    <Rect x={16} y={3740} width={1368} height={1020} color={dark ? "#242424" : "#ffffff"} radius={16} stroke={dark ? "#444" : "#e5e5e5"} />
+    <Text x={44} y={3764} fontSize={18} color={fg} text="导航与数据" />
+    <Group x={24} y={2660}>
     <Menu
       x={20}
       y={1140}
@@ -514,6 +525,8 @@
       defaultSelectedKey="input"
       onSelect={(key: string) => console.log(key)}
     />
+    </Group>
+    <Group x={-200} y={2360}>
     <Table
       x={600}
       y={1440}
@@ -543,6 +556,9 @@
       onChange={(value) => (page = value)}
       onPageSizeChange={(value) => (pageSize = value)}
     />
+    </Group>
+    <Rect x={16} y={4800} width={1368} height={900} color={dark ? "#242424" : "#ffffff"} radius={16} stroke={dark ? "#444" : "#e5e5e5"} />
+    <Group x={28} y={3320}>
     <Stack x={16} y={1480} gap={24}>
       <Text fontSize={20} color={fg} text="Glass Components" />
       <Text fontSize={14} color={muted} text="玻璃态组件演示" /><Circle
@@ -596,5 +612,6 @@
         ariaLabel="玻璃多选框"
       />
     </Stack>
+    </Group>
   </Canvas>
 </div>

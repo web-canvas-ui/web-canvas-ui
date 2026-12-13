@@ -27,8 +27,11 @@ Canvas UI's core advantages at a glance:
 > **Adapters:** React, Vue, Svelte, Angular, and uni-app x import from
 > `@web-canvas-ui/react`, `@web-canvas-ui/vue`, `@web-canvas-ui/svelte`,
 > `@web-canvas-ui/angular`, and `@web-canvas-ui/uniapp` respectively. Choose the entry that
-> matches your host Canvas framework and do not mix components. They all share the same engine
-> and control drawing implementation.
+> matches your host Canvas framework and do not mix components. Those five adapters share the
+> Canvas 2D engine and control drawing implementation. An experimental React Native WebGPU source
+> entry is available in [`src/canvas-ui/react-native`](./src/canvas-ui/react-native/). It supports
+> themed controls, tabs, collapsible panels, carousels, menus, selectable tables and glass effects.
+> Some controls remain previews; see the [React Native demo](./src/demos/ReactNativeDemo.tsx).
 
 ### Clone the Repository
 
@@ -57,15 +60,16 @@ OR
 
 ## Environment and Imports
 
-`web-canvas-ui` uses a “core engine + framework adapters” architecture. Use `@web-canvas-ui/uniapp` in a uni-app x project; the other entries require React 18+, Vue 3, Svelte 5+, or Angular 17+ as appropriate.
+`web-canvas-ui` uses a “core engine + framework adapters” architecture. Use `@web-canvas-ui/uniapp` in a uni-app x project; the stable entries require React 18+, Vue 3, Svelte 5+, or Angular 17+ as appropriate. The experimental React Native entry requires React Native 0.81+ with the New Architecture and `react-native-webgpu`.
 
-| Framework   | Entry                    |
-| ----------- | ------------------------ |
-| React       | `@web-canvas-ui/react`   |
-| Vue 3       | `@web-canvas-ui/vue`     |
-| Svelte 5+   | `@web-canvas-ui/svelte`  |
-| Angular 17+ | `@web-canvas-ui/angular` |
-| uni-app x   | `@web-canvas-ui/uniapp`  |
+| Framework                   | Entry                        |
+| --------------------------- | ---------------------------- |
+| React                       | `@web-canvas-ui/react`       |
+| Vue 3                       | `@web-canvas-ui/vue`         |
+| Svelte 5+                   | `@web-canvas-ui/svelte`      |
+| Angular 17+                 | `@web-canvas-ui/angular`     |
+| uni-app x                   | `@web-canvas-ui/uniapp`      |
+| React Native (experimental) | `src/canvas-ui/react-native` |
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.
 

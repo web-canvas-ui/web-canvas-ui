@@ -27,4 +27,6 @@ title: Tooltip
 The hint appears above other Canvas content and can extend outside a ScrollView, but is clipped at the Canvas boundary. It closes after the pointer and focus leave, or when Escape is pressed. A focused trigger exposes the hint as an accessible description. For interactive content, use [Popover](popover.html).
 
 Vue uses `:default-open` and Angular uses `<canvas-tooltip>` with `[onOpenChange]` or `(openChange)`. Svelte exports `Tooltip` from its adapter.
+
+In React Native the hint is a native overlay rather than WebGPU content, so it is not included in Canvas exports. Native controls receive an accessibility hint; support for exposing it on the web depends on the React Native web implementation. Touch alone does not open a tooltip. A tooltip inside a React Native ScrollView is clipped to its viewport.
 {% endraw %}

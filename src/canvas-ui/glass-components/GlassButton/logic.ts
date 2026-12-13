@@ -103,9 +103,71 @@ function refractStrength(pressed: boolean, hovered: boolean | number): number {
     return 0.12 + hoverAmount * 0.05;
 }
 
-function refractCoordinateWithStrength(position: number, extent: number, strength: number): number {
-    const relative = (position / extent) * 2 - 1;
-    return (extent / 2) * (1 + relative * (1 - strength * relative ** 4));
+function refractCoordinateWithStrength(
+    position: number,
+    extent: number,
+    strength: number,
+    rim = extent * 0.4,
+): number {
+    const distance = Math.min(position, extent - position);
+    if (distance >= rim) return position;
+    const bend = (rim * 5 * strength * (1 - distance / rim) ** 3) / 3;
+    return position < extent / 2 ? position + bend : position - bend;
+}
+
+// Concentrate the existing slice budget near the rim. Varying the perpendicular
+// crop bends straight background lines instead of just stretching each axis.
+function refractPass(
+    source: Surface,
+    target: Surface,
+    width: number,
+    height: number,
+    horizontal: boolean,
+    count: number,
+    strength: number,
+    thickness: number,
+): void {
+    prepare(target, width, height);
+    const extent = horizontal ? width : height;
+    const cross = horizontal ? height : width;
+    const rim = Math.min(extent * 0.4, thickness);
+    let start = 0;
+    let from = refractCoordinateWithStrength(0, extent, strength, rim);
+    for (let i = 1; i <= count; i++) {
+        const end = Math.round((extent * (1 - Math.cos((Math.PI * i) / count))) / 2);
+        if (end === start) continue;
+        const to = refractCoordinateWithStrength(end, extent, strength, rim);
+        const middle = (start + end) / 2;
+        const edge = Math.max(0, 1 - Math.min(middle, extent - middle) / rim);
+        const inset = Math.min(rim, cross * 0.4) * strength * 1.25 * edge ** 2;
+        if (horizontal) {
+            target.context.drawImage(
+                source.canvas,
+                from,
+                inset,
+                to - from,
+                height - 2 * inset,
+                start,
+                0,
+                end - start,
+                height,
+            );
+        } else {
+            target.context.drawImage(
+                source.canvas,
+                inset,
+                from,
+                width - 2 * inset,
+                to - from,
+                0,
+                start,
+                width,
+                end - start,
+            );
+        }
+        start = end;
+        from = to;
+    }
 }
 
 export function refractBackdrop(
@@ -172,7 +234,6 @@ export function refractBackdrop(
         bottom - top,
     );
 
-    prepare(horizontal, pixelWidth, pixelHeight);
     const strength = refractStrength(pressed, hovered);
     const pixelsPerSlice = reducedQuality
         ? MOTION_REFRACTION_PIXELS_PER_SLICE
@@ -180,42 +241,27 @@ export function refractBackdrop(
     const maxColumns = reducedQuality ? MOTION_REFRACTION_MAX_COLUMNS : REFRACTION_MAX_COLUMNS;
     const maxRows = reducedQuality ? MOTION_REFRACTION_MAX_ROWS : REFRACTION_MAX_ROWS;
     const columns = Math.min(maxColumns, Math.ceil(pixelWidth / pixelsPerSlice));
-    for (let index = 0; index < columns; index++) {
-        const start = Math.round((index * pixelWidth) / columns);
-        const end = Math.round(((index + 1) * pixelWidth) / columns);
-        const from = refractCoordinateWithStrength(start, pixelWidth, strength);
-        const to = refractCoordinateWithStrength(end, pixelWidth, strength);
-        horizontal.context.drawImage(
-            backdrop.canvas,
-            from,
-            0,
-            to - from,
-            pixelHeight,
-            start,
-            0,
-            end - start,
-            pixelHeight,
-        );
-    }
-
-    prepare(backdrop, pixelWidth, pixelHeight);
     const rows = Math.min(maxRows, Math.ceil(pixelHeight / pixelsPerSlice));
-    for (let index = 0; index < rows; index++) {
-        const start = Math.round((index * pixelHeight) / rows);
-        const end = Math.round(((index + 1) * pixelHeight) / rows);
-        const from = refractCoordinateWithStrength(start, pixelHeight, strength);
-        const to = refractCoordinateWithStrength(end, pixelHeight, strength);
-        backdrop.context.drawImage(
-            horizontal.canvas,
-            0,
-            from,
-            pixelWidth,
-            to - from,
-            0,
-            start,
-            pixelWidth,
-            end - start,
-        );
-    }
+    const thickness = Math.min(36, width * 0.6, height * 0.6);
+    refractPass(
+        backdrop,
+        horizontal,
+        pixelWidth,
+        pixelHeight,
+        true,
+        columns,
+        strength,
+        thickness * sx,
+    );
+    refractPass(
+        horizontal,
+        backdrop,
+        pixelWidth,
+        pixelHeight,
+        false,
+        rows,
+        strength,
+        thickness * sy,
+    );
     return { canvas: backdrop.canvas, width: pixelWidth, height: pixelHeight };
 }

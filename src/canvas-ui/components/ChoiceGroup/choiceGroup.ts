@@ -171,8 +171,12 @@ export function choiceIndexAt(
 
 /**
  * The horizontal footprint an option occupies (control + label + trailing padding).
- * Uses the shared real `measureText` so draw, hit-test and layout never diverge.
+ * The default uses shared text measurement; native adapters can supply their own metrics.
  */
-export function optionLayoutWidth(label: string, fontSize: number): number {
-    return Math.max(24, measureTextWidth(label, `${fontSize}px sans-serif`)) + 24;
+export function optionLayoutWidth(
+    label: string,
+    fontSize: number,
+    measure: (text: string, font: string) => number = measureTextWidth,
+): number {
+    return Math.max(24, measure(label, `${fontSize}px sans-serif`)) + 24;
 }

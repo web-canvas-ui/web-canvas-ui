@@ -1,6 +1,7 @@
 import type { TransformProps } from '../../types';
 import { roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
+import { progressRatio } from './logic';
 
 export interface ProgressProps extends TransformProps {
     value: number;
@@ -20,10 +21,7 @@ export const Progress = createComponent<ProgressProps>('progress');
 export function drawProgress(context: CanvasRenderingContext2D, props: ProgressProps): void {
     const width = number(props.width, 200);
     const height = number(props.height, 12);
-    const min = number(props.min, 0);
-    const max = number(props.max, 100);
-    const value = Math.max(min, Math.min(max, number(props.value, min)));
-    const ratio = max > min ? (value - min) / (max - min) : 0;
+    const ratio = progressRatio(props.value, props.min, props.max);
     const radius = Math.max(
         0,
         Math.min(number(props.borderRadius, height / 2), height / 2, width / 2),

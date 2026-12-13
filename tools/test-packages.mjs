@@ -156,6 +156,80 @@ for (const framework of frameworks) {
     }
 }
 
+const reactNativeDirectory = join(root, 'dist', 'packages', 'react-native');
+const reactNativeManifest = JSON.parse(
+    readFileSync(join(reactNativeDirectory, 'package.json'), 'utf8'),
+);
+const reactNativePackDestination = mkdtempSync(
+    join(tmpdir(), 'web-canvas-ui-react-native-packages-'),
+);
+let reactNativeResult;
+try {
+    reactNativeResult = JSON.parse(
+        execFileSync(
+            process.execPath,
+            [
+                npmCli,
+                'pack',
+                '--dry-run',
+                '--json',
+                '--pack-destination',
+                reactNativePackDestination,
+                reactNativeDirectory,
+            ],
+            {
+                cwd: reactNativePackDestination,
+                encoding: 'utf8',
+            },
+        ),
+    )[0];
+} finally {
+    rmSync(reactNativePackDestination, { recursive: true, force: true });
+}
+const reactNativeFiles = new Set(reactNativeResult.files.map((file) => file.path));
+assert.equal(reactNativeResult.name, '@web-canvas-ui/react-native');
+assert(reactNativeFiles.has('README.md'), 'react-native: missing README');
+assert.equal(
+    readFileSync(join(reactNativeDirectory, 'README.md'), 'utf8'),
+    readFileSync(join(root, 'README.md'), 'utf8'),
+    'react-native: README must match the shared package README',
+);
+assert(reactNativeFiles.has('index.js'), 'react-native: missing JavaScript entry');
+assert(reactNativeFiles.has('index.native.cjs'), 'react-native: missing Metro entry');
+assert(reactNativeFiles.has('types/index.d.ts'), 'react-native: missing public type entry');
+const reactNativeTypeEntry = readFileSync(
+    join(reactNativeDirectory, 'types', 'index.d.ts'),
+    'utf8',
+);
+assert(
+    reactNativeTypeEntry.includes('react-native/components'),
+    'react-native: public type entry does not re-export components',
+);
+assert(
+    reactNativeFiles.has('types/src/canvas-ui/react-native/index.d.ts'),
+    'react-native: missing framework implementation declarations',
+);
+assert.equal(reactNativeManifest.types, './types/index.d.ts');
+assert.equal(reactNativeManifest.exports['.'].import, './index.js');
+assert.equal(reactNativeManifest['react-native'], './index.native.cjs');
+assert.equal(reactNativeManifest.exports['.']['react-native'], './index.native.cjs');
+const reactNativeMetroEntry = readFileSync(join(reactNativeDirectory, 'index.native.cjs'), 'utf8');
+for (const dependency of ['react-native-video', '@react-native-documents/picker']) {
+    assert(
+        reactNativeMetroEntry.includes(`require("${dependency}")`) ||
+            reactNativeMetroEntry.includes(`require('${dependency}')`),
+        `react-native: Metro entry must contain a static require for ${dependency}`,
+    );
+    assert(
+        reactNativeManifest.peerDependencies[dependency],
+        `react-native: missing ${dependency} peer`,
+    );
+}
+assert(
+    reactNativeManifest.peerDependencies['react-native-webgpu'] === '>=0.27.1',
+    'react-native: missing react-native-webgpu peer dependency',
+);
+
 const uniappEntry = join(root, 'dist', 'packages', 'uniapp', 'index.js');
 const uniappTestEntry = join(dirname(uniappEntry), 'index.node-test.mjs');
 const uniappEntrySource = readFileSync(uniappEntry, 'utf8');
@@ -163,7 +237,11 @@ const nodeCompatibleUniappEntry = uniappEntrySource.replace(
     /^import ([\w$]+) from ["']\.\/uniapp\/NativeDatePicker\.uvue["'];$/m,
     'const $1 = {};',
 );
-assert.notEqual(nodeCompatibleUniappEntry, uniappEntrySource, 'uniapp: missing native picker import');
+assert.notEqual(
+    nodeCompatibleUniappEntry,
+    uniappEntrySource,
+    'uniapp: missing native picker import',
+);
 writeFileSync(uniappTestEntry, nodeCompatibleUniappEntry);
 let uniappExports;
 try {
@@ -241,4 +319,4 @@ const linked = await babel.transformAsync(angular, {
     plugins: [[linker.default, { linkerJitMode: false }]],
 });
 assert(!linked.code.includes('ɵɵngDeclareComponent'), 'Angular component was not linked');
-console.log('All five packages passed npm pack and entry checks; Angular 17 linking passed.');
+console.log('All six packages passed npm pack and entry checks; Angular 17 linking passed.');

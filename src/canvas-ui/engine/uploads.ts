@@ -1,49 +1,14 @@
-import { UPLOAD_ROW_HEIGHT, type UploadRejection } from '../components/Upload';
+import { UPLOAD_ROW_HEIGHT } from '../components/Upload';
 import { number } from '../components/draw-utils';
+import { validateUploadFiles, validateUploadMaxSize } from '../components/Upload/validation';
 import type { SceneNode } from '../scene';
 import type { EngineCore } from './state';
 import type { UploadFileInfo } from '../components/Upload/upload';
 
 type UploadFile = File | UploadFileInfo;
 
-const nativeFileMimeTypes: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    mp4: 'video/mp4',
-    mov: 'video/quicktime',
-    mp3: 'audio/mpeg',
-    wav: 'audio/wav',
-    pdf: 'application/pdf',
-    txt: 'text/plain',
-};
-
 function filesOf(node: SceneNode): UploadFile[] {
     return Array.isArray(node.props.value) ? node.props.value : [];
-}
-
-function matchesAccept(file: UploadFile, accept: string): boolean {
-    const entries = accept
-        .split(',')
-        .map((entry) => entry.trim().toLowerCase())
-        .filter(Boolean);
-    if (!entries.length) return true;
-    const name = file.name.toLowerCase();
-    const type = file.type.toLowerCase();
-    const extension = name.split('.').pop();
-    const nativeMime = extension && !type.includes('/') ? nativeFileMimeTypes[extension] : undefined;
-    return entries.some((entry) =>
-        entry.startsWith('.')
-            ? name.endsWith(entry)
-            : entry.endsWith('/*')
-              ? type.startsWith(entry.slice(0, -1)) || type === entry.slice(0, -2)
-              : type === entry || nativeMime === entry ||
-                (entry.startsWith(`${type}/`) &&
-                    (entry.slice(type.length + 1) === extension ||
-                        (entry === 'image/jpeg' && extension === 'jpg'))),
-    );
 }
 
 function update(node: SceneNode, core: EngineCore, files: UploadFile[]): void {
@@ -58,21 +23,10 @@ export function chooseUploadFiles(node: SceneNode, core: EngineCore): void {
     if (node.props.disabled) return;
     const accept = typeof node.props.accept === 'string' ? node.props.accept : '';
     const maxSize = node.props.maxSize;
-    if (
-        maxSize !== undefined &&
-        (typeof maxSize !== 'number' || !Number.isFinite(maxSize) || maxSize < 0)
-    )
-        throw new RangeError('Upload maxSize must be a non-negative finite number of bytes.');
+    validateUploadMaxSize(maxSize);
     core.inputBridge.pickFiles(accept || undefined, Boolean(node.props.multiple), (selected) => {
         if (!node.parent || node.props.disabled) return;
-        const valid: UploadFile[] = [];
-        const rejected: UploadRejection<UploadFile>[] = [];
-        for (const file of selected) {
-            if (!matchesAccept(file, accept)) rejected.push({ file, reason: 'type' });
-            else if (typeof maxSize === 'number' && file.size > maxSize)
-                rejected.push({ file, reason: 'size' });
-            else valid.push(file);
-        }
+        const { valid, rejected } = validateUploadFiles(selected, accept, maxSize);
         node.setProps({
             _uploadError: rejected.length ? 'Some files have an invalid type or size.' : undefined,
         });

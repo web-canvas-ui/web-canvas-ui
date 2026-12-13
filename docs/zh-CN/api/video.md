@@ -56,4 +56,11 @@ title: 'Video'
 浏览器自动播放策略仍然适用：当 `muted` 为 `false` 时，播放可能需要用户手势。Worker 对同源或允许跨域的视频使用 Canvas 渲染。加载失败后会尝试使用无 CORS 的原生视频覆盖层；最终加载失败时居中显示 `Video failed to load`，并通过 `onError` 报告，未设置回调时输出到控制台。浏览器仍可能输出首次 CORS 错误。覆盖层视频不包含在 Canvas 导出中，其层级和裁剪也可能与 Canvas 内容不同。Angular 使用 `<canvas-video>`，事件绑定包括 `(videoError)`、`(timeUpdate)`、`(pausedChange)` 和 `(seek)`。
 
 Worker 视频在新视频帧到达时重绘 Canvas。原生覆盖层独立播放；其 Canvas 控件可见时，进度根据媒体状态事件更新，而不是每个动画帧都重绘。
+
+### React Native
+
+请安装包的 peer 依赖，包括 `react-native-video`（第 6 版）和
+`@react-native-documents/picker`，并完成对应的 iOS/Android 原生配置。视频使用原生播放器覆盖层
+（React Native Web 使用 HTML video），而非 WebGPU 纹理，因此不包含在 Canvas 导出和玻璃背景采样中，
+层级和裁剪也可能与 Canvas 内容不同。播放、跳转及全屏由平台播放器处理，全屏控件可能因平台而异。
 {% endraw %}

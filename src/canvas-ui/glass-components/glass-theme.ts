@@ -1,0 +1,1 @@
+export const GLASS_ACTIVE_TRACK_OPACITY = 0.6;

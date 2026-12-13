@@ -1,0 +1,28 @@
+{
+    "name": "@web-canvas-ui/react-native-build",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json && vite build",
+        "typecheck": "tsc --noEmit"
+    },
+    "peerDependencies": {
+        "@react-native-documents/picker": ">=12.1.0",
+        "@webgpu/types": ">=0.1.74",
+        "react": ">=19.1.0",
+        "react-native": ">=0.81.0",
+        "react-native-video": ">=6.20.0 <7",
+        "react-native-webgpu": ">=0.27.1"
+    },
+    "devDependencies": {
+        "@react-native-documents/picker": "^12.1.0",
+        "@types/react": "^19.1.0",
+        "@webgpu/types": "^0.1.74",
+        "react": "^19.1.0",
+        "react-native": "^0.81.0",
+        "react-native-video": "^6.20.0",
+        "react-native-webgpu": "^0.27.1",
+        "typescript": "~6.0.3",
+        "vite": "^8.3.6"
+    }
+}

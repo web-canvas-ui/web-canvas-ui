@@ -29,7 +29,7 @@ title: 'GlassSlider'
 指针处理不等待画面绘制完成，绘制仍由 Canvas 帧循环统一调度。
 拖动期间以最新指针值为准，避免回传的受控值导致圆点回跳；松开后恢复外部数值更新。
 范围、步长和禁用状态的变更仍立即生效。
-所在虚拟网格不使用位图缓存。已选轨道使用 `--canvas-ui-slider-active` 主题颜色；
+所在虚拟网格不使用位图缓存。已选轨道使用半透明的 `--canvas-ui-slider-active` 主题色；
 轨道和滑块不提供普通 Slider 的颜色属性。
 支持 React、Vue、Svelte、Angular 和 uni-app x；Angular 选择器为 `canvas-glass-slider`，
 可通过 `(valueChange)` 接收数值。

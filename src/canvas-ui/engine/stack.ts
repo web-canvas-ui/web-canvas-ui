@@ -11,6 +11,39 @@ interface Bounds {
     bottom: number;
 }
 
+export function validateStackProps(props: Record<string, unknown>, kind: 'stack' | 'flex'): void {
+    const name = kind === 'stack' ? 'Stack' : 'Flex';
+    if (
+        props.direction !== undefined &&
+        props.direction !== 'horizontal' &&
+        props.direction !== 'vertical'
+    )
+        throw new TypeError(`${name} direction must be horizontal or vertical.`);
+    if (
+        props.align !== undefined &&
+        props.align !== 'start' &&
+        props.align !== 'center' &&
+        props.align !== 'end'
+    )
+        throw new TypeError(`${name} align must be start, center, or end.`);
+    for (const key of ['gap', 'width', 'height'] as const) {
+        const value = props[key];
+        if (
+            value !== undefined &&
+            (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+        )
+            throw new RangeError(`${name} ${key} must be a non-negative finite number.`);
+    }
+    if (kind === 'flex') {
+        if (props.wrap !== undefined && typeof props.wrap !== 'boolean')
+            throw new TypeError('Flex wrap must be a boolean.');
+        const dimension = props.direction === 'vertical' ? 'height' : 'width';
+        const mainSize = props[dimension];
+        if (typeof mainSize !== 'number' || mainSize <= 0)
+            throw new RangeError(`Flex ${dimension} must be a positive finite number.`);
+    }
+}
+
 function boundsOf(node: SceneNode): Bounds {
     let bounds: Bounds | undefined;
     const visit = (item: SceneNode, parent: Transform, root: boolean): void => {

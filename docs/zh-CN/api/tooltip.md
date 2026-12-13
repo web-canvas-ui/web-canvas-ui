@@ -27,4 +27,6 @@ title: Tooltip 文字提示
 提示显示在其他 Canvas 内容之上，可以超出 ScrollView，但不能超出 Canvas。鼠标和焦点离开后或按 Esc 时关闭；触发控件聚焦时会提供无障碍描述。需要交互内容时请使用 [Popover](popover.html)。
 
 Vue 使用 `:default-open`；Angular 使用 `<canvas-tooltip>`，回调用 `[onOpenChange]` 或 `(openChange)`；Svelte 从对应适配器导入 `Tooltip`。
+
+React Native 使用原生覆盖层显示提示，而非 WebGPU 绘制，因此 Canvas 导出不包含提示。原生控件会接收无障碍提示；网页端能否暴露该提示取决于 React Native Web 的实现。触摸本身不会打开提示。React Native ScrollView 内的提示会被视口裁剪。
 {% endraw %}

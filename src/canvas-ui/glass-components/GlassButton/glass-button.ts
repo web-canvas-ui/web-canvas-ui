@@ -1,5 +1,5 @@
 import type { ButtonProps } from '../../components/Button';
-import { roundRectPath, fitText, number } from '../../components/draw-utils';
+import { roundRectPath, fitText, number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { prepareGlassSurface, refractBackdrop } from './logic';
 
@@ -29,13 +29,14 @@ export function drawGlassButton(
     const hover =
         props.disabled === true ? 0 : Math.max(0, Math.min(1, number(props._hoverProgress, 0)));
     const velocity = Math.max(-1, Math.min(1, number(props._hoverVelocity, 0) / 8));
-    const bevel = Math.min(pressed ? 1.8 : 2.4 + hover * 0.6, width / 4, height / 4);
+    const bevel = Math.min(pressed ? 2 : 3 + hover, width / 5, height / 5);
     const moving =
         props._reduceRefractionQuality === true ||
         pressed ||
         Math.abs(number(props._hoverVelocity, 0)) > 0.75;
-    const backdrop = refractBackdrop(destination, width, height, pressed, hover, moving);
     if (width === 0 || height === 0) return;
+    if (width < 0 || height < 0)
+        throw new RangeError('Glass surface dimensions must be non-negative.');
 
     destination.save();
     if (!props._externalHoverTransform) {
@@ -51,16 +52,7 @@ export function drawGlassButton(
         destination.scale(scaleX, scaleY);
         destination.translate(-width / 2, -height / 2);
     }
-    destination.shadowColor = 'rgba(15, 23, 42, 0.22)';
-    destination.shadowBlur = pressed ? 5 : 12 + hover * 6;
-    destination.shadowOffsetY = pressed ? 1 : 6 - hover;
-    destination.shadowOffsetX = 0;
-    destination.beginPath();
-    roundRectPath(destination, 0, 0, width, height, radius);
-    destination.fillStyle = 'rgba(255, 255, 255, 0.06)';
-    destination.fill();
-    destination.shadowColor = 'transparent';
-
+    const backdrop = refractBackdrop(destination, width, height, pressed, hover, moving);
     const layer = prepareGlassSurface(destination, width, height);
     const context = layer.context;
     context.save();
@@ -78,7 +70,7 @@ export function drawGlassButton(
         context.save();
         context.globalAlpha = 1;
         context.globalCompositeOperation = 'copy';
-        context.filter = `blur(${pressed ? 0.35 : 0.9 - hover * 0.35}px)`;
+        context.filter = `blur(${pressed ? 0.35 : 0.75 - hover * 0.25}px)`;
         context.drawImage(
             backdrop.canvas,
             0,
@@ -91,16 +83,14 @@ export function drawGlassButton(
             height,
         );
         context.restore();
-        context.fillStyle = 'rgba(255, 255, 255, 0.045)';
-        context.fill();
     }
 
     const surface = context.createLinearGradient(0, 0, 0, height);
-    surface.addColorStop(0, `rgba(15, 23, 42, ${pressed ? 0.2 : 0.13 - hover * 0.03})`);
-    surface.addColorStop(0.18, 'rgba(255, 255, 255, 0.16)');
-    surface.addColorStop(0.5, 'rgba(255, 255, 255, 0.015)');
-    surface.addColorStop(0.82, `rgba(255, 255, 255, ${0.12 + hover * 0.06})`);
-    surface.addColorStop(1, pressed ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.3)');
+    surface.addColorStop(0, `rgba(255, 255, 255, ${0.2 + hover * 0.08})`);
+    const small = Math.min(width, height) <= 24;
+    surface.addColorStop(0.26, small ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.055)');
+    surface.addColorStop(0.68, small ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.025)');
+    surface.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
     context.fillStyle = surface;
     context.fillRect(0, 0, width, height);
 
@@ -110,9 +100,9 @@ export function drawGlassButton(
         0,
         width * (0.18 + hover * 0.12),
         height * 0.2,
-        Math.max(1, height * 1.5),
+        Math.max(1, Math.min(width, height) * 0.85),
     );
-    glint.addColorStop(0, `rgba(255, 255, 255, ${pressed ? 0.08 : 0.24 + hover * 0.1})`);
+    glint.addColorStop(0, `rgba(255, 255, 255, ${pressed ? 0.06 : 0.14 + hover * 0.12})`);
     glint.addColorStop(1, 'rgba(255, 255, 255, 0)');
     context.fillStyle = glint;
     context.fillRect(0, 0, width, height);
@@ -132,40 +122,39 @@ export function drawGlassButton(
         context.stroke();
     }
 
-    const edge = context.createLinearGradient(0, 0, width * 0.15, height);
-    edge.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
-    edge.addColorStop(0.22, 'rgba(255, 255, 255, 0.2)');
-    edge.addColorStop(0.55, 'rgba(15, 23, 42, 0.1)');
-    edge.addColorStop(1, 'rgba(255, 255, 255, 0.66)');
+    const edge = context.createLinearGradient(0, 0, 0, height);
+    edge.addColorStop(0, 'rgba(15, 23, 42, 0.12)');
+    edge.addColorStop(0.45, 'rgba(15, 23, 42, 0.045)');
+    edge.addColorStop(1, 'rgba(255, 255, 255, 0.38)');
     strokeInset(bevel / 2, bevel, edge);
 
-    const innerEdge = context.createLinearGradient(0, bevel, 0, height - bevel);
-    innerEdge.addColorStop(0, 'rgba(15, 23, 42, 0.15)');
-    innerEdge.addColorStop(0.3, 'rgba(15, 23, 42, 0.015)');
-    innerEdge.addColorStop(0.7, 'rgba(255, 255, 255, 0.02)');
-    innerEdge.addColorStop(1, 'rgba(255, 255, 255, 0.34)');
-    strokeInset(bevel, 1, innerEdge);
+    const rim = context.createLinearGradient(0, 0, width, height);
+    rim.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+    rim.addColorStop(0.32 + hover * 0.12, 'rgba(255, 255, 255, 0.62)');
+    rim.addColorStop(0.64, 'rgba(30, 41, 59, 0.16)');
+    rim.addColorStop(1, 'rgba(255, 255, 255, 0.96)');
+    strokeInset(0.6, 1.2, rim);
 
-    const rim = context.createLinearGradient(0, 0, 0, height);
-    rim.addColorStop(0, 'rgba(255, 255, 255, 0.82)');
-    rim.addColorStop(0.25, 'rgba(255, 255, 255, 0.3)');
-    rim.addColorStop(0.55, 'rgba(15, 23, 42, 0.14)');
-    rim.addColorStop(1, 'rgba(255, 255, 255, 0.76)');
-    strokeInset(0.65, 1.1, rim);
-
-    context.font = `600 ${number(props.fontSize, 15)}px sans-serif`;
-    context.textBaseline = 'middle';
-    context.textAlign = 'center';
-    context.fillStyle = '#1e293b';
-    context.shadowColor = 'rgba(255, 255, 255, 0.8)';
-    context.shadowBlur = 1.5;
-    context.shadowOffsetY = 1;
-    context.fillText(
-        fitText(context, String(props.text ?? ''), Math.max(0, width - 16)),
-        width / 2,
-        height / 2 + (pressed ? 1 : 0),
-    );
+    if (props.text !== undefined && props.text !== '') {
+        context.font = `600 ${number(props.fontSize, 15)}px sans-serif`;
+        context.textBaseline = 'middle';
+        context.textAlign = 'center';
+        context.fillStyle = themeColor(destination, '--canvas-ui-text-color', '#1e293b');
+        context.shadowColor = 'rgba(255, 255, 255, 0.8)';
+        context.shadowBlur = 1.5;
+        context.shadowOffsetY = 1;
+        context.fillText(
+            fitText(context, String(props.text), Math.max(0, width - 16)),
+            width / 2,
+            height / 2 + (pressed ? 1 : 0),
+        );
+    }
     context.restore();
+    const elevation = Math.min(1, height / 36);
+    destination.shadowColor = 'rgba(15, 23, 42, 0.2)';
+    destination.shadowBlur = (pressed ? 4 : 10 + hover * 5) * elevation;
+    destination.shadowOffsetY = (pressed ? 1 : 3 + hover) * elevation;
+    destination.shadowOffsetX = 0;
     destination.imageSmoothingEnabled = true;
     destination.imageSmoothingQuality = 'high';
     destination.drawImage(layer.canvas, 0, 0, layer.width, layer.height, 0, 0, width, height);

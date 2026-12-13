@@ -7,6 +7,7 @@ title: 'Progress'
 # `<Progress>`
 
 Draws a non-interactive progress bar. `value` is clamped between `min` and `max`.
+React Native uses the same range, colors, corner radius, and percentage display.
 
 | Prop                                 | Type      |        Default | Description                                               |
 | ------------------------------------ | --------- | -------------: | --------------------------------------------------------- |

@@ -11,18 +11,19 @@ afterEach(() => {
 });
 
 describe('GlassSlider drawing', () => {
-    it('uses the themed blue fill and draws its thumb as a glass button', () => {
-        const fills: string[] = [];
+    it('uses the theme for the translucent filled track and draws a glass thumb', () => {
+        const fills: { color: string; alpha: number }[] = [];
         const target = {
             canvas: {},
             fillStyle: '',
             strokeStyle: '',
             lineWidth: 0,
+            globalAlpha: 1,
             save: vi.fn(),
             restore: vi.fn(),
             beginPath: vi.fn(),
             roundRect: vi.fn(),
-            fill: vi.fn(() => fills.push(target.fillStyle)),
+            fill: vi.fn(() => fills.push({ color: target.fillStyle, alpha: target.globalAlpha })),
             stroke: vi.fn(),
             translate: vi.fn(),
             scale: vi.fn((_x: number, _y: number) => {}),
@@ -38,7 +39,10 @@ describe('GlassSlider drawing', () => {
             _hoverProgress: 0.6,
             _dragProgress: 1,
         });
-        expect(fills).toContain('#2468ac');
+        expect(fills).toEqual([
+            { color: 'rgba(80, 90, 105, 0.22)', alpha: 1 },
+            { color: '#2468ac', alpha: 0.6 },
+        ]);
         expect(context.translate).toHaveBeenCalledWith(80, 16);
         const [scaleX, scaleY] = target.scale.mock.calls[0];
         expect(scaleX).toBeGreaterThanOrEqual(1.6);

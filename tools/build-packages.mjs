@@ -271,6 +271,64 @@ try {
             JSON.stringify(manifest(framework), null, 4) + '\n',
         );
     }
+    const reactNativeOut = join(output, 'react-native');
+    rmSync(reactNativeOut, { recursive: true, force: true });
+    const reactNativePackageDir = join(root, 'tools', 'react-native-build');
+    run(
+        join(root, 'node_modules', 'typescript', 'bin', 'tsc'),
+        ['-p', 'tsconfig.build.json'],
+        reactNativePackageDir,
+    );
+    run(join(root, 'node_modules', 'vite', 'bin', 'vite.js'), ['build'], reactNativePackageDir);
+    mkdirSync(reactNativeOut, { recursive: true });
+    writeFileSync(
+        join(reactNativeOut, 'types', 'index.d.ts'),
+        "export { Canvas } from './src/canvas-ui/react-native/Canvas';\n" +
+            "export * from './src/canvas-ui/react-native/components';\n" +
+            "export type * from './src/canvas-ui/react-native/components';\n",
+    );
+    cpSync(join(root, 'README.md'), join(reactNativeOut, 'README.md'));
+    writeFileSync(
+        join(reactNativeOut, 'package.json'),
+        JSON.stringify(
+            {
+                name: '@web-canvas-ui/react-native',
+                version: rootPackage.version,
+                description: 'Experimental React Native WebGPU adapter for Web Canvas UI',
+                license: rootPackage.license,
+                type: 'module',
+                main: './index.js',
+                module: './index.js',
+                'react-native': './index.native.cjs',
+                types: './types/index.d.ts',
+                exports: {
+                    '.': {
+                        types: './types/index.d.ts',
+                        'react-native': './index.native.cjs',
+                        import: './index.js',
+                    },
+                    './package.json': './package.json',
+                },
+                files: ['index.js', 'index.native.cjs', 'types', 'README.md'],
+                peerDependencies: {
+                    '@react-native-documents/picker': '>=12.1.0',
+                    '@webgpu/types': '>=0.1.74',
+                    react: '>=19.1.0',
+                    'react-native': '>=0.81.0',
+                    'react-native-video': '>=6.20.0 <7',
+                    'react-native-webgpu': '>=0.27.1',
+                    '@react-native/new-app-screen': '0.89.0',
+                    'react-native-safe-area-context': '^5.5.2',
+                },
+                publishConfig: {
+                    access: 'public',
+                    registry: 'https://registry.npmjs.org/',
+                },
+            },
+            null,
+            4,
+        ) + '\n',
+    );
 } finally {
     rmSync(stage, { recursive: true, force: true });
 }

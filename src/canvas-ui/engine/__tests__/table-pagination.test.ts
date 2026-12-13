@@ -23,6 +23,7 @@ function setup() {
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
     const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    engine.setAccessibilityEnabled(true);
     const click = (x: number, y: number) => {
         const event = {
             currentTarget: canvas,

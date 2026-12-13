@@ -1,4 +1,5 @@
 import { sceneNodesByType, type SceneNode } from '../scene';
+import { stepGlassHover } from '../glass-components/spring';
 import type { CanvasPointerEvent, CanvasWheelEvent } from '../types';
 import type { CustomDrawClickEvent } from '../components/CustomDraw';
 import { number, measureTextWidth } from '../components/draw-utils';
@@ -752,21 +753,10 @@ export function advanceGlassButtonHover(state: EngineState, deltaTime: number): 
             state.glassButtonHoverSprings.delete(node);
             continue;
         }
-        const acceleration = (spring.target - spring.value) * 280 - spring.velocity * 20;
-        spring.velocity += acceleration * dt;
-        spring.value += spring.velocity * dt;
-
-        if (Math.abs(spring.target - spring.value) < 0.001 && Math.abs(spring.velocity) < 0.01) {
-            spring.value = spring.target;
-            spring.velocity = 0;
-            node.setProps({ _hoverProgress: spring.value, _hoverVelocity: 0 });
+        if (stepGlassHover(spring, dt)) {
             state.glassButtonHoverSprings.delete(node);
-        } else {
-            node.setProps({
-                _hoverProgress: spring.value,
-                _hoverVelocity: spring.velocity,
-            });
         }
+        node.setProps({ _hoverProgress: spring.value, _hoverVelocity: spring.velocity });
     }
     for (const [node, spring] of state.glassSliderDragSprings) {
         if (node.props.disabled === true) {

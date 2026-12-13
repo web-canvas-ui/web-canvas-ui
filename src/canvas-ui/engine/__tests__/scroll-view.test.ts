@@ -53,6 +53,7 @@ function setup() {
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
     const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    engine.setAccessibilityEnabled(true);
     const wheel = (x: number, y: number, deltaY: number) => {
         const preventDefault = vi.fn();
         engine.wheel({ currentTarget: canvas, clientX: x, clientY: y, deltaY, preventDefault });
