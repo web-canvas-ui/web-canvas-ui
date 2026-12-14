@@ -17,10 +17,41 @@
             class="component-demo-mount"
             data-live-component="{{ include.component }}"
             data-lang="{{ include.lang }}"
-        ></div>
+            aria-live="polite"
+        >
+            <div
+                class="demo-loading"
+                aria-label="{% if zh %}正在加载演示组件{% else %}Loading live component{% endif %}"
+            >
+                <span></span>
+                {% if zh %}正在加载演示组件{% else %}Loading live component{% endif %}
+            </div>
+        </div>
     </div>
 </section>
-<script
-    type="module"
-    src="{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"
-></script>
+<script type="module">
+    (() => {
+        const mount = document.querySelector('[data-live-component]');
+        if (!mount) return;
+
+        const loadDemo = () =>
+            import(
+                '{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
+            );
+
+        if (!('IntersectionObserver' in window)) {
+            loadDemo();
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (!entries.some((entry) => entry.isIntersecting)) return;
+                observer.disconnect();
+                loadDemo();
+            },
+            { rootMargin: '300px' },
+        );
+        observer.observe(mount);
+    })();
+</script>

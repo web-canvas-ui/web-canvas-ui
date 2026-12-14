@@ -100,7 +100,9 @@ function ComponentScene({
                     ? 400
                     : component === 'stack' || component === 'flex'
                       ? 280
-                      : 200;
+                      : component === 'button'
+                        ? 220
+                        : 200;
     const [count, setCount] = useState(0);
     const [input, setInput] = useState(lang === 'zh-CN' ? '你好，Canvas' : 'Hello, Canvas');
     const [number, setNumber] = useState<number | null>(3);
@@ -129,6 +131,15 @@ function ComponentScene({
         layoutDirection === 'horizontal'
             ? label('Switch to vertical', '切换为纵向')
             : label('Switch to horizontal', '切换为横向');
+    const glassDemoBackground = (
+        <>
+            <Rect x={16} y={12} width={608} height={176} radius={16} color="#edf3fb" />
+            <Circle x={76} y={58} radius={58} color="#68b7f7" />
+            <Circle x={535} y={52} radius={72} color="#aa92ed" />
+            <Circle x={500} y={150} radius={46} color="#ff9e80" />
+            <Circle x={154} y={160} radius={34} color="#58ceb0" />
+        </>
+    );
 
     useEffect(() => {
         if (component !== 'glass-button') return;
@@ -561,30 +572,77 @@ function ComponentScene({
         case 'button':
             scene = (
                 <>
+                    <Rect
+                        x={16}
+                        y={12}
+                        width={608}
+                        height={196}
+                        radius={16}
+                        color="#f7faff"
+                        stroke="#dce7f5"
+                    />
+                    <Text
+                        x={40}
+                        y={34}
+                        text={label('Choose an action', '选择一个操作')}
+                        fontSize={18}
+                        color="#172b4d"
+                    />
+                    <Text
+                        x={40}
+                        y={64}
+                        text={label(
+                            'Primary actions stand out; secondary actions stay quiet.',
+                            '主要操作更突出，次要操作保持克制。',
+                        )}
+                        fontSize={13}
+                        color="#60718a"
+                    />
                     <Button
-                        x={24}
-                        y={28}
+                        x={40}
+                        y={92}
+                        width={160}
                         text={label(`Clicked ${count}`, `已点击 ${count} 次`)}
                         onClick={() => setCount((value) => value + 1)}
                     />
                     <Button
-                        x={170}
-                        y={28}
+                        x={216}
+                        y={92}
+                        width={150}
                         text={label('Secondary', '次要按钮')}
                         backgroundColor="#fff"
                         fontColor="#145ac1"
                         borderColor="#b9cff0"
                     />
+                    <Button x={382} y={92} width={150} text={label('Disabled', '禁用')} disabled />
+                    <Text
+                        x={40}
+                        y={150}
+                        text={label('Theme palettes', '主题色板')}
+                        fontSize={12}
+                        color="#60718a"
+                    />
+                    <Rect x={142} y={148} width={72} height={26} radius={13} color="#1668dc" />
+                    <Rect x={222} y={148} width={72} height={26} radius={13} color="#389e0d" />
+                    <Rect x={302} y={148} width={72} height={26} radius={13} color="#722ed1" />
+                    <Rect x={382} y={148} width={72} height={26} radius={13} color="#d46b08" />
+                    <Rect x={462} y={148} width={72} height={26} radius={13} color="#cf1322" />
+                    <Text x={142} y={178} text="Blue  #1668dc" fontSize={10} color="#60718a" />
+                    <Text x={222} y={178} text="Green  #389e0d" fontSize={10} color="#60718a" />
+                    <Text x={302} y={178} text="Purple  #722ed1" fontSize={10} color="#60718a" />
+                    <Text x={382} y={178} text="Orange  #d46b08" fontSize={10} color="#60718a" />
+                    <Text x={462} y={178} text="Red  #cf1322" fontSize={10} color="#60718a" />
                 </>
             );
             break;
         case 'glass-button':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={276} color="#e7e9ed" />
-                    <Circle x={100} y={96} radius={56} color="#8fc5e6" />
-                    <Circle x={490} y={96} radius={68} color="#a7afe0" />
-                    <Rect x={222} y={52} width={166} height={64} radius={16} color="#7fc8ae" />
+                    <Rect x={16} y={12} width={608} height={276} radius={16} color="#edf3fb" />
+                    <Circle x={82} y={82} radius={66} color="#68b7f7" />
+                    <Circle x={525} y={76} radius={82} color="#aa92ed" />
+                    <Circle x={510} y={230} radius={62} color="#ff9e80" />
+                    <Rect x={206} y={42} width={220} height={74} radius={18} color="#58ceb0" />
                     <GlassButton
                         x={40}
                         y={60}
@@ -645,9 +703,7 @@ function ComponentScene({
         case 'glass-tabs':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
-                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
-                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {glassDemoBackground}
                     <GlassTabs
                         x={72}
                         y={65}
@@ -668,9 +724,7 @@ function ComponentScene({
         case 'glass-card':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
-                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
-                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {glassDemoBackground}
                     <GlassCard x={180} y={30} width={280} height={140}>
                         <Text x={22} y={30} text={label('Glass card', '玻璃卡片')} fontSize={20} />
                         <Text
@@ -693,9 +747,7 @@ function ComponentScene({
         case 'glass-slider':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
-                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
-                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {glassDemoBackground}
                     <GlassSlider
                         x={72}
                         y={78}
@@ -714,9 +766,7 @@ function ComponentScene({
         case 'glass-switch':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
-                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
-                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {glassDemoBackground}
                     <GlassSwitch
                         x={200}
                         y={78}
@@ -738,9 +788,7 @@ function ComponentScene({
         case 'glass-checkbox':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
-                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
-                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {glassDemoBackground}
                     {component === 'glass-radio' ? (
                         <GlassRadio
                             x={60}
@@ -766,9 +814,7 @@ function ComponentScene({
         case 'glass-input':
             scene = (
                 <>
-                    <Rect x={16} y={12} width={608} height={176} color="#dce8ee" />
-                    <Circle x={170} y={96} radius={65} color="#85bfcf" />
-                    <Circle x={410} y={92} radius={70} color="#b4a9d9" />
+                    {glassDemoBackground}
                     <GlassInput
                         x={72}
                         y={78}

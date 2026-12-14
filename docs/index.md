@@ -28,7 +28,12 @@ title: Home
                 <span>Live component playground</span>
                 <span class="preview-live"><i></i> LIVE</span>
             </div>
-            <div class="home-demo-mount" data-live-component="showcase" data-lang="en"></div>
+            <div class="home-demo-mount" data-live-component="showcase" data-lang="en">
+                <div class="demo-loading" aria-label="Loading live component">
+                    <span></span>
+                    Loading live component
+                </div>
+            </div>
         </div>
         <p class="preview-caption">Real components. One shared rendering engine.</p>
     </div>
@@ -83,7 +88,29 @@ title: Home
     <a class="action-button action-primary" href="{{ '/guide/getting-started.html' | relative_url }}">Read the quick start <span aria-hidden="true">→</span></a>
 </section>
 
-<script
-    type="module"
-    src="{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"
-></script>
+<script type="module">
+    (() => {
+        const mount = document.querySelector('[data-live-component]');
+        if (!mount) return;
+
+        const loadDemo = () =>
+            import(
+                '{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
+            );
+
+        if (!('IntersectionObserver' in window)) {
+            loadDemo();
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (!entries.some((entry) => entry.isIntersecting)) return;
+                observer.disconnect();
+                loadDemo();
+            },
+            { rootMargin: '300px' },
+        );
+        observer.observe(mount);
+    })();
+</script>
