@@ -64,6 +64,7 @@ OR
 | Svelte 5+   | `@web-canvas-ui/svelte`  |
 | Angular 17+ | `@web-canvas-ui/angular` |
 | uni-app x   | `@web-canvas-ui/uniapp`  |
+| React Native (experimental) | `@web-canvas-ui/react-native` |
 
 组件必须放在对应适配器的 Canvas 容器内，并使用该框架入口导出的场景组件。不要在 Canvas 场景里放普通 DOM 元素。
 

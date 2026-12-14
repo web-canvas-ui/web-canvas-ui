@@ -62,5 +62,6 @@ npm run dev
 | Svelte 5+   | `@web-canvas-ui/svelte`   |
 | Angular 17+ | `@web-canvas-ui/angular`  |
 | uni-app x   | `@web-canvas-ui/uniapp`   |
+| React Native (experimental) | `@web-canvas-ui/react-native` |
 
 컴포넌트는 해당 어댑터의 Canvas 컨테이너 안에 배치하고, 해당 프레임워크 entry가 export하는 scene 컴포넌트를 사용해야 합니다. Canvas scene 안에 일반 DOM 요소를 넣지 마세요.

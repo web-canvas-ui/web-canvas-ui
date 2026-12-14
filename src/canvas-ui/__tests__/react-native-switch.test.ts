@@ -15,38 +15,6 @@ describe('React Native Switch contract', () => {
         expect(props.formItemControl).toBe(true);
     });
 
-    it.each(['switch', 'glassSwitch'] as const)(
-        'rejects removed dimensions for %s, including hidden nodes',
-        (type) => {
-            for (const key of ['width', 'height', 'size']) {
-                expect(() =>
-                    createNativeCanvasFrame(
-                        [{ type, key: 'toggle', hidden: true, props: { [key]: 20 } }],
-                        100,
-                        100,
-                    ),
-                ).toThrow(`${type} does not support ${key}; use scaleX/scaleY.`);
-            }
-        },
-    );
-
-    it('skips null removed dimensions like the shared engine', () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            const frame = createNativeCanvasFrame(
-                [{ type: 'switch', key: 'toggle', props: { width: null } }],
-                100,
-                100,
-            );
-            expect(frame.switches).toHaveLength(0);
-            expect(error).toHaveBeenCalledWith(
-                '[canvas-ui] Skipped <Switch>: property "width" is null.',
-            );
-        } finally {
-            error.mockRestore();
-        }
-    });
-
     it('uses custom track and thumb colors without changing geometry or controlled state', () => {
         const nodes: NativeCanvasNode[] = [
             {
@@ -71,6 +39,7 @@ describe('React Native Switch contract', () => {
             checked: true,
             controlled: true,
         });
+
         expect(Array.from(frame.vertices.slice(2, 6))).toEqual(
             expect.arrayContaining([expect.closeTo(0x12 / 255), expect.closeTo(0x34 / 255)]),
         );
@@ -89,6 +58,30 @@ describe('React Native Switch contract', () => {
             expect.closeTo(0xef / 255),
             1,
         ]);
+    });
+
+    it.each(['switch', 'glassSwitch'] as const)('uses custom width and height for %s', (type) => {
+        const frame = createNativeCanvasFrame(
+            [
+                {
+                    type,
+                    key: 'toggle',
+                    props: { x: 10, y: 12, width: 72, height: 40, checked: true },
+                },
+            ],
+            120,
+            80,
+        );
+
+        expect(frame.switches[0]).toMatchObject({
+            x: 10,
+            y: 12,
+            width: 72,
+            height: 40,
+        });
+        const thumb = 6 * FLOATS_PER_VERTEX;
+        expect(frame.vertices[thumb + 8]).toBeCloseTo(34);
+        expect(frame.vertices[thumb + 9]).toBeCloseTo(34);
     });
 
     it('keeps glass colors neutral even if unsupported color props are passed', () => {

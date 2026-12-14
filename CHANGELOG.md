@@ -1,5 +1,9 @@
 # Changelog
 
+## Released — 2.0.4
+
+- Optimize performance
+
 ## Released — 2.0.3
 
 - Optimize performance

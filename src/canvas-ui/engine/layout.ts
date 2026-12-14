@@ -6,7 +6,7 @@ import { validateStackProps } from './stack';
 import { measureTextBox } from '../components/Text';
 import { validateAlert } from '../components/Alert/alert';
 import { textInputHeight } from '../components/Input';
-import { isCheckboxKind, isInputKind, isRadioKind, isSwitchKind } from '../components/shared';
+import { isCheckboxKind, isInputKind, isRadioKind } from '../components/shared';
 import { NUMBER_BUTTON_WIDTH, validateInputNumber } from '../components/InputNumber';
 import type { TextBox, TextDrawProps } from '../components/Text';
 import { multiplyTransform } from './transform';
@@ -162,7 +162,7 @@ export function prepare(
         const vnode = skipNullishNode(inputNode, parentType);
         const path = descriptorKey(vnode, index, parentPath);
         const props = vnode.props;
-        if (isSwitchKind(vnode.type) || isRadioKind(vnode.type) || isCheckboxKind(vnode.type)) {
+        if (isRadioKind(vnode.type) || isCheckboxKind(vnode.type)) {
             for (const key of ['width', 'height', 'size'] as const) {
                 if (props[key] !== undefined)
                     throw new TypeError(

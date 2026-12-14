@@ -62,5 +62,6 @@ npm run dev
 | Svelte 5+      | `@web-canvas-ui/svelte`  |
 | Angular 17+    | `@web-canvas-ui/angular` |
 | uni-app x      | `@web-canvas-ui/uniapp`  |
+| React Native (experimental) | `@web-canvas-ui/react-native` |
 
 コンポーネントは対応するアダプターの Canvas コンテナ内に配置し、そのフレームワークのエントリからエクスポートされたシーンコンポーネントを使用してください。Canvas シーン内に通常の DOM 要素を配置しないでください。

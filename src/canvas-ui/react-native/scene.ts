@@ -864,19 +864,6 @@ export function createNativeCanvasFrame(
         if (props._nativeHitOnly === true) return;
         const x = numberProp(props, 'x', 0);
         const y = numberProp(props, 'y', 0);
-        if (node.type === 'switch' || node.type === 'glassSwitch') {
-            const dimensions = ['width', 'height', 'size'] as const;
-            for (const key of dimensions) {
-                if (props[key] === null) {
-                    console.error(nullishPropMessage(node.type, key, null));
-                    return;
-                }
-            }
-            for (const key of dimensions) {
-                if (props[key] !== undefined)
-                    throw new TypeError(`${node.type} does not support ${key}; use scaleX/scaleY.`);
-            }
-        }
         if (
             node.type === 'tooltip' ||
             node.type === 'popover' ||
@@ -1186,8 +1173,8 @@ export function createNativeCanvasFrame(
         }
         if (node.type === 'switch' || node.type === 'glassSwitch') {
             const glass = node.type === 'glassSwitch';
-            const width = SWITCH_WIDTH;
-            const height = SWITCH_HEIGHT;
+            const width = numberProp(props, 'width', SWITCH_WIDTH);
+            const height = numberProp(props, 'height', SWITCH_HEIGHT);
             const controlled = typeof props.checked === 'boolean';
             const checked = controlled
                 ? props.checked === true
@@ -1221,7 +1208,7 @@ export function createNativeCanvasFrame(
                 false,
                 1,
             );
-            const thumbSize = 18;
+            const thumbSize = Math.max(1, Math.min(width, height) - 6);
             if (glass)
                 lenses.push({
                     key: node.stateKey ?? node.key,
@@ -1232,7 +1219,7 @@ export function createNativeCanvasFrame(
             appendRoundedRect(
                 vertices,
                 x + (checked ? width - thumbSize - 3 : 3),
-                y + 3,
+                y + (height - thumbSize) / 2,
                 thumbSize,
                 thumbSize,
                 thumbSize / 2,

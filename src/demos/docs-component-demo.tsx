@@ -549,12 +549,28 @@ function ComponentScene({
         case 'switch':
             scene = (
                 <>
-                    <Switch x={24} y={34} checked={enabled} onChange={setEnabled} />
+                    <Switch
+                        x={24}
+                        y={34}
+                        width={44}
+                        height={24}
+                        checked={enabled}
+                        onChange={setEnabled}
+                    />
+                    <Switch
+                        x={24}
+                        y={82}
+                        width={72}
+                        height={40}
+                        checked={!enabled}
+                        onChange={setEnabled}
+                    />
                     <Text
                         x={86}
                         y={38}
                         text={enabled ? label('Enabled', '已开启') : label('Disabled', '已关闭')}
                     />
+                    <Text x={108} y={90} text={label('Large switch', '大尺寸开关')} />
                 </>
             );
             break;
@@ -720,8 +736,8 @@ function ComponentScene({
                     <GlassSwitch
                         x={200}
                         y={78}
-                        scaleX={72 / 44}
-                        scaleY={40 / 24}
+                        width={72}
+                        height={40}
                         checked={enabled}
                         onChange={setEnabled}
                         ariaLabel={label('Glass switch', '玻璃开关')}

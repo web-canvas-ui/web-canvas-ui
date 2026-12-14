@@ -62,5 +62,6 @@ npm run dev
 | Svelte 5+   | `@web-canvas-ui/svelte`   |
 | Angular 17+ | `@web-canvas-ui/angular`  |
 | uni-app x      | `@web-canvas-ui/uniapp`   |
+| React Native (experimental) | `@web-canvas-ui/react-native` |
 
 元件必須放在對應介面卡的 Canvas 容器內，並使用該框架入口匯出的場景元件。不要在 Canvas 場景裡放一般 DOM 元素。

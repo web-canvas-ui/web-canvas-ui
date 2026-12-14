@@ -69,7 +69,7 @@ OR
 | Svelte 5+                   | `@web-canvas-ui/svelte`      |
 | Angular 17+                 | `@web-canvas-ui/angular`     |
 | uni-app x                   | `@web-canvas-ui/uniapp`      |
-| React Native (experimental) | `src/canvas-ui/react-native` |
+| React Native (experimental) | `@web-canvas-ui/react-native` |
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.
 

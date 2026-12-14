@@ -62,5 +62,6 @@ npm run dev
 | Svelte 5+   | `@web-canvas-ui/svelte`   |
 | Angular 17+ | `@web-canvas-ui/angular`  |
 | uni-app x      | `@web-canvas-ui/uniapp`   |
+| React Native (experimental) | `@web-canvas-ui/react-native` |
 
 Компоненты необходимо размещать внутри Canvas-контейнера соответствующего адаптера и использовать компоненты сцены, экспортируемые из входа этого фреймворка. Не помещайте обычные DOM-элементы внутрь Canvas-сцены.

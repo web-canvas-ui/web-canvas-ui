@@ -17,8 +17,8 @@ export function drawGlassSwitch(
     context: CanvasRenderingContext2D,
     props: GlassSwitchDrawProps,
 ): void {
-    const width = SWITCH_WIDTH;
-    const height = SWITCH_HEIGHT;
+    const width = number(props.width, SWITCH_WIDTH);
+    const height = number(props.height, SWITCH_HEIGHT);
     const radius = Math.min(width, height) / 2;
     const inset = Math.min(3, radius / 2);
     const thumbRadius = radius - inset;

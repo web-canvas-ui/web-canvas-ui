@@ -10,15 +10,14 @@ title: 'GlassSwitch'
 状态与表单行为沿用
 [Switch](switch.html)。
 
-基础尺寸为 44 × 24，可使用 `scaleX` 和 `scaleY` 缩放。
-已移除的 `width`、`height` 和 `size` 属性传入时会报错。
-
-| 属性                         | 类型                         | 默认值      | 说明                        |
-| ---------------------------- | ---------------------------- | ----------- | --------------------------- |
-| `checked` / `defaultChecked` | `boolean`                    | `false`     | 受控状态 / 非受控初始状态。 |
-| `disabled`                   | `boolean`                    | `false`     | 禁止交互。                  |
-| `ariaLabel`                  | `string`                     | `Switch`    | 无障碍名称。                |
-| `onChange`                   | `(checked: boolean) => void` | —           | 状态改变时调用。            |
+| 属性                         | 类型                         | 默认值   | 说明                        |
+| ---------------------------- | ---------------------------- | -------- | --------------------------- |
+| `checked` / `defaultChecked` | `boolean`                    | `false`  | 受控状态 / 非受控初始状态。 |
+| `disabled`                   | `boolean`                    | `false`  | 禁止交互。                  |
+| `ariaLabel`                  | `string`                     | `Switch` | 无障碍名称。                |
+| `width`                      | `number`                     | `44`     | 开关宽度。                  |
+| `height`                     | `number`                     | `24`     | 开关高度。                  |
+| `onChange`                   | `(checked: boolean) => void` | —        | 状态改变时调用。            |
 
 ```tsx
 <GlassSwitch checked={enabled} onChange={setEnabled} ariaLabel="通知" />

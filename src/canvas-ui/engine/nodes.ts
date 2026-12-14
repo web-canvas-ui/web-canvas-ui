@@ -172,7 +172,12 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
                 : isButtonKind(node.type)
                   ? 40
                   : 36;
-    if (isSwitchKind(node.type)) return { width: SWITCH_WIDTH, height: SWITCH_HEIGHT };
+    if (isSwitchKind(node.type)) {
+        return {
+            width: number(node.props.width, SWITCH_WIDTH),
+            height: number(node.props.height, SWITCH_HEIGHT),
+        };
+    }
     if (isSliderKind(node.type)) {
         return {
             width: number(node.props.width, widthFallback),

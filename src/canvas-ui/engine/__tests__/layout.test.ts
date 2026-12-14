@@ -29,7 +29,23 @@ function vnode(
 // --- passthrough & transform ------------------------------------------------
 
 describe('prepare · passthrough', () => {
-    it.each(['switch', 'glassSwitch', 'radio', 'glassRadio', 'checkbox', 'glassCheckbox'] as const)(
+    it.each(['switch', 'glassSwitch'] as const)(
+        'supports explicit width and height on %s',
+        (type) => {
+            const out = prepare(
+                makeCore(),
+                new EngineState(),
+                [vnode(type, { width: 72, height: 40 })],
+                [1, 0, 0, 1, 0, 0],
+                true,
+                'root',
+                [],
+            );
+            expect(out[0].props).toMatchObject({ width: 72, height: 40 });
+        },
+    );
+
+    it.each(['radio', 'glassRadio', 'checkbox', 'glassCheckbox'] as const)(
         'rejects removed dimensions on %s',
         (type) => {
             for (const key of ['width', 'height', 'size']) {

@@ -7355,8 +7355,8 @@ function Tt(e, t, n) {
 // src/canvas-ui/components/Switch/switch.ts
 var Et = T("switch");
 function Dt(e, t) {
-	let n = !!t.checked;
-	e.beginPath(), D(e, 0, 0, 44, 24, 12), e.fillStyle = n ? O(t.onColor, P(e, "--canvas-ui-switch-on", "#1677ff")) : O(t.offColor, P(e, "--canvas-ui-switch-off", "#d9d9d9")), e.fill(), e.beginPath(), e.arc(n ? 32 : 12, 12, 9, 0, Math.PI * 2), e.fillStyle = O(t.thumbColor, P(e, "--canvas-ui-switch-thumb", "#fff")), e.fill();
+	let n = E(t.width, 44), r = E(t.height, 24), i = r / 2, a = !!t.checked;
+	e.beginPath(), D(e, 0, 0, n, r, i), e.fillStyle = a ? O(t.onColor, P(e, "--canvas-ui-switch-on", "#1677ff")) : O(t.offColor, P(e, "--canvas-ui-switch-off", "#d9d9d9")), e.fill(), e.beginPath(), e.arc(a ? n - i : i, i, Math.max(1, i - 3), 0, Math.PI * 2), e.fillStyle = O(t.thumbColor, P(e, "--canvas-ui-switch-thumb", "#fff")), e.fill();
 }
 // src/canvas-ui/components/Switch/logic.ts
 function Ot(e) {
@@ -7717,18 +7717,18 @@ function Nn(e, t) {
 // src/canvas-ui/glass-components/GlassSwitch/glass-switch.ts
 var Pn = T("glassSwitch");
 function Fn(e, t) {
-	let n = Math.max(0, Math.min(1, E(t._glassPosition, +!!t.checked)));
-	e.save(), e.beginPath(), D(e, 0, 0, 44, 24, 12), e.fillStyle = t.checked ? P(e, "--canvas-ui-switch-on", "#1677ff") : "rgba(80, 90, 105, 0.22)", e.save(), t.checked && (e.globalAlpha *= kn), e.fill(), e.restore(), e.strokeStyle = "rgba(255, 255, 255, 0.45)", e.lineWidth = 1, e.stroke(), e.translate(12 + n * 20, 12);
-	let r = 1 + 3 * n * (1 - n);
-	e.scale(r, r), e.translate(-9, -9), bn(e, {
-		width: 18,
-		height: 18,
-		borderRadius: 9,
+	let n = E(t.width, 44), r = E(t.height, 24), i = Math.min(n, r) / 2, a = i - Math.min(3, i / 2), o = Math.max(0, Math.min(1, E(t._glassPosition, +!!t.checked)));
+	e.save(), e.beginPath(), D(e, 0, 0, n, r, i), e.fillStyle = t.checked ? P(e, "--canvas-ui-switch-on", "#1677ff") : "rgba(80, 90, 105, 0.22)", e.save(), t.checked && (e.globalAlpha *= kn), e.fill(), e.restore(), e.strokeStyle = "rgba(255, 255, 255, 0.45)", e.lineWidth = 1, e.stroke(), e.translate(i + o * Math.max(0, n - i * 2), r / 2);
+	let s = 1 + 3 * o * (1 - o);
+	e.scale(s, s), e.translate(-a, -a), bn(e, {
+		width: a * 2,
+		height: a * 2,
+		borderRadius: a,
 		text: "",
 		disabled: t.disabled,
 		_hoverProgress: t._hoverProgress,
 		_hoverVelocity: t._hoverVelocity,
-		_reduceRefractionQuality: n > .001 && n < .999 && n !== +!!t.checked
+		_reduceRefractionQuality: o > .001 && o < .999 && o !== +!!t.checked
 	}), e.restore();
 }
 // src/canvas-ui/glass-components/GlassChoice/glass-choice.ts
@@ -9373,7 +9373,7 @@ var H = 128, U = 64, qi = class {
 			transition: "none"
 		}), e.overlay.appendChild(this.feedbackElement), this.originalCursor = e.canvas.style.cursor, this.worker = new Worker(new URL(
 			/* @vite-ignore */
-			new URL("assets/runtime-Bvm14zqn.js", import.meta.url).href,
+			new URL("assets/runtime-CEsnt9v-.js", import.meta.url).href,
 			"" + import.meta.url
 		), { type: "module" }), this.worker.addEventListener("message", this.handleMessage), this.worker.addEventListener("error", this.handleError), this.post({
 			type: "init",
@@ -10821,8 +10821,8 @@ function q(e) {
 	}
 	let t = e.type === "upload" ? 120 : S(e.type) ? 44 : b(e.type) ? 160 : y(e.type) ? 120 : 200, n = e.type === "upload" ? 40 : S(e.type) ? 24 : b(e.type) ? 32 : y(e.type) ? 40 : 36;
 	return S(e.type) ? {
-		width: 44,
-		height: 24
+		width: E(e.props.width, 44),
+		height: E(e.props.height, 24)
 	} : b(e.type) ? {
 		width: E(e.props.width, t),
 		height: E(e.props.height, n)
@@ -13621,7 +13621,7 @@ function Z(e) {
 function pc(e, t, n, r, i, a, o, s) {
 	return n.map((n, c) => {
 		let l = Ni(n, s), u = Ea(l, c, a), d = l.props;
-		if (S(l.type) || C(l.type) || w(l.type)) {
+		if (C(l.type) || w(l.type)) {
 			for (let e of [
 				"width",
 				"height",
@@ -16047,16 +16047,34 @@ function Dl({ component: e, lang: t, mount: n }) {
 			})] });
 			break;
 		case "switch":
-			N = /* @__PURE__ */ (0, W.jsxs)(W.Fragment, { children: [/* @__PURE__ */ (0, W.jsx)(Et, {
-				x: 24,
-				y: 34,
-				checked: S,
-				onChange: C
-			}), /* @__PURE__ */ (0, W.jsx)(F, {
-				x: 86,
-				y: 38,
-				text: S ? M("Enabled", "已开启") : M("Disabled", "已关闭")
-			})] });
+			N = /* @__PURE__ */ (0, W.jsxs)(W.Fragment, { children: [
+				/* @__PURE__ */ (0, W.jsx)(Et, {
+					x: 24,
+					y: 34,
+					width: 44,
+					height: 24,
+					checked: S,
+					onChange: C
+				}),
+				/* @__PURE__ */ (0, W.jsx)(Et, {
+					x: 24,
+					y: 82,
+					width: 72,
+					height: 40,
+					checked: !S,
+					onChange: C
+				}),
+				/* @__PURE__ */ (0, W.jsx)(F, {
+					x: 86,
+					y: 38,
+					text: S ? M("Enabled", "已开启") : M("Disabled", "已关闭")
+				}),
+				/* @__PURE__ */ (0, W.jsx)(F, {
+					x: 108,
+					y: 90,
+					text: M("Large switch", "大尺寸开关")
+				})
+			] });
 			break;
 		case "button":
 			N = /* @__PURE__ */ (0, W.jsxs)(W.Fragment, { children: [/* @__PURE__ */ (0, W.jsx)(R, {
@@ -16316,8 +16334,8 @@ function Dl({ component: e, lang: t, mount: n }) {
 				/* @__PURE__ */ (0, W.jsx)(Pn, {
 					x: 200,
 					y: 78,
-					scaleX: 72 / 44,
-					scaleY: 40 / 24,
+					width: 72,
+					height: 40,
 					checked: S,
 					onChange: C,
 					ariaLabel: M("Glass switch", "玻璃开关")
