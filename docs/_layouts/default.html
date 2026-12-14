@@ -103,6 +103,15 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                         >{% if lang == 'zh-CN' %}安装与导入{% else %}Installation{% endif %}</a
                     >
                     <a href="{{ prefix | append: '/guide/react.html' | relative_url }}">React</a>
+                    <a
+                        class="sidebar-development-link"
+                        href="{{ prefix | append: '/guide/react-native.html' | relative_url }}"
+                    >
+                        React Native
+                        <span class="sidebar-development-badge"
+                            >{% if lang == 'zh-CN' %}开发中{% else %}In development{% endif %}</span
+                        >
+                    </a>
                     <a href="{{ prefix | append: '/guide/vue.html' | relative_url }}">Vue</a>
                     <a href="{{ prefix | append: '/guide/svelte.html' | relative_url }}">Svelte</a>
                     <a href="{{ prefix | append: '/guide/angular.html' | relative_url }}"

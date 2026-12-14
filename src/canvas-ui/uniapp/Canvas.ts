@@ -45,8 +45,19 @@ import {
     type UniAppFile,
     type UniTouchEvent,
 } from './runtime';
+import {
+    closeUniAppMessage,
+    registerUniAppMessageHost,
+    setUniAppMessageHostCapacity,
+    subscribeUniAppMessages,
+    uniAppMessages,
+} from './message';
 
 let nextCanvasId = 1;
+
+function messageLimit(height: number): number {
+    return Math.max(1, Math.floor((height - 24) / 52));
+}
 
 function equivalentValue(left: unknown, right: unknown): boolean {
     if (left === right) return true;
@@ -141,6 +152,7 @@ export const Canvas = defineComponent({
         const canvasId = `web-canvas-ui-${++nextCanvasId}`;
         const activePointers = new Set<number>();
         const inputRevision = ref(0);
+        const messageRevision = ref(0);
         const pressedControl = ref<string | null>(null);
         let activePressedControl: AccessibleControl | null = null;
         const releasePressed = (id: string) => {
@@ -169,6 +181,8 @@ export const Canvas = defineComponent({
         let engineTree: ReturnType<typeof compileVueChildren> = [];
         const composingInputs = new Set<string>();
         let pendingTouchEvents: Array<() => void> | null = null;
+        let unregisterMessageHost: (() => void) | undefined;
+        const unsubscribeMessages = subscribeUniAppMessages(() => messageRevision.value++);
         let touchBoundsReady = false;
         type Callback = (...args: unknown[]) => unknown;
         type CallbackSlot = { current: Callback; invoke: Callback };
@@ -552,6 +566,7 @@ export const Canvas = defineComponent({
 
         onMounted(() => {
             mounted = true;
+            unregisterMessageHost = registerUniAppMessageHost(canvasId, messageLimit(props.height));
             void nextTick(() => {
                 const canvasContext = resolveCanvasContext();
                 if (canvasContext) initializeCanvas(canvasContext);
@@ -569,7 +584,10 @@ export const Canvas = defineComponent({
         watch(
             () => [props.width, props.height] as const,
             () => {
-                if (mounted) resizeCanvas();
+                if (mounted) {
+                    setUniAppMessageHostCapacity(canvasId, messageLimit(props.height));
+                    resizeCanvas();
+                }
             },
             { flush: 'post' },
         );
@@ -585,6 +603,9 @@ export const Canvas = defineComponent({
         );
         onBeforeUnmount(() => {
             mounted = false;
+            unregisterMessageHost?.();
+            unregisterMessageHost = undefined;
+            unsubscribeMessages();
             pendingTouchEvents = null;
             activePointers.clear();
             if (activePressedControl) releasePressed(activePressedControl.id);
@@ -592,7 +613,29 @@ export const Canvas = defineComponent({
         });
 
         return (): VueVNode => {
-            renderedTree = stabilizeCallbacks(compileVueChildren(slots.default?.() ?? []));
+            const messageEntries = uniAppMessages(canvasId);
+            const messageWidth = Math.min(320, Math.max(1, props.width - 32));
+            const visibleMessages = messageEntries.slice(-messageLimit(props.height));
+            const messageNodes: VNode[] = visibleMessages.map((entry, index) => ({
+                type: 'alert',
+                key: entry.id,
+                props: {
+                    x: (props.width - messageWidth) / 2,
+                    y: 16 + index * 52,
+                    width: messageWidth,
+                    height: 44,
+                    type: entry.type,
+                    title: entry.content,
+                    closable: entry.closable,
+                    closeLabel: entry.closeLabel,
+                    onClose: () => closeUniAppMessage(entry.id),
+                },
+                children: [],
+            }));
+            renderedTree = stabilizeCallbacks([
+                ...compileVueChildren(slots.default?.() ?? []),
+                ...messageNodes,
+            ]);
             const nativeInputs = defaultInputBridge
                 ?.entries()
                 .map((entry) => renderNativeInput(entry));
@@ -892,6 +935,7 @@ export const Canvas = defineComponent({
                     });
                 }) ?? [];
             void inputRevision.value;
+            void messageRevision.value;
             return h(
                 'view',
                 {

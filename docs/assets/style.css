@@ -228,6 +228,25 @@ a:hover {
     text-decoration: none;
 }
 
+.sidebar-development-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+.sidebar-development-badge {
+    flex: 0 0 auto;
+    border: 1px solid #cbdaf2;
+    border-radius: 999px;
+    background: var(--docs-primary-soft);
+    padding: 0.12rem 0.42rem;
+    color: var(--docs-primary-strong);
+    font-size: 0.68rem;
+    font-weight: 750;
+    line-height: 1.35;
+}
+
 .component-menu summary {
     cursor: pointer;
     list-style-position: inside;

@@ -35,19 +35,13 @@ because the Group uses a separate canvas. `onFrame` node operations are not yet 
 React Native canvas-drawn colors currently accept hex (`#RGB`, `#RRGGBB`, `#RRGGBBAA`),
 `transparent`, `black`, and `white`; other CSS color formats are not supported.
 
-`CustomDraw` and `CanvasView` are still placeholder implementations.
+`CustomDraw` and `CanvasView` are not implemented yet.
 
 ### Keyboard and accessibility
 
 `Input`, `Textarea`, `DatePicker`, `Button`, `Upload`, `Switch`, `Radio`, `Checkbox`, `Slider`, and `Dropdown` support keyboard focus and native accessibility semantics. Set `ariaLabel` on interactive components for a meaningful name, for example `<Switch ariaLabel="Notifications" />`; text inputs fall back to their placeholder. Form errors are associated with their fields for assistive technology.
 
 Keyboard support for Tabs, Collapse, Carousel, Video, and custom-drawn controls is not yet included. Test keyboard and screen-reader behavior in your application.
-
-In Worker mode, clicking the Canvas outside an empty text input may temporarily put a space in its native overlay until it is focused again, to clear the system caret indicator. The component value and change callbacks remain unchanged, but direct DOM and assistive-technology readers can observe the space.
-
-### Null and undefined props
-
-The engine detects known invalid `null` or `undefined` props, logs the component and property in English, and skips the affected component instead of blocking other components. This does not cover every possible runtime error or invalid value inside application callbacks. Valid optional and nullable values continue to work normally. Correcting the prop restores the component on the next update.
 
 ### Sizing Rules
 

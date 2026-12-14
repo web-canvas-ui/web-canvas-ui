@@ -6,7 +6,8 @@ title: Message 全局消息
 {% raw %}
 # `message`
 
-Web 适配器通过独立的固定定位 Canvas 在页面顶部显示临时消息，不依赖页面已有的 Canvas。uni-app x 则使用原生 Toast。
+Web 适配器通过独立的固定定位 Canvas 在页面顶部显示临时消息，不依赖页面已有的 Canvas。uni-app x
+在第一个已挂载的 Canvas 中渲染相同的统一 Message 提示框。
 
 ```tsx
 import { message } from '@web-canvas-ui/react/apis';
@@ -20,20 +21,19 @@ const handle = message.warning('请检查输入', {
 handle.close();
 ```
 
-React、Vue、Svelte、Angular 适配器通过 Canvas 浮层显示消息。uni-app x 从
-`@web-canvas-ui/uniapp/apis` 导出 `message`，并使用原生 `uni.showToast` API。
+所有适配器均使用共享 Canvas Alert 样式显示消息。uni-app x 从
+`@web-canvas-ui/uniapp/apis` 导出 `message`，并将第一个已挂载的 Canvas 用作消息宿主。
 
 | 方法                                 | 说明                           |
 | ------------------------------------ | ------------------------------ |
 | `message.info(content, options?)`    | 信息消息。                     |
 | `message.success(content, options?)` | 成功消息。                     |
-| `message.warning(content, options?)` | 警告消息（仅 Web 适配器支持）。 |
+| `message.warning(content, options?)` | 警告消息。                     |
 | `message.error(content, options?)`   | 错误消息。                     |
 | `message.destroy()`                  | 关闭该适配器实例中的所有消息。 |
 
 `content` 必须是非空字符串，在 Web 适配器中超出消息宽度时会省略。所有可用方法都会返回含
-`close()` 的句柄。uni-app x 支持 `info`、`success` 和 `error`，不支持 `warning`、`closable`
-或 `closeLabel`。
+`close()` 的句柄。uni-app x 与其他适配器一样支持全部消息类型和关闭选项。
 
 | `options`    | 类型         | 默认值            | 说明                                       |
 | ------------ | ------------ | ----------------- | ------------------------------------------ |

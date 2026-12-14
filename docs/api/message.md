@@ -6,7 +6,8 @@ title: Message
 {% raw %}
 # `message`
 
-Web adapters show temporary messages at the top of the page using an independent, fixed-position Canvas. No existing Canvas is required. Uni-app x uses a native toast instead.
+Web adapters show temporary messages at the top of the page using an independent, fixed-position
+Canvas. Uni-app x renders the same Message and Alert design in the first mounted Canvas.
 
 ```tsx
 import { message } from '@web-canvas-ui/react/apis';
@@ -19,20 +20,20 @@ const handle = message.warning('Check your input', {
 handle.close();
 ```
 
-The React, Vue, Svelte, and Angular adapters use a Canvas overlay for messages. Uni-app x exports
-`message` from `@web-canvas-ui/uniapp/apis` and uses the native `uni.showToast` API instead.
+All adapters render messages with the shared Canvas Alert design. Uni-app x exports `message` from
+`@web-canvas-ui/uniapp/apis` and uses the first mounted Canvas as its message host.
 
 | Method                               | Description                                  |
 | ------------------------------------ | -------------------------------------------- |
 | `message.info(content, options?)`    | Informational message.                       |
 | `message.success(content, options?)` | Success message.                             |
-| `message.warning(content, options?)` | Warning message (web adapters only).        |
+| `message.warning(content, options?)` | Warning message.                             |
 | `message.error(content, options?)`   | Error message.                               |
 | `message.destroy()`                  | Close all messages in this adapter instance. |
 
 `content` must be a non-empty string and is ellipsized when too wide in the web adapters. All
-available methods return a handle with `close()`. Uni-app x supports `info`, `success`, and `error`;
-it does not provide `warning`, `closable`, or `closeLabel`.
+available methods return a handle with `close()`. Uni-app x supports the same message types and
+options as the other adapters.
 
 | `options`    | Type         | Default           | Description                                                            |
 | ------------ | ------------ | ----------------- | ---------------------------------------------------------------------- |

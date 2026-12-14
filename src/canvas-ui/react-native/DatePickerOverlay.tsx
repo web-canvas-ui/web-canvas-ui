@@ -11,6 +11,7 @@ interface DatePickerOverlayProps {
     onOpenChange: (open: boolean) => void;
     tooltipHint?: string;
     onTooltipFocus?: (focused: boolean) => void;
+    accessibility: boolean;
 }
 
 export function DatePickerOverlay({
@@ -21,6 +22,7 @@ export function DatePickerOverlay({
     onOpenChange,
     tooltipHint,
     onTooltipFocus,
+    accessibility,
 }: DatePickerOverlayProps): React.ReactElement {
     const [uncontrolledValue, setUncontrolledValue] = useState(picker.defaultValue);
     const value = picker.value ?? uncontrolledValue;
@@ -64,6 +66,9 @@ export function DatePickerOverlay({
 
     return (
         <View
+            accessibilityElementsHidden={!accessibility}
+            importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+            aria-hidden={!accessibility}
             style={{
                 position: 'absolute',
                 display: picker.hidden ? 'none' : 'flex',
@@ -75,6 +80,10 @@ export function DatePickerOverlay({
             }}
         >
             <Pressable
+                accessible={accessibility}
+                aria-hidden={!accessibility}
+                importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+                tabIndex={accessibility ? 0 : -1}
                 accessibilityRole="button"
                 accessibilityLabel={picker.ariaLabel}
                 accessibilityHint={tooltipHint}
@@ -83,6 +92,7 @@ export function DatePickerOverlay({
                 accessibilityValue={{ text: value || picker.placeholder }}
                 accessibilityState={{ disabled: picker.disabled, expanded: open }}
                 disabled={picker.disabled}
+                focusable={accessibility && !picker.disabled}
                 onPress={() => {
                     if (!open) setMonth(calendarMonth(value));
                     onOpenChange(!open);

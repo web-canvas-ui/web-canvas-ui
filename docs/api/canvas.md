@@ -12,17 +12,7 @@ The Worker, `getCanvas()`, and HTML element details below describe the React, Vu
 
 For the web adapters, the visible canvas is transferred to a Worker. `getCanvas()` returns its HTML element for events and image export, but its rendering context and bitmap dimensions cannot be changed directly on the main thread. Change `width` and `height` through the Canvas props; resizing retains the existing scene state.
 
-The engine maintains a spatial index for hit testing. Paint-only changes reuse it; individual leaf geometry changes are updated incrementally, while structural or more complex changes trigger a rebuild. Canvas rendering does not skip nodes based on the bitmap viewport; the bitmap still clips pixels outside its dimensions. [ScrollView](scroll-view.html) can skip known offscreen content within its own viewport.
-
-For web adapters, `accessibility` enables DOM-backed accessibility controls for assistive technology and is off by default. Uni-app x uses native accessibility elements. When disabled, web proxy controls are not created; native transparent inputs required for text editing remain available.
-
 For web adapters, `staticCache` opts into caching unchanged consecutive top-level subtrees as offscreen layers when other subtrees change. It is off by default. Retained layers are limited to 32 MiB of RGBA pixels in total, excluding temporary and GPU overhead. They only support Group, Rect, Circle, Text, Button, Switch, Slider, Progress, Input, Checkbox and Radio scenes; other scenes fall back to normal drawing. Resizing, font changes, theme changes and explicit `requestRender()` invalidate the cache; exports use normal drawing. Do not enable it when external code modifies the Canvas context, especially its clipping region. Compositing can produce minor pixel-rounding differences. Eligible paint-only updates, clipped carousel transitions and ScrollView scrolling clear and repaint a damaged region; unsafe or global changes redraw the full canvas.
-
-Input, GlassInput, Textarea and InputNumber editing, focus and selection changes are eligible
-for partial repaint. Open overlays and other unsafe or global changes still require a full repaint.
-Menu hover, selection, expansion and scrolling, as well as eligible Pagination updates, can also
-repaint locally. Opening or closing a pagination dropdown overlay requires a full repaint; unrelated
-scene changes can also cause a full repaint.
 
 | Prop                                               | Type                                                                             | Required |                                                                 Default | Description                                                                                                                                      |
 | -------------------------------------------------- | -------------------------------------------------------------------------------- | -------: | ----------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -41,11 +31,9 @@ scene changes can also cause a full repaint.
 
 For web adapters, `onReady` runs once after the Worker has completed the first render of the Canvas scene. Uni-app x calls it after initializing the Canvas engine. Remote images and videos may still be loading.
 
-React Native supports the props above. Its `onReady` runs once after the first successful WebGPU frame is submitted and presented. `className` selects the shared theme classes rather than applying CSS. Enabling `accessibility` exposes the implemented buttons, switches, sliders, radios, checkboxes, and alerts to assistive technology; native input and dropdown controls remain accessible independently.
+React Native supports the props above. Its `onReady` runs once after the first successful WebGPU frame is submitted and presented. `className` selects the shared theme classes rather than applying CSS.
 
-React Native's `onFrame` indexes declared keyed components and applies transform overrides through React reconciliation; its render statistics cover WebGPU submissions, not native overlay rendering. Its `onEvent` reports pointer events for the owning Canvas; content rendered in a separate native Canvas layer may report its container or no target rather than an individual child. Wheel events are available on React Native Web. WebGPU geometry uses shared damage tracking, including clip changes, to repaint affected regions; native text, images and controls are separate overlays. With `staticCache`, unchanged GPU vertex ranges are reused during updates; unlike the web adapter, this does not create offscreen subtree textures.
-
-Composite components use the same tracking for their WebGPU geometry. Layout containers do not paint independently; scroll views, transformed layers and dialogs may own separate canvases, while media and popups use native overlays. First paint, explicit redraws and sufficiently broad changes can repaint a whole canvas. `CustomDraw` and `CanvasView` do not yet support Canvas 2D drawing in React Native.
+React Native's `CustomDraw` and `CanvasView` do not yet support Canvas 2D drawing.
 
 The React Native Canvas ref supports `requestRender()`. `getCanvas()` returns the WebGPU canvas element on React Native Web and `null` on iOS/Android. Image export (`toDataURL` / `toBlob`) is not supported because native overlays are not part of that bitmap; these methods report an error.
 

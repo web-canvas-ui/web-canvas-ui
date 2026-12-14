@@ -24,19 +24,13 @@ React Native 玻璃组件自身的旋转和缩放在同一画布中完成，保�
 
 React Native 画布绘制的颜色目前支持十六进制（`#RGB`、`#RRGGBB`、`#RRGGBBAA`）以及 `transparent`、`black`、`white`，暂不支持其他 CSS 颜色格式。
 
-`CustomDraw` 和 `CanvasView` 目前仍为占位实现。
+`CustomDraw` 和 `CanvasView` 目前仍为暂未实现。
 
 ### 键盘与无障碍
 
 `Input`、`Textarea`、`DatePicker`、`Button`、`Upload`、`Switch`、`Radio`、`Checkbox`、`Slider` 和 `Dropdown` 支持键盘焦点和原生无障碍语义。通过交互组件的 `ariaLabel` 设置易理解的名称，例如 `<Switch ariaLabel="接收通知" />`；输入框未指定时使用 placeholder。表单错误会关联到字段的无障碍描述。
 
 此阶段尚未覆盖 Tabs、Collapse、Carousel、Video 和自定义绘制控件的键盘操作。请针对实际应用继续进行键盘与读屏器测试。
-
-在 Worker 模式下，点击空文本输入框外的画布时，原生输入层可能暂时包含一个空格，直到再次聚焦，以清除系统光标指示器。组件值和变化回调不受影响，但直接读取 DOM 或使用辅助技术时可能观察到该空格。
-
-### null 和 undefined 属性
-
-引擎会检测已知无效的 `null` 或 `undefined` 属性，在控制台用英文输出组件名和属性名，并跳过受影响的组件，不影响其他组件。这不涵盖所有运行时错误或应用回调中的无效值。允许为空的属性仍按原有方式处理；修正属性后，下次更新会恢复显示。
 
 ### 尺寸规则
 

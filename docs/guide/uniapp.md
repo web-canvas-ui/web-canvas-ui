@@ -21,9 +21,10 @@ Use the adapter components in a `.uvue` page:
 ```vue
 <script setup lang="ts">
 import { Canvas, Group, Rect, Text, Button } from '@web-canvas-ui/uniapp';
+import { message } from '@web-canvas-ui/uniapp/apis';
 
 function handleClick() {
-    uni.showToast({ title: 'Canvas button clicked', icon: 'none' });
+    message.success('Canvas button clicked');
 }
 </script>
 
@@ -50,6 +51,7 @@ function handleClick() {
 
 Keep Canvas scene components from `@web-canvas-ui/uniapp` inside its `<Canvas>` component; do not
 mix components from the React, Vue, Svelte, or Angular entries into the same scene. For package
-utilities such as `message`, import from `@web-canvas-ui/uniapp/apis`; this adapter uses the native
-`uni.showToast` API. See the [API index](../api/index.html) and the [Canvas API](../api/canvas.html).
+utilities such as `message`, import from `@web-canvas-ui/uniapp/apis`; this adapter uses the shared
+Message overlay rendered by the first mounted Canvas. See the
+[API index](../api/index.html) and the [Canvas API](../api/canvas.html).
 {% endraw %}

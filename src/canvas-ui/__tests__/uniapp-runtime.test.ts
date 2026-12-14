@@ -6,6 +6,7 @@ import {
     type UniTouchEvent,
 } from '../uniapp/runtime';
 import { message } from '../uniapp/apis';
+import { registerUniAppMessageHost, uniAppMessages } from '../uniapp/message';
 import { CanvasEngine } from '../engine';
 import { h } from 'vue';
 import { GlassTabs } from '../uniapp/components';
@@ -42,43 +43,63 @@ describe('UniApp runtime adapter', () => {
         }))).toThrow('Conflicting defaultValue and default-value values.');
     });
 
-    it('uses uni.showToast instead of the shared DOM message host', () => {
-        const showToast = vi.fn();
-        const hideToast = vi.fn();
-        vi.stubGlobal('uni', { showToast, hideToast });
+    it('renders stacked messages in the shared Canvas alert host', () => {
+        const unregister = registerUniAppMessageHost('canvas');
         vi.useFakeTimers();
 
         const handle = message.success('Saved', { duration: 2 });
+        message.warning('Check', { duration: 0, closable: false });
 
-        expect(showToast).toHaveBeenCalledWith(
-            expect.objectContaining({
-                title: 'Saved',
-                icon: 'success',
-                duration: 2000,
-            }),
-        );
+        expect(uniAppMessages('canvas')).toMatchObject([
+            { type: 'success', content: 'Saved', closable: true },
+            { type: 'warning', content: 'Check', closable: false },
+        ]);
         handle.close();
-        expect(hideToast).toHaveBeenCalledOnce();
+        expect(uniAppMessages('canvas')).toHaveLength(1);
         message.info('Again', { duration: 0 });
         message.destroy();
-        expect(hideToast).toHaveBeenCalledTimes(2);
+        expect(uniAppMessages('canvas')).toEqual([]);
+        unregister();
     });
 
-    it('dismisses messages after the requested duration, not when showToast completes', () => {
+    it('dismisses Canvas messages after the requested duration', () => {
+        const unregister = registerUniAppMessageHost('canvas');
         vi.useFakeTimers();
-        const hideToast = vi.fn();
         const onClose = vi.fn();
-        vi.stubGlobal('uni', {
-            showToast: (options: { complete?: () => void }) => options.complete?.(),
-            hideToast,
-        });
 
         message.info('Saved', { duration: 2, onClose });
+        expect(uniAppMessages('canvas')).toHaveLength(1);
         vi.advanceTimersByTime(1999);
         expect(onClose).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
         expect(onClose).toHaveBeenCalledOnce();
-        expect(hideToast).toHaveBeenCalledOnce();
+        expect(uniAppMessages('canvas')).toEqual([]);
+        unregister();
+    });
+
+    it('moves the message host when the first Canvas unmounts', () => {
+        const unregisterFirst = registerUniAppMessageHost('first');
+        const unregisterSecond = registerUniAppMessageHost('second');
+        message.info('Shared', { duration: 0 });
+
+        expect(uniAppMessages('first')).toHaveLength(1);
+        expect(uniAppMessages('second')).toEqual([]);
+        unregisterFirst();
+        expect(uniAppMessages('first')).toEqual([]);
+        expect(uniAppMessages('second')).toHaveLength(1);
+        unregisterSecond();
+    });
+
+    it('removes the oldest messages when the Canvas cannot fit them', () => {
+        const unregister = registerUniAppMessageHost('canvas', 2);
+        const onClose = vi.fn();
+        message.info('One', { duration: 0, onClose });
+        message.info('Two', { duration: 0 });
+        message.info('Three', { duration: 0 });
+
+        expect(uniAppMessages('canvas')).toMatchObject([{ content: 'Two' }, { content: 'Three' }]);
+        expect(onClose).toHaveBeenCalledOnce();
+        unregister();
     });
 
     it('normalizes changed touches before active touches', () => {

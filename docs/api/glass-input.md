@@ -6,8 +6,8 @@ title: 'GlassInput'
 {% raw %}
 # `<GlassInput>`
 
-A glass text input with a refractive background and a neutral focus border by default. Editing, selection,
-composition, form integration and accessibility follow [Input](input.html).
+A glass text input with a refractive background and a glass-highlight focus border by default.
+Editing, selection, composition, form integration and accessibility follow [Input](input.html).
 
 ```tsx
 <GlassInput width={280} value={name} onChange={setName} placeholder="Name" clearable />

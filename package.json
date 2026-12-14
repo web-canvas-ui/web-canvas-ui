@@ -1,7 +1,7 @@
 {
     "name": "web-canvas-ui",
     "private": true,
-    "version": "2.0.3",
+    "version": "2.0.4",
     "homepage": "https://web-canvas-ui.github.io/web-canvas-ui/",
     "type": "module",
     "workspaces": [
@@ -9,15 +9,15 @@
         "tools/react-native-build"
     ],
     "keywords": [
-        "web",
-        "canvas",
-        "ui",
+        "webcanvasui",
+        "canvasui",
         "vue",
         "react",
         "Svelte",
         "Angular",
-        "uni-app",
-        "uni-app-x"
+        "uniapp",
+        "uniappx",
+        "react native"
     ],
     "scripts": {
         "dev": "vite",

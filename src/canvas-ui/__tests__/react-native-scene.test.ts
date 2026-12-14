@@ -1984,6 +1984,21 @@ describe('React Native WebGPU scene', () => {
         expect(light[0].props.backgroundColor).toBe('#123456');
     });
 
+    it('uses GlassInput highlight borders while retaining explicit colors', () => {
+        const nodes: NativeCanvasNode[] = [
+            { type: 'glassInput', key: 'default', props: {} },
+            {
+                type: 'glassInput',
+                key: 'custom',
+                props: { focusBorderColor: '#abcdef' },
+            },
+        ];
+        const themed = applyNativeTheme(nodes, { mode: 'dark', color: 'green' });
+
+        expect(themed[0].props.focusBorderColor).toBe('#ffffffcc');
+        expect(themed[1].props.focusBorderColor).toBe('#abcdef');
+    });
+
     it('uses button theme colors for uploads while preserving explicit styles', () => {
         const nodes: NativeCanvasNode[] = [
             { type: 'upload', key: 'default', props: {} },

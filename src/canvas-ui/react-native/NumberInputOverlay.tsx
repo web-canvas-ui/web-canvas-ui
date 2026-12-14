@@ -14,6 +14,7 @@ interface NumberInputOverlayProps {
     number: NativeNumberInputConfig;
     tooltipHint?: string;
     onTooltipFocus?: (focused: boolean) => void;
+    accessibility: boolean;
 }
 
 export function NumberInputOverlay({
@@ -21,6 +22,7 @@ export function NumberInputOverlay({
     number,
     tooltipHint,
     onTooltipFocus,
+    accessibility,
 }: NumberInputOverlayProps): React.ReactElement {
     const [state, setState] = useState(() =>
         nativeNumberState(number.value === undefined ? number.defaultValue : number.value),
@@ -56,6 +58,9 @@ export function NumberInputOverlay({
 
     return (
         <View
+            accessibilityElementsHidden={!accessibility}
+            importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+            aria-hidden={!accessibility}
             style={{
                 position: 'absolute',
                 zIndex: 1,
@@ -74,6 +79,10 @@ export function NumberInputOverlay({
             }}
         >
             <TextInput
+                accessible={accessibility}
+                aria-hidden={!accessibility}
+                importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+                tabIndex={accessibility ? 0 : -1}
                 accessibilityRole="spinbutton"
                 accessibilityLabel={number.ariaLabel}
                 accessibilityHint={tooltipHint}
@@ -97,7 +106,7 @@ export function NumberInputOverlay({
                 keyboardType="decimal-pad"
                 editable={!blocked}
                 readOnly={blocked}
-                focusable={!input.disabled}
+                focusable={accessibility && !input.disabled}
                 onChangeText={(draft) => apply(editNativeNumber(stateRef.current, draft))}
                 onFocus={() => {
                     setFocused(true);

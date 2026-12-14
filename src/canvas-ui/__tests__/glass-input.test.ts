@@ -37,4 +37,19 @@ describe('GlassInput drawing', () => {
             }),
         );
     });
+
+    it('uses a glass highlight unless one is explicitly provided', () => {
+        const context = {} as CanvasRenderingContext2D;
+        drawGlassInput(context, { focused: true });
+        drawGlassInput(context, { focused: true, focusBorderColor: '#00ff00' });
+
+        expect(vi.mocked(drawInput).mock.calls.at(-2)?.[1]).toMatchObject({
+            focused: true,
+            focusBorderColor: 'rgba(255, 255, 255, 0.85)',
+        });
+        expect(vi.mocked(drawInput).mock.calls.at(-1)?.[1]).toMatchObject({
+            focused: true,
+            focusBorderColor: '#00ff00',
+        });
+    });
 });

@@ -47,7 +47,7 @@ This guide records issues found while integrating uni-app x and provides a check
 | Input and date | Synchronize input value, caret, selection, focus, visibility, and layout. Dates use [`picker mode=\"date\"`](./uniapp/NativeDatePicker.uvue); test initial value, bounds, confirmation, cancellation, disabled state, and focus lifecycle. |
 | File selection | Return the original `tempFiles` from `uni.chooseFile`; validate types and extensions per platform without fabricating empty browser `File` objects. The component selects files; application code uploads them. Test cancellation, errors, multiple selection, and unavailable APIs. |
 | Video | Bind VideoContext to the correct component instance. Synchronizing time events must not trigger another seek. Test play, pause, seek, end, fullscreen, errors, and disposal. |
-| Messages | `showToast.complete` does not mean the toast has disappeared. Handle duration, replacement, dismissal, and failure without firing the close callback prematurely. |
+| Messages | Uni-app messages use the shared Canvas Alert overlay. Preserve stacking, duration, dismissal, and theme behavior across adapters. |
 
 Build bridges for the new framework's actual APIs; do not assume its file objects or lifecycle match uni-app.
 

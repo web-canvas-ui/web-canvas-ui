@@ -783,11 +783,13 @@ function NativeInputOverlay({
     values,
     tooltipHint,
     onTooltipFocus,
+    accessibility,
 }: {
     input: NativeCanvasFrame['inputs'][number];
     values: React.MutableRefObject<Record<string, string>>;
     tooltipHint?: string;
     onTooltipFocus: (focused: boolean) => void;
+    accessibility: boolean;
 }): React.ReactElement {
     const [focused, setFocused] = useState(false);
     const [, refresh] = useState(0);
@@ -802,6 +804,10 @@ function NativeInputOverlay({
     return (
         <>
             <NativeTextInput
+                accessible={accessibility}
+                aria-hidden={!accessibility}
+                importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+                tabIndex={accessibility ? 0 : -1}
                 accessibilityLabel={input.ariaLabel}
                 accessibilityHint={tooltipHint}
                 aria-disabled={input.disabled}
@@ -827,7 +833,7 @@ function NativeInputOverlay({
                 multiline={input.multiline}
                 editable={!input.disabled && !input.readOnly}
                 readOnly={input.disabled || input.readOnly}
-                focusable={!input.disabled}
+                focusable={accessibility && !input.disabled}
                 maxLength={input.maxLength}
                 style={{
                     position: 'absolute',
@@ -855,6 +861,10 @@ function NativeInputOverlay({
             />
             {input.clearable && currentValue.length > 0 && !input.disabled && !input.readOnly ? (
                 <Pressable
+                    accessible={accessibility}
+                    aria-hidden={!accessibility}
+                    importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+                    tabIndex={accessibility ? 0 : -1}
                     accessibilityRole="button"
                     accessibilityLabel="Clear input"
                     onPress={() => change('')}
@@ -2222,6 +2232,7 @@ function CanvasImpl({
                                     number={input.number}
                                     tooltipHint={tooltip.hint(input.key)}
                                     onTooltipFocus={(focused) => setPopupFocus(input.key, focused)}
+                                    accessibility={accessibility}
                                 />
                             );
                         }
@@ -2232,6 +2243,7 @@ function CanvasImpl({
                                 values={inputValues}
                                 tooltipHint={tooltip.hint(input.key)}
                                 onTooltipFocus={(focused) => setPopupFocus(input.key, focused)}
+                                accessibility={accessibility}
                             />
                         );
                     }),
@@ -2241,6 +2253,7 @@ function CanvasImpl({
                             dropdown={dropdown}
                             tooltipHint={tooltip.hint(dropdown.key)}
                             onTooltipFocus={(focused) => setPopupFocus(dropdown.key, focused)}
+                            accessibility={accessibility}
                             open={
                                 openDropdown === dropdown.key &&
                                 !dropdown.disabled &&
@@ -2258,6 +2271,7 @@ function CanvasImpl({
                             open={activeDatePicker?.key === picker.key}
                             canvasWidth={layout.width}
                             canvasHeight={layout.height}
+                            accessibility={accessibility}
                             onOpenChange={(open) => {
                                 if (open) {
                                     setOpenDropdown(null);

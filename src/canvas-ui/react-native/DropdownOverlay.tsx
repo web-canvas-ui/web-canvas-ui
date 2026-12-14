@@ -10,6 +10,7 @@ interface DropdownOverlayProps {
     onOpenChange: (open: boolean) => void;
     tooltipHint?: string;
     onTooltipFocus?: (focused: boolean) => void;
+    accessibility: boolean;
 }
 
 export function DropdownOverlay({
@@ -18,6 +19,7 @@ export function DropdownOverlay({
     onOpenChange,
     tooltipHint,
     onTooltipFocus,
+    accessibility,
 }: DropdownOverlayProps): React.ReactElement {
     const [uncontrolledValue, setUncontrolledValue] = useState(dropdown.defaultValue);
     const [query, setQuery] = useState('');
@@ -61,6 +63,9 @@ export function DropdownOverlay({
 
     return (
         <View
+            accessibilityElementsHidden={!accessibility}
+            importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+            aria-hidden={!accessibility}
             style={{
                 position: 'absolute',
                 display: dropdown.hidden ? 'none' : 'flex',
@@ -83,6 +88,10 @@ export function DropdownOverlay({
                 }}
             >
                 <Pressable
+                    accessible={accessibility}
+                    aria-hidden={!accessibility}
+                    importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+                    tabIndex={accessibility ? 0 : -1}
                     accessibilityRole="combobox"
                     accessibilityLabel={dropdown.ariaLabel}
                     accessibilityHint={tooltipHint}
@@ -93,6 +102,7 @@ export function DropdownOverlay({
                     aria-expanded={open}
                     aria-disabled={dropdown.disabled}
                     disabled={dropdown.disabled}
+                    focusable={accessibility && !dropdown.disabled}
                     onPress={() => onOpenChange(!open)}
                     style={{
                         flex: 1,
@@ -116,6 +126,10 @@ export function DropdownOverlay({
                 </Pressable>
                 {dropdown.clearable && value && !dropdown.disabled ? (
                     <Pressable
+                        accessible={accessibility}
+                        aria-hidden={!accessibility}
+                        importantForAccessibility={accessibility ? 'auto' : 'no-hide-descendants'}
+                        tabIndex={accessibility ? 0 : -1}
                         accessibilityRole="button"
                         accessibilityLabel={`Clear ${dropdown.ariaLabel}`}
                         onPress={() => {
@@ -139,6 +153,12 @@ export function DropdownOverlay({
                 >
                     {dropdown.searchable ? (
                         <TextInput
+                            accessible={accessibility}
+                            aria-hidden={!accessibility}
+                            importantForAccessibility={
+                                accessibility ? 'auto' : 'no-hide-descendants'
+                            }
+                            tabIndex={accessibility ? 0 : -1}
                             accessibilityLabel={`Search ${dropdown.ariaLabel}`}
                             value={query}
                             onChangeText={(text) => {
@@ -189,6 +209,12 @@ export function DropdownOverlay({
                         ) : (
                             metrics.options.map((option, index) => (
                                 <Pressable
+                                    accessible={accessibility}
+                                    aria-hidden={!accessibility}
+                                    importantForAccessibility={
+                                        accessibility ? 'auto' : 'no-hide-descendants'
+                                    }
+                                    tabIndex={accessibility ? 0 : -1}
                                     key={`${option.value}:${index}`}
                                     accessibilityRole="radio"
                                     accessibilityState={{
