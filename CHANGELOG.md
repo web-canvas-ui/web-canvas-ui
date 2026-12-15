@@ -1,5 +1,22 @@
 # Changelog
 
+## Released — 2.0.5
+
+### Added
+
+- Optimize performance
+- Split documentation live-component bundles into one JavaScript entry per component.
+- Added lazy loading for documentation demos, including intersection-based loading near the viewport.
+
+### Changed
+
+- Documentation demo pages now load only the bundle for their active component instead of one shared bundle containing all demos.
+- Shared React and engine code is emitted through a common chunk referenced by component entries.
+
+### Docs
+
+- Updated the documentation build notes for per-component demo bundles and on-demand loading.
+
 ## Released — 2.0.4
 
 - Optimize performance
