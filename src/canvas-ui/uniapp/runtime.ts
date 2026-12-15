@@ -70,9 +70,20 @@ export interface UniAppRuntime {
     createCanvasContextAsync(options: UniCanvasContextOptions): void;
     getElementById?(id: string): UniCanvasElement | null;
     createSelectorQuery?(): UniSelectorQuery;
-    getDeviceInfo(): { devicePixelRatio?: number };
+    getDeviceInfo?(): { devicePixelRatio?: number | string | null };
+    getWindowInfo?(): { pixelRatio?: number | null };
+    getSystemInfoSync?(): { pixelRatio?: number | null };
     createVideoContext?(id: string, component?: unknown): UniVideoContext | null;
+    chooseFile?(options: {
+        count: number;
+        type?: 'image' | 'video' | 'audio' | 'all';
+        extension?: string[];
+        success(result: { tempFiles: UniAppFile[] }): void;
+        fail(error: unknown): void;
+    }): void;
 }
+
+declare const uni: UniAppRuntime;
 
 export interface UniVideoContext {
     play(): void;
@@ -287,27 +298,19 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
         multiple: boolean,
         onChange: (files: UniAppFile[]) => void,
     ): void {
-        const runtime = (
-            globalThis as typeof globalThis & {
-                uni?: {
-                    chooseFile(options: {
-                        count: number;
-                        type?: 'image' | 'video' | 'audio' | 'all';
-                        extension?: string[];
-                        success(result: {
-                            tempFiles: UniAppFile[];
-                        }): void;
-                        fail(error: unknown): void;
-                    }): void;
-                };
-            }
-        ).uni;
-        if (!runtime || typeof runtime.chooseFile !== 'function') {
+        let available: boolean;
+        try {
+            available = typeof uni.chooseFile === 'function';
+        } catch (error) {
+            if (!(error instanceof ReferenceError) || typeof uni !== 'undefined') throw error;
+            available = false;
+        }
+        if (!available) {
             throw new Error(
                 'File selection is not configured for UniApp (runtime chooseFile is unavailable). Provide an inputBridge implementation.',
             );
         }
-        runtime.chooseFile({
+        uni.chooseFile!({
             count: multiple ? 100 : 1,
             type: chooseFileType(accept),
             extension: chooseFileExtensions(accept),
@@ -327,9 +330,8 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
         onTime: UniVideoEntry['onTime'],
         onFrame: UniVideoEntry['onFrame'],
     ): CanvasVideoResource {
-        const runtime = getUniRuntime();
         let currentTime = 0;
-        const videoContext = () => runtime.createVideoContext?.(id, this.component);
+        const videoContext = () => uni.createVideoContext?.(id, this.component);
         const state: UniVideoEntry['state'] = {
             workerProxy: true,
             readyState: 0,
@@ -440,10 +442,25 @@ function chooseFileExtensions(accept: string | undefined): string[] | undefined 
     return entries;
 }
 
-export function getUniRuntime(): UniAppRuntime {
-    const runtime = (globalThis as typeof globalThis & { uni?: UniAppRuntime }).uni;
-    if (!runtime) throw new Error('UniApp runtime is not available.');
-    return runtime;
+export function getUniPixelRatio(): number {
+    const deviceRatio = uni.getDeviceInfo?.().devicePixelRatio;
+    const ratio = Number(deviceRatio);
+    if (Number.isFinite(ratio) && ratio > 0) return ratio;
+
+    const windowRatio = uni.getWindowInfo?.().pixelRatio;
+    if (typeof windowRatio === 'number' && Number.isFinite(windowRatio) && windowRatio > 0)
+        return windowRatio;
+
+    const systemRatio = uni.getSystemInfoSync?.().pixelRatio;
+    if (typeof systemRatio === 'number' && Number.isFinite(systemRatio) && systemRatio > 0)
+        return systemRatio;
+
+    const browserRatio = globalThis.devicePixelRatio;
+    if (typeof browserRatio === 'number' && Number.isFinite(browserRatio) && browserRatio > 0)
+        return browserRatio;
+
+    console.warn('[canvas-ui/uniapp] Device pixel ratio is unavailable; using 1.');
+    return 1;
 }
 
 export function getTouchPoint(event: UniTouchEvent): UniTouchPoint | undefined {

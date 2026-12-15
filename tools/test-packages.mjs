@@ -119,6 +119,18 @@ for (const framework of frameworks) {
         assert(files.has(worker[1]), `${framework}: missing Worker runtime ${worker[1]}`);
     } else if (framework === 'uniapp') {
         const entry = readFileSync(join(directory, 'index.js'), 'utf8');
+        for (const api of [
+            'getDeviceInfo',
+            'getWindowInfo',
+            'getSystemInfoSync',
+            'getElementById',
+            'createSelectorQuery',
+            'createCanvasContextAsync',
+            'chooseFile',
+            'createVideoContext',
+        ]) {
+            assert.match(entry, new RegExp(`\\buni\\.${api}\\b`), `uniapp: ${api} cannot be injected`);
+        }
         assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
         assert.doesNotMatch(
             entry,

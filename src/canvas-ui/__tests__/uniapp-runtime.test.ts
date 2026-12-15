@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     getTouchPoint,
+    getUniPixelRatio,
     touchCoordinates,
     UniInputBridge,
     type UniTouchEvent,
@@ -20,6 +21,39 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('resolves pixel ratio across uni-app runtime APIs', () => {
+        const getWindowInfo = vi.fn(() => ({ pixelRatio: 2 }));
+        const getSystemInfoSync = vi.fn(() => ({ pixelRatio: 3 }));
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: '2.5' }),
+            getWindowInfo,
+            getSystemInfoSync,
+        });
+        expect(getUniPixelRatio()).toBe(2.5);
+        expect(getWindowInfo).not.toHaveBeenCalled();
+
+        vi.stubGlobal('uni', { getWindowInfo, getSystemInfoSync });
+        expect(getUniPixelRatio()).toBe(2);
+        expect(getSystemInfoSync).not.toHaveBeenCalled();
+
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 0 }),
+            getWindowInfo: () => ({ pixelRatio: NaN }),
+            getSystemInfoSync,
+        });
+        expect(getUniPixelRatio()).toBe(3);
+
+        vi.stubGlobal('uni', {});
+        vi.stubGlobal('devicePixelRatio', 4);
+        expect(getUniPixelRatio()).toBe(4);
+
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.stubGlobal('devicePixelRatio', undefined);
+        expect(getUniPixelRatio()).toBe(1);
+        expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
+    });
+
     it('initializes GlassTabs selection from the template default-value prop', () => {
         const nodes = compileVueChildren(h(GlassTabs, {
             'default-value': 'week',

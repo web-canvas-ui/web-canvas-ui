@@ -11,6 +11,8 @@ const engine = vi.hoisted(() => ({
     pointerMove: vi.fn(),
     pointerUp: vi.fn(),
     pointerLeave: vi.fn(),
+    setPixelRatio: vi.fn(),
+    requestRender: vi.fn(),
     bridge: null as WebInputBridge | null,
 }));
 vi.mock('../engine', () => ({
@@ -25,6 +27,8 @@ vi.mock('../engine', () => ({
         pointerMove = engine.pointerMove;
         pointerUp = engine.pointerUp;
         pointerLeave = engine.pointerLeave;
+        setPixelRatio = engine.setPixelRatio;
+        requestRender = engine.requestRender;
         setStaticCacheEnabled() {}
         start() {}
         destroy() {}
@@ -89,11 +93,38 @@ afterEach(() => {
     engine.pointerMove.mockReset();
     engine.pointerUp.mockReset();
     engine.pointerLeave.mockReset();
+    engine.setPixelRatio.mockReset();
+    engine.requestRender.mockReset();
     engine.bridge = null;
     vi.unstubAllGlobals();
 });
 
 describe('uni-app Canvas', () => {
+    it('initializes and resizes without getDeviceInfo', async () => {
+        vi.stubGlobal('uni', { getWindowInfo: () => ({ pixelRatio: 2 }) });
+        const root = node();
+        const width = ref(200);
+        const onReady = vi.fn();
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: width.value, height: 100, onReady }),
+        });
+        app.mount(root);
+        const canvas = { width: 0, height: 0 };
+        const scale = vi.fn();
+        root.children[0].children[0].getContext = () => ({ canvas, scale });
+        await nextTick();
+        await nextTick();
+        expect(onReady).toHaveBeenCalledOnce();
+        expect(canvas).toEqual({ width: 400, height: 200 });
+        expect(scale).toHaveBeenCalledWith(2, 2);
+
+        width.value = 250;
+        await nextTick();
+        expect(canvas).toEqual({ width: 500, height: 200 });
+        expect(engine.setPixelRatio).toHaveBeenCalledWith(2);
+        app.unmount();
+    });
+
     it('lets pointer input reach canvas dropdowns beneath accessibility controls', async () => {
         vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
         const root = node();

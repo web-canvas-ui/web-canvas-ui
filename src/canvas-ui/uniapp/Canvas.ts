@@ -36,10 +36,11 @@ import type { VNode } from '../types';
 import type { SceneNode } from '../scene';
 import {
     getTouchPoint,
-    getUniRuntime,
+    getUniPixelRatio,
     touchCoordinates,
     UniInputBridge,
     type CanvasContext,
+    type UniAppRuntime,
     type UniInputEntry,
     type UniCanvasElement,
     type UniAppFile,
@@ -52,6 +53,8 @@ import {
     subscribeUniAppMessages,
     uniAppMessages,
 } from './message';
+
+declare const uni: UniAppRuntime;
 
 let nextCanvasId = 1;
 
@@ -255,7 +258,7 @@ export const Canvas = defineComponent({
             const element = canvasRef.value as UniCanvasElement | null;
             const bounds =
                 element?.getBoundingClientRect?.() ??
-                getUniRuntime().getElementById?.(canvasId)?.getBoundingClientRect?.() ??
+                uni.getElementById?.(canvasId)?.getBoundingClientRect?.() ??
                 (overlay ? undefined : event.currentTarget?.getBoundingClientRect?.());
             if (bounds)
                 canvasBounds = {
@@ -291,7 +294,7 @@ export const Canvas = defineComponent({
                 down();
                 return;
             }
-            const query = getUniRuntime().createSelectorQuery?.();
+            const query = uni.createSelectorQuery?.();
             if (!query) {
                 console.error('[canvas-ui/uniapp] Cannot determine canvas bounds for touch events.');
                 return;
@@ -341,7 +344,7 @@ export const Canvas = defineComponent({
         const mousePointerEvent = (event: PointerEvent, overlay = false): CanvasPointerEvent => {
             const bounds =
                 (canvasRef.value as UniCanvasElement | null)?.getBoundingClientRect?.() ??
-                getUniRuntime().getElementById?.(canvasId)?.getBoundingClientRect?.() ??
+                uni.getElementById?.(canvasId)?.getBoundingClientRect?.() ??
                 (overlay
                     ? undefined
                     : (event.currentTarget as Element | null)?.getBoundingClientRect());
@@ -388,7 +391,7 @@ export const Canvas = defineComponent({
         const wheel = (event: WheelEvent, overlay = false) => {
             const bounds =
                 (canvasRef.value as UniCanvasElement | null)?.getBoundingClientRect?.() ??
-                getUniRuntime().getElementById?.(canvasId)?.getBoundingClientRect?.() ??
+                uni.getElementById?.(canvasId)?.getBoundingClientRect?.() ??
                 (overlay
                     ? undefined
                     : (event.currentTarget as Element | null)?.getBoundingClientRect());
@@ -456,7 +459,7 @@ export const Canvas = defineComponent({
         const resizeCanvas = () => {
             if (!context || !engine) return;
             const canvas = context.canvas as unknown as UniCanvasElement;
-            const ratio = getUniRuntime().getDeviceInfo().devicePixelRatio ?? 1;
+            const ratio = getUniPixelRatio();
             pixelRatio = ratio;
             canvasBounds = {
                 ...canvasBounds,
@@ -491,11 +494,10 @@ export const Canvas = defineComponent({
                 else globalThis.clearTimeout(handle);
             };
         const resolveCanvasContext = (): CanvasContext | null => {
-            const runtime = getUniRuntime();
             const direct =
                 canvasRef.value ??
-                runtime.getElementById?.(canvasId) ??
-                runtime.getElementById?.(`uni-${canvasId}`);
+                uni.getElementById?.(canvasId) ??
+                uni.getElementById?.(`uni-${canvasId}`);
             if (!direct || typeof direct !== 'object' || !('getContext' in direct)) return null;
             return direct as CanvasContext;
         };
@@ -517,7 +519,7 @@ export const Canvas = defineComponent({
                 ? null
                 : new UniInputBridge(() => inputRevision.value++, instance?.proxy);
             ownedBridge = defaultInputBridge;
-            const ratio = getUniRuntime().getDeviceInfo().devicePixelRatio ?? 1;
+            const ratio = getUniPixelRatio();
             pixelRatio = ratio;
             const canvas = nextContext.canvas;
             canvasBounds = {
@@ -549,7 +551,7 @@ export const Canvas = defineComponent({
         };
 
         const initialize = () => {
-            getUniRuntime().createCanvasContextAsync({
+            uni.createCanvasContextAsync({
                 id: canvasId,
                 component: instance?.proxy,
                 success: initializeCanvas,
