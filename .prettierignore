@@ -8,3 +8,4 @@ src/canvas-ui/theme.scss
 docs/assets/icon-demo.js
 docs/assets/component-demo/
 docs/_layouts/
+docs/_includes/

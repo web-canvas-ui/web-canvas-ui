@@ -32,6 +32,10 @@ description: >-
                 <span class="preview-live"><i></i> LIVE</span>
             </div>
             <div class="home-demo-mount" data-live-component="showcase" data-lang="zh-CN">
+                <div class="demo-loading" aria-label="正在加载演示组件">
+                    <span></span>
+                    正在加载演示组件
+                </div>
             </div>
         </div>
         <p class="preview-caption">真实组件 · 共享渲染引擎</p>
@@ -95,7 +99,10 @@ description: >-
         const loadDemo = () =>
             import(
                 '{{ '/assets/component-demo/showcase.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
-            );
+            ).then(() => {
+                const loading = mount.querySelector('.demo-loading');
+                if (loading) loading.remove();
+            });
 
         loadDemo();
     })();

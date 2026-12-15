@@ -19,6 +19,13 @@
             data-lang="{{ include.lang }}"
             aria-live="polite"
         >
+            <div
+                class="demo-loading"
+                aria-label="{% if zh %}正在加载演示组件{% else %}Loading live component{% endif %}"
+            >
+                <span></span>
+                {% if zh %}正在加载演示组件{% else %}Loading live component{% endif %}
+            </div>
         </div>
     </div>
 </section>
@@ -27,10 +34,14 @@
         const mount = document.querySelector('[data-live-component]');
         if (!mount) return;
 
+        const loading = mount.querySelector('.demo-loading');
+
         const loadDemo = () =>
             import(
                 '{{ '/assets/component-demo/' | relative_url }}{{ include.component | uri_escape }}.js?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
-            );
+            ).then(() => {
+                if (loading) loading.remove();
+            });
 
         loadDemo();
     })();
