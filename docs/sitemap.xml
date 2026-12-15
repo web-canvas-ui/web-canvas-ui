@@ -1,0 +1,22 @@
+---
+layout: null
+sitemap: false
+noindex: true
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+{%- for p in site.pages -%}
+{%- if p.sitemap == false %}{% continue %}{% endif -%}
+{%- if p.url == '/sitemap.xml' %}{% continue %}{% endif -%}
+{%- assign last_char = p.url | slice: -1 -%}
+{%- unless p.url contains '.html' or last_char == '/' %}{% continue %}{% endunless -%}
+{%- if p.url contains '/zh-CN/' -%}
+{%- assign en_url = p.url | remove_first: '/zh-CN' -%}
+{%- assign zh_url = p.url -%}
+{%- else -%}
+{%- assign en_url = p.url -%}
+{%- assign zh_url = p.url | prepend: '/zh-CN' -%}
+{%- endif -%}
+<url><loc>{{ p.url | absolute_url }}</loc><xhtml:link rel="alternate" hreflang="en" href="{{ en_url | absolute_url }}" /><xhtml:link rel="alternate" hreflang="zh-CN" href="{{ zh_url | absolute_url }}" /><xhtml:link rel="alternate" hreflang="x-default" href="{{ en_url | absolute_url }}" /></url>
+{%- endfor -%}
+</urlset>

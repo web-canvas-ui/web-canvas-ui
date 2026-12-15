@@ -1,6 +1,9 @@
 ---
 layout: default
 title: 'Installation and imports'
+description: >-
+    Install Web Canvas UI for React, Vue, Svelte, Angular or uni-app x and import the Canvas
+    adapters — package names, entries and first-scene setup.
 ---
 
 {% raw %}

@@ -1,6 +1,9 @@
 ---
 layout: default
 title: '安装与导入'
+description: >-
+    安装 Web Canvas UI 的 React、Vue、Svelte、Angular 或 uni-app x 适配器：npm 包名、导入入口与首个
+    Canvas 场景准备。
 ---
 
 {% raw %}

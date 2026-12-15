@@ -1,6 +1,9 @@
 ---
 layout: default
 title: 组件与 API
+description: >-
+    浏览 Web Canvas UI 全部组件与 API 参考：Canvas 2D 组件属性、事件与通用属性，适用于 React、Vue、Svelte、Angular
+    与 uni-app x。
 ---
 
 # 组件与 API

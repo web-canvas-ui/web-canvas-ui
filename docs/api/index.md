@@ -1,6 +1,9 @@
 ---
 layout: default
 title: Components and API
+description: >-
+    Browse all Web Canvas UI components and API references — Canvas 2D props, events and common
+    attributes shared across React, Vue, Svelte, Angular and uni-app x.
 ---
 
 # Components and API

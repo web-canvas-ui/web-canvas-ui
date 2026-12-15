@@ -20,5 +20,8 @@
 - `_includes/component-demo.html` 在 API 页面嵌入真实的 React/Canvas 组件示例；演示定义在 `src/demos/docs-component-demo.tsx`，与首页共用。构建脚本会按组件拆分出独立的 `assets/component-demo/<component>.js` bundle，仅在演示进入视口时加载。修改演示后运行 `npm run build:docs-demos`，并提交生成的 `assets/component-demo/` 文件；可用 `npm run check:docs-demos` 检查生成文件是否最新。GitHub Pages 从 `/docs` 直接构建，因此生成的静态 bundle 也必须提交。
 - `assets/icon-demo.js` 是旧版图标渲染器的生成文件，目前由图标回归测试覆盖；脚本由 `npm run build:docs-icon` 更新。
 - 两种语言的页面使用相同的相对路径，以支持切换到对应页面。新增或重命名页面时，请同步维护两个语言版本。
+- SEO：`_config.yml` 的 `url`/`baseurl` 决定 canonical、hreflang、OG 与 sitemap 的绝对地址；更换自定义域名或路径前缀时必须同步修改，并更新 `robots.txt` 中的 Sitemap 地址。当前值对应项目站点 `https://web-canvas-ui.github.io/web-canvas-ui/`。
+- 页面 frontmatter 可用 `description`（页面描述）与 `seo_title`（完整标题）覆盖默认值；未填写时，布局为 API 页（`api/`，index 除外）按标题生成 `<标题> component API reference …`、为指南页按标题生成 `<标题> — Web Canvas UI guide …` 描述（中文页为对应中文模板），其余页面回退到站点描述。首页、索引等关键落地页应手写 `description`，英文约 150 字符内、中文约 70 字内。
+- `sitemap.xml` 由 Jekyll 模板按 `site.pages` 生成并预留 `sitemap: false` 排除口，`robots.txt` 为静态文件，并注意项目站点子路径下的 `robots.txt` 不会作为域名根 `robots.txt` 被抓取，需在搜索引擎站长工具中手动提交 sitemap 地址。标题层级、canonical、hreflang 与 Open Graph/JSON-LD 由 `_layouts/default.html` 统一输出，无需引入 `jekyll-sitemap`/`jekyll-seo-tag` 插件；og:image 暂用 `assets/brand-mark.png`，如需替换为 1200×630 图片，直接替换该文件并保持引用。新增或重命名页面时保持 en/zh-CN 路径一致，否则 hreflang 与 sitemap alternate 会指向不存在的页面。
 - 本站内容从根目录的 `README.md`、`README.zh-CN.md` 和 `COMPONENT-DEVELOPMENT.zh-CN.md` 整理而来。修改公共 API 时请同时更新两种语言的文档和现有多语言 README，避免内容不一致。
 - 示例中可能包含 `{{ ... }}` 等框架模板语法；Markdown 页面用 Jekyll 的 raw 标签保护这些内容，避免发布时被 Liquid 解析。

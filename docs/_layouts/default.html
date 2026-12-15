@@ -13,8 +13,64 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{{ page.title }} | {{ site.title }}</title>
-        <meta name="description" content="{{ site.description }}" />
+        {% assign seo_title = page.title | append: ' | ' | append: site.title %} {% if is_home
+        %}{% assign seo_title = site.title %}{% endif %} {% if page.seo_title %}{% assign
+        seo_title = page.seo_title %}{% endif %} {% assign seo_description = page.description |
+        default: site.description %} {% if page.description == nil and is_api and page_name !=
+        'index' %} {% if lang == 'zh-CN' %} {% assign seo_description = page.title | append: ' 组件 API：Web Canvas UI Canvas 2D 组件的属性、事件与用法，适用于 React、Vue、Svelte、Angular 与 uni-app x 适配器。' %} {% else %} {% assign seo_description = page.title | append: ' component API reference — Web Canvas UI Canvas 2D props, events and usage for the React, Vue, Svelte, Angular and uni-app x adapters.' %} {% endif %} {% elsif page.description == nil and
+        page.url contains '/guide/' %} {% if lang == 'zh-CN' %} {% assign seo_description =
+        page.title | append: ' — Web Canvas UI 指南：Canvas 2D 组件与 React、Vue、Svelte、Angular、uni-app x 适配器用法。' %} {% else %} {% assign seo_description = page.title | append: ' — Web Canvas UI guide to Canvas 2D components and the React, Vue, Svelte, Angular and uni-app x adapters.' %} {% endif %} {% endif %} {% assign canonical_url = page.url | absolute_url %}
+        {% assign og_image_url = '/assets/brand-mark.png' | absolute_url %} {% assign og_locale =
+        'en_US' %} {% if lang == 'zh-CN' %}{% assign og_locale = 'zh_CN' %}{% endif %}
+        <title>{{ seo_title | escape }}</title>
+        <meta name="description" content="{{ seo_description | strip | escape }}" />
+        {% if page.noindex %}<meta name="robots" content="noindex, follow" />{% endif %}
+        <link rel="canonical" href="{{ canonical_url }}" />
+        <link rel="alternate" hreflang="en" href="{{ english_url | absolute_url }}" />
+        <link rel="alternate" hreflang="zh-CN" href="{{ chinese_url | absolute_url }}" />
+        <link rel="alternate" hreflang="x-default" href="{{ english_url | absolute_url }}" />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="{{ site.title | escape }}" />
+        <meta property="og:locale" content="{{ og_locale }}" />
+        <meta property="og:title" content="{{ seo_title | escape }}" />
+        <meta property="og:description" content="{{ seo_description | strip | escape }}" />
+        <meta property="og:url" content="{{ canonical_url }}" />
+        <meta property="og:image" content="{{ og_image_url }}" />
+        <meta property="og:image:alt" content="{{ site.title | escape }}" />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content="{{ seo_title | escape }}" />
+        <meta name="twitter:description" content="{{ seo_description | strip | escape }}" />
+        <meta name="twitter:image" content="{{ og_image_url }}" />
+        <meta name="theme-color" content="#2164d8" />
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@graph": [
+                    {
+                        "@type": "WebSite",
+                        "@id": "{{ '/' | absolute_url | append: '#website' }}",
+                        "url": "{{ '/' | absolute_url }}",
+                        "name": {{ site.title | jsonify }},
+                        "description": {{ site.description | strip | jsonify }},
+                        "inLanguage": ["en", "zh-CN"],
+                        "publisher": {
+                            "@type": "Organization",
+                            "name": {{ site.title | jsonify }},
+                            "url": "https://github.com/web-canvas-ui/web-canvas-ui"
+                        }
+                    },
+                    {
+                        "@type": "WebPage",
+                        "@id": {{ canonical_url | append: '#webpage' | jsonify }},
+                        "url": {{ canonical_url | jsonify }},
+                        "name": {{ seo_title | jsonify }},
+                        "description": {{ seo_description | strip | jsonify }},
+                        "inLanguage": "{{ lang }}",
+                        "isPartOf": { "@id": "{{ '/' | absolute_url | append: '#website' }}" }
+                    }
+                ]
+            }
+        </script>
         <link rel="icon" type="image/png" href="{{ '/favicon.png' | relative_url }}" />
         <link rel="shortcut icon" type="image/png" href="{{ '/favicon.png' | relative_url }}" />
         <link

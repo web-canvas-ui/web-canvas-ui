@@ -1,6 +1,10 @@
 ---
 layout: default
 title: Home
+seo_title: 'Web Canvas UI — Canvas 2D Component Library for React, Vue, Svelte, Angular & uni-app x'
+description: >-
+    Cross-framework Canvas 2D component library for React, Vue, Svelte, Angular and uni-app x —
+    familiar component APIs, one shared rendering engine.
 ---
 
 <section class="home-hero">

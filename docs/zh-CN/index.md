@@ -1,6 +1,10 @@
 ---
 layout: default
 title: 首页
+seo_title: 'Web Canvas UI — Canvas 2D 跨框架组件库（React · Vue · Svelte · Angular · uni-app x）'
+description: >-
+    Web Canvas UI 是基于 Canvas 2D 的跨框架组件库，提供 React、Vue、Svelte、Angular 与 uni-app x
+    适配器，共享同一渲染引擎与组件 API。
 ---
 
 <section class="home-hero">

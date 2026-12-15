@@ -1,6 +1,9 @@
 ---
 layout: default
 title: Examples
+description: >-
+    Web Canvas UI examples: interactive Canvas 2D component demos built with the React, Vue,
+    Svelte, Angular and uni-app x adapters.
 ---
 
 {% raw %}
@@ -10,14 +13,14 @@ Explore interactive demos and live playgrounds for Web Canvas UI.
 
 ## Online demos
 
-| Demo | Description | Link |
-| ---- | ----------- | ---- |
-| UI demo | General component showcase across React, Vue, Svelte and Angular | [ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) |
-| Form demo | Form components and input handling | [form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk) |
-| ECharts demo | ECharts chart integration on the canvas engine | [echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg) |
-| Table demo | Data table rendering and interaction | [table-demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx) |
-| Box2D physics demo | 2D physics simulation on canvas | [Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6) |
-| Bounce demo | Bouncing balls demo | [bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w) |
+| Demo               | Description                                                      | Link                                                                  |
+| ------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
+| UI demo            | General component showcase across React, Vue, Svelte and Angular | [ui-demo](https://codesandbox.io/p/sandbox/web-canvas-ui-demo-2jhwsn) |
+| Form demo          | Form components and input handling                               | [form-demo](https://codesandbox.io/p/sandbox/form-demo-drvqqk)        |
+| ECharts demo       | ECharts chart integration on the canvas engine                   | [echarts-demo](https://codesandbox.io/p/sandbox/echarts-demo-f348dg)  |
+| Table demo         | Data table rendering and interaction                             | [table-demo](https://codesandbox.io/p/sandbox/table-demo-x3gtxx)      |
+| Box2D physics demo | 2D physics simulation on canvas                                  | [Box2D-physics-demo](https://codesandbox.io/p/sandbox/22x9m6)         |
+| Bounce demo        | Bouncing balls demo                                              | [bounce-demo](https://codesandbox.io/p/sandbox/bounce-demo-rcv23w)    |
 
 ## Local demos
 
