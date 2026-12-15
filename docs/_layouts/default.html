@@ -139,7 +139,10 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                         >{% if lang == 'zh-CN' %}组件与 API 索引{% else %}Component and API index{%
                         endif %}</a
                     >
-                    <details class="component-menu" {% if open_component_menu and is_glass == false %}open{% endif %}>
+                    <details
+                        class="component-menu"
+                        {% if open_component_menu and is_glass == false %}open{% endif %}
+                    >
                         <summary>
                             {% if lang == 'zh-CN' %}普通组件{% else %}Standard components{% endif %}
                         </summary>
@@ -226,6 +229,24 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                 var sidebar = document.getElementById('docs-sidebar');
                 var toggle = document.getElementById('docs-menu-toggle');
                 if (!nav || !sidebar || !toggle) return;
+                var currentPath = window.location.pathname.replace(/\/+$/, '');
+                nav.querySelectorAll('a[href]').forEach(function (link) {
+                    var linkPath;
+                    try {
+                        linkPath = new URL(link.href, window.location.href).pathname.replace(
+                            /\/+$/,
+                            '',
+                        );
+                    } catch (error) {
+                        return;
+                    }
+                    if (linkPath === currentPath) {
+                        link.classList.add('active');
+                        link.setAttribute('aria-current', 'page');
+                        var menu = link.closest('details.component-menu');
+                        if (menu) menu.open = true;
+                    }
+                });
                 var closeMenu = function () {
                     sidebar.classList.remove('mobile-open');
                     toggle.setAttribute('aria-expanded', 'false');
