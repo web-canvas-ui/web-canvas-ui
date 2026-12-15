@@ -43,13 +43,16 @@ vi.mock('../uniapp/NativeDatePicker.uvue', async () => {
         default: defineComponent({
             props: ['value', 'start', 'end', 'disabled'],
             emits: ['open', 'change', 'cancel'],
-            setup: (props, { attrs, emit }) => () => h('picker', {
-                ...attrs,
-                ...props,
-                onOpen: () => emit('open'),
-                onChange: (event: unknown) => emit('change', event),
-                onCancel: () => emit('cancel'),
-            }),
+            setup:
+                (props, { attrs, emit }) =>
+                () =>
+                    h('picker', {
+                        ...attrs,
+                        ...props,
+                        onOpen: () => emit('open'),
+                        onChange: (event: unknown) => emit('change', event),
+                        onCancel: () => emit('cancel'),
+                    }),
         }),
     };
 });
@@ -76,13 +79,16 @@ const renderer = createRenderer<HostNode, HostNode>({
     createComment: node,
     setText: () => {},
     setElementText: () => {},
-    patchProp: (element, key, _old, value) => { element.props[key] = value; },
+    patchProp: (element, key, _old, value) => {
+        element.props[key] = value;
+    },
     insert: (child, parent) => {
         child.parent = parent;
         parent.children.push(child);
     },
     remove: (child) => {
-        if (child.parent) child.parent.children = child.parent.children.filter((item) => item !== child);
+        if (child.parent)
+            child.parent.children = child.parent.children.filter((item) => item !== child);
     },
     parentNode: (element) => element.parent,
     nextSibling: () => null,
@@ -104,7 +110,11 @@ afterEach(() => {
 describe('uni-app Canvas', () => {
     it('uses the asynchronously acquired CanvasContext to create images', async () => {
         const image = {
-            src: '', width: 20, height: 20, onload: null, onerror: null,
+            src: '',
+            width: 20,
+            height: 20,
+            onload: null,
+            onerror: null,
         } as HTMLImageElement;
         const context = Object.assign({} as CanvasRenderingContext2D, {
             canvas: { width: 0, height: 0 },
@@ -117,10 +127,18 @@ describe('uni-app Canvas', () => {
             drawImage: vi.fn(),
         });
         const createImage = vi.fn(() => image);
-        const createCanvasContextAsync = vi.fn((options: {
-            success: (value: { getContext: () => CanvasRenderingContext2D; createImage: typeof createImage }) => void;
-        }) => options.success({ getContext: () => context, createImage }));
-        vi.stubGlobal('uni', { getWindowInfo: () => ({ pixelRatio: 1 }), createCanvasContextAsync });
+        const createCanvasContextAsync = vi.fn(
+            (options: {
+                success: (value: {
+                    getContext: () => CanvasRenderingContext2D;
+                    createImage: typeof createImage;
+                }) => void;
+            }) => options.success({ getContext: () => context, createImage }),
+        );
+        vi.stubGlobal('uni', {
+            getWindowInfo: () => ({ pixelRatio: 1 }),
+            createCanvasContextAsync,
+        });
         const root = node();
         const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
         app.mount(root);
@@ -150,7 +168,9 @@ describe('uni-app Canvas', () => {
         });
         const root = node();
         const onReady = vi.fn();
-        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100, onReady }) });
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, onReady }),
+        });
         app.mount(root);
         const canvas = root.children[0].children[0];
         const getContext = canvas.getContext;
@@ -171,7 +191,9 @@ describe('uni-app Canvas', () => {
         });
         const root = node();
         const onReady = vi.fn();
-        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100, onReady }) });
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, onReady }),
+        });
         app.mount(root);
         await nextTick();
         await nextTick();
@@ -214,13 +236,20 @@ describe('uni-app Canvas', () => {
         await nextTick();
         await nextTick();
         engine.bridge?.syncAccessibility?.({
-            controls: [{
-                id: 'page-size',
-                kind: 'select',
-                label: 'Items per page',
-                disabled: false,
-                layout: { width: 120, height: 36, transform: [1, 0, 0, 1, 0, 0], visible: true },
-            }],
+            controls: [
+                {
+                    id: 'page-size',
+                    kind: 'select',
+                    label: 'Items per page',
+                    disabled: false,
+                    layout: {
+                        width: 120,
+                        height: 36,
+                        transform: [1, 0, 0, 1, 0, 0],
+                        visible: true,
+                    },
+                },
+            ],
             order: ['page-size'],
         });
         await nextTick();
@@ -237,15 +266,17 @@ describe('uni-app Canvas', () => {
         await nextTick();
         const activate = vi.fn();
         engine.bridge?.syncAccessibility?.({
-            controls: [{
-                id: 'tab',
-                kind: 'radio',
-                label: 'Week',
-                disabled: false,
-                pointerInteractive: false,
-                layout: { width: 80, height: 40, transform: [1, 0, 0, 1, 0, 0], visible: true },
-                activate,
-            }],
+            controls: [
+                {
+                    id: 'tab',
+                    kind: 'radio',
+                    label: 'Week',
+                    disabled: false,
+                    pointerInteractive: false,
+                    layout: { width: 80, height: 40, transform: [1, 0, 0, 1, 0, 0], visible: true },
+                    activate,
+                },
+            ],
             order: ['tab'],
         });
         await nextTick();
@@ -266,15 +297,22 @@ describe('uni-app Canvas', () => {
         const activate = vi.fn();
         const setPressed = vi.fn();
         engine.bridge?.syncAccessibility?.({
-            controls: [{
-                id: 'button',
-                kind: 'button',
-                label: 'Save',
-                disabled: false,
-                layout: { width: 100, height: 36, transform: [1, 0, 0, 1, 0, 0], visible: true },
-                setPressed,
-                activate,
-            }],
+            controls: [
+                {
+                    id: 'button',
+                    kind: 'button',
+                    label: 'Save',
+                    disabled: false,
+                    layout: {
+                        width: 100,
+                        height: 36,
+                        transform: [1, 0, 0, 1, 0, 0],
+                        visible: true,
+                    },
+                    setPressed,
+                    activate,
+                },
+            ],
             order: ['button'],
         });
         await nextTick();
@@ -289,7 +327,12 @@ describe('uni-app Canvas', () => {
         (button.props.onPointerdown as () => void)();
         (button.props.onPointerup as () => void)();
         (button.props.onClick as () => void)();
-        expect(setPressed.mock.calls.map(([pressed]) => pressed)).toEqual([true, false, true, false]);
+        expect(setPressed.mock.calls.map(([pressed]) => pressed)).toEqual([
+            true,
+            false,
+            true,
+            false,
+        ]);
         expect(activate).toHaveBeenCalledOnce();
         app.unmount();
     });
@@ -307,13 +350,20 @@ describe('uni-app Canvas', () => {
         await nextTick();
         await nextTick();
         engine.bridge?.syncAccessibility?.({
-            controls: [{
-                id: 'menu-item',
-                kind: 'button',
-                label: 'Menu item',
-                disabled: false,
-                layout: { width: 100, height: 36, transform: [1, 0, 0, 1, 0, 0], visible: true },
-            }],
+            controls: [
+                {
+                    id: 'menu-item',
+                    kind: 'button',
+                    label: 'Menu item',
+                    disabled: false,
+                    layout: {
+                        width: 100,
+                        height: 36,
+                        transform: [1, 0, 0, 1, 0, 0],
+                        visible: true,
+                    },
+                },
+            ],
             order: ['menu-item'],
         });
         await nextTick();
@@ -330,11 +380,18 @@ describe('uni-app Canvas', () => {
         });
         expect(engine.pointerMove).toHaveBeenCalledOnce();
         expect(engine.pointerMove.mock.lastCall?.[0]).toMatchObject({
-            clientX: 45, clientY: 50, pointerType: 'mouse',
+            clientX: 45,
+            clientY: 50,
+            pointerType: 'mouse',
         });
-        expect(engine.pointerMove.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
-            left: 30, top: 40, width: 200, height: 100,
-        });
+        expect(engine.pointerMove.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual(
+            {
+                left: 30,
+                top: 40,
+                width: 200,
+                height: 100,
+            },
+        );
         (button.props.onPointerleave as (event: unknown) => void)({ pointerType: 'mouse' });
         expect(engine.pointerLeave).toHaveBeenCalledWith('mouse');
         app.unmount();
@@ -349,28 +406,47 @@ describe('uni-app Canvas', () => {
         await nextTick();
         const activate = vi.fn();
         engine.bridge?.syncAccessibility?.({
-            controls: [{
-                id: 'increase',
-                kind: 'button',
-                label: 'Increase number',
-                disabled: false,
-                pressedFeedback: true,
-                layout: { width: 24, height: 18, transform: [1, 0, 0, 1, 100, 0], visible: true },
-                activate,
-            }, {
-                id: 'disabled',
-                kind: 'button',
-                label: 'Disabled',
-                disabled: true,
-                pressedFeedback: true,
-                layout: { width: 24, height: 18, transform: [1, 0, 0, 1, 100, 18], visible: true },
-            }, {
-                id: 'ordinary',
-                kind: 'button',
-                label: 'Ordinary',
-                disabled: false,
-                layout: { width: 24, height: 18, transform: [1, 0, 0, 1, 100, 36], visible: true },
-            }],
+            controls: [
+                {
+                    id: 'increase',
+                    kind: 'button',
+                    label: 'Increase number',
+                    disabled: false,
+                    pressedFeedback: true,
+                    layout: {
+                        width: 24,
+                        height: 18,
+                        transform: [1, 0, 0, 1, 100, 0],
+                        visible: true,
+                    },
+                    activate,
+                },
+                {
+                    id: 'disabled',
+                    kind: 'button',
+                    label: 'Disabled',
+                    disabled: true,
+                    pressedFeedback: true,
+                    layout: {
+                        width: 24,
+                        height: 18,
+                        transform: [1, 0, 0, 1, 100, 18],
+                        visible: true,
+                    },
+                },
+                {
+                    id: 'ordinary',
+                    kind: 'button',
+                    label: 'Ordinary',
+                    disabled: false,
+                    layout: {
+                        width: 24,
+                        height: 18,
+                        transform: [1, 0, 0, 1, 100, 36],
+                        visible: true,
+                    },
+                },
+            ],
             order: ['increase', 'disabled', 'ordinary'],
         });
         await nextTick();
@@ -429,7 +505,18 @@ describe('uni-app Canvas', () => {
             visible: true,
         };
         engine.bridge?.syncAccessibility?.({
-            controls: [{ id: 'search', kind: 'search', label: 'Search', disabled: false, value: 'A', layout, change, keyDown }],
+            controls: [
+                {
+                    id: 'search',
+                    kind: 'search',
+                    label: 'Search',
+                    disabled: false,
+                    value: 'A',
+                    layout,
+                    change,
+                    keyDown,
+                },
+            ],
             order: ['search'],
             dropdownPopups: [{ id: 'dropdown', layout: { ...layout, height: 90 } }],
         });
@@ -445,7 +532,9 @@ describe('uni-app Canvas', () => {
         (search.props.onInput as (event: unknown) => void)({ detail: { value: 'Beta' } });
         expect(change).toHaveBeenCalledWith('Beta');
         (search.props.onKeydown as (event: unknown) => void)({
-            key: 'ArrowDown', preventDefault: () => {}, stopPropagation: () => {},
+            key: 'ArrowDown',
+            preventDefault: () => {},
+            stopPropagation: () => {},
         });
         expect(keyDown).toHaveBeenCalledWith('ArrowDown');
         (overlay.props.onPointerdown as (event: unknown) => void)({
@@ -453,19 +542,28 @@ describe('uni-app Canvas', () => {
                 getBoundingClientRect: () => ({ left: 100, top: 100, width: 100, height: 90 }),
                 setPointerCapture: () => {},
             },
-            clientX: 45, clientY: 50, pointerType: 'mouse', pointerId: 1, button: 0,
+            clientX: 45,
+            clientY: 50,
+            pointerType: 'mouse',
+            pointerId: 1,
+            button: 0,
             preventDefault: () => {},
         });
-        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
-            left: 30, top: 40, width: 200, height: 100,
-        });
+        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual(
+            {
+                left: 30,
+                top: 40,
+                width: 200,
+                height: 100,
+            },
+        );
         app.unmount();
     });
 
     it('measures the canvas instead of the popup when routing native touch events', async () => {
-        let reportBounds: ((bounds: {
-            left: number; top: number; width: number; height: number;
-        }) => void) | undefined;
+        let reportBounds:
+            | ((bounds: { left: number; top: number; width: number; height: number }) => void)
+            | undefined;
         const query = {
             in: () => query,
             select: () => ({
@@ -488,10 +586,17 @@ describe('uni-app Canvas', () => {
         engine.bridge?.syncAccessibility?.({
             controls: [],
             order: [],
-            dropdownPopups: [{
-                id: 'dropdown',
-                layout: { width: 100, height: 90, transform: [1, 0, 0, 1, 10, 40], visible: true },
-            }],
+            dropdownPopups: [
+                {
+                    id: 'dropdown',
+                    layout: {
+                        width: 100,
+                        height: 90,
+                        transform: [1, 0, 0, 1, 10, 40],
+                        visible: true,
+                    },
+                },
+            ],
         });
         await nextTick();
         const overlay = root.children[0].children[1];
@@ -501,9 +606,14 @@ describe('uni-app Canvas', () => {
                 getBoundingClientRect: () => ({ left: 100, top: 100, width: 100, height: 90 }),
             },
         });
-        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
-            left: 30, top: 40, width: 200, height: 100,
-        });
+        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual(
+            {
+                left: 30,
+                top: 40,
+                width: 200,
+                height: 100,
+            },
+        );
         app.unmount();
     });
 
@@ -527,11 +637,16 @@ describe('uni-app Canvas', () => {
             transform: [1, 0, 0, 1, 10, 20] as [number, number, number, number, number, number],
             visible: true,
         };
-        engine.bridge!.mount('datePicker:test', {
-            value: '2026-03-01',
-            minDate: '2026-01-01',
-            maxDate: '2026-12-31',
-        }, layout, events);
+        engine.bridge!.mount(
+            'datePicker:test',
+            {
+                value: '2026-03-01',
+                minDate: '2026-01-01',
+                maxDate: '2026-12-31',
+            },
+            layout,
+            events,
+        );
         await nextTick();
         const picker = root.children[0].children[1];
         expect(picker.props).toMatchObject({
@@ -560,10 +675,14 @@ describe('uni-app Canvas', () => {
         expect(events.blur).toHaveBeenCalledTimes(3);
         error.mockRestore();
 
-        engine.bridge!.update('datePicker:test', { value: '2026-04-12', disabled: true }, {
-            ...layout,
-            visible: false,
-        });
+        engine.bridge!.update(
+            'datePicker:test',
+            { value: '2026-04-12', disabled: true },
+            {
+                ...layout,
+                visible: false,
+            },
+        );
         await nextTick();
         expect(picker.props).toMatchObject({
             value: '2026-04-12',
@@ -631,11 +750,12 @@ describe('uni-app Canvas', () => {
                 engine.bridge?.syncAccessibility?.({ controls: [], order: [] });
         });
         const app = renderer.createApp({
-            render: () => h(Canvas, { width: 200, height: 100 }, () =>
-                h(Grid as Component, { virtual: true, height: 100 }, () =>
-                    h(GridItem, {}, () => h(Text, { text: label.value })),
+            render: () =>
+                h(Canvas, { width: 200, height: 100 }, () =>
+                    h(Grid as Component, { virtual: true, height: 100 }, () =>
+                        h(GridItem, {}, () => h(Text, { text: label.value })),
+                    ),
                 ),
-            ),
         });
         app.mount(node());
         await nextTick();
@@ -655,12 +775,13 @@ describe('uni-app Canvas', () => {
         vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
         const counter = ref(0);
         const app = renderer.createApp({
-            render: () => h(Canvas, { width: 200, height: 100 }, () => [
-                h(Grid as Component, { virtual: true, height: 100 }, () =>
-                    h(GridItem, {}, () => h(Text, { text: 'item' })),
-                ),
-                h(Text, { text: String(counter.value) }),
-            ]),
+            render: () =>
+                h(Canvas, { width: 200, height: 100 }, () => [
+                    h(Grid as Component, { virtual: true, height: 100 }, () =>
+                        h(GridItem, {}, () => h(Text, { text: 'item' })),
+                    ),
+                    h(Text, { text: String(counter.value) }),
+                ]),
         });
         app.mount(node());
         await nextTick();
@@ -734,14 +855,19 @@ describe('uni-app Canvas', () => {
         const canvas = root.children[0].children[0];
         const onWheel = canvas.props.onWheel as (event: unknown) => void;
         onWheel({
-            currentTarget: { getBoundingClientRect: () => ({ left: 30, top: 40, width: 200, height: 100 }) },
+            currentTarget: {
+                getBoundingClientRect: () => ({ left: 30, top: 40, width: 200, height: 100 }),
+            },
             clientX: 50,
             clientY: 60,
             deltaY: 10,
             preventDefault: () => {},
         });
         expect(engine.wheel.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
-            left: 30, top: 40, width: 200, height: 100,
+            left: 30,
+            top: 40,
+            width: 200,
+            height: 100,
         });
         app.unmount();
     });
@@ -755,23 +881,25 @@ describe('uni-app Canvas', () => {
         await nextTick();
         const change = vi.fn();
         engine.bridge?.syncAccessibility?.({
-            controls: [{
-                id: 'slider',
-                kind: 'slider',
-                label: 'Volume',
-                layout: {
-                    width: 100,
-                    height: 32,
-                    transform: [1, 0, 0, 1, 0, 0],
-                    visible: true,
+            controls: [
+                {
+                    id: 'slider',
+                    kind: 'slider',
+                    label: 'Volume',
+                    layout: {
+                        width: 100,
+                        height: 32,
+                        transform: [1, 0, 0, 1, 0, 0],
+                        visible: true,
+                    },
+                    disabled: false,
+                    min: 0,
+                    max: 10,
+                    step: 2,
+                    value: 4,
+                    change,
                 },
-                disabled: false,
-                min: 0,
-                max: 10,
-                step: 2,
-                value: 4,
-                change,
-            }],
+            ],
             order: ['slider'],
         });
         await nextTick();
@@ -790,7 +918,9 @@ describe('uni-app Canvas', () => {
     });
 
     it('queues touch events until asynchronous canvas bounds are available', async () => {
-        let reportBounds: ((bounds: { left: number; top: number; width: number; height: number }) => void) | undefined;
+        let reportBounds:
+            | ((bounds: { left: number; top: number; width: number; height: number }) => void)
+            | undefined;
         const query = {
             in: () => query,
             select: () => ({
@@ -818,9 +948,14 @@ describe('uni-app Canvas', () => {
         reportBounds?.({ left: 30, top: 40, width: 200, height: 100 });
         expect(engine.pointerDown).toHaveBeenCalledOnce();
         expect(engine.pointerUp).toHaveBeenCalledOnce();
-        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual({
-            left: 30, top: 40, width: 200, height: 100,
-        });
+        expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual(
+            {
+                left: 30,
+                top: 40,
+                width: 200,
+                height: 100,
+            },
+        );
         app.unmount();
     });
 });

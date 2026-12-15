@@ -84,7 +84,13 @@ function DemoApp() {
             legend: {
                 orient: 'vertical',
                 left: 'left',
-                data: ['Direct access', 'Email marketing', 'Affiliate advertising', 'Video advertising', 'Search engines'],
+                data: [
+                    'Direct access',
+                    'Email marketing',
+                    'Affiliate advertising',
+                    'Video advertising',
+                    'Search engines',
+                ],
             },
             series: [
                 {
@@ -106,7 +112,7 @@ function DemoApp() {
             ],
         });
         setDomPieCanvas(canvas);
-    }
+    };
 
     const clearHighlight = () => {
         const chart = myPieChartRef.current;
@@ -131,24 +137,24 @@ function DemoApp() {
         myChart.setOption({
             xAxis: {
                 type: 'category',
-                data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
             },
             tooltip: {
                 trigger: 'item',
                 renderMode: 'richText',
             },
             yAxis: {
-                type: 'value'
+                type: 'value',
             },
             series: [
                 {
                     data: [120, 200, 150, 80, 70, 110, 130],
-                    type: 'bar'
-                }
-            ]
+                    type: 'bar',
+                },
+            ],
         });
         setDomBarCanvas(canvas);
-    }
+    };
 
     return (
         <div style={{ fontFamily: 'sans-serif', padding: 24, maxWidth: 720 }}>
@@ -247,7 +253,7 @@ function DemoApp() {
                                     chart.dispatchAction({
                                         type: 'downplay',
                                         seriesIndex: 0,
-                                        dataIndex: 1
+                                        dataIndex: 1,
                                     });
                                     return;
                                 }
@@ -256,7 +262,7 @@ function DemoApp() {
                                 chart.dispatchAction({
                                     type: 'downplay',
                                     seriesIndex: 0,
-                                    dataIndex: 1
+                                    dataIndex: 1,
                                 });
                                 chart.dispatchAction({ type: 'hideTip' });
                                 if (event.sourceX >= 185 && event.sourceX <= 235) {
@@ -264,13 +270,13 @@ function DemoApp() {
                                     chart.dispatchAction({
                                         type: 'highlight',
                                         seriesIndex: 0,
-                                        dataIndex: 1
+                                        dataIndex: 1,
                                     });
                                     // Show tooltip
                                     chart.dispatchAction({
                                         type: 'showTip',
                                         seriesIndex: 0,
-                                        dataIndex: 1
+                                        dataIndex: 1,
                                     });
                                     return;
                                 }

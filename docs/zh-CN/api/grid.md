@@ -128,9 +128,9 @@ React 的 Worker 在可缓存时也会复用未变化的虚拟 Grid，避免重�
 <canvas-ui [width]="320" [height]="200">
     <canvas-grid [columns]="1" [width]="280" [height]="180" [cellHeight]="44" [virtual]="true">
         @for (item of items; track item.id) {
-            <canvas-grid-item [key]="item.id">
-                <canvas-text [text]="item.label"></canvas-text>
-            </canvas-grid-item>
+        <canvas-grid-item [key]="item.id">
+            <canvas-text [text]="item.label"></canvas-text>
+        </canvas-grid-item>
         }
     </canvas-grid>
 </canvas-ui>

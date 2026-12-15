@@ -126,7 +126,11 @@ for (const framework of frameworks) {
             'chooseFile',
             'createVideoContext',
         ]) {
-            assert.match(entry, new RegExp(`\\buni\\.${api}\\b`), `uniapp: ${api} cannot be injected`);
+            assert.match(
+                entry,
+                new RegExp(`\\buni\\.${api}\\b`),
+                `uniapp: ${api} cannot be injected`,
+            );
         }
         assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
         assert.doesNotMatch(

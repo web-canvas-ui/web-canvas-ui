@@ -14,7 +14,6 @@ import { dropdownMetrics } from '../components/Dropdown/logic';
 import { progressRatio } from '../components/Progress/logic';
 import { validateDateBounds } from '../components/DatePicker/logic';
 import { alertCloseBounds, alertColors, alertSize, validateAlert } from '../components/Alert/alert';
-import { nullishPropMessage } from '../engine/nullish-props';
 import type { AlertType } from '../components/Alert';
 import type { DropdownOption } from '../components/Dropdown/dropdown';
 import type { MediaObjectFit } from '../components/draw-utils';

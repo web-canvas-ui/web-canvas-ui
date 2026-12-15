@@ -33,10 +33,6 @@ description: >-
                 <span class="preview-live"><i></i> LIVE</span>
             </div>
             <div class="home-demo-mount" data-live-component="showcase" data-lang="en">
-                <div class="demo-loading" aria-label="Loading live component">
-                    <span></span>
-                    Loading live component
-                </div>
             </div>
         </div>
         <p class="preview-caption">Real components. One shared rendering engine.</p>
@@ -102,19 +98,6 @@ description: >-
                 '{{ '/assets/component-demo/showcase.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
             );
 
-        if (!('IntersectionObserver' in window)) {
-            loadDemo();
-            return;
-        }
-
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (!entries.some((entry) => entry.isIntersecting)) return;
-                observer.disconnect();
-                loadDemo();
-            },
-            { rootMargin: '300px' },
-        );
-        observer.observe(mount);
+        loadDemo();
     })();
 </script>

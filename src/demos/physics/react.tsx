@@ -136,7 +136,10 @@ export function PhysicsProvider({ gravity = [0, 10], children }: PhysicsProvider
         const world = worldRef.current;
         if (!world) return;
         if (lastTimeRef.current !== undefined) {
-            accumulatorRef.current += Math.min((time - lastTimeRef.current) / 1000, MAX_ACCUMULATOR);
+            accumulatorRef.current += Math.min(
+                (time - lastTimeRef.current) / 1000,
+                MAX_ACCUMULATOR,
+            );
             let stepped = false;
             while (accumulatorRef.current >= FIXED_DT) {
                 world.step(FIXED_DT);

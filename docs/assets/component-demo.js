@@ -34,29 +34,29 @@
             ctx.restore();
         }
     }
-        function fallbackCopy(text) {
-            const area = document.createElement('textarea');
-            area.value = text;
-            area.setAttribute('readonly', '');
-            area.style.position = 'fixed';
-            area.style.opacity = '0';
-            document.body.appendChild(area);
-            area.select();
-            try {
-                document.execCommand('copy');
-            } catch (error) {
-                /* ignore copy failures */
-            }
-            document.body.removeChild(area);
+    function fallbackCopy(text) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+            document.execCommand('copy');
+        } catch (error) {
+            /* ignore copy failures */
         }
+        document.body.removeChild(area);
+    }
 
-        function copyText(text) {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-            } else {
-                fallbackCopy(text);
-            }
+    function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else {
+            fallbackCopy(text);
         }
+    }
 
     document.addEventListener(
         'keydown',
@@ -285,15 +285,47 @@
                 notify(`${label('Direction', '排列方向')}: ${direction}`);
                 draw();
             };
-            drawButton('stack-vertical', 16, 68, 110, 30, label('Vertical', '纵向'), () => choose('vertical'), horizontal ? C.white : C.primary, horizontal ? C.text : C.white);
-            drawButton('stack-horizontal', 136, 68, 110, 30, label('Horizontal', '横向'), () => choose('horizontal'), horizontal ? C.primary : C.white, horizontal ? C.white : C.text);
-            const sizes = [{ w: 70, h: 32 }, { w: 90, h: 40 }, { w: 60, h: 28 }];
+            drawButton(
+                'stack-vertical',
+                16,
+                68,
+                110,
+                30,
+                label('Vertical', '纵向'),
+                () => choose('vertical'),
+                horizontal ? C.white : C.primary,
+                horizontal ? C.text : C.white,
+            );
+            drawButton(
+                'stack-horizontal',
+                136,
+                68,
+                110,
+                30,
+                label('Horizontal', '横向'),
+                () => choose('horizontal'),
+                horizontal ? C.primary : C.white,
+                horizontal ? C.white : C.text,
+            );
+            const sizes = [
+                { w: 70, h: 32 },
+                { w: 90, h: 40 },
+                { w: 60, h: 28 },
+            ];
             let cursor = 0;
             sizes.forEach((size, index) => {
                 const x = 20 + (horizontal ? cursor : 0);
                 const y = 122 + (horizontal ? 0 : cursor);
                 roundRect(x, y, size.w, size.h, 6, TILE_COLORS[index]);
-                write(String(index + 1), x + size.w / 2, y + size.h / 2, 14, C.white, size.w, 'center');
+                write(
+                    String(index + 1),
+                    x + size.w / 2,
+                    y + size.h / 2,
+                    14,
+                    C.white,
+                    size.w,
+                    'center',
+                );
                 cursor += (horizontal ? size.w : size.h) + 10;
             });
         }
@@ -301,15 +333,37 @@
         function drawFlexDemo() {
             drawShell('Flex');
             const available = state.flexNarrow ? 180 : 260;
-            drawButton('flex-toggle', 16, 68, 160, 30, state.flexNarrow ? label('Expand container', '加宽容器') : label('Narrow container', '缩窄容器'), () => {
-                state.flexNarrow = !state.flexNarrow;
-                notify(state.flexNarrow ? label('Narrow container', '容器已缩窄') : label('Wide container', '容器已加宽'));
-                draw();
-            });
+            drawButton(
+                'flex-toggle',
+                16,
+                68,
+                160,
+                30,
+                state.flexNarrow
+                    ? label('Expand container', '加宽容器')
+                    : label('Narrow container', '缩窄容器'),
+                () => {
+                    state.flexNarrow = !state.flexNarrow;
+                    notify(
+                        state.flexNarrow
+                            ? label('Narrow container', '容器已缩窄')
+                            : label('Wide container', '容器已加宽'),
+                    );
+                    draw();
+                },
+            );
             roundRect(16, 118, available, 116, 5, C.white, C.border);
             const inputWidth = available - 10 - 70;
             roundRect(16, 124, inputWidth, 32, 4, C.primarySoft, C.border);
-            write(label('Flexible input', '伸缩输入框'), 22, 140, 11, C.text, inputWidth - 12, 'left');
+            write(
+                label('Flexible input', '伸缩输入框'),
+                22,
+                140,
+                11,
+                C.text,
+                inputWidth - 12,
+                'left',
+            );
             roundRect(26 + inputWidth, 124, 70, 32, 4, C.primary);
             write(label('Search', '搜索'), 61 + inputWidth, 140, 11, C.white, 60, 'center');
             roundRect(16, 166, Math.min(available, 100), 32, 4, TILE_COLORS[1]);
@@ -549,10 +603,34 @@
         function drawAlertDemo() {
             drawShell('Alert');
             const samples = [
-                { title: label('Information', '信息提示'), icon: 'info', bg: '#e6f4ff', border: '#91caff', color: '#1677ff' },
-                { title: label('Saved successfully', '保存成功'), icon: 'check', bg: '#f6ffed', border: '#b7eb8f', color: '#389e0d' },
-                { title: label('Please check your input', '请检查输入'), icon: 'warning', bg: '#fffbe6', border: '#ffe58f', color: '#d48806' },
-                { title: label('Save failed', '保存失败'), icon: 'close', bg: '#fff2f0', border: '#ffccc7', color: '#cf1322' },
+                {
+                    title: label('Information', '信息提示'),
+                    icon: 'info',
+                    bg: '#e6f4ff',
+                    border: '#91caff',
+                    color: '#1677ff',
+                },
+                {
+                    title: label('Saved successfully', '保存成功'),
+                    icon: 'check',
+                    bg: '#f6ffed',
+                    border: '#b7eb8f',
+                    color: '#389e0d',
+                },
+                {
+                    title: label('Please check your input', '请检查输入'),
+                    icon: 'warning',
+                    bg: '#fffbe6',
+                    border: '#ffe58f',
+                    color: '#d48806',
+                },
+                {
+                    title: label('Save failed', '保存失败'),
+                    icon: 'close',
+                    bg: '#fff2f0',
+                    border: '#ffccc7',
+                    color: '#cf1322',
+                },
             ];
             samples.forEach((item, index) => {
                 if (index === 3 && state.alertClosed) return;
@@ -584,33 +662,67 @@
                 y,
                 160,
                 36,
-                tooltip ? label('Hover or focus', '悬停或聚焦') : label('Click to open', '点击打开'),
+                tooltip
+                    ? label('Hover or focus', '悬停或聚焦')
+                    : label('Click to open', '点击打开'),
                 () => {
                     if (tooltip) return;
                     state.popupOpen = !state.popupOpen;
-                    notify(state.popupOpen ? label('Popover opened', '弹层已打开') : label('Popover closed', '弹层已关闭'));
+                    notify(
+                        state.popupOpen
+                            ? label('Popover opened', '弹层已打开')
+                            : label('Popover closed', '弹层已关闭'),
+                    );
                     draw();
                 },
             );
             if (tooltip && (state.popupFocus || isHover('popup-trigger'))) {
                 roundRect(x, 68, 210, 32, 6, '#262626');
-                write(label('Helpful information', '这是一条提示信息'), x + 10, 84, 12, C.white, 190);
+                write(
+                    label('Helpful information', '这是一条提示信息'),
+                    x + 10,
+                    84,
+                    12,
+                    C.white,
+                    190,
+                );
             } else if (!tooltip && state.popupOpen) {
                 const panelY = 154;
                 roundRect(x, panelY, 220, 90, 6, C.white, C.border);
                 target('popup-panel', x, panelY, 220, 90, () => {});
-                write(label('Interactive content', '可交互的浮层内容'), x + 12, panelY + 22, 12, C.text);
-                drawButton('popup-action', x + 12, panelY + 42, 100, 30, label('Confirm', '确认'), () => {
-                    notify(label('Popover action clicked', '点击了浮层按钮'));
-                    draw();
-                });
+                write(
+                    label('Interactive content', '可交互的浮层内容'),
+                    x + 12,
+                    panelY + 22,
+                    12,
+                    C.text,
+                );
+                drawButton(
+                    'popup-action',
+                    x + 12,
+                    panelY + 42,
+                    100,
+                    30,
+                    label('Confirm', '确认'),
+                    () => {
+                        notify(label('Popover action clicked', '点击了浮层按钮'));
+                        draw();
+                    },
+                );
             }
         }
 
         function drawTextDemo() {
             drawShell('Text');
             const sizes = [32, 28, 24, 20, 16, 14];
-            const families = ['sans-serif', 'serif', 'monospace', 'cursive', 'system-ui', 'Georgia'];
+            const families = [
+                'sans-serif',
+                'serif',
+                'monospace',
+                'cursive',
+                'system-ui',
+                'Georgia',
+            ];
             const tags = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
             const x = 20;
             const startY = 84;
@@ -703,7 +815,16 @@
                       : hovered
                         ? C.primary
                         : C.border;
-                roundRect(x, y, tileWidth, tileHeight, 7, fill, stroke, selected && !solid ? 1.5 : 1);
+                roundRect(
+                    x,
+                    y,
+                    tileWidth,
+                    tileHeight,
+                    7,
+                    fill,
+                    stroke,
+                    selected && !solid ? 1.5 : 1,
+                );
                 write(
                     `${String(index + 1).padStart(2, '0')}  ${name(record)}`,
                     x + 10,
@@ -765,14 +886,7 @@
             }
             if (component === 'rect') {
                 roundRect(x, y, 36 + (index % 3) * 8, 24, 4, blue);
-                write(
-                    `w:${36 + (index % 3) * 8} r:4`,
-                    x + 62,
-                    y + 12,
-                    11,
-                    C.text,
-                    itemWidth - 66,
-                );
+                write(`w:${36 + (index % 3) * 8} r:4`, x + 62, y + 12, 11, C.text, itemWidth - 66);
                 return;
             }
             if (component === 'circle') {
@@ -964,9 +1078,22 @@
             const x = 26;
             const y = 103;
             const w = Math.min(width - 52, 200);
-            write(label('Click to edit or use the arrows', '点击输入或使用上下按钮'), x, 82, 13, C.textMuted);
+            write(
+                label('Click to edit or use the arrows', '点击输入或使用上下按钮'),
+                x,
+                82,
+                13,
+                C.textMuted,
+            );
             roundRect(x, y, w, 32, 4, C.white, state.activeInput === 0 ? C.primary : C.border);
-            write(state.numberDraft || label('Enter a number', '输入数字'), x + 8, y + 16, 12, state.numberDraft ? C.text : C.textMuted, w - 40);
+            write(
+                state.numberDraft || label('Enter a number', '输入数字'),
+                x + 8,
+                y + 16,
+                12,
+                state.numberDraft ? C.text : C.textMuted,
+                w - 40,
+            );
             context.beginPath();
             context.moveTo(x + w - 24, y);
             context.lineTo(x + w - 24, y + 32);
@@ -981,7 +1108,10 @@
                 canvas.focus();
                 draw();
             });
-            for (const [id, offset, delta] of [['up', 0, 1], ['down', 16, -1]]) {
+            for (const [id, offset, delta] of [
+                ['up', 0, 1],
+                ['down', 16, -1],
+            ]) {
                 target(`number-${id}`, x + w - 24, y + offset, 24, 16, () => {
                     normalizeNumberDemo();
                     state.numberValue = Math.max(0, Math.min(10, (state.numberValue ?? 0) + delta));
@@ -1167,7 +1297,13 @@
             context.arc(x + (on ? w - r : r), y + 3 + r, r - 3, 0, Math.PI * 2);
             context.fillStyle = C.white;
             context.fill();
-            write(on ? label('On', '开启') : label('Off', '关闭'), x + w + 8, y + 3 + r, 10, C.textMuted);
+            write(
+                on ? label('On', '开启') : label('Off', '关闭'),
+                x + w + 8,
+                y + 3 + r,
+                10,
+                C.textMuted,
+            );
             target(id, x, y, w + 48, 30, () => {
                 state.switches[index] = !on;
                 notify(
@@ -1267,7 +1403,15 @@
                 open ? 1.5 : 1,
             );
             write(choices[selected], x + 9, y + 16, 12, C.text, boxWidth - 26);
-            write(open ? '▴' : '▾', x + boxWidth - 12, y + 16, 10, C.textMuted, undefined, 'center');
+            write(
+                open ? '▴' : '▾',
+                x + boxWidth - 12,
+                y + 16,
+                10,
+                C.textMuted,
+                undefined,
+                'center',
+            );
             target(id, x, y, boxWidth, 32, () => {
                 state.openSelect = open ? -1 : index;
                 draw();
@@ -1552,7 +1696,8 @@
             const contentHeight = 46;
             const startY = 62;
             const totalHeight = records.reduce(
-                (total, _, index) => total + headerHeight + (state.expanded[index] ? contentHeight : 0),
+                (total, _, index) =>
+                    total + headerHeight + (state.expanded[index] ? contentHeight : 0),
                 0,
             );
 
@@ -1578,7 +1723,14 @@
                     undefined,
                     'center',
                 );
-                write(name(record), x + 34, y + headerHeight / 2, 13, C.collapseColor, rowWidth - 50);
+                write(
+                    name(record),
+                    x + 34,
+                    y + headerHeight / 2,
+                    13,
+                    C.collapseColor,
+                    rowWidth - 50,
+                );
                 target(id, x, y, rowWidth, headerHeight, () => {
                     state.expanded[index] = !open;
                     notify(
@@ -1606,7 +1758,14 @@
                         C.textMuted,
                         rowWidth - 32,
                     );
-                    write(`${name(record)} · ${index + 1}`, x + 16, y + 34, 10, C.textMuted, rowWidth - 32);
+                    write(
+                        `${name(record)} · ${index + 1}`,
+                        x + 16,
+                        y + 34,
+                        10,
+                        C.textMuted,
+                        rowWidth - 32,
+                    );
                     context.beginPath();
                     context.moveTo(x, y + contentHeight);
                     context.lineTo(x + rowWidth, y + contentHeight);
@@ -1740,7 +1899,14 @@
             const thumbY = 70;
             roundRect(thumbX - 4, thumbY - 4, thumbW + 8, thumbH + 8, 8, '#ffffff', C.border);
             context.drawImage(source, thumbX, thumbY, thumbW, thumbH);
-            write(label('Source canvas', '源画布'), thumbX, thumbY + thumbH + 18, 11, C.textMuted, thumbW);
+            write(
+                label('Source canvas', '源画布'),
+                thumbX,
+                thumbY + thumbH + 18,
+                11,
+                C.textMuted,
+                thumbW,
+            );
             write(`${sw}×${sh}`, thumbX, thumbY + thumbH + 34, 10, C.textMuted, thumbW);
 
             const vx = thumbX + thumbW + 24;
@@ -1819,11 +1985,17 @@
             const radioOptions = ['Small', 'Medium', 'Large'];
             const checkOptions = ['Email', 'SMS', 'Phone'];
             write(label('Radio', '单选'), left, 84, 14, C.text, contentW);
-            drawRadioGroup(left, 108, radioOptions, radioOptions[state.radio] || radioOptions[0], (value) => {
-                state.radio = Math.max(0, radioOptions.indexOf(value));
-                notify(`${label('Radio', '单选')}: ${value}`);
-                draw();
-            });
+            drawRadioGroup(
+                left,
+                108,
+                radioOptions,
+                radioOptions[state.radio] || radioOptions[0],
+                (value) => {
+                    state.radio = Math.max(0, radioOptions.indexOf(value));
+                    notify(`${label('Radio', '单选')}: ${value}`);
+                    draw();
+                },
+            );
             write(label('Checkbox', '多选'), left, 178, 14, C.text, contentW);
             drawCheckGroup(left, 202, checkOptions, state.choiceSelected, (value) => {
                 state.choiceSelected = value;
@@ -1840,11 +2012,36 @@
                 { key: 'status', title: label('Status', '状态'), width: 90 },
             ];
             const rows = [
-                { key: '1', name: label('Alice', '张三'), role: label('Admin', '管理员'), status: label('Active', '启用') },
-                { key: '2', name: label('Bob', '李四'), role: label('User', '用户'), status: label('Pending', '待定') },
-                { key: '3', name: label('Carol', '王五'), role: label('Editor', '编辑'), status: label('Active', '启用') },
-                { key: '4', name: label('Dave', '赵六'), role: label('Viewer', '查看者'), status: label('Inactive', '禁用') },
-                { key: '5', name: label('Eve', '钱七'), role: label('Admin', '管理员'), status: label('Active', '启用') },
+                {
+                    key: '1',
+                    name: label('Alice', '张三'),
+                    role: label('Admin', '管理员'),
+                    status: label('Active', '启用'),
+                },
+                {
+                    key: '2',
+                    name: label('Bob', '李四'),
+                    role: label('User', '用户'),
+                    status: label('Pending', '待定'),
+                },
+                {
+                    key: '3',
+                    name: label('Carol', '王五'),
+                    role: label('Editor', '编辑'),
+                    status: label('Active', '启用'),
+                },
+                {
+                    key: '4',
+                    name: label('Dave', '赵六'),
+                    role: label('Viewer', '查看者'),
+                    status: label('Inactive', '禁用'),
+                },
+                {
+                    key: '5',
+                    name: label('Eve', '钱七'),
+                    role: label('Admin', '管理员'),
+                    status: label('Active', '启用'),
+                },
             ];
             const selectable = true;
             const headerHeight = 40;
@@ -1874,7 +2071,15 @@
                 colX += 40;
             }
             columns.forEach((col, i) => {
-                write(col.title, colX + 8, startY + headerHeight / 2, 13, C.dialogTitle, col.width - 16, 'left');
+                write(
+                    col.title,
+                    colX + 8,
+                    startY + headerHeight / 2,
+                    13,
+                    C.dialogTitle,
+                    col.width - 16,
+                    'left',
+                );
                 if (showVerticalBorder && i < columns.length - 1) {
                     context.beginPath();
                     context.moveTo(colX + col.width, startY);
@@ -1907,7 +2112,15 @@
                     const boxSize = 16;
                     const boxX = cellX + 12;
                     const boxY = rowY + (rowHeight - boxSize) / 2;
-                    roundRect(boxX, boxY, boxSize, boxSize, 3, isSelected ? C.primary : '#ffffff', isSelected ? C.primary : borderColor);
+                    roundRect(
+                        boxX,
+                        boxY,
+                        boxSize,
+                        boxSize,
+                        3,
+                        isSelected ? C.primary : '#ffffff',
+                        isSelected ? C.primary : borderColor,
+                    );
                     if (isSelected) {
                         context.strokeStyle = '#ffffff';
                         context.lineWidth = 2;
@@ -1922,7 +2135,15 @@
                 }
                 columns.forEach((col, i) => {
                     const value = row[col.key];
-                    write(value, cellX + 8, rowY + rowHeight / 2, 12, C.text, col.width - 16, 'left');
+                    write(
+                        value,
+                        cellX + 8,
+                        rowY + rowHeight / 2,
+                        12,
+                        C.text,
+                        col.width - 16,
+                        'left',
+                    );
                     if (showVerticalBorder && i < columns.length - 1) {
                         context.beginPath();
                         context.moveTo(cellX + col.width, rowY);
@@ -1980,7 +2201,11 @@
                 availableWidth,
             );
             write(
-                label('Page size: ', '每页: ') + pageSize + label('  |  Page count: ', '  共 ') + pageCount + label(' pages', ' 页'),
+                label('Page size: ', '每页: ') +
+                    pageSize +
+                    label('  |  Page count: ', '  共 ') +
+                    pageCount +
+                    label(' pages', ' 页'),
                 left,
                 top + 24,
                 11,
@@ -2005,7 +2230,13 @@
             // Helper to draw a button-like item
             function drawPageItem(x, y, w, text, active, disabled, id, action) {
                 const hovered = isHover(id) && !disabled;
-                const bg = disabled ? '#f5f5f5' : active ? C.primary : hovered ? C.primarySoft : '#ffffff';
+                const bg = disabled
+                    ? '#f5f5f5'
+                    : active
+                      ? C.primary
+                      : hovered
+                        ? C.primarySoft
+                        : '#ffffff';
                 const textColor = disabled ? C.textMuted : active || hovered ? '#ffffff' : C.text;
                 const border = disabled ? C.border : active || hovered ? C.primary : C.border;
                 roundRect(x, y, w, itemHeight, 4, bg, border);
@@ -2017,11 +2248,20 @@
 
             // Prev button
             const prevW = 56;
-            drawPageItem(cursorX, barY, prevW, label('Prev', '上一页'), false, current <= 1, 'page-prev', () => {
-                state.paginationCurrent = Math.max(1, current - 1);
-                notify(label('Page', '页码') + ': ' + state.paginationCurrent);
-                draw();
-            });
+            drawPageItem(
+                cursorX,
+                barY,
+                prevW,
+                label('Prev', '上一页'),
+                false,
+                current <= 1,
+                'page-prev',
+                () => {
+                    state.paginationCurrent = Math.max(1, current - 1);
+                    notify(label('Page', '页码') + ': ' + state.paginationCurrent);
+                    draw();
+                },
+            );
             cursorX += prevW + gap;
 
             // Page numbers with ellipsis
@@ -2060,11 +2300,20 @@
             }
 
             for (let p = startPage; p <= endPage; p++) {
-                drawPageItem(cursorX, barY, pageW, String(p), p === current, false, 'page-' + p, () => {
-                    state.paginationCurrent = p;
-                    notify(label('Page', '页码') + ': ' + p);
-                    draw();
-                });
+                drawPageItem(
+                    cursorX,
+                    barY,
+                    pageW,
+                    String(p),
+                    p === current,
+                    false,
+                    'page-' + p,
+                    () => {
+                        state.paginationCurrent = p;
+                        notify(label('Page', '页码') + ': ' + p);
+                        draw();
+                    },
+                );
                 cursorX += pageW + gap;
             }
 
@@ -2074,32 +2323,83 @@
                     write('…', cursorX + 4, barY + itemHeight / 2, 12, C.textMuted, 12, 'center');
                     cursorX += 16 + gap;
                 }
-                drawPageItem(cursorX, barY, pageW, String(pageCount), false, false, 'page-' + pageCount, () => {
-                    state.paginationCurrent = pageCount;
-                    notify(label('Page', '页码') + ': ' + pageCount);
-                    draw();
-                });
+                drawPageItem(
+                    cursorX,
+                    barY,
+                    pageW,
+                    String(pageCount),
+                    false,
+                    false,
+                    'page-' + pageCount,
+                    () => {
+                        state.paginationCurrent = pageCount;
+                        notify(label('Page', '页码') + ': ' + pageCount);
+                        draw();
+                    },
+                );
                 cursorX += pageW + gap;
             }
 
             // Next button
             const nextW = 56;
-            drawPageItem(cursorX, barY, nextW, label('Next', '下一页'), false, current >= pageCount, 'page-next', () => {
-                state.paginationCurrent = Math.min(pageCount, current + 1);
-                notify(label('Page', '页码') + ': ' + state.paginationCurrent);
-                draw();
-            });
+            drawPageItem(
+                cursorX,
+                barY,
+                nextW,
+                label('Next', '下一页'),
+                false,
+                current >= pageCount,
+                'page-next',
+                () => {
+                    state.paginationCurrent = Math.min(pageCount, current + 1);
+                    notify(label('Page', '页码') + ': ' + state.paginationCurrent);
+                    draw();
+                },
+            );
             cursorX += nextW + gap + 12;
 
             // Page size selector
-            write(label('Page size:', '每页:'), cursorX, barY + itemHeight / 2, 11, C.textSecondary, 60, 'left');
+            write(
+                label('Page size:', '每页:'),
+                cursorX,
+                barY + itemHeight / 2,
+                11,
+                C.textSecondary,
+                60,
+                'left',
+            );
             cursorX += 60;
             const selectW = 70;
             const open = state.paginationSizeOpen === true;
             const selectHover = isHover('page-size-select');
-            roundRect(cursorX, barY, selectW, itemHeight, 4, '#ffffff', open || selectHover ? C.primary : C.border, open ? 1.5 : 1);
-            write(String(pageSize), cursorX + 12, barY + itemHeight / 2, 12, C.text, selectW - 24, 'left');
-            write(open ? '▴' : '▾', cursorX + selectW - 14, barY + itemHeight / 2, 10, C.textMuted, undefined, 'center');
+            roundRect(
+                cursorX,
+                barY,
+                selectW,
+                itemHeight,
+                4,
+                '#ffffff',
+                open || selectHover ? C.primary : C.border,
+                open ? 1.5 : 1,
+            );
+            write(
+                String(pageSize),
+                cursorX + 12,
+                barY + itemHeight / 2,
+                12,
+                C.text,
+                selectW - 24,
+                'left',
+            );
+            write(
+                open ? '▴' : '▾',
+                cursorX + selectW - 14,
+                barY + itemHeight / 2,
+                10,
+                C.textMuted,
+                undefined,
+                'center',
+            );
             target('page-size-select', cursorX, barY, selectW, itemHeight, () => {
                 state.paginationSizeOpen = !open;
                 draw();
@@ -2113,9 +2413,24 @@
                     const hovered = isHover('page-size-opt-' + i);
                     const optY = menuY + i * 26;
                     if (active || hovered) {
-                        roundRect(cursorX, optY, selectW, 24, 3, active ? C.primarySoft : '#f5f5f5');
+                        roundRect(
+                            cursorX,
+                            optY,
+                            selectW,
+                            24,
+                            3,
+                            active ? C.primarySoft : '#f5f5f5',
+                        );
                     }
-                    write(opt.label, cursorX + 12, optY + 12, 11, active ? C.primary : C.text, selectW - 24, 'left');
+                    write(
+                        opt.label,
+                        cursorX + 12,
+                        optY + 12,
+                        11,
+                        active ? C.primary : C.text,
+                        selectW - 24,
+                        'left',
+                    );
                     target('page-size-opt-' + i, cursorX, optY, selectW, 24, () => {
                         state.paginationPageSize = opt.value;
                         state.paginationCurrent = 1;
@@ -2130,7 +2445,15 @@
             const startItem = (current - 1) * pageSize + 1;
             const endItem = Math.min(current * pageSize, total);
             write(
-                label('Showing', '显示') + ' ' + startItem + '-' + endItem + ' ' + label('of', '/') + ' ' + total,
+                label('Showing', '显示') +
+                    ' ' +
+                    startItem +
+                    '-' +
+                    endItem +
+                    ' ' +
+                    label('of', '/') +
+                    ' ' +
+                    total,
                 left,
                 barY + itemHeight + 20,
                 11,
@@ -2153,12 +2476,26 @@
             const left = 32;
             const contentW = width - 64;
             write('User information', left, 80, 22, '#222', contentW);
-            write(label('Fields marked * are required', '带 * 为必填项'), left, 110, 12, '#666', contentW);
+            write(
+                label('Fields marked * are required', '带 * 为必填项'),
+                left,
+                110,
+                12,
+                '#666',
+                contentW,
+            );
 
             write('Name *', left, 150, 13, C.text, contentW);
             drawFormInput(0, left, 168, 300, 32, label('Enter your name', '请输入姓名'));
             write('Email *', left + 320, 150, 13, C.text, contentW - 320);
-            drawFormInput(1, left + 320, 168, Math.min(296, contentW - 320), 32, 'name@example.com');
+            drawFormInput(
+                1,
+                left + 320,
+                168,
+                Math.min(296, contentW - 320),
+                32,
+                'name@example.com',
+            );
 
             write('Role', left, 230, 13, C.text, contentW);
             drawRadioGroup(left, 252, ['Individual', 'Team', 'Company'], F.role, (value) => {
@@ -2168,14 +2505,27 @@
             });
 
             write('Interests', left, 310, 13, C.text, contentW);
-            drawCheckGroup(left, 332, ['Components', 'Design', 'Performance'], F.interests, (value) => {
-                F.interests = value;
-                state.formSubmitted = null;
-                draw();
-            });
+            drawCheckGroup(
+                left,
+                332,
+                ['Components', 'Design', 'Performance'],
+                F.interests,
+                (value) => {
+                    F.interests = value;
+                    state.formSubmitted = null;
+                    draw();
+                },
+            );
 
             write('Notes', left, 390, 13, C.text, contentW);
-            drawFormTextarea(2, left, 408, contentW, 90, label('Enter any additional information', '请输入补充信息'));
+            drawFormTextarea(
+                2,
+                left,
+                408,
+                contentW,
+                90,
+                label('Enter any additional information', '请输入补充信息'),
+            );
 
             drawFormSwitch(left, 528, F.notifications, () => {
                 F.notifications = !F.notifications;
@@ -2190,11 +2540,17 @@
                 contentW - 56,
             );
 
-            drawCheckSingle(left, 575, label('I agree to the terms *', '我同意条款 *'), F.agreement, () => {
-                F.agreement = !F.agreement;
-                state.formSubmitted = null;
-                draw();
-            });
+            drawCheckSingle(
+                left,
+                575,
+                label('I agree to the terms *', '我同意条款 *'),
+                F.agreement,
+                () => {
+                    F.agreement = !F.agreement;
+                    state.formSubmitted = null;
+                    draw();
+                },
+            );
 
             write(
                 label('Attachment (optional, .txt, up to 1 MB)', '附件（可选，.txt，最大 1 MB）'),
@@ -2206,8 +2562,28 @@
             );
             drawUploadBox(left, 655, 300, 40, F.attachment);
 
-            drawButton('form-submit', left, 760, 120, 36, label('Submit', '提交'), submitForm, C.primary, '#ffffff');
-            drawButton('form-reset', left + 136, 760, 120, 36, label('Reset', '重置'), resetForm, '#ffffff', '#333333');
+            drawButton(
+                'form-submit',
+                left,
+                760,
+                120,
+                36,
+                label('Submit', '提交'),
+                submitForm,
+                C.primary,
+                '#ffffff',
+            );
+            drawButton(
+                'form-reset',
+                left + 136,
+                760,
+                120,
+                36,
+                label('Reset', '重置'),
+                resetForm,
+                '#ffffff',
+                '#333333',
+            );
 
             if (state.formError) {
                 write(state.formError, left, 820, 12, '#cf1322', contentW);
@@ -2248,7 +2624,10 @@
             );
             if (focused) {
                 context.font = '10px system-ui, -apple-system, sans-serif';
-                const cursorX = Math.min(x + w - 7, x + 9 + context.measureText(state.text[index] || '').width);
+                const cursorX = Math.min(
+                    x + w - 7,
+                    x + 9 + context.measureText(state.text[index] || '').width,
+                );
                 context.fillStyle = '#1668dc';
                 context.fillRect(cursorX, y + 5, 1.5, h - 10);
             }
@@ -2317,7 +2696,15 @@
                 const id = `form-check-${index}`;
                 const checked = values.includes(option);
                 const hovered = isHover(id);
-                roundRect(ox, y, 16, 16, 3, checked ? C.primary : '#ffffff', checked ? C.primary : hovered ? C.primary : C.border);
+                roundRect(
+                    ox,
+                    y,
+                    16,
+                    16,
+                    3,
+                    checked ? C.primary : '#ffffff',
+                    checked ? C.primary : hovered ? C.primary : C.border,
+                );
                 if (checked) {
                     context.strokeStyle = '#ffffff';
                     context.lineWidth = 2;
@@ -2339,7 +2726,15 @@
         function drawCheckSingle(x, y, labelText, checked, onChange) {
             const id = 'form-agree';
             const hovered = isHover(id);
-            roundRect(x, y, 16, 16, 3, checked ? C.primary : '#ffffff', checked ? C.primary : hovered ? C.primary : C.border);
+            roundRect(
+                x,
+                y,
+                16,
+                16,
+                3,
+                checked ? C.primary : '#ffffff',
+                checked ? C.primary : hovered ? C.primary : C.border,
+            );
             if (checked) {
                 context.strokeStyle = '#ffffff';
                 context.lineWidth = 2;
@@ -2360,7 +2755,14 @@
             const w = 44;
             const h = 24;
             const r = h / 2;
-            roundRect(x, y + 3, w, h, r, on ? (hovered ? C.primaryHover : C.primary) : hovered ? '#c4ccd6' : C.border);
+            roundRect(
+                x,
+                y + 3,
+                w,
+                h,
+                r,
+                on ? (hovered ? C.primaryHover : C.primary) : hovered ? '#c4ccd6' : C.border,
+            );
             context.beginPath();
             context.arc(x + (on ? w - r : r), y + 3 + r, r - 3, 0, Math.PI * 2);
             context.fillStyle = '#ffffff';
@@ -2371,7 +2773,15 @@
         function drawUploadBox(x, y, w, h, fileName) {
             const id = 'form-upload';
             const hovered = isHover(id);
-            roundRect(x, y, w, h, 6, hovered ? '#f5f9ff' : '#ffffff', hovered ? C.primary : C.border);
+            roundRect(
+                x,
+                y,
+                w,
+                h,
+                6,
+                hovered ? '#f5f9ff' : '#ffffff',
+                hovered ? C.primary : C.border,
+            );
             write(
                 fileName || label('Click to select a .txt file', '点击选择 .txt 文件'),
                 x + 12,
@@ -2403,12 +2813,18 @@
                 return;
             }
             if (name.toLowerCase() === 'admin') {
-                state.formError = label('This demo reserves the name admin', '此演示保留名称 admin');
+                state.formError = label(
+                    'This demo reserves the name admin',
+                    '此演示保留名称 admin',
+                );
                 draw();
                 return;
             }
             if (!/^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/.test(email)) {
-                state.formError = label('Please enter a valid email address', '请输入有效的邮箱地址');
+                state.formError = label(
+                    'Please enter a valid email address',
+                    '请输入有效的邮箱地址',
+                );
                 draw();
                 return;
             }
@@ -2558,7 +2974,15 @@
                 notify(`${label('Volume', '音量')}: ${state.values[0]}`);
                 draw();
             };
-            target('canvas-slider', sliderX - 6, sliderY, sliderW + 12, 26, updateSlider, updateSlider);
+            target(
+                'canvas-slider',
+                sliderX - 6,
+                sliderY,
+                sliderW + 12,
+                26,
+                updateSlider,
+                updateSlider,
+            );
 
             const switchX = 40;
             const switchY = 260;
@@ -2656,7 +3080,11 @@
                 context.shadowBlur = 4;
                 context.beginPath();
                 context.arc(dotX, dotY, active ? 5.5 : hovered ? 4.5 : 3.5, 0, Math.PI * 2);
-                context.fillStyle = active ? C.primary : hovered ? '#ffffff' : 'rgba(255, 255, 255, 0.65)';
+                context.fillStyle = active
+                    ? C.primary
+                    : hovered
+                      ? '#ffffff'
+                      : 'rgba(255, 255, 255, 0.65)';
                 context.fill();
                 context.restore();
                 target(dotId, dotX - 10, dotY - 12, 20, 24, () => {
@@ -2732,11 +3160,7 @@
                 const active = state.selected === index;
                 const hovered = isHover(tabId);
                 const itemX = barX + itemWidth * index;
-                context.fillStyle = active
-                    ? '#1677ff'
-                    : hovered
-                      ? C.primary
-                      : C.textSecondary;
+                context.fillStyle = active ? '#1677ff' : hovered ? C.primary : C.textSecondary;
                 context.fillText(
                     ellipsize(name(record), Math.max(0, itemWidth - 16)),
                     barX + itemWidth * (index + 0.5),
@@ -2934,7 +3358,16 @@
             const contentWidth = iconSize + gap + textWidth;
             const startX = x + (buttonWidth - contentWidth) / 2;
             const centerY = y + buttonHeight / 2 + (pressed ? 1 : 0);
-            drawIconGlyph(context, 'upload', startX, centerY - iconSize / 2, iconSize, C.white, 'outline', 2);
+            drawIconGlyph(
+                context,
+                'upload',
+                startX,
+                centerY - iconSize / 2,
+                iconSize,
+                C.white,
+                'outline',
+                2,
+            );
             write(labelText, startX + iconSize + gap, centerY, 13, C.white, textWidth + 4, 'left');
             target('upload-pick', x, y, buttonWidth, buttonHeight, () => chooseUploadFiles());
 
@@ -3051,7 +3484,16 @@
                 }
             }
             context.restore();
-            roundRect(dx, dy, dw, dh, 4, null, highlight ? C.primary : C.border, highlight ? 1.5 : 1);
+            roundRect(
+                dx,
+                dy,
+                dw,
+                dh,
+                4,
+                null,
+                highlight ? C.primary : C.border,
+                highlight ? 1.5 : 1,
+            );
         }
 
         function drawImageDemo() {
@@ -3304,10 +3746,7 @@
             } else if (component === 'grid-item') {
                 const gap = 8;
                 const cellH = 70;
-                const maxRow = GRID_ITEM_LAYOUT.reduce(
-                    (max, it) => Math.max(max, it.r + it.rs),
-                    0,
-                );
+                const maxRow = GRID_ITEM_LAYOUT.reduce((max, it) => Math.max(max, it.r + it.rs), 0);
                 height = 62 + maxRow * (cellH + gap);
             } else if (component === 'stack' || component === 'flex') {
                 height = 270;
@@ -3475,9 +3914,13 @@
                     state.activeInput = -1;
                 } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                     normalizeNumberDemo();
-                    state.numberValue = Math.max(0, Math.min(10, (state.numberValue ?? 0) + (event.key === 'ArrowUp' ? 1 : -1)));
+                    state.numberValue = Math.max(
+                        0,
+                        Math.min(10, (state.numberValue ?? 0) + (event.key === 'ArrowUp' ? 1 : -1)),
+                    );
                     state.numberDraft = String(state.numberValue);
-                } else if (/^[0-9.eE+\-]$/.test(event.key) && !event.ctrlKey && !event.metaKey) state.numberDraft += event.key;
+                } else if (/^[0-9.eE+\-]$/.test(event.key) && !event.ctrlKey && !event.metaKey)
+                    state.numberDraft += event.key;
                 else return;
                 const parsed = parseNumberDemo(state.numberDraft);
                 if (parsed !== undefined) state.numberValue = parsed;
@@ -3490,7 +3933,11 @@
                 const next = event.key === 'Enter' ? !state.popupOpen : false;
                 if (next !== state.popupOpen) {
                     state.popupOpen = next;
-                    notify(next ? label('Popover opened', '弹层已打开') : label('Popover closed', '弹层已关闭'));
+                    notify(
+                        next
+                            ? label('Popover opened', '弹层已打开')
+                            : label('Popover closed', '弹层已关闭'),
+                    );
                     draw();
                     event.preventDefault();
                 }

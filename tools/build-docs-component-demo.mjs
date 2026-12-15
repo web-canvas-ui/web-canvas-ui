@@ -12,7 +12,8 @@ const switchStart = source.indexOf('    switch (component) {');
 const switchEndMarker = '\n    const canvas = (';
 if (switchStart === -1) throw new Error('Could not find the live component scene switch.');
 const switchEndMarkerIndex = source.indexOf(switchEndMarker, switchStart);
-if (switchEndMarkerIndex === -1) throw new Error('Could not find the live component scene switch end.');
+if (switchEndMarkerIndex === -1)
+    throw new Error('Could not find the live component scene switch end.');
 
 let braceDepth = 0;
 let switchEnd = -1;
@@ -75,9 +76,7 @@ try {
                 return match?.[1] === component;
             }),
         );
-        const defaultSegment = segments.find(
-            (segment) => segment.labels[0] === '        default:',
-        );
+        const defaultSegment = segments.find((segment) => segment.labels[0] === '        default:');
         const usedSegments = matchedSegments.length
             ? [...matchedSegments, defaultSegment]
             : [defaultSegment];
@@ -88,8 +87,7 @@ try {
                 .map((segment) => [...segment.labels, segment.body].filter(Boolean).join('\n'))
                 .join('\n') +
             '\n    }';
-        const generatedSource =
-            source.slice(0, switchStart) + switchText + source.slice(switchEnd);
+        const generatedSource = source.slice(0, switchStart) + switchText + source.slice(switchEnd);
         const safeName = component.replace(/[^a-zA-Z0-9_-]/g, '-');
         const tempPath = resolve(`src/demos/.docs-component-${safeName}.tsx`);
         await writeFile(tempPath, generatedSource);
@@ -146,7 +144,8 @@ try {
                 : output.source;
         if (process.argv.includes('--check')) {
             const existing = await readFile(outputPath);
-            const expected = typeof content === 'string' ? Buffer.from(content) : Buffer.from(content);
+            const expected =
+                typeof content === 'string' ? Buffer.from(content) : Buffer.from(content);
             if (!existing.equals(expected)) {
                 throw new Error(
                     `Documentation component demo is out of date. Run npm run build:docs-demos.`,

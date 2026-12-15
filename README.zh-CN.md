@@ -6,16 +6,15 @@
 
 基于 Canvas 2D 的声明式组件库，提供 **React**、**Vue 3**、**Svelte 5+**、**Angular 17+** 和 **uni-app x** 适配器。各框架从独立入口导入并使用原生组件/模板语法；底层 Canvas engine 和控件绘制逻辑共用。控件外观由 Canvas 绘制。
 
-
 ![虚拟 DOM、真实 DOM 与 Canvas UI 渲染性能对比](./docs/assets/performance-comparison-chart.zh-CN.png)
 
-| 指标        | 真实 DOM             | 虚拟 DOM                     | Canvas UI                     | 优势                     |
-| ----------- | ------------------------ | ------------------------ | ------------------------ | ------------------------ |
-| 首次渲染 (10k元素)       | 139.2 ms   | 418.3 ms   | 143.5 ms   | Canvas ≈ 原生 DOM，虚拟 DOM 慢 3 倍   |
-| 空闲 FPS (1k节点)       | 58.2     | 55.8   | 59.5   | 三者接近 60fps 上限   |
-| 空闲 FPS (10k节点)   | 42.5  | 28.3   | 58.7   | Canvas 保持高帧，虚拟 DOM 方案大幅下降   |
-| 动画 FPS (1k节点) | 56.8 | 52.1   | 58.9   | Canvas 微弱领先   |
-| 动画 FPS (10k节点) | 35.2 | 18.7   | 55.3   | Canvas 优势巨大：近 3 倍于 虚拟 DOM   |
+| 指标               | 真实 DOM | 虚拟 DOM | Canvas UI | 优势                                   |
+| ------------------ | -------- | -------- | --------- | -------------------------------------- |
+| 首次渲染 (10k元素) | 139.2 ms | 418.3 ms | 143.5 ms  | Canvas ≈ 原生 DOM，虚拟 DOM 慢 3 倍    |
+| 空闲 FPS (1k节点)  | 58.2     | 55.8     | 59.5      | 三者接近 60fps 上限                    |
+| 空闲 FPS (10k节点) | 42.5     | 28.3     | 58.7      | Canvas 保持高帧，虚拟 DOM 方案大幅下降 |
+| 动画 FPS (1k节点)  | 56.8     | 52.1     | 58.9      | Canvas 微弱领先                        |
+| 动画 FPS (10k节点) | 35.2     | 18.7     | 55.3      | Canvas 优势巨大：近 3 倍于 虚拟 DOM    |
 
 Canvas UI 核心优势一眼可见：
 <ol>
@@ -24,7 +23,6 @@ Canvas UI 核心优势一眼可见：
     <li>动画性能：无布局/重排开销，GPU 友好的即时模式渲染</li>
     <li>内存效率：无虚拟 DOM 树、无 Fiber 节点、无合成层开销</li>
 </ol>
-
 
 > **适配器说明：** React、Vue、Svelte、Angular 和 uni-app x 分别从 `@web-canvas-ui/react`、`@web-canvas-ui/vue`、`@web-canvas-ui/svelte`、`@web-canvas-ui/angular` 和 `@web-canvas-ui/uniapp` 导入。请根据主 Canvas 框架选择入口，不要混用组件。它们共用同一套 engine 和控件绘制实现。
 
@@ -57,13 +55,13 @@ OR
 
 `web-canvas-ui`采用“核心引擎 + 框架适配器”的架构。uni-app x 项目请使用 `@web-canvas-ui/uniapp`；其他入口分别适用于 React 18+、Vue 3、Svelte 5+ 和 Angular 17+ 项目。
 
-| 框架        | 入口                     |
-| ----------- | ------------------------ |
-| React       | `@web-canvas-ui/react`   |
-| Vue 3       | `@web-canvas-ui/vue`     |
-| Svelte 5+   | `@web-canvas-ui/svelte`  |
-| Angular 17+ | `@web-canvas-ui/angular` |
-| uni-app x   | `@web-canvas-ui/uniapp`  |
+| 框架                        | 入口                          |
+| --------------------------- | ----------------------------- |
+| React                       | `@web-canvas-ui/react`        |
+| Vue 3                       | `@web-canvas-ui/vue`          |
+| Svelte 5+                   | `@web-canvas-ui/svelte`       |
+| Angular 17+                 | `@web-canvas-ui/angular`      |
+| uni-app x                   | `@web-canvas-ui/uniapp`       |
 | React Native (experimental) | `@web-canvas-ui/react-native` |
 
 组件必须放在对应适配器的 Canvas 容器内，并使用该框架入口导出的场景组件。不要在 Canvas 场景里放普通 DOM 元素。

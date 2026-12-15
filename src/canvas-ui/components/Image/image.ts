@@ -36,7 +36,10 @@ export function drawImage(context: CanvasRenderingContext2D, props: ImageProps):
     context.restore();
 }
 
-function mediaDimension(image: CanvasImageSource, natural: 'naturalWidth' | 'naturalHeight'): number {
+function mediaDimension(
+    image: CanvasImageSource,
+    natural: 'naturalWidth' | 'naturalHeight',
+): number {
     if (natural in image) return number(Reflect.get(image, natural), 0);
     const dimension = natural === 'naturalWidth' ? 'width' : 'height';
     return number(Reflect.get(image, dimension), 0);

@@ -714,17 +714,18 @@ export function accessibilitySnapshot(
         order,
         alerts,
         ...(core.inputBridge.requiresFunctionalControls ? { dropdownPopups } : {}),
-        dialog: modal && !functionalOnly
-            ? {
-                  id: accessibilityId(modal),
-                  label: label(modal, String(modal.props.title ?? 'Dialog')),
-                  cancel: () => {
-                      const callback = modal.props.onCancel;
-                      if (typeof callback === 'function') callback();
-                      changed();
-                  },
-              }
-            : undefined,
+        dialog:
+            modal && !functionalOnly
+                ? {
+                      id: accessibilityId(modal),
+                      label: label(modal, String(modal.props.title ?? 'Dialog')),
+                      cancel: () => {
+                          const callback = modal.props.onCancel;
+                          if (typeof callback === 'function') callback();
+                          changed();
+                      },
+                  }
+                : undefined,
     };
 }
 import { isButtonKind } from '../components/shared';

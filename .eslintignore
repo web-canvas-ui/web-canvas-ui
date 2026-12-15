@@ -1,5 +1,8 @@
 dist/
+.svelte-kit/
+docs/_site/
 node_modules/
 coverage/
+docs/assets/component-demo.js
 *.min.js
 *.svelte

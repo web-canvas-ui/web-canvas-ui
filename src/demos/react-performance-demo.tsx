@@ -273,15 +273,15 @@ function PerformanceDemo() {
             <div className="performance-canvas">
                 <div
                     style={{
-                        width: layout === 'direct' ? CANVAS_WIDTH : (VIEWPORT_WIDTH + 2),
-                        height: layout === 'direct' ? CANVAS_HEIGHT : (VIEWPORT_HEIGHT + 2),
+                        width: layout === 'direct' ? CANVAS_WIDTH : VIEWPORT_WIDTH + 2,
+                        height: layout === 'direct' ? CANVAS_HEIGHT : VIEWPORT_HEIGHT + 2,
                         overflow: 'hidden',
                     }}
                 >
                     <Canvas
                         key={layout}
-                        width={ layout === 'direct' ? CANVAS_WIDTH : (VIEWPORT_WIDTH + 2)}
-                        height={ layout === 'direct' ? CANVAS_HEIGHT : (VIEWPORT_HEIGHT + 2)}
+                        width={layout === 'direct' ? CANVAS_WIDTH : VIEWPORT_WIDTH + 2}
+                        height={layout === 'direct' ? CANVAS_HEIGHT : VIEWPORT_HEIGHT + 2}
                         ariaLabel="混合组件性能测试画布"
                         staticCache={staticCache}
                         onFrame={onFrame}

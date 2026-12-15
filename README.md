@@ -62,13 +62,13 @@ OR
 
 `web-canvas-ui` uses a “core engine + framework adapters” architecture. Use `@web-canvas-ui/uniapp` in a uni-app x project; the stable entries require React 18+, Vue 3, Svelte 5+, or Angular 17+ as appropriate. The experimental React Native entry requires React Native 0.81+ with the New Architecture and `react-native-webgpu`.
 
-| Framework                   | Entry                        |
-| --------------------------- | ---------------------------- |
-| React                       | `@web-canvas-ui/react`       |
-| Vue 3                       | `@web-canvas-ui/vue`         |
-| Svelte 5+                   | `@web-canvas-ui/svelte`      |
-| Angular 17+                 | `@web-canvas-ui/angular`     |
-| uni-app x                   | `@web-canvas-ui/uniapp`      |
+| Framework                   | Entry                         |
+| --------------------------- | ----------------------------- |
+| React                       | `@web-canvas-ui/react`        |
+| Vue 3                       | `@web-canvas-ui/vue`          |
+| Svelte 5+                   | `@web-canvas-ui/svelte`       |
+| Angular 17+                 | `@web-canvas-ui/angular`      |
+| uni-app x                   | `@web-canvas-ui/uniapp`       |
 | React Native (experimental) | `@web-canvas-ui/react-native` |
 
 Components must be placed inside the corresponding adapter's Canvas container and use the scene components exported by that framework's entry. Do not place plain DOM elements inside a Canvas scene.

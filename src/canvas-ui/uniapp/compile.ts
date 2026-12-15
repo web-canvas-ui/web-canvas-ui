@@ -8,10 +8,12 @@ function isVueVNode(value: unknown): value is VueVNode {
     if (!value || typeof value !== 'object') return false;
     const vnode = value as Record<string, unknown>;
     if (vnode.__v_isVNode === true) return true;
-    return Object.hasOwn(vnode, 'type') &&
+    return (
+        Object.hasOwn(vnode, 'type') &&
         (Object.hasOwn(vnode, 'props') ||
             Object.hasOwn(vnode, 'key') ||
-            Object.hasOwn(vnode, 'children'));
+            Object.hasOwn(vnode, 'children'))
+    );
 }
 
 export function compileVueChildren(children: unknown): VNode[] {

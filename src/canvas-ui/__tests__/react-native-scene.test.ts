@@ -1168,9 +1168,14 @@ describe('React Native WebGPU scene', () => {
         const repeated = reuseNativeVirtualGrids(grid('first', click), first);
         expect(layout(repeated)).toBe(original);
         expect(layout(reuseNativeVirtualGrids(grid('second', click), repeated))).not.toBe(original);
-        expect(layout(reuseNativeVirtualGrids(grid('first', () => {}), repeated))).not.toBe(
-            original,
-        );
+        expect(
+            layout(
+                reuseNativeVirtualGrids(
+                    grid('first', () => {}),
+                    repeated,
+                ),
+            ),
+        ).not.toBe(original);
     });
 
     it('does not reuse native grid children with mutable object props', () => {

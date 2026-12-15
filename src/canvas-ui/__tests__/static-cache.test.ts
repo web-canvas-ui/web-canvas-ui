@@ -1525,15 +1525,27 @@ describe('static layer cache', () => {
                 type: 'flex',
                 key: 'flex',
                 props: { x: 100, y: 100, width, gap: 10 },
-                children: [{
-                    type: 'stack',
-                    key: 'stack',
-                    props: { gap: 10 },
-                    children: [
-                        { type: 'button', key: 'a', props: { width: 80, text: 'A' }, children: [] },
-                        { type: 'button', key: 'b', props: { width: 80, text: 'B' }, children: [] },
-                    ],
-                }],
+                children: [
+                    {
+                        type: 'stack',
+                        key: 'stack',
+                        props: { gap: 10 },
+                        children: [
+                            {
+                                type: 'button',
+                                key: 'a',
+                                props: { width: 80, text: 'A' },
+                                children: [],
+                            },
+                            {
+                                type: 'button',
+                                key: 'b',
+                                props: { width: 80, text: 'B' },
+                                children: [],
+                            },
+                        ],
+                    },
+                ],
             },
             {
                 type: 'scrollView',
@@ -1546,7 +1558,10 @@ describe('static layer cache', () => {
                     scrollbarTrackColor: {
                         type: 'linear',
                         direction: 'vertical',
-                        stops: [{ offset: 0, color }, { offset: 1, color: '#fff' }],
+                        stops: [
+                            { offset: 0, color },
+                            { offset: 1, color: '#fff' },
+                        ],
                     },
                 },
                 children: [{ type: 'rect', key: null, props: { y: 150 }, children: [] }],
@@ -1588,17 +1603,21 @@ describe('static layer cache', () => {
             setOverlayVisible: vi.fn(),
             destroy: vi.fn(),
         });
-        const tree = (value: string): VNode[] => [{
-            type: 'flex',
-            key: 'flex',
-            props: { x: 100, y: 100, width: 300 },
-            children: [{
-                type: 'radio',
-                key: 'choice',
-                props: { options: ['A', 'B'], value },
-                children: [],
-            }],
-        }];
+        const tree = (value: string): VNode[] => [
+            {
+                type: 'flex',
+                key: 'flex',
+                props: { x: 100, y: 100, width: 300 },
+                children: [
+                    {
+                        type: 'radio',
+                        key: 'choice',
+                        props: { options: ['A', 'B'], value },
+                        children: [],
+                    },
+                ],
+            },
+        ];
         engine.setStaticCacheEnabled(true);
         engine.update(tree('A'));
         engine.render();

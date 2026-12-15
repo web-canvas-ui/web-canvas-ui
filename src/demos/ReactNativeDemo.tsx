@@ -1,4 +1,4 @@
-import { useRef, useState,useMemo,useEffect } from 'react';
+import { useRef, useState, useMemo, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import {
     Alert,
@@ -70,10 +70,7 @@ export default function App() {
     const [dialogResult, setDialogResult] = useState('尚未确认');
     const [popoverOpen, setPopoverOpen] = useState(false);
     const [popoverValue, setPopoverValue] = useState('');
-    const [scrollClicks, setScrollClicks] = useState(0);
     const [scrollOffset, setScrollOffset] = useState(0);
-    const [gridOffset, setGridOffset] = useState(0);
-    const [gridClicks, setGridClicks] = useState(0);
     const [groupClicks, setGroupClicks] = useState(0);
     const [enabled, setEnabled] = useState(false);
     const [volume, setVolume] = useState(40);
@@ -99,7 +96,7 @@ export default function App() {
         setDialogOpen(false);
         scrollRef.current?.scrollTo({ y: dialogReturnScroll.current, animated: false });
     };
-        const grid = useMemo(
+    const grid = useMemo(
         () => (
             <Grid
                 x={44}
@@ -114,7 +111,12 @@ export default function App() {
                 <GridItem columnSpan={2} backgroundColor={'#ccc'}>
                     <Rect width={span2Width} height={40} color="#ff0000" />
                     <CanvasText y={6} width={span2Width} text="跨两列的内容组" />
-                    <CanvasText y={24} textAlign={'center'} width={span2Width} text="跨两列的内容组" />
+                    <CanvasText
+                        y={24}
+                        textAlign={'center'}
+                        width={span2Width}
+                        text="跨两列的内容组"
+                    />
                 </GridItem>
                 <GridItem backgroundColor={'#ddd'}>
                     <Rect width={80} height={40} color="#d5e5ff" />
@@ -174,7 +176,7 @@ export default function App() {
             ],
         },
     ];
-    
+
     const getGridItemWidth = ({
         width,
         columns,
@@ -189,7 +191,7 @@ export default function App() {
         const cellWidth = (width - gap * (columns - 1)) / columns;
         return cellWidth * columnSpan + gap * (columnSpan - 1);
     };
-    
+
     useEffect(() => {
         const w = getGridItemWidth({ width: gridWidth, columns: 3, gap: 8, columnSpan: 2 });
         setSpan2Width(w);
@@ -763,9 +765,11 @@ export default function App() {
                         />
                         <CanvasText y={44} width={380} text="滚动内容第二行" color={textColor} />
                         <Stack y={88} gap={24}>
-                            {[1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9].map((_, index) => (
-                                <Input key={index} placeholder={`邮箱${index + 1}`} />
-                            ))}
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(
+                                (_, index) => (
+                                    <Input key={index} placeholder={`邮箱${index + 1}`} />
+                                ),
+                            )}
                         </Stack>
                     </CanvasScrollView>
                     <Group x={44} y={3400}>
@@ -783,7 +787,14 @@ export default function App() {
                                 text={`点击：${groupClicks}`}
                                 color={textColor}
                             />
-                            <Input x={170} y={40} width={120} flexGrow={1} flexShrink={1} placeholder="Flex 搜索" />
+                            <Input
+                                x={170}
+                                y={40}
+                                width={120}
+                                flexGrow={1}
+                                flexShrink={1}
+                                placeholder="Flex 搜索"
+                            />
                         </Group>
                     </Group>
                     <Tooltip x={44} y={3550} text="这是 Tooltip 提示">

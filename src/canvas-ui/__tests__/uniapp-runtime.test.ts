@@ -12,11 +12,7 @@ import { CanvasEngine } from '../engine';
 import { h } from 'vue';
 import { GlassTabs } from '../uniapp/components';
 import { compileVueChildren } from '../uniapp/compile';
-import {
-    getCanvasImage,
-    registerCanvasImageProvider,
-    subscribeCanvasImage,
-} from '../image-assets';
+import { getCanvasImage, registerCanvasImageProvider, subscribeCanvasImage } from '../image-assets';
 import { UniAppImageProvider } from '../uniapp/image-assets';
 import type { CanvasPointerEvent, InputEvents, InputLayout, TextControlProps } from '../types';
 
@@ -80,11 +76,14 @@ describe('UniApp runtime adapter', () => {
             onload: null as (() => void) | null,
             onerror: null as (() => void) | null,
         };
-        vi.stubGlobal('Image', class {
-            constructor() {
-                return browserImage;
-            }
-        });
+        vi.stubGlobal(
+            'Image',
+            class {
+                constructor() {
+                    return browserImage;
+                }
+            },
+        );
         const browserLoaded = vi.fn();
         const nativeLoaded = vi.fn();
         const disposeBrowser = subscribeCanvasImage('separate.png', browserLoaded);
@@ -138,10 +137,15 @@ describe('UniApp runtime adapter', () => {
     });
 
     it('initializes GlassTabs selection from the template default-value prop', () => {
-        const nodes = compileVueChildren(h(GlassTabs, {
-            'default-value': 'week',
-            options: [{ label: '日', value: 'day' }, { label: '周', value: 'week' }],
-        }));
+        const nodes = compileVueChildren(
+            h(GlassTabs, {
+                'default-value': 'week',
+                options: [
+                    { label: '日', value: 'day' },
+                    { label: '周', value: 'week' },
+                ],
+            }),
+        );
         const bridge = new UniInputBridge();
         const engine = new CanvasEngine(
             { canvas: { width: 200, height: 100 } } as CanvasRenderingContext2D,
@@ -150,14 +154,19 @@ describe('UniApp runtime adapter', () => {
         engine.setAccessibilityEnabled(true);
         engine.update(nodes);
         expect(engine.scene.children[0].props.value).toBe('week');
-        expect(bridge.accessibilitySnapshot().controls.find((control) => control.label === '周'))
-            .toMatchObject({ checked: true, pointerInteractive: false });
+        expect(
+            bridge.accessibilitySnapshot().controls.find((control) => control.label === '周'),
+        ).toMatchObject({ checked: true, pointerInteractive: false });
         engine.destroy();
-        expect(() => compileVueChildren(h(GlassTabs, {
-            'default-value': 'day',
-            defaultValue: 'week',
-            options: ['day', 'week'],
-        }))).toThrow('Conflicting defaultValue and default-value values.');
+        expect(() =>
+            compileVueChildren(
+                h(GlassTabs, {
+                    'default-value': 'day',
+                    defaultValue: 'week',
+                    options: ['day', 'week'],
+                }),
+            ),
+        ).toThrow('Conflicting defaultValue and default-value values.');
     });
 
     it('compiles structural VNodes without vue isVNode', () => {
@@ -165,7 +174,10 @@ describe('UniApp runtime adapter', () => {
             type: GlassTabs,
             props: {
                 'default-value': 'week',
-                options: [{ label: '日', value: 'day' }, { label: '周', value: 'week' }],
+                options: [
+                    { label: '日', value: 'day' },
+                    { label: '周', value: 'week' },
+                ],
             },
             key: null,
             children: null,
@@ -282,15 +294,22 @@ describe('UniApp runtime adapter', () => {
             releasePointerCapture: () => {},
             hasPointerCapture: () => false,
         };
-        const engine = new CanvasEngine(
-            { canvas } as unknown as CanvasRenderingContext2D,
-            bridge,
-        );
+        const engine = new CanvasEngine({ canvas } as unknown as CanvasRenderingContext2D, bridge);
         const changed = vi.fn();
         const underneath = vi.fn();
         engine.update([
-            { type: 'dropdown', key: null, props: { searchable: true, options: ['Alpha', 'Beta'], onChange: changed }, children: [] },
-            { type: 'button', key: null, props: { x: 0, y: 72, text: 'Underneath', onClick: underneath }, children: [] },
+            {
+                type: 'dropdown',
+                key: null,
+                props: { searchable: true, options: ['Alpha', 'Beta'], onChange: changed },
+                children: [],
+            },
+            {
+                type: 'button',
+                key: null,
+                props: { x: 0, y: 72, text: 'Underneath', onClick: underneath },
+                children: [],
+            },
         ]);
         const click = (x: number, y: number) => {
             const event = {
@@ -343,19 +362,27 @@ describe('UniApp runtime adapter', () => {
             );
             engine.setAccessibilityEnabled(accessibility);
             const onPageSizeChange = vi.fn();
-            engine.update([{
-                type: 'pagination',
-                key: null,
-                props: { total: 100, onPageSizeChange },
-                children: [],
-            }]);
-            const dropdown = engine.scene.children[0].children.find((node) => node.type === 'dropdown');
+            engine.update([
+                {
+                    type: 'pagination',
+                    key: null,
+                    props: { total: 100, onPageSizeChange },
+                    children: [],
+                },
+            ]);
+            const dropdown = engine.scene.children[0].children.find(
+                (node) => node.type === 'dropdown',
+            );
             expect(dropdown).toBeDefined();
             const x = Number(dropdown!.props.x) + 10;
             const click = (y: number) => {
                 const event = {
-                    currentTarget: canvas, clientX: x, clientY: y, pointerId: 1,
-                    pointerType: 'mouse', preventDefault: () => {},
+                    currentTarget: canvas,
+                    clientX: x,
+                    clientY: y,
+                    pointerId: 1,
+                    pointerType: 'mouse',
+                    preventDefault: () => {},
                 } as CanvasPointerEvent;
                 engine.pointerDown(event);
                 engine.pointerUp(event);
@@ -377,12 +404,14 @@ describe('UniApp runtime adapter', () => {
             bridge,
         );
         const changed = vi.fn();
-        engine.update([{
-            type: 'inputNumber',
-            key: null,
-            props: { defaultValue: 1, min: 0, max: 2, step: 0.5, onChange: changed },
-            children: [],
-        }]);
+        engine.update([
+            {
+                type: 'inputNumber',
+                key: null,
+                props: { defaultValue: 1, min: 0, max: 2, step: 0.5, onChange: changed },
+                children: [],
+            },
+        ]);
         let controls = bridge.accessibilitySnapshot().controls;
         expect(controls.map((control) => control.label)).toEqual([
             'Increase number',
@@ -412,7 +441,9 @@ describe('UniApp runtime adapter', () => {
         );
         const onClick = vi.fn();
         engine.setAccessibilityEnabled(true);
-        engine.update([{ type: 'button', key: null, props: { text: 'Save', onClick }, children: [] }]);
+        engine.update([
+            { type: 'button', key: null, props: { text: 'Save', onClick }, children: [] },
+        ]);
         const control = bridge.accessibilitySnapshot().controls[0];
         const button = engine.scene.children[0];
         control.setPressed?.(true);
@@ -441,12 +472,12 @@ describe('UniApp runtime adapter', () => {
             { name: 'cover.png', path: '/tmp/cover.png', size: 12, type: 'image' },
             { name: 'clip.mp4', path: '/tmp/clip.mp4', size: 34, type: 'video' },
         ];
-        const chooseFile = vi.fn((options: {
-            success(result: {
-                tempFiles: Array<{ name: string; path: string; size: number; type: string }>;
-            }): void;
-        }) =>
-            options.success({ tempFiles: selectedFiles }),
+        const chooseFile = vi.fn(
+            (options: {
+                success(result: {
+                    tempFiles: Array<{ name: string; path: string; size: number; type: string }>;
+                }): void;
+            }) => options.success({ tempFiles: selectedFiles }),
         );
         vi.stubGlobal('uni', { chooseFile });
         const selected = vi.fn();
@@ -505,12 +536,14 @@ describe('UniApp runtime adapter', () => {
             new UniInputBridge(),
         );
         const selected = vi.fn();
-        engine.update([{
-            type: 'upload',
-            key: null,
-            props: { multiple: true, accept: 'image/jpeg,audio/mpeg', onChange: selected },
-            children: [],
-        }]);
+        engine.update([
+            {
+                type: 'upload',
+                key: null,
+                props: { multiple: true, accept: 'image/jpeg,audio/mpeg', onChange: selected },
+                children: [],
+            },
+        ]);
         const event = {
             currentTarget: canvas,
             clientX: 10,
@@ -560,7 +593,13 @@ describe('UniApp runtime adapter', () => {
         const seek = vi.fn();
         vi.stubGlobal('uni', { createVideoContext: () => ({ seek }) });
         const bridge = new UniInputBridge();
-        const resource = bridge.mountVideo('video:test', '/tmp/demo.mp4', vi.fn(), vi.fn(), vi.fn());
+        const resource = bridge.mountVideo(
+            'video:test',
+            '/tmp/demo.mp4',
+            vi.fn(),
+            vi.fn(),
+            vi.fn(),
+        );
 
         bridge.videoEntries()[0].state.update({ currentTime: 3 });
         expect(resource.video.currentTime).toBe(3);

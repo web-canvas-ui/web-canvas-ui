@@ -8,13 +8,13 @@
 
 ![虛擬 DOM、真實 DOM 與 Canvas UI 繪製效能比較](./docs/assets/performance-comparison-chart.zh-TW.png)
 
-| 指標 | 真實 DOM | 虛擬 DOM | Canvas UI | 優勢 |
-| ---- | -------- | -------- | --------- | ---- |
-| 首次繪製 (10k 個元素) | 139.2 ms | 418.3 ms | 143.5 ms | Canvas 約等同原生 DOM；虛擬 DOM 慢約 3 倍 |
-| 閒置 FPS (1k 個節點) | 58.2 | 55.8 | 59.5 | 三種方式皆接近 60 FPS 上限 |
-| 閒置 FPS (10k 個節點) | 42.5 | 28.3 | 58.7 | DOM 效能大幅下降時，Canvas 仍維持高 FPS |
-| 動畫 FPS (1k 個節點) | 56.8 | 52.1 | 58.9 | Canvas 略勝 |
-| 動畫 FPS (10k 個節點) | 35.2 | 18.7 | 55.3 | Canvas 優勢明顯：接近虛擬 DOM 的 3 倍 |
+| 指標                  | 真實 DOM | 虛擬 DOM | Canvas UI | 優勢                                      |
+| --------------------- | -------- | -------- | --------- | ----------------------------------------- |
+| 首次繪製 (10k 個元素) | 139.2 ms | 418.3 ms | 143.5 ms  | Canvas 約等同原生 DOM；虛擬 DOM 慢約 3 倍 |
+| 閒置 FPS (1k 個節點)  | 58.2     | 55.8     | 59.5      | 三種方式皆接近 60 FPS 上限                |
+| 閒置 FPS (10k 個節點) | 42.5     | 28.3     | 58.7      | DOM 效能大幅下降時，Canvas 仍維持高 FPS   |
+| 動畫 FPS (1k 個節點)  | 56.8     | 52.1     | 58.9      | Canvas 略勝                               |
+| 動畫 FPS (10k 個節點) | 35.2     | 18.7     | 55.3      | Canvas 優勢明顯：接近虛擬 DOM 的 3 倍     |
 
 Canvas UI 的核心優勢一目了然：
 <ol>
@@ -55,13 +55,13 @@ npm run dev
 
 `web-canvas-ui` 採用「核心引擎 + 框架介面卡」架構。uni-app x 專案請使用 `@web-canvas-ui/uniapp`；其他入口分別適用於 React 18+、Vue 3、Svelte 5+ 和 Angular 17+。
 
-| 框架        | 入口                     |
-| ----------- | ------------------------ |
-| React       | `@web-canvas-ui/react`   |
-| Vue 3       | `@web-canvas-ui/vue`      |
-| Svelte 5+   | `@web-canvas-ui/svelte`   |
-| Angular 17+ | `@web-canvas-ui/angular`  |
-| uni-app x      | `@web-canvas-ui/uniapp`   |
+| 框架                        | 入口                          |
+| --------------------------- | ----------------------------- |
+| React                       | `@web-canvas-ui/react`        |
+| Vue 3                       | `@web-canvas-ui/vue`          |
+| Svelte 5+                   | `@web-canvas-ui/svelte`       |
+| Angular 17+                 | `@web-canvas-ui/angular`      |
+| uni-app x                   | `@web-canvas-ui/uniapp`       |
 | React Native (experimental) | `@web-canvas-ui/react-native` |
 
 元件必須放在對應介面卡的 Canvas 容器內，並使用該框架入口匯出的場景元件。不要在 Canvas 場景裡放一般 DOM 元素。

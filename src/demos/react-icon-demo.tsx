@@ -33,7 +33,8 @@ function IconGallery() {
         <div style={{ fontFamily: 'sans-serif', padding: 24, maxWidth: 900 }}>
             <h1 style={{ marginBottom: 4 }}>Canvas UI · Icon Gallery</h1>
             <p style={{ marginTop: 0, color: '#666' }}>
-                All {ICON_NAMES.length} built-in icons rendered onto a single <code>&lt;canvas&gt;</code>.
+                All {ICON_NAMES.length} built-in icons rendered onto a single{' '}
+                <code>&lt;canvas&gt;</code>.
             </p>
             <div style={{ marginBottom: 12 }}>
                 <button

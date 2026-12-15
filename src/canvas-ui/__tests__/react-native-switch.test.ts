@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { SwitchProps as SharedSwitchProps } from '../components/Switch';
 import type { SwitchProps } from '../react-native/components/types';
 import {

@@ -41,8 +41,6 @@ React Native Web 中点击画布外部会触发表单失焦校验。原生平台
 包住 Canvas 和周围的原生控件，以检测外部触摸：
 
 ```tsx
-<CanvasTouchRoot style={{ flex: 1 }}>
-    {/* Canvas 和周围的原生控件 */}
-</CanvasTouchRoot>
+<CanvasTouchRoot style={{ flex: 1 }}>{/* Canvas 和周围的原生控件 */}</CanvasTouchRoot>
 ```
 {% endraw %}

@@ -26,7 +26,7 @@ function DemoApp() {
                 height={420}
                 ariaLabel="React canvas demo"
                 style={{ border: '1px solid #ddd', borderRadius: 12 }}
-                className='brand'
+                className="brand"
             >
                 <Rect
                     x={16}

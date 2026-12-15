@@ -8,13 +8,13 @@ Canvas 2D ベースの宣言的コンポーネントライブラリで、**React
 
 ![仮想 DOM・実 DOM・Canvas UI の描画性能比較](./docs/assets/performance-comparison-chart.ja.png)
 
-| 指標 | 実 DOM | 仮想 DOM | Canvas UI | 優位性 |
-| ---- | ------ | -------- | --------- | ------ |
-| 初回描画 (10k 要素) | 139.2 ms | 418.3 ms | 143.5 ms | Canvas はネイティブ DOM とほぼ同等、仮想 DOM は約 3 倍遅い |
-| アイドル時 FPS (1k ノード) | 58.2 | 55.8 | 59.5 | 3 方式とも 60 FPS の上限に近い |
-| アイドル時 FPS (10k ノード) | 42.5 | 28.3 | 58.7 | DOM の FPS が大きく低下する一方、Canvas は高い FPS を維持 |
-| アニメーション時 FPS (1k ノード) | 56.8 | 52.1 | 58.9 | Canvas がわずかに優位 |
-| アニメーション時 FPS (10k ノード) | 35.2 | 18.7 | 55.3 | Canvas が大幅に優位：仮想 DOM の約 3 倍 |
+| 指標                              | 実 DOM   | 仮想 DOM | Canvas UI | 優位性                                                     |
+| --------------------------------- | -------- | -------- | --------- | ---------------------------------------------------------- |
+| 初回描画 (10k 要素)               | 139.2 ms | 418.3 ms | 143.5 ms  | Canvas はネイティブ DOM とほぼ同等、仮想 DOM は約 3 倍遅い |
+| アイドル時 FPS (1k ノード)        | 58.2     | 55.8     | 59.5      | 3 方式とも 60 FPS の上限に近い                             |
+| アイドル時 FPS (10k ノード)       | 42.5     | 28.3     | 58.7      | DOM の FPS が大きく低下する一方、Canvas は高い FPS を維持  |
+| アニメーション時 FPS (1k ノード)  | 56.8     | 52.1     | 58.9      | Canvas がわずかに優位                                      |
+| アニメーション時 FPS (10k ノード) | 35.2     | 18.7     | 55.3      | Canvas が大幅に優位：仮想 DOM の約 3 倍                    |
 
 Canvas UI の主な利点は一目瞭然です：
 <ol>
@@ -55,13 +55,13 @@ npm run dev
 
 `web-canvas-ui` は「コアエンジン + フレームワークアダプター」のアーキテクチャを採用しています。uni-app x プロジェクトでは `@web-canvas-ui/uniapp` を使用してください。ほかのエントリは React 18+、Vue 3、Svelte 5+、Angular 17+ に対応します。
 
-| フレームワーク | エントリ                 |
-| -------------- | ------------------------ |
-| React          | `@web-canvas-ui/react`   |
-| Vue 3          | `@web-canvas-ui/vue`     |
-| Svelte 5+      | `@web-canvas-ui/svelte`  |
-| Angular 17+    | `@web-canvas-ui/angular` |
-| uni-app x      | `@web-canvas-ui/uniapp`  |
+| フレームワーク              | エントリ                      |
+| --------------------------- | ----------------------------- |
+| React                       | `@web-canvas-ui/react`        |
+| Vue 3                       | `@web-canvas-ui/vue`          |
+| Svelte 5+                   | `@web-canvas-ui/svelte`       |
+| Angular 17+                 | `@web-canvas-ui/angular`      |
+| uni-app x                   | `@web-canvas-ui/uniapp`       |
 | React Native (experimental) | `@web-canvas-ui/react-native` |
 
 コンポーネントは対応するアダプターの Canvas コンテナ内に配置し、そのフレームワークのエントリからエクスポートされたシーンコンポーネントを使用してください。Canvas シーン内に通常の DOM 要素を配置しないでください。

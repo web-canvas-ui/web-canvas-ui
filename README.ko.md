@@ -8,13 +8,13 @@ Canvas 2D 기반 선언형 컴포넌트 라이브러리로 **React**, **Vue 3**,
 
 ![가상 DOM, 실제 DOM 및 Canvas UI 렌더링 성능 비교](./docs/assets/performance-comparison-chart.ko.png)
 
-| 지표 | 실제 DOM | 가상 DOM | Canvas UI | 장점 |
-| ---- | -------- | -------- | --------- | ---- |
-| 첫 렌더링 (10k 요소) | 139.2 ms | 418.3 ms | 143.5 ms | Canvas는 네이티브 DOM과 비슷하고 가상 DOM보다 약 3배 빠름 |
-| 유휴 FPS (1k 노드) | 58.2 | 55.8 | 59.5 | 세 방식 모두 60 FPS 상한에 가까움 |
-| 유휴 FPS (10k 노드) | 42.5 | 28.3 | 58.7 | DOM 성능이 크게 떨어져도 Canvas는 높은 FPS를 유지 |
-| 애니메이션 FPS (1k 노드) | 56.8 | 52.1 | 58.9 | Canvas가 약간 앞섬 |
-| 애니메이션 FPS (10k 노드) | 35.2 | 18.7 | 55.3 | Canvas의 우위가 큼: 가상 DOM보다 거의 3배 높음 |
+| 지표                      | 실제 DOM | 가상 DOM | Canvas UI | 장점                                                      |
+| ------------------------- | -------- | -------- | --------- | --------------------------------------------------------- |
+| 첫 렌더링 (10k 요소)      | 139.2 ms | 418.3 ms | 143.5 ms  | Canvas는 네이티브 DOM과 비슷하고 가상 DOM보다 약 3배 빠름 |
+| 유휴 FPS (1k 노드)        | 58.2     | 55.8     | 59.5      | 세 방식 모두 60 FPS 상한에 가까움                         |
+| 유휴 FPS (10k 노드)       | 42.5     | 28.3     | 58.7      | DOM 성능이 크게 떨어져도 Canvas는 높은 FPS를 유지         |
+| 애니메이션 FPS (1k 노드)  | 56.8     | 52.1     | 58.9      | Canvas가 약간 앞섬                                        |
+| 애니메이션 FPS (10k 노드) | 35.2     | 18.7     | 55.3      | Canvas의 우위가 큼: 가상 DOM보다 거의 3배 높음            |
 
 Canvas UI의 핵심 장점은 다음과 같습니다:
 <ol>
@@ -55,13 +55,13 @@ npm run dev
 
 `web-canvas-ui`는 “코어 엔진 + 프레임워크 어댑터” 아키텍처를 사용합니다. uni-app x 프로젝트에는 `@web-canvas-ui/uniapp`을 사용하고, 다른 entry는 각각 React 18+, Vue 3, Svelte 5+, Angular 17+에 사용하세요.
 
-| 프레임워크  | Entry                    |
-| ----------- | ------------------------ |
-| React       | `@web-canvas-ui/react`   |
-| Vue 3       | `@web-canvas-ui/vue`      |
-| Svelte 5+   | `@web-canvas-ui/svelte`   |
-| Angular 17+ | `@web-canvas-ui/angular`  |
-| uni-app x   | `@web-canvas-ui/uniapp`   |
+| 프레임워크                  | Entry                         |
+| --------------------------- | ----------------------------- |
+| React                       | `@web-canvas-ui/react`        |
+| Vue 3                       | `@web-canvas-ui/vue`          |
+| Svelte 5+                   | `@web-canvas-ui/svelte`       |
+| Angular 17+                 | `@web-canvas-ui/angular`      |
+| uni-app x                   | `@web-canvas-ui/uniapp`       |
 | React Native (experimental) | `@web-canvas-ui/react-native` |
 
 컴포넌트는 해당 어댑터의 Canvas 컨테이너 안에 배치하고, 해당 프레임워크 entry가 export하는 scene 컴포넌트를 사용해야 합니다. Canvas scene 안에 일반 DOM 요소를 넣지 마세요.

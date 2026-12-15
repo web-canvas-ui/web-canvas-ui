@@ -113,8 +113,7 @@ function isFormValue(value: unknown): value is FormValue {
         typeof value === 'boolean' ||
         (typeof value === 'number' && Number.isFinite(value)) ||
         (Array.isArray(value) &&
-            (value.every((item) => typeof item === 'string') ||
-                value.every(isFormFile)))
+            (value.every((item) => typeof item === 'string') || value.every(isFormFile)))
     );
 }
 
@@ -248,11 +247,7 @@ function validFieldValue(kind: ComponentKind, value: FormValue): boolean {
     if (kind === 'inputNumber') return value === null || typeof value === 'number';
     if (isCheckboxKind(kind))
         return Array.isArray(value) && value.every((item) => typeof item === 'string');
-    if (kind === 'upload')
-        return (
-            Array.isArray(value) &&
-            value.every(isFormFile)
-        );
+    if (kind === 'upload') return Array.isArray(value) && value.every(isFormFile);
     if (isSwitchKind(kind)) return typeof value === 'boolean';
     if (isSliderKind(kind)) return typeof value === 'number';
     return typeof value === 'string';

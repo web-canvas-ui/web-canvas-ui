@@ -229,7 +229,9 @@ export const Canvas = defineComponent({
                     const nextChildren = visit(node.children, path);
                     if (
                         nextProps === node.props &&
-                        nextChildren.every((child, childIndex) => child === node.children[childIndex])
+                        nextChildren.every(
+                            (child, childIndex) => child === node.children[childIndex],
+                        )
                     ) {
                         callbackFreeNodes.add(node);
                         return node;
@@ -305,23 +307,28 @@ export const Canvas = defineComponent({
             }
             const query = uni.createSelectorQuery?.();
             if (!query) {
-                console.error('[canvas-ui/uniapp] Cannot determine canvas bounds for touch events.');
+                console.error(
+                    '[canvas-ui/uniapp] Cannot determine canvas bounds for touch events.',
+                );
                 return;
             }
             pendingTouchEvents = [down];
             const scopedQuery = instance?.proxy ? query.in(instance.proxy) : query;
-            scopedQuery.select(`#${canvasId}`).boundingClientRect((bounds) => {
-                const events = pendingTouchEvents;
-                pendingTouchEvents = null;
-                if (!mounted || !events) return;
-                if (!bounds || !bounds.width || !bounds.height) {
-                    console.error('[canvas-ui/uniapp] Failed to measure canvas bounds.');
-                    return;
-                }
-                canvasBounds = bounds;
-                touchBoundsReady = true;
-                events.forEach((dispatch) => dispatch());
-            }).exec();
+            scopedQuery
+                .select(`#${canvasId}`)
+                .boundingClientRect((bounds) => {
+                    const events = pendingTouchEvents;
+                    pendingTouchEvents = null;
+                    if (!mounted || !events) return;
+                    if (!bounds || !bounds.width || !bounds.height) {
+                        console.error('[canvas-ui/uniapp] Failed to measure canvas bounds.');
+                        return;
+                    }
+                    canvasBounds = bounds;
+                    touchBoundsReady = true;
+                    events.forEach((dispatch) => dispatch());
+                })
+                .exec();
         };
         const touchMove = (event: UniTouchEvent, overlay = false) => {
             const normalized = pointerEvent(event, 'touch', false, overlay);
@@ -760,30 +767,36 @@ export const Canvas = defineComponent({
                                   control.blur?.();
                               },
                               onPointerdown:
-                                  (control.pressedFeedback || control.setPressed) && !control.disabled
+                                  (control.pressedFeedback || control.setPressed) &&
+                                  !control.disabled
                                       ? () => startPressed(control)
                                       : undefined,
                               onTouchstart:
-                                  (control.pressedFeedback || control.setPressed) && !control.disabled
+                                  (control.pressedFeedback || control.setPressed) &&
+                                  !control.disabled
                                       ? () => startPressed(control)
                                       : undefined,
-                              onPointerup: control.pressedFeedback || control.setPressed
-                                  ? () => releasePressed(control.id)
-                                  : undefined,
-                              onPointercancel: control.pressedFeedback || control.setPressed
-                                  ? () => releasePressed(control.id)
-                                  : undefined,
+                              onPointerup:
+                                  control.pressedFeedback || control.setPressed
+                                      ? () => releasePressed(control.id)
+                                      : undefined,
+                              onPointercancel:
+                                  control.pressedFeedback || control.setPressed
+                                      ? () => releasePressed(control.id)
+                                      : undefined,
                               onPointermove: (event: PointerEvent) => pointerMove(event, true),
                               onPointerleave: (event: PointerEvent) => {
                                   releasePressed(control.id);
                                   pointerLeave(event);
                               },
-                              onTouchend: control.pressedFeedback || control.setPressed
-                                  ? () => releasePressed(control.id)
-                                  : undefined,
-                              onTouchcancel: control.pressedFeedback || control.setPressed
-                                  ? () => releasePressed(control.id)
-                                  : undefined,
+                              onTouchend:
+                                  control.pressedFeedback || control.setPressed
+                                      ? () => releasePressed(control.id)
+                                      : undefined,
+                              onTouchcancel:
+                                  control.pressedFeedback || control.setPressed
+                                      ? () => releasePressed(control.id)
+                                      : undefined,
                               onKeydown: (event: KeyboardEvent) => {
                                   const key = event.key;
                                   if (key === 'Enter' || key === ' ') startPressed(control);
@@ -952,9 +965,7 @@ export const Canvas = defineComponent({
                             }),
                         onError: (event: { detail?: { errMsg?: string } }) => {
                             entry.onLoad(
-                                new Error(
-                                    event.detail?.errMsg ?? 'UniApp video playback failed.',
-                                ),
+                                new Error(event.detail?.errMsg ?? 'UniApp video playback failed.'),
                                 true,
                             );
                         },
@@ -1141,9 +1152,7 @@ export const Canvas = defineComponent({
                     const selectionEnd = target?.selectionEnd ?? cursor;
                     defaultInputBridge?.input(entry.id, value, cursor);
                     defaultInputBridge?.selection(entry.id, cursor, selectionEnd);
-                    void nextTick(() =>
-                        target?.setSelectionRange?.(cursor, selectionEnd),
-                    );
+                    void nextTick(() => target?.setSelectionRange?.(cursor, selectionEnd));
                 },
                 onClick: syncSelection,
                 onKeyup: syncSelection,

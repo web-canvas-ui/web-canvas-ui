@@ -9,9 +9,7 @@ function BounceDemo() {
     return (
         <div style={{ fontFamily: 'sans-serif', padding: 24, maxWidth: 720 }}>
             <h1 style={{ marginBottom: 8 }}>Canvas UI · Bouncing Ball</h1>
-            <p style={{ marginTop: 0, color: '#666' }}>
-                A circle moves back and forth using{' '}
-            </p>
+            <p style={{ marginTop: 0, color: '#666' }}>A circle moves back and forth using </p>
             <Canvas
                 width={700}
                 height={300}

@@ -24,12 +24,12 @@ This guide records issues found while integrating uni-app x and provides a check
 1. Normalize mouse, touch, and wheel positions to the **canvas coordinate system**, including scrolling, DPR, canvas offsets, and events forwarded from popups. Prefer `changedTouches` for touch end; queue events in order while initial canvas bounds are measured asynchronously, and handle measurement failure and cancellation.
 2. Handle the complete down / move / up / cancel / leave lifecycle, pointer capture, and release outside the control. Check page scrolling, `preventDefault` timing, and duplicate mouse/touch events.
 3. Transparent accessibility overlays can still intercept pointers. Decide per control whether Canvas or the native overlay owns pointer interaction; do not blindly intercept or pass through everything. Preserve focus, keyboard, and assistive-technology behavior.
-   - Slider and GlassSlider: pass pointer input to Canvas while retaining slider semantics and keyboard adjustment.
-   - GlassTabs: pass pointer input through the option overlays so the engine receives drag gestures; retain keyboard activation.
-   - Normal Dropdown, including pagination page size: uni-app passes pointers through the `select` overlay to the Canvas dropdown. The current uni-app overlay is a transparent button, **not a complete native select or keyboard implementation**; future adapters must implement and verify those separately.
-   - Menu: if transparent buttons receive mouse input, forward movement and leave events so Canvas can update hover state.
-   - Ordinary Button: if an overlay receives the click, synchronize the engine's pressed state so Canvas draws its existing feedback. Clear it on cancellation, disablement, and leave; never trigger the click twice.
-   - InputNumber: do not cover the stepper area with the text input. Verify boundaries, read-only/disabled states, and pressed feedback. The uni-app stepper currently uses overlay feedback; ordinary button feedback is drawn on Canvas.
+    - Slider and GlassSlider: pass pointer input to Canvas while retaining slider semantics and keyboard adjustment.
+    - GlassTabs: pass pointer input through the option overlays so the engine receives drag gestures; retain keyboard activation.
+    - Normal Dropdown, including pagination page size: uni-app passes pointers through the `select` overlay to the Canvas dropdown. The current uni-app overlay is a transparent button, **not a complete native select or keyboard implementation**; future adapters must implement and verify those separately.
+    - Menu: if transparent buttons receive mouse input, forward movement and leave events so Canvas can update hover state.
+    - Ordinary Button: if an overlay receives the click, synchronize the engine's pressed state so Canvas draws its existing feedback. Clear it on cancellation, disablement, and leave; never trigger the click twice.
+    - InputNumber: do not cover the stepper area with the text input. Verify boundaries, read-only/disabled states, and pressed feedback. The uni-app stepper currently uses overlay feedback; ordinary button feedback is drawn on Canvas.
 4. Dropdown popups must appear above ordinary components. Search must remain visible and editable; route pointer/touch/wheel input using canvas-relative coordinates, and prevent option clicks from activating underlying controls. Test with accessibility both enabled and disabled: uni-app uses `requiresFunctionalControls` for search, popup routing, and numeric steppers independently of the optional accessibility layer.
 5. Test overlap, nesting, disabled controls, transparent layers, scaling, clipping, dialogs, and release outside the canvas. On a real page, inspect the hit element, canvas bounds, screen coordinates, and actual value changes rather than relying only on animation or automation timing.
 
@@ -42,12 +42,12 @@ This guide records issues found while integrating uni-app x and provides a check
 
 ### Native platform capabilities
 
-| Capability | Current uni-app x approach and checks |
-| --- | --- |
-| Input and date | Synchronize input value, caret, selection, focus, visibility, and layout. Dates use [`picker mode=\"date\"`](./uniapp/NativeDatePicker.uvue); test initial value, bounds, confirmation, cancellation, disabled state, and focus lifecycle. |
+| Capability     | Current uni-app x approach and checks                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Input and date | Synchronize input value, caret, selection, focus, visibility, and layout. Dates use [`picker mode=\"date\"`](./uniapp/NativeDatePicker.uvue); test initial value, bounds, confirmation, cancellation, disabled state, and focus lifecycle.                                           |
 | File selection | Return the original `tempFiles` from `uni.chooseFile`; validate types and extensions per platform without fabricating empty browser `File` objects. The component selects files; application code uploads them. Test cancellation, errors, multiple selection, and unavailable APIs. |
-| Video | Bind VideoContext to the correct component instance. Synchronizing time events must not trigger another seek. Test play, pause, seek, end, fullscreen, errors, and disposal. |
-| Messages | Uni-app messages use the shared Canvas Alert overlay. Preserve stacking, duration, dismissal, and theme behavior across adapters. |
+| Video          | Bind VideoContext to the correct component instance. Synchronizing time events must not trigger another seek. Test play, pause, seek, end, fullscreen, errors, and disposal.                                                                                                         |
+| Messages       | Uni-app messages use the shared Canvas Alert overlay. Preserve stacking, duration, dismissal, and theme behavior across adapters.                                                                                                                                                    |
 
 Build bridges for the new framework's actual APIs; do not assume its file objects or lifecycle match uni-app.
 

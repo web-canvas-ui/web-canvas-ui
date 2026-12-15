@@ -169,13 +169,13 @@ Canvas 的 `onEvent` 是引擎级事件流，并不等于给新组件自动添�
 
 下表路径相对于 `src/canvas-ui/`。根据组件能力选择接入点，而不是为每个组件都修改：
 
-| 需求 | 参考位置 |
-| --- | --- |
-| 子节点布局、派生尺寸或内部属性 | `engine/layout.ts`、`engine/vnodes.ts`；参考 Grid、Text |
-| 文本输入、焦点、选区和原生编辑 | `input-bridge.ts`、`engine/text-controls.ts`、`engine/layout.ts`；需要同步透明 DOM 元素、变换、可见性和卸载 |
-| 图片、媒体等异步加载 | `image-assets.ts`、`engine/images.ts`；就绪或失败时触发重绘和回调，解绑订阅并释放资源 |
-| 逐帧动画 | `engine.ts` 的现有 `requestAnimationFrame` 循环及 `engine/carousel.ts`；仅在需要时标记 dirty，避免给每个组件另建动画循环 |
-| 遮罩、弹层、裁剪 | `renderer.ts`、`engine/hit-test.ts`；绘制和命中区域都要考虑父节点变换、可见性与裁剪 |
+| 需求                           | 参考位置                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| 子节点布局、派生尺寸或内部属性 | `engine/layout.ts`、`engine/vnodes.ts`；参考 Grid、Text                                                                  |
+| 文本输入、焦点、选区和原生编辑 | `input-bridge.ts`、`engine/text-controls.ts`、`engine/layout.ts`；需要同步透明 DOM 元素、变换、可见性和卸载              |
+| 图片、媒体等异步加载           | `image-assets.ts`、`engine/images.ts`；就绪或失败时触发重绘和回调，解绑订阅并释放资源                                    |
+| 逐帧动画                       | `engine.ts` 的现有 `requestAnimationFrame` 循环及 `engine/carousel.ts`；仅在需要时标记 dirty，避免给每个组件另建动画循环 |
+| 遮罩、弹层、裁剪               | `renderer.ts`、`engine/hit-test.ts`；绘制和命中区域都要考虑父节点变换、可见性与裁剪                                      |
 
 ### 主题
 
@@ -198,6 +198,5 @@ Canvas 的 `onEvent` 是引擎级事件流，并不等于给新组件自动添�
 - [ ] React、Vue、Svelte、Angular、uni-app x 组件、类型和各自公开入口均已接入；新增属性及事件已按需接通。
 - [ ] 交互组件的命中尺寸、事件路由、禁用态和状态生命周期完整；资源及原生元素可卸载。
 - [ ] 必要的主题、使用说明、测试和框架示例已更新。
-
 
 > **共享组件契约：** 每个控件按 `src/canvas-ui/components/<Component>/` 归档，`<component>.ts` 定义 Props 类型和 Canvas 绘制函数，`logic.ts`（需要时）保存该控件独有的交互/业务逻辑。公共类型从 `components/types.ts` 汇总，再由 `src/canvas-ui/types.ts` 和各适配器入口导出；React、Vue、Svelte、Angular、uni-app x 适配器共用此类型契约。新增组件的完整步骤见 [组件开发指南](./COMPONENT-DEVELOPMENT.zh-CN.md)。

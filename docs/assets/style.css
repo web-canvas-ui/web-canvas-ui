@@ -936,35 +936,6 @@ a:hover {
     margin: 0 auto;
 }
 
-.demo-loading {
-    display: flex;
-    min-height: 180px;
-    align-items: center;
-    justify-content: center;
-    gap: 0.65rem;
-    border: 1px dashed #d4dfed;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.72);
-    color: #71829a;
-    font-size: 0.82rem;
-    font-weight: 650;
-}
-
-.demo-loading span {
-    width: 16px;
-    height: 16px;
-    border: 2px solid #cfdbeb;
-    border-top-color: var(--docs-primary);
-    border-radius: 50%;
-    animation: demo-spin 700ms linear infinite;
-}
-
-@keyframes demo-spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
 footer {
     padding: 1.5rem 24px;
     border-top: 1px solid var(--docs-border);

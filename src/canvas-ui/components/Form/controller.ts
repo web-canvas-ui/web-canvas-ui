@@ -2,12 +2,7 @@ import type { UploadFileInfo } from '../Upload/upload';
 
 type FormFile = File | UploadFileInfo;
 export type FormValue<TFile extends FormFile = File> =
-    | string
-    | number
-    | boolean
-    | string[]
-    | TFile[]
-    | null;
+    string | number | boolean | string[] | TFile[] | null;
 export type FormValues<TFile extends FormFile = File> = Record<string, FormValue<TFile>>;
 
 export interface FormController<TFile extends FormFile = File> {

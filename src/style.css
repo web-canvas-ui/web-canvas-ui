@@ -29,7 +29,6 @@
     }
 }
 
-
 body {
     margin: 0;
 }
@@ -68,7 +67,7 @@ p {
     top: 0;
     padding: 0 32px;
     z-index: 1;
-    img{
+    img {
         width: 240px;
     }
 }
@@ -130,4 +129,3 @@ code {
         gap: 18px;
     }
 }
-

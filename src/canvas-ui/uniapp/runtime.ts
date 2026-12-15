@@ -138,10 +138,7 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
     private readonly onChange: () => void;
     private readonly component?: unknown;
 
-    constructor(
-        onChange: () => void = () => {},
-        component?: unknown,
-    ) {
+    constructor(onChange: () => void = () => {}, component?: unknown) {
         this.onChange = onChange;
         this.component = component;
     }
@@ -176,9 +173,8 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
             mounted.layout.popupLayer !== layout.popupLayer ||
             mounted.layout.description !== layout.description ||
             mounted.layout.expanded !== layout.expanded ||
-            mounted.layout.transform.some(
-                (value, index) => value !== layout.transform[index],
-            ) === true ||
+            mounted.layout.transform.some((value, index) => value !== layout.transform[index]) ===
+                true ||
             Object.keys(props).some((key) => {
                 if (key === 'cursorPos' || key === '_selectionEnd') return false;
                 const previous = (mounted.props as unknown as Record<string, unknown>)[key];
@@ -238,8 +234,7 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
     ): void {
         const mounted = this.mounted.get(id);
         if (!mounted) return;
-        if (horizontalScroll !== undefined)
-            mounted.events.horizontalScroll?.(horizontalScroll);
+        if (horizontalScroll !== undefined) mounted.events.horizontalScroll?.(horizontalScroll);
         mounted.events.scroll(scrollTop, scrollHeight, clientHeight, clientWidth);
     }
 
@@ -379,8 +374,7 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
                 video: state,
                 frame: undefined,
                 captureFrame: () => onLoad(null),
-                enterFullscreen: () =>
-                    videoContext()?.requestFullScreen?.({ direction: 90 }),
+                enterFullscreen: () => videoContext()?.requestFullScreen?.({ direction: 90 }),
                 dispose: () => {
                     videoContext()?.stop?.();
                     this.videos.delete(id);
@@ -422,22 +416,26 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
 }
 
 function chooseFileType(
-        accept: string | undefined,
-    ): 'image' | 'video' | 'audio' | 'all' | undefined {
-        if (!accept) return undefined;
-        const types = accept
-            .split(',')
-            .map((item) => item.trim().toLowerCase().split('/')[0])
-            .filter(Boolean);
-        const type = types[0];
-        return types.length > 0 && types.every((item) => item === type) &&
-            (type === 'image' || type === 'video' || type === 'audio')
-            ? type
-            : 'all';
-    }
+    accept: string | undefined,
+): 'image' | 'video' | 'audio' | 'all' | undefined {
+    if (!accept) return undefined;
+    const types = accept
+        .split(',')
+        .map((item) => item.trim().toLowerCase().split('/')[0])
+        .filter(Boolean);
+    const type = types[0];
+    return types.length > 0 &&
+        types.every((item) => item === type) &&
+        (type === 'image' || type === 'video' || type === 'audio')
+        ? type
+        : 'all';
+}
 
 function chooseFileExtensions(accept: string | undefined): string[] | undefined {
-    const entries = accept?.split(',').map((value) => value.trim()).filter(Boolean);
+    const entries = accept
+        ?.split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
     if (!entries?.length || entries.some((value) => !value.startsWith('.') || value.length < 2))
         return undefined;
     return entries;
