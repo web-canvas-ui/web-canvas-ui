@@ -17,7 +17,7 @@ export const Image = createComponent<ImageProps>('image');
 export function drawImage(context: CanvasRenderingContext2D, props: ImageProps): void {
     const src = props.src;
     if (typeof src !== 'string' || !src) return;
-    const image = getCanvasImage(src);
+    const image = getCanvasImage(src, context);
     if (!image) return;
     const sourceWidth = mediaDimension(image, 'naturalWidth');
     const sourceHeight = mediaDimension(image, 'naturalHeight');

@@ -6,6 +6,23 @@ interface ImageAsset {
 
 const assets = new Map<string, ImageAsset>();
 
+export interface CanvasImageProvider {
+    get(src: string): CanvasImageSource | null;
+    subscribe(src: string, listener: (error: Error | null) => void): () => void;
+}
+
+const canvasProviders = new WeakMap<CanvasRenderingContext2D, CanvasImageProvider>();
+
+export function registerCanvasImageProvider(
+    context: CanvasRenderingContext2D,
+    provider: CanvasImageProvider,
+): () => void {
+    canvasProviders.set(context, provider);
+    return () => {
+        if (canvasProviders.get(context) === provider) canvasProviders.delete(context);
+    };
+}
+
 function loadAsset(src: string): ImageAsset {
     const existing = assets.get(src);
     if (existing) return existing;
@@ -39,7 +56,12 @@ function loadAsset(src: string): ImageAsset {
     return asset;
 }
 
-export function getCanvasImage(src: string): CanvasImageSource | null {
+export function getCanvasImage(
+    src: string,
+    context?: CanvasRenderingContext2D,
+): CanvasImageSource | null {
+    const provider = context && canvasProviders.get(context);
+    if (provider) return provider.get(src);
     const asset = loadAsset(src);
     const source = asset.image;
     if (!source) return null;
@@ -57,7 +79,10 @@ export function getCanvasImageError(src: string): Error | null {
 export function subscribeCanvasImage(
     src: string,
     listener: (error: Error | null) => void,
+    context?: CanvasRenderingContext2D,
 ): () => void {
+    const provider = context && canvasProviders.get(context);
+    if (provider) return provider.subscribe(src, listener);
     const asset = loadAsset(src);
     asset.listeners.add(listener);
     const image = asset.image;

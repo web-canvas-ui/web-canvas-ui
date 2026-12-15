@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ComponentKind } from '../types';
+import { reuseVirtualGrids } from '../engine/vnodes';
 import {
     buildTree,
     createBatchedRootScope,
@@ -51,6 +52,21 @@ describe('Svelte child registration', () => {
         const third = buildTree(root)[0];
         expect(third.props._gridCacheToken).not.toBe(second.props._gridCacheToken);
         expect(third.children[0].children).toEqual([]);
+    });
+
+    it('reuses a virtual grid after an equivalent registration update', () => {
+        const root = createRootScope(() => {});
+        const gridScope = createChildScope(root);
+        registerNode(root, 'grid', { virtual: true }, gridScope);
+        const text = registerNode(gridScope, 'text', { text: 'first' });
+        const first = buildTree(root);
+        text.update({ text: 'first' });
+        const repeated = reuseVirtualGrids(buildTree(root), first);
+        expect(repeated[0]).toBe(first[0]);
+        text.update({ text: 'second' });
+        const changed = reuseVirtualGrids(buildTree(root), repeated);
+        expect(changed[0]).not.toBe(first[0]);
+        expect(changed[0].children[0].props.text).toBe('second');
     });
 
     const leafKinds: ComponentKind[] = [

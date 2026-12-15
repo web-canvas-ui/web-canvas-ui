@@ -101,6 +101,32 @@ describe('Vue Canvas', () => {
         app.unmount();
     });
 
+    it('reuses recreated virtual grids after unrelated updates', async () => {
+        vi.stubGlobal('window', { devicePixelRatio: 1 });
+        const label = ref('first');
+        const counter = ref(0);
+        const app = renderer.createApp({
+            setup: () => () =>
+                h(Canvas, { width: 400, height: 300 }, () => [
+                    h(Grid as Component, { virtual: true, height: 100 }, () =>
+                        h(GridItem, {}, () => h(Text, { text: label.value })),
+                    ),
+                    h(Text, { text: String(counter.value) }),
+                ]),
+        });
+        app.mount(hostNode());
+        const first = update.mock.lastCall?.[0][0];
+        counter.value++;
+        await nextTick();
+        expect(update.mock.lastCall?.[0][0]).toBe(first);
+        label.value = 'second';
+        await nextTick();
+        const changed = update.mock.lastCall?.[0][0];
+        expect(changed.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
+        expect(changed.children[0].children[0].props.text).toBe('second');
+        app.unmount();
+    });
+
     it('normalizes table and pagination attributes and retains event handlers', () => {
         const selectionChange = vi.fn();
         const pageChange = vi.fn();

@@ -6,6 +6,63 @@ import { Text } from './components/Text';
 
 type Element = React.ReactElement<Record<string, unknown>>;
 
+function equivalentChildren(left: React.ReactNode, right: React.ReactNode): boolean {
+    if (Object.is(left, right)) return true;
+    if (Array.isArray(left) && Array.isArray(right))
+        return (
+            left.length === right.length &&
+            left.every((child, index) => equivalentChildren(child, right[index]))
+        );
+    if (!React.isValidElement(left) || !React.isValidElement(right)) return false;
+    if (left.type !== right.type || left.key !== right.key) return false;
+    const leftProps = left.props as Record<string, unknown>;
+    const rightProps = right.props as Record<string, unknown>;
+    const keys = Object.keys(leftProps);
+    return (
+        keys.length === Object.keys(rightProps).length &&
+        keys.every(
+            (key) =>
+                Object.hasOwn(rightProps, key) &&
+                (key === 'children'
+                    ? equivalentChildren(
+                          leftProps[key] as React.ReactNode,
+                          rightProps[key] as React.ReactNode,
+                      )
+                    : (leftProps[key] === null || typeof leftProps[key] !== 'object') &&
+                      Object.is(leftProps[key], rightProps[key])),
+        )
+    );
+}
+
+export function reuseNativeVirtualGrids(
+    current: React.ReactNode,
+    previous: React.ReactNode,
+): React.ReactNode {
+    if (Array.isArray(current)) {
+        if (!Array.isArray(previous)) return current;
+        const children = current.map((child, index) =>
+            reuseNativeVirtualGrids(child, previous[index]),
+        );
+        return children.every((child, index) => child === current[index]) ? current : children;
+    }
+    if (!React.isValidElement(current) || !React.isValidElement(previous)) return current;
+    if (current.type !== previous.type || current.key !== previous.key) return current;
+    const element = current as Element;
+    const old = previous as Element;
+    const children = element.props.children as React.ReactNode;
+    const oldChildren = old.props.children as React.ReactNode;
+    const kind = (element.type as MarkedComponent<unknown>)[kindSymbol];
+    if (
+        kind === 'grid' &&
+        element.props.virtual === true &&
+        equivalentChildren(children, oldChildren)
+    )
+        return React.cloneElement(element, {}, oldChildren);
+    if (children === undefined) return current;
+    const nextChildren = reuseNativeVirtualGrids(children, oldChildren);
+    return nextChildren === children ? current : React.cloneElement(element, {}, nextChildren);
+}
+
 /**
  * Adapt the native React tree to the shared form preparation pass before layout
  * flattens Form and FormItem containers.
@@ -134,16 +191,21 @@ export function useNativeForms(children: React.ReactNode) {
     const forms = useRef<NativeForms | null>(null);
     if (!forms.current) forms.current = new NativeForms(refresh);
     const manager = forms.current;
-    const roots = useMemo(
-        () => compileChildren(manager.prepare(children)),
-        [children, manager, version],
-    );
+    const committedChildren = useRef<React.ReactNode>(null);
+    const scene = useMemo(() => {
+        const prepared = reuseNativeVirtualGrids(
+            manager.prepare(children),
+            committedChildren.current,
+        );
+        return { prepared, roots: compileChildren(prepared) };
+    }, [children, manager, version]);
     useEffect(() => {
+        committedChildren.current = scene.prepared;
         manager.commit();
     });
     useEffect(() => {
         manager.commit();
         return () => manager.dispose();
     }, [manager]);
-    return roots;
+    return scene.roots;
 }

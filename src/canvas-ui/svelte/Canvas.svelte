@@ -3,7 +3,8 @@
     import { createExportCanvas, getDevicePixelRatio, normalizeExportOptions } from '../canvas-handle';
     import type { CanvasExportOptions } from '../canvas-handle';
     import { WorkerCanvasEngine } from '../worker/client';
-    import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent } from '../types';
+    import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent, VNode } from '../types';
+    import { reuseVirtualGrids } from '../engine/vnodes';
     import { buildTree, canvasScopeKey, createBatchedRootScope } from './registry';
 
     interface Props {
@@ -41,7 +42,12 @@
     let overlayElement: HTMLDivElement;
     let engine: WorkerCanvasEngine | null = null;
     let actualPixelRatio = 1;
-    const scope = createBatchedRootScope(() => engine?.update(buildTree(scope)));
+    let renderedTree: VNode[] = [];
+    const scope = createBatchedRootScope(() => engine?.update(buildScene()));
+    function buildScene(): VNode[] {
+        renderedTree = reuseVirtualGrids(buildTree(scope), renderedTree);
+        return renderedTree;
+    }
     setContext(canvasScopeKey, scope);
 
     const canvasStyle = $derived([
@@ -118,7 +124,7 @@
             onEvent: event => onEvent?.(event),
         });
         engine.setStaticCacheEnabled(untrack(() => staticCache));
-        engine.update(buildTree(scope));
+        engine.update(buildScene());
         engine.start();
     }
 

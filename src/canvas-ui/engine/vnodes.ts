@@ -2,6 +2,39 @@ import type { VNode } from '../types';
 import { number } from '../components/draw-utils';
 import type { CarouselTransition } from './state';
 
+function equivalentNode(left: VNode, right: VNode): boolean {
+    if (left === right) return true;
+    if (left.type !== right.type || left.key !== right.key) return false;
+    const leftKeys = Object.keys(left.props).filter((key) => key !== '_gridCacheToken');
+    const rightKeys = Object.keys(right.props).filter((key) => key !== '_gridCacheToken');
+    return (
+        leftKeys.length === rightKeys.length &&
+        leftKeys.every((key) => {
+            const value = left.props[key];
+            return (
+                (value === null || typeof value !== 'object') &&
+                Object.hasOwn(right.props, key) &&
+                Object.is(value, right.props[key])
+            );
+        }) &&
+        left.children.length === right.children.length &&
+        left.children.every((child, index) => equivalentNode(child, right.children[index]))
+    );
+}
+
+export function reuseVirtualGrids(nodes: VNode[], previous: readonly VNode[]): VNode[] {
+    return nodes.map((node, index) => {
+        const old = previous[index];
+        if (!old || node.type !== old.type || node.key !== old.key) return node;
+        if (node.type === 'grid' && node.props.virtual === true && equivalentNode(node, old))
+            return old;
+        const children = reuseVirtualGrids(node.children, old.children);
+        return children.every((child, childIndex) => child === node.children[childIndex])
+            ? node
+            : { ...node, children };
+    });
+}
+
 export interface VirtualGridLayout {
     token: unknown;
     width: number;

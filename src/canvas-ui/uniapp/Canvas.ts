@@ -25,7 +25,10 @@ import type {
 import { compileVueChildren } from './compile';
 import { overlayTextStyle } from '../input-bridge';
 import { measureTextareaLayout } from '../components/Input/textarea-layout';
+import { registerCanvasImageProvider } from '../image-assets';
+import { UniAppImageProvider } from './image-assets';
 import { nodeTransform } from '../engine/transform';
+import { reuseVirtualGrids } from '../engine/vnodes';
 import {
     bindCarouselController,
     isCarouselController,
@@ -62,7 +65,7 @@ function messageLimit(height: number): number {
     return Math.max(1, Math.floor((height - 24) / 52));
 }
 
-function equivalentValue(left: unknown, right: unknown): boolean {
+function equivalentValue(left: unknown, right: unknown, ignoreGridCacheToken = false): boolean {
     if (left === right) return true;
     if (typeof left === 'function' && typeof right === 'function') return true;
     if (Array.isArray(left) && Array.isArray(right)) {
@@ -79,8 +82,12 @@ function equivalentValue(left: unknown, right: unknown): boolean {
         Object.getPrototypeOf(left) === Object.prototype &&
         Object.getPrototypeOf(right) === Object.prototype
     ) {
-        const leftKeys = Object.keys(left);
-        const rightKeys = Object.keys(right);
+        const leftKeys = Object.keys(left).filter(
+            (key) => !ignoreGridCacheToken || key !== '_gridCacheToken',
+        );
+        const rightKeys = Object.keys(right).filter(
+            (key) => !ignoreGridCacheToken || key !== '_gridCacheToken',
+        );
         return (
             leftKeys.length === rightKeys.length &&
             leftKeys.every(
@@ -105,7 +112,8 @@ function equivalentTree(left: readonly VNode[], right: readonly VNode[]): boolea
             return (
                 node.type === previous?.type &&
                 node.key === previous.key &&
-                equivalentValue(node.props, previous.props) &&
+                // The token may change when an otherwise identical virtual grid is recompiled.
+                equivalentValue(node.props, previous.props, node.type === 'grid') &&
                 equivalentTree(node.children, previous.children)
             );
         })
@@ -175,6 +183,7 @@ export const Canvas = defineComponent({
         let canvasBounds = { left: 0, top: 0, width: props.width, height: props.height };
         let context: CanvasRenderingContext2D | null = null;
         let engine: CanvasEngine | null = null;
+        let unregisterImageProvider: (() => void) | undefined;
         let mounted = false;
         let renderedTree: ReturnType<typeof compileVueChildren> = [];
         let pixelRatio = 1;
@@ -414,6 +423,8 @@ export const Canvas = defineComponent({
         const destroyEngine = () => {
             engine?.destroy();
             engine = null;
+            unregisterImageProvider?.();
+            unregisterImageProvider = undefined;
             for (const [owner, controller] of carouselBindings)
                 unbindCarouselController(controller, owner);
             carouselBindings = new Map();
@@ -515,6 +526,11 @@ export const Canvas = defineComponent({
             if (engine && context === nextContext) return;
             destroyEngine();
             context = nextContext as unknown as CanvasRenderingContext2D;
+            if (canvasContext.createImage)
+                unregisterImageProvider = registerCanvasImageProvider(
+                    context,
+                    new UniAppImageProvider(() => canvasContext.createImage!()),
+                );
             defaultInputBridge = props.inputBridge
                 ? null
                 : new UniInputBridge(() => inputRevision.value++, instance?.proxy);
@@ -551,12 +567,17 @@ export const Canvas = defineComponent({
         };
 
         const initialize = () => {
+            if (typeof uni.createCanvasContextAsync !== 'function') {
+                initializeCanvas(resolveCanvasContext());
+                return;
+            }
             uni.createCanvasContextAsync({
                 id: canvasId,
                 component: instance?.proxy,
                 success: initializeCanvas,
                 fail: (error) => {
                     console.error('[canvas-ui/uniapp] Failed to initialize Canvas.', error);
+                    initializeCanvas(resolveCanvasContext());
                 },
             });
         };
@@ -634,10 +655,13 @@ export const Canvas = defineComponent({
                 },
                 children: [],
             }));
-            renderedTree = stabilizeCallbacks([
-                ...compileVueChildren(slots.default?.() ?? []),
-                ...messageNodes,
-            ]);
+            renderedTree = reuseVirtualGrids(
+                stabilizeCallbacks([
+                    ...compileVueChildren(slots.default?.() ?? []),
+                    ...messageNodes,
+                ]),
+                renderedTree,
+            );
             const nativeInputs = defaultInputBridge
                 ?.entries()
                 .map((entry) => renderNativeInput(entry));

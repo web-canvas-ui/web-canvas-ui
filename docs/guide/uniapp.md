@@ -15,6 +15,8 @@ npm install @web-canvas-ui/uniapp
 The adapter uses the uni-app x Canvas and native input/runtime APIs. Its rendering engine runs on
 the main thread rather than using the web adapters' Worker and `OffscreenCanvas` path. Platform API
 availability can differ; verify native targets separately.
+Images use the owning `CanvasContext.createImage()` when available, falling back to the existing
+image loader otherwise.
 
 Use the adapter components in a `.uvue` page:
 

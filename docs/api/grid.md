@@ -55,9 +55,15 @@ For large data sets, use `<Grid ... height={180} virtual>` (Angular: `[virtual]=
 
 When a virtual Grid contains only GridItem, Group, Rect, Circle and Text nodes, scrolling updates its visible children without reconciling the entire scene. Other content uses the normal reconciliation path. With Canvas `staticCache` enabled, eligible Grid scrolling can also repaint only the affected region; unsafe or simultaneous changes may still require a full repaint.
 
-Where possible, unchanged static virtual grids reuse their drawing when other components repaint. Scrolling, content changes, and theme changes invalidate it. Grids containing videos, images, `CustomDraw`, or `CanvasView` are drawn normally to keep dynamic content current. In React, memoize the whole Grid element with `useMemo` to avoid recreating and compiling its children when unrelated state changes; include the data and all values affecting the list in the dependency array:
+Where possible, unchanged static virtual grids reuse their drawing when other components repaint. Scrolling, content changes, and theme changes invalidate it. Grids containing videos, images, `CustomDraw`, or `CanvasView` are drawn normally to keep dynamic content current.
 
-The Worker can also reuse an unchanged memoized React virtual Grid instead of retransmitting its children. Grids containing forms, `CustomDraw`, `CanvasView`, or transferable bitmaps are retransmitted to preserve their behavior.
+### Optimizing large lists
+
+In every framework, use stable item keys, retain the list reference when data is unchanged, and create a new array when it changes. Keep frequently changing state outside the Canvas containing the list where practical; consider pagination or incremental loading for very large datasets. Virtualization does not prevent the framework from creating all supplied children.
+
+Adapters try to reuse unchanged virtual grids. To preserve correct updates, grids with object-valued props or changed callback references may not be reused; content, dimensions, and item order changes trigger recalculation.
+
+**React / React Native**: `useMemo` is not required. For large lists, memoizing the whole Grid can still avoid recreating its children on unrelated parent updates. Include the data, callbacks, and all other values affecting the list in the dependencies:
 
 ```tsx
 const grid = useMemo(
@@ -72,5 +78,63 @@ const grid = useMemo(
     ),
     [items],
 );
+
+// Render {grid} inside <Canvas>.
+```
+
+The React Worker also reuses an unchanged virtual Grid where it can, avoiding retransmission of its children. Grids containing forms, `CustomDraw`, `CanvasView`, or transferable bitmaps are still retransmitted.
+
+**Vue / uni-app**: Put the Canvas and list in a separate component to avoid unrelated updates, keep `items` stable when unchanged, and use stable keys:
+
+```vue
+<Canvas :width="320" :height="200">
+    <Grid v-bind="{ columns: 1, width: 280, height: 180, cellHeight: 44, virtual: true }">
+        <GridItem v-for="item in items" :key="item.id">
+            <Text :text="item.label" />
+        </GridItem>
+    </Grid>
+</Canvas>
+```
+
+Import components from the appropriate Vue or uni-app entry; do not mix adapters.
+
+`v-memo` is optional. In Vue, it can reduce child creation on unrelated updates by caching the Grid:
+
+```vue
+<Canvas :width="320" :height="200">
+    <Grid v-memo="[items]" v-bind="{ columns: 1, width: 280, height: 180, cellHeight: 44, virtual: true }">
+        <GridItem v-for="item in items" :key="item.id">
+            <Text :text="item.label" />
+        </GridItem>
+    </Grid>
+</Canvas>
+```
+
+Include every value affecting Grid content, props, and callbacks in the dependency array. Replace the `items` array when data changes: mutating it in place preserves its reference and can leave stale output. For uni-app x, check support on the target platform and rendering mode; for example, [Web Vapor mode does not support `v-memo`](https://doc.dcloud.net.cn/uni-app-x/web/).
+
+**Svelte**: Use a keyed `each` and `key` to preserve item identity, and avoid rebuilding list data for unrelated state:
+
+```svelte
+<Canvas width={320} height={200}>
+    <Grid columns={1} width={280} height={180} cellHeight={44} virtual={true}>
+        {#each items as item (item.id)}
+            <GridItem key={item.id}><Text text={item.label} /></GridItem>
+        {/each}
+    </Grid>
+</Canvas>
+```
+
+**Angular**: Use `track` and `key` to preserve item identity, and avoid generating the list repeatedly in template expressions:
+
+```html
+<canvas-ui [width]="320" [height]="200">
+    <canvas-grid [columns]="1" [width]="280" [height]="180" [cellHeight]="44" [virtual]="true">
+        @for (item of items; track item.id) {
+            <canvas-grid-item [key]="item.id">
+                <canvas-text [text]="item.label"></canvas-text>
+            </canvas-grid-item>
+        }
+    </canvas-grid>
+</canvas-ui>
 ```
 {% endraw %}

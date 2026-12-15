@@ -112,11 +112,8 @@ for (const framework of frameworks) {
         );
     } else if (framework === 'angular') {
         const entry = readFileSync(join(directory, 'index.js'), 'utf8');
-        const worker = entry.match(
-            /new URL\(["'](assets\/runtime-[^"']+\.js)["'],\s*import\.meta\.url\)/,
-        );
-        assert(worker, `${framework}: missing relative Worker runtime URL`);
-        assert(files.has(worker[1]), `${framework}: missing Worker runtime ${worker[1]}`);
+        assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
+        assert.match(entry, /new Blob\(/, `${framework}: missing inline Worker`);
     } else if (framework === 'uniapp') {
         const entry = readFileSync(join(directory, 'index.js'), 'utf8');
         for (const api of [

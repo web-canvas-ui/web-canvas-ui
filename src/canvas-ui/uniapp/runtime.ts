@@ -35,6 +35,7 @@ export interface UniSelectorQuery {
 
 export interface CanvasContext {
     getContext(type: '2d'): (CanvasRenderingContext2D & { canvas: UniCanvasElement }) | null;
+    createImage?(): HTMLImageElement;
     requestAnimationFrame?(callback: FrameRequestCallback): number;
     cancelAnimationFrame?(handle: number): void;
 }

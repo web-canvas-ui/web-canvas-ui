@@ -1,17 +1,39 @@
-import {
-    Comment,
-    Fragment,
-    Text as VueText,
-    computed,
-    isVNode,
-    type ComputedRef,
-    type VNode as VueVNode,
-} from 'vue';
+import { computed, type ComputedRef, type VNode as VueVNode } from 'vue';
 import type { ComponentKind, VNode } from '../types';
 import { vueKindSymbol } from './components';
 
 const compiledGrids = new WeakMap<VueVNode, ComputedRef<VNode[]>>();
 let nextGridCacheToken = 1;
+
+function isVueVNode(value: unknown): value is VueVNode {
+    if (!value || typeof value !== 'object') return false;
+    const vnode = value as Record<string, unknown>;
+    if (vnode.__v_isVNode === true) return true;
+    return Object.hasOwn(vnode, 'type') &&
+        (Object.hasOwn(vnode, 'props') ||
+            Object.hasOwn(vnode, 'key') ||
+            Object.hasOwn(vnode, 'children'));
+}
+
+function vnodeTypeName(value: unknown): string {
+    return typeof value === 'symbol' ? String(value).toLowerCase() : '';
+}
+
+function isCommentVNode(node: VueVNode): boolean {
+    if (node.type === null) return true;
+    const name = vnodeTypeName(node.type);
+    return name.includes('comment') || name.includes('cmt');
+}
+
+function isFragmentVNode(node: VueVNode): boolean {
+    const name = vnodeTypeName(node.type);
+    return name.includes('fragment') || name.includes('fgt');
+}
+
+function isTextVNode(node: VueVNode): boolean {
+    const name = vnodeTypeName(node.type);
+    return name.includes('text') || name.includes('txt');
+}
 
 function childrenOf(node: VueVNode): unknown[] {
     if (Array.isArray(node.children)) return node.children;
@@ -35,15 +57,15 @@ function validateLeafChildren(kind: ComponentKind, children: unknown[]): void {
             validateLeafChildren(kind, child);
             continue;
         }
-        if (isVNode(child) && child.type === Comment) continue;
-        if (isVNode(child) && child.type === Fragment) {
+        if (isVueVNode(child) && isCommentVNode(child)) continue;
+        if (isVueVNode(child) && isFragmentVNode(child)) {
             validateLeafChildren(kind, childrenOf(child));
             continue;
         }
         const text =
             typeof child === 'string' || typeof child === 'number'
                 ? String(child)
-                : isVNode(child) && child.type === VueText
+                : isVueVNode(child) && isTextVNode(child)
                   ? String(child.children ?? '')
                   : null;
         if (text !== null && (isButtonKind(kind) || text.trim() === '')) continue;
@@ -60,9 +82,9 @@ function textContent(children: unknown[]): string {
         .map((child) => {
             if (typeof child === 'string' || typeof child === 'number') return String(child);
             if (Array.isArray(child)) return textContent(child);
-            if (!isVNode(child)) return '';
-            if (child.type === VueText) return String(child.children ?? '');
-            if (child.type === Fragment) return textContent(childrenOf(child));
+            if (!isVueVNode(child)) return '';
+            if (isTextVNode(child)) return String(child.children ?? '');
+            if (isFragmentVNode(child)) return textContent(childrenOf(child));
             return '';
         })
         .join('');
@@ -80,13 +102,13 @@ function compileChild(child: unknown, path: string): VNode[] {
     if (Array.isArray(child)) {
         return child.flatMap((item, index) => compileChild(item, `${path}.${index}`));
     }
-    if (!isVNode(child)) {
+    if (!isVueVNode(child)) {
         throw new Error(
             `Unsupported child inside <Canvas> at ${path}. Use Vue Canvas UI components.`,
         );
     }
-    if (child.type === Comment || child.type === VueText) return [];
-    if (child.type === Fragment) {
+    if (isCommentVNode(child) || isTextVNode(child)) return [];
+    if (isFragmentVNode(child)) {
         return childrenOf(child).flatMap((item, index) => compileChild(item, `${path}.${index}`));
     }
 

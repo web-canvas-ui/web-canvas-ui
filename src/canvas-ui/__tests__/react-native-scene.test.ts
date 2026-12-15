@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { compileChildren } from '../react-native/components/shared';
+import { reuseNativeVirtualGrids } from '../react-native/forms';
 import { expandNativeComposites, type CompositeState } from '../react-native/composites';
 import {
     glassRegions,
@@ -1138,6 +1139,56 @@ describe('React Native WebGPU scene', () => {
         expect(layout(grid(100, [...children]))).not.toBe(first);
         const nested = React.createElement(Group, { key: 'different' }, grid(100));
         expect(layout(nested)).not.toBe(first);
+    });
+
+    it('reuses native virtual grid layout for recreated children without hiding changes', () => {
+        const click = () => {};
+        const grid = (text: string, onClick: () => void) =>
+            React.createElement(
+                Grid,
+                { columns: 1, width: 100, height: 40, cellHeight: 20, virtual: true },
+                [
+                    React.createElement(
+                        GridItem,
+                        { key: 'item' },
+                        React.createElement(Text, { text, onClick }),
+                    ),
+                ],
+            );
+        const layout = (tree: React.ReactNode) => {
+            const [node] = compileChildren(tree);
+            if (!node.scrollChildrenAt) throw new Error('Virtual grid did not create a window.');
+            const window = node.scrollChildrenAt(0);
+            if (!React.isValidElement<{ _nativeVirtualWindow: { layout: object } }>(window))
+                throw new Error('Virtual grid window is not an element.');
+            return window.props._nativeVirtualWindow.layout;
+        };
+        const first = grid('first', click);
+        const original = layout(first);
+        const repeated = reuseNativeVirtualGrids(grid('first', click), first);
+        expect(layout(repeated)).toBe(original);
+        expect(layout(reuseNativeVirtualGrids(grid('second', click), repeated))).not.toBe(original);
+        expect(layout(reuseNativeVirtualGrids(grid('first', () => {}), repeated))).not.toBe(
+            original,
+        );
+    });
+
+    it('does not reuse native grid children with mutable object props', () => {
+        const rules = [{ required: true }];
+        const grid = () =>
+            React.createElement(
+                Grid,
+                { columns: 1, width: 100, height: 40, cellHeight: 20, virtual: true },
+                React.createElement(GridItem, null, React.createElement(Input, { rules })),
+            );
+        const first = grid();
+        rules[0].required = false;
+        const next = grid();
+        const result = reuseNativeVirtualGrids(next, first);
+        expect(React.isValidElement<{ children: React.ReactNode }>(result)).toBe(true);
+        if (!React.isValidElement<{ children: React.ReactNode }>(result))
+            throw new Error('Expected a grid element.');
+        expect(result.props.children).toBe(next.props.children);
     });
 
     it('passes fixed-height grid transforms to the viewport without reapplying them to children', () => {

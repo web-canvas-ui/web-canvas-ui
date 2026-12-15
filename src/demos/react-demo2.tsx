@@ -579,7 +579,7 @@ function DemoApp() {
                             <Image
                                 width={320}
                                 height={180}
-                                src="https://image.taixg.cn/202506/1750046321943.jpg"
+                                src="https://picsum.photos/id/11/200/300"
                                 objectFit="cover"
                             />
                         </CarouselItem>

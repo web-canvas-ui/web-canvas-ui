@@ -18,6 +18,9 @@ import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 import type { CanvasFrameHandler, CanvasPointerEvent, CanvasUIEvent, VNode } from '../types';
 import { readCanvasNode } from './node-directives';
 import { isButtonKind } from '../components/shared';
+import { reuseVirtualGrids } from '../engine/vnodes';
+
+let nextGridCacheToken = 1;
 
 @Component({
     selector: 'canvas-ui',
@@ -76,6 +79,7 @@ export class Canvas
     private engine: WorkerCanvasEngine | null = null;
     private ratio = 1;
     private initialized = false;
+    private renderedTree: VNode[] = [];
     private appliedStyleKeys = new Set<string>();
 
     ngAfterViewInit(): void {
@@ -94,7 +98,7 @@ export class Canvas
     }
 
     ngAfterContentChecked(): void {
-        this.engine?.update(this.compileChildren());
+        this.updateScene();
     }
 
     ngOnDestroy(): void {
@@ -199,13 +203,20 @@ export class Canvas
             onEvent: (event) => this.onEvent?.(event),
         });
         this.engine.setStaticCacheEnabled(this.staticCache);
-        this.engine.update(this.compileChildren());
+        this.updateScene();
         this.engine.start();
+    }
+
+    private updateScene(): void {
+        if (!this.engine) return;
+        this.renderedTree = reuseVirtualGrids(this.compileChildren(), this.renderedTree);
+        this.engine.update(this.renderedTree);
     }
 
     private disposeEngine(): void {
         this.engine?.destroy();
         this.engine = null;
+        this.renderedTree = [];
     }
 
     private compileChildren(): VNode[] {
@@ -228,6 +239,8 @@ export class Canvas
             const props = directive.getProps();
             const keyValue = props['key'];
             delete props['key'];
+            if (directive.kind === 'grid' && props['virtual'] === true)
+                props['_gridCacheToken'] = nextGridCacheToken++;
             const hasChildren =
                 directive.kind === 'group' ||
                 directive.kind === 'glassCard' ||

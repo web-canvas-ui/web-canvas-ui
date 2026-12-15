@@ -19,6 +19,7 @@ import {
 import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 import { WorkerCanvasEngine } from '../worker/client';
 import { compileVueChildren } from './compile';
+import { reuseVirtualGrids } from '../engine/vnodes';
 import type { CanvasFrameHandler, CanvasUIEvent } from '../types';
 
 export interface VueCanvasProps {
@@ -210,7 +211,7 @@ export const Canvas = defineComponent({
         });
 
         return (): VueVNode => {
-            renderedTree = renderTree();
+            renderedTree = reuseVirtualGrids(renderTree(), renderedTree);
             return h(
                 'div',
                 {

@@ -12,6 +12,7 @@ import {
     Text,
     compileChildren,
 } from '../react/components';
+import { reuseVirtualGrids } from '../engine/vnodes';
 import { compileVueChildren } from '../vue/compile';
 import {
     Button as VueButton,
@@ -73,6 +74,59 @@ describe('React leaf children', () => {
         expect(typeof firstToken).toBe('number');
         expect(compileChildren(firstGrid)[0].props._gridCacheToken).toBe(firstToken);
         expect(compileChildren(grid('second'))[0].props._gridCacheToken).not.toBe(firstToken);
+    });
+
+    it('reuses recreated virtual grids only while their content and callbacks are unchanged', () => {
+        const click = () => {};
+        const grid = (labels: string[], onClick: () => void, width = 100) =>
+            React.createElement(
+                Group,
+                null,
+                React.createElement(
+                    Grid,
+                    { columns: 1, cellHeight: 20, width, height: 100, virtual: true },
+                    labels.map((text) =>
+                        React.createElement(
+                            GridItem,
+                            { key: text },
+                            React.createElement(Text, { text, onClick }),
+                        ),
+                    ),
+                ),
+            );
+        const first = compileChildren(grid(['first', 'second'], click));
+        const repeated = reuseVirtualGrids(
+            compileChildren(grid(['first', 'second'], click)),
+            first,
+        );
+        expect(repeated[0].children[0]).toBe(first[0].children[0]);
+
+        for (const changed of [
+            grid(['first', 'changed'], click),
+            grid(['second', 'first'], click),
+            grid(['first', 'second'], () => {}),
+            grid(['first', 'second'], click, 200),
+        ]) {
+            const next = reuseVirtualGrids(compileChildren(changed), first);
+            expect(next[0].children[0]).not.toBe(first[0].children[0]);
+            expect(next[0].children[0].props._gridCacheToken).not.toBe(
+                first[0].children[0].props._gridCacheToken,
+            );
+        }
+    });
+
+    it('does not reuse a grid whose nested props contain mutable objects', () => {
+        const options = { value: 1 };
+        const grid = () => ({
+            type: 'grid' as const,
+            key: null,
+            props: { virtual: true, options },
+            children: [],
+        });
+        const first = grid();
+        options.value = 2;
+        const next = grid();
+        expect(reuseVirtualGrids([next], [first])[0]).toBe(next);
     });
 
     it('uses the text property and rejects text and component children on Text', () => {

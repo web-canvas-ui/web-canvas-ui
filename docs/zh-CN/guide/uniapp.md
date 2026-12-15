@@ -13,6 +13,8 @@ npm install @web-canvas-ui/uniapp
 ```
 
 该适配器使用 uni-app x Canvas 及原生输入/运行时 API。
+图片优先通过所属画布的 `CanvasContext.createImage()` 加载；缺少该接口时使用原有加载方式。
+不同平台的其他 API 兼容性仍需单独验证。
 
 在 `.uvue` 页面中使用适配器组件：
 

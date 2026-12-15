@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import canvasSource from '../angular/Canvas.ts?raw';
 import directivesSource from '../angular/node-directives.ts?raw';
 import { isButtonKind } from '../components/shared';
+import { reuseVirtualGrids } from '../engine/vnodes';
 import type { VNode } from '../types';
 
 // Vitest's Node transform preserves Angular's decorators, which Node cannot execute.
@@ -33,6 +34,7 @@ const canvasModule = loadAngularFile(canvasSource, {
     '../engine': {},
     '../canvas-handle': {},
     '../worker/client': { WorkerCanvasEngine: class {} },
+    '../engine/vnodes': { reuseVirtualGrids },
     './node-directives': directives,
     '../components/shared': { isButtonKind },
 });
@@ -104,6 +106,36 @@ function compile(parent: TestNode): VNode[] {
 describe('Angular leaf children', () => {
     beforeEach(() => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
+    });
+
+    it('reuses unchanged virtual grids and invalidates their layout when content changes', () => {
+        const gridNode = element();
+        const textNode = element();
+        gridNode.childNodes = [textNode];
+        const Grid = directives.Grid as new (ref: angular.ElementRef<HTMLElement>) => {
+            virtual: boolean;
+        };
+        const grid = attach(gridNode, Grid);
+        grid.virtual = true;
+        const label = attach(textNode, Text);
+        label.text = 'first';
+        const update = vi.fn();
+        const canvas = new Canvas() as unknown as {
+            engine: { update: typeof update };
+            sourceRef: { nativeElement: TestNode };
+            ngAfterContentChecked(): void;
+        };
+        canvas.engine = { update };
+        canvas.sourceRef = { nativeElement: element(gridNode) };
+        canvas.ngAfterContentChecked();
+        const first = (update.mock.lastCall?.[0] as VNode[])[0];
+        canvas.ngAfterContentChecked();
+        expect((update.mock.lastCall?.[0] as VNode[])[0]).toBe(first);
+        label.text = 'second';
+        canvas.ngAfterContentChecked();
+        const changed = (update.mock.lastCall?.[0] as VNode[])[0];
+        expect(changed.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
+        expect(changed.children[0].props.text).toBe('second');
     });
 
     it('compiles GlassInput and emits value changes', () => {

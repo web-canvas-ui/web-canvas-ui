@@ -12,6 +12,12 @@ import { CanvasEngine } from '../engine';
 import { h } from 'vue';
 import { GlassTabs } from '../uniapp/components';
 import { compileVueChildren } from '../uniapp/compile';
+import {
+    getCanvasImage,
+    registerCanvasImageProvider,
+    subscribeCanvasImage,
+} from '../image-assets';
+import { UniAppImageProvider } from '../uniapp/image-assets';
 import type { CanvasPointerEvent, InputEvents, InputLayout, TextControlProps } from '../types';
 
 afterEach(() => {
@@ -21,6 +27,83 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('loads images independently for each canvas and reports failures', () => {
+        const firstContext = {} as CanvasRenderingContext2D;
+        const secondContext = {} as CanvasRenderingContext2D;
+        const firstImage = { src: '', onload: null, onerror: null } as HTMLImageElement;
+        const secondImage = { src: '', onload: null, onerror: null } as HTMLImageElement;
+        const firstFactory = vi.fn(() => firstImage);
+        const secondFactory = vi.fn(() => secondImage);
+        const unregisterFirst = registerCanvasImageProvider(
+            firstContext,
+            new UniAppImageProvider(firstFactory),
+        );
+        const unregisterSecond = registerCanvasImageProvider(
+            secondContext,
+            new UniAppImageProvider(secondFactory),
+        );
+        const firstLoaded = vi.fn();
+        const secondLoaded = vi.fn();
+        const disposeFirst = subscribeCanvasImage('native.png', firstLoaded, firstContext);
+        const disposeSecond = subscribeCanvasImage('native.png', secondLoaded, secondContext);
+
+        expect(firstImage.src).toBe('native.png');
+        expect(secondImage.src).toBe('native.png');
+        expect(getCanvasImage('native.png', firstContext)).toBeNull();
+        firstImage.onload?.call(firstImage, new Event('load'));
+        expect(firstLoaded).toHaveBeenCalledWith(null);
+        expect(secondLoaded).not.toHaveBeenCalled();
+        expect(getCanvasImage('native.png', firstContext)).toBe(firstImage);
+        expect(getCanvasImage('native.png', secondContext)).toBeNull();
+        secondImage.onerror?.call(secondImage, new Event('error'));
+        expect(secondLoaded).toHaveBeenCalledWith(expect.any(Error));
+        expect(firstFactory).toHaveBeenCalledOnce();
+        expect(secondFactory).toHaveBeenCalledOnce();
+
+        disposeFirst();
+        disposeSecond();
+        unregisterFirst();
+        unregisterSecond();
+    });
+
+    it('preserves browser image loading independently of uni-app images', () => {
+        const context = {} as CanvasRenderingContext2D;
+        const nativeImage = { src: '', onload: null, onerror: null } as HTMLImageElement;
+        const unregister = registerCanvasImageProvider(
+            context,
+            new UniAppImageProvider(() => nativeImage),
+        );
+        const browserImage = {
+            src: '',
+            complete: false,
+            naturalWidth: 10,
+            onload: null as (() => void) | null,
+            onerror: null as (() => void) | null,
+        };
+        vi.stubGlobal('Image', class {
+            constructor() {
+                return browserImage;
+            }
+        });
+        const browserLoaded = vi.fn();
+        const nativeLoaded = vi.fn();
+        const disposeBrowser = subscribeCanvasImage('separate.png', browserLoaded);
+        const disposeNative = subscribeCanvasImage('separate.png', nativeLoaded, context);
+
+        nativeImage.onload?.call(nativeImage, new Event('load'));
+        expect(nativeLoaded).toHaveBeenCalledOnce();
+        expect(browserLoaded).not.toHaveBeenCalled();
+        browserImage.complete = true;
+        browserImage.onload?.();
+        expect(browserLoaded).toHaveBeenCalledOnce();
+        expect(getCanvasImage('separate.png')).toBe(browserImage);
+        expect(getCanvasImage('separate.png', context)).toBe(nativeImage);
+
+        disposeBrowser();
+        disposeNative();
+        unregister();
+    });
+
     it('resolves pixel ratio across uni-app runtime APIs', () => {
         const getWindowInfo = vi.fn(() => ({ pixelRatio: 2 }));
         const getSystemInfoSync = vi.fn(() => ({ pixelRatio: 3 }));
@@ -75,6 +158,24 @@ describe('UniApp runtime adapter', () => {
             defaultValue: 'week',
             options: ['day', 'week'],
         }))).toThrow('Conflicting defaultValue and default-value values.');
+    });
+
+    it('compiles structural VNodes without vue isVNode', () => {
+        const vnode = {
+            type: GlassTabs,
+            props: {
+                'default-value': 'week',
+                options: [{ label: '日', value: 'day' }, { label: '周', value: 'week' }],
+            },
+            key: null,
+            children: null,
+            __v_isVNode: true,
+        };
+
+        expect(compileVueChildren([vnode])[0]).toMatchObject({
+            type: 'glassTabs',
+            props: { defaultValue: 'week' },
+        });
     });
 
     it('renders stacked messages in the shared Canvas alert host', () => {

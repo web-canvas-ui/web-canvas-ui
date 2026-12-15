@@ -197,8 +197,10 @@ try {
                 : join(root, 'node_modules', 'typescript', 'bin', 'tsc');
             const compiled = angular ? join(stage, 'angular-compiled') : join(out, 'types');
             run(compiler, ['-p', config, '--outDir', compiled]);
-            if (!angular && framework !== 'uniapp') {
-                const client = join(input, 'worker', 'client.ts');
+            if (framework !== 'uniapp') {
+                const client = angular
+                    ? join(compiled, 'worker', 'client.js')
+                    : join(input, 'worker', 'client.ts');
                 const clientSource = readFileSync(client, 'utf8');
                 const worker =
                     "new Worker(new URL('./runtime.ts', import.meta.url), { type: 'module' })";

@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { compileChildren } from './components';
+import { reuseVirtualGrids } from '../engine/vnodes';
 import { WorkerCanvasEngine } from '../worker/client';
 import {
     createExportCanvas,
@@ -10,6 +11,7 @@ import {
 } from '../canvas-handle';
 import type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 import type { CanvasProps } from '../types';
+import type { VNode } from '../types';
 
 export type { CanvasExportOptions, CanvasHandle } from '../canvas-handle';
 
@@ -35,7 +37,11 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const engineRef = useRef<WorkerCanvasEngine | null>(null);
     const cancelDestroyRef = useRef<(() => void) | null>(null);
     const pixelRatioRef = useRef(1);
-    const tree = useMemo(() => compileChildren(children), [children]);
+    const committedTree = useRef<VNode[]>([]);
+    const tree = useMemo(
+        () => reuseVirtualGrids(compileChildren(children), committedTree.current),
+        [children],
+    );
     const onFrameRef = useRef(onFrame);
     onFrameRef.current = onFrame;
     const onReadyRef = useRef(onReady);
@@ -147,6 +153,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
     useEffect(() => {
         engineRef.current?.update(tree);
+        committedTree.current = tree;
     }, [tree]);
 
     useEffect(() => {

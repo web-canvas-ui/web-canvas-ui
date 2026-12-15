@@ -53,9 +53,15 @@ Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]
 
 虚拟 Grid 仅包含 GridItem、Group、Rect、Circle 和 Text 时，滚动只协调可见子项，无需协调整棵场景树；其他内容仍使用普通协调流程。启用 Canvas 的 `staticCache` 后，符合条件的 Grid 滚动还可局部重绘；不安全或同时发生的其他变化仍可能触发全画布重绘。
 
-条件允许时，静态虚拟 Grid 在其他组件重绘时复用缓存；滚动、内容或主题变化时重新绘制。包含视频、图片、`CustomDraw` 或 `CanvasView` 的 Grid 不使用该绘制缓存，以保持动态内容更新。React 中还可用 `useMemo` 缓存整个 Grid 元素，避免其他状态变化时重新创建和编译大量子项；依赖项应包含数据及所有影响列表内容的值：
+条件允许时，静态虚拟 Grid 在其他组件重绘时复用缓存；滚动、内容或主题变化时重新绘制。包含视频、图片、`CustomDraw` 或 `CanvasView` 的 Grid 不使用该绘制缓存，以保持动态内容更新。
 
-Worker 也可复用未变化的 React 虚拟 Grid，避免重复传输子项。包含表单、`CustomDraw`、`CanvasView` 或可转移位图的 Grid 仍会重新传输，以保持原有行为。
+### 大列表优化
+
+各框架都应保持项目 key 稳定，在数据不变时避免重新生成数组，并在数据变化时创建新数组。尽量把频繁变化的状态放在列表所在 Canvas 的外部；确实需要大量数据时，可考虑分页或分批加载。虚拟化不会避免框架创建所有传入子节点。
+
+各适配器会尝试复用内容未变的虚拟 Grid。为保证更新正确，包含对象属性或变化的回调引用时可能无法复用；内容、尺寸或项目顺序变化时会重新计算。
+
+**React / React Native**：无需强制使用 `useMemo`。对于很大的列表，仍可缓存整个 Grid，避免父组件更新时重新创建子项；依赖项须包含数据、回调及其他影响内容的值：
 
 ```tsx
 const grid = useMemo(
@@ -70,5 +76,63 @@ const grid = useMemo(
     ),
     [items],
 );
+
+// 在 <Canvas> 内渲染 {grid}。
+```
+
+React 的 Worker 在可缓存时也会复用未变化的虚拟 Grid，避免重复传输子项。表单、`CustomDraw`、`CanvasView` 或可转移位图等内容仍会重新传输。
+
+**Vue / uni-app**：可把包含 Canvas 的列表放入独立组件，避免无关状态触发它更新；`items` 不变时保持其引用，使用稳定 key：
+
+```vue
+<Canvas :width="320" :height="200">
+    <Grid v-bind="{ columns: 1, width: 280, height: 180, cellHeight: 44, virtual: true }">
+        <GridItem v-for="item in items" :key="item.id">
+            <Text :text="item.label" />
+        </GridItem>
+    </Grid>
+</Canvas>
+```
+
+分别从对应的 Vue 或 uni-app 入口导入组件，不要混用。
+
+`v-memo` 不是必需的。Vue 中如需减少无关更新时创建大量子节点的开销，可以缓存 Grid：
+
+```vue
+<Canvas :width="320" :height="200">
+    <Grid v-memo="[items]" v-bind="{ columns: 1, width: 280, height: 180, cellHeight: 44, virtual: true }">
+        <GridItem v-for="item in items" :key="item.id">
+            <Text :text="item.label" />
+        </GridItem>
+    </Grid>
+</Canvas>
+```
+
+依赖数组须包含所有影响 Grid 内容、属性和回调的值；数据变化时替换 `items` 数组，原地修改不会改变数组引用，可能导致显示过期。uni-app x 请先检查目标平台和渲染模式的支持情况；例如 [Web 蒸汽模式不支持 `v-memo`](https://doc.dcloud.net.cn/uni-app-x/web/)。
+
+**Svelte**：使用 keyed `each` 和 `key` 保持项目身份，避免无关状态重建列表数据：
+
+```svelte
+<Canvas width={320} height={200}>
+    <Grid columns={1} width={280} height={180} cellHeight={44} virtual={true}>
+        {#each items as item (item.id)}
+            <GridItem key={item.id}><Text text={item.label} /></GridItem>
+        {/each}
+    </Grid>
+</Canvas>
+```
+
+**Angular**：使用 `track` 和 `key` 保持项目身份，避免在模板表达式中反复生成列表：
+
+```html
+<canvas-ui [width]="320" [height]="200">
+    <canvas-grid [columns]="1" [width]="280" [height]="180" [cellHeight]="44" [virtual]="true">
+        @for (item of items; track item.id) {
+            <canvas-grid-item [key]="item.id">
+                <canvas-text [text]="item.label"></canvas-text>
+            </canvas-grid-item>
+        }
+    </canvas-grid>
+</canvas-ui>
 ```
 {% endraw %}

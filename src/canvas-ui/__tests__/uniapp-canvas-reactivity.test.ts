@@ -2,6 +2,8 @@ import { createRenderer, h, nextTick, ref, type Component } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas } from '../uniapp/Canvas';
 import { Button, Grid, GridItem, Text } from '../uniapp/components';
+import { getCanvasImage } from '../image-assets';
+import { drawImage } from '../components/Image/image';
 import type { AccessibilitySnapshot, VNode, WebInputBridge } from '../types';
 
 const engine = vi.hoisted(() => ({
@@ -100,6 +102,85 @@ afterEach(() => {
 });
 
 describe('uni-app Canvas', () => {
+    it('uses the asynchronously acquired CanvasContext to create images', async () => {
+        const image = {
+            src: '', width: 20, height: 20, onload: null, onerror: null,
+        } as HTMLImageElement;
+        const context = Object.assign({} as CanvasRenderingContext2D, {
+            canvas: { width: 0, height: 0 },
+            scale: () => {},
+            save: () => {},
+            restore: () => {},
+            beginPath: () => {},
+            rect: () => {},
+            clip: () => {},
+            drawImage: vi.fn(),
+        });
+        const createImage = vi.fn(() => image);
+        const createCanvasContextAsync = vi.fn((options: {
+            success: (value: { getContext: () => CanvasRenderingContext2D; createImage: typeof createImage }) => void;
+        }) => options.success({ getContext: () => context, createImage }));
+        vi.stubGlobal('uni', { getWindowInfo: () => ({ pixelRatio: 1 }), createCanvasContextAsync });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        Reflect.deleteProperty(root.children[0].children[0], 'getContext');
+        await nextTick();
+        await nextTick();
+
+        expect(createCanvasContextAsync).toHaveBeenCalledOnce();
+        expect(getCanvasImage('uni-canvas.png', context)).toBeNull();
+        expect(createImage).toHaveBeenCalledOnce();
+        image.onload?.call(image, new Event('load'));
+        expect(getCanvasImage('uni-canvas.png', context)).toBe(image);
+        drawImage(context, { src: 'uni-canvas.png', width: 20, height: 20 });
+        expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0, 20, 20);
+        app.unmount();
+    });
+
+    it('falls back to the direct canvas when asynchronous acquisition fails', async () => {
+        const error = new Error('unavailable');
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.stubGlobal('uni', {
+            getWindowInfo: () => ({ pixelRatio: 1 }),
+            createCanvasContextAsync: ({ fail }: { fail: (error: Error) => void }) => {
+                canvas.getContext = getContext;
+                fail(error);
+            },
+        });
+        const root = node();
+        const onReady = vi.fn();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100, onReady }) });
+        app.mount(root);
+        const canvas = root.children[0].children[0];
+        const getContext = canvas.getContext;
+        Reflect.deleteProperty(canvas, 'getContext');
+        await nextTick();
+        await nextTick();
+        expect(log).toHaveBeenCalledWith('[canvas-ui/uniapp] Failed to initialize Canvas.', error);
+        expect(onReady).toHaveBeenCalledOnce();
+        app.unmount();
+        log.mockRestore();
+    });
+
+    it('initializes a direct canvas without createImage before trying the async API', async () => {
+        const createCanvasContextAsync = vi.fn();
+        vi.stubGlobal('uni', {
+            getWindowInfo: () => ({ pixelRatio: 1 }),
+            createCanvasContextAsync,
+        });
+        const root = node();
+        const onReady = vi.fn();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100, onReady }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+
+        expect(onReady).toHaveBeenCalledOnce();
+        expect(createCanvasContextAsync).not.toHaveBeenCalled();
+        app.unmount();
+    });
+
     it('initializes and resizes without getDeviceInfo', async () => {
         vi.stubGlobal('uni', { getWindowInfo: () => ({ pixelRatio: 2 }) });
         const root = node();
@@ -539,6 +620,55 @@ describe('uni-app Canvas', () => {
         const second = (engine.update.mock.lastCall?.[0] as VNode[])[0];
         expect(second.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
         expect(second.children[0].children[0].props.text).toBe('second');
+        app.unmount();
+    });
+
+    it('does not repeatedly update a recreated virtual grid after an overlay update', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const label = ref('first');
+        engine.update.mockImplementation(() => {
+            if (engine.update.mock.calls.length < 5)
+                engine.bridge?.syncAccessibility?.({ controls: [], order: [] });
+        });
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100 }, () =>
+                h(Grid as Component, { virtual: true, height: 100 }, () =>
+                    h(GridItem, {}, () => h(Text, { text: label.value })),
+                ),
+            ),
+        });
+        app.mount(node());
+        await nextTick();
+        await nextTick();
+
+        expect(engine.update).toHaveBeenCalledOnce();
+        label.value = 'second';
+        await nextTick();
+        await nextTick();
+        expect(engine.update).toHaveBeenCalledTimes(2);
+        const tree = engine.update.mock.lastCall?.[0] as VNode[];
+        expect(tree[0].children[0].children[0].props.text).toBe('second');
+        app.unmount();
+    });
+
+    it('reuses a recreated virtual grid when an unrelated node changes', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const counter = ref(0);
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100 }, () => [
+                h(Grid as Component, { virtual: true, height: 100 }, () =>
+                    h(GridItem, {}, () => h(Text, { text: 'item' })),
+                ),
+                h(Text, { text: String(counter.value) }),
+            ]),
+        });
+        app.mount(node());
+        await nextTick();
+        await nextTick();
+        const first = (engine.update.mock.lastCall?.[0] as VNode[])[0];
+        counter.value++;
+        await nextTick();
+        expect((engine.update.mock.lastCall?.[0] as VNode[])[0]).toBe(first);
         app.unmount();
     });
 
