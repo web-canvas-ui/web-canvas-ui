@@ -94,7 +94,7 @@ title: 首页
 
         const loadDemo = () =>
             import(
-                '{{ '/assets/component-demo/component-demo.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
+                '{{ '/assets/component-demo/showcase.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}'
             );
 
         if (!('IntersectionObserver' in window)) {
