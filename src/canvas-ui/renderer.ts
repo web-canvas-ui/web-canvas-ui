@@ -49,6 +49,7 @@ import {
 import { drawTabs } from './components/Tabs';
 import { drawText, measureTextBox } from './components/Text';
 import { drawTextarea } from './components/Textarea';
+import { isInputKind } from './components/shared';
 import { SceneNode, sceneNodesByType } from './scene';
 import { controlSize } from './engine/nodes';
 import { nodeTransform } from './engine/transform';
@@ -518,7 +519,10 @@ function collapsePaintBounds(
             !changedOnly(item, COLLAPSE_ITEM_PARTIAL_PROPS) ||
             item.children.some(
                 (child) =>
-                    child.type !== 'text' ||
+                    (child.type !== 'text' &&
+                        !isInputKind(child.type) &&
+                        child.type !== 'textarea' &&
+                        child.type !== 'inputNumber') ||
                     child.children.length > 0 ||
                     !changedOnly(child, VISIBILITY_PARTIAL_PROPS),
             )
@@ -555,7 +559,24 @@ function collapsePaintBounds(
             context.restore();
             if (!addText(title, '14px sans-serif', 'left', 'middle', itemTransform, 12, height / 2))
                 return null;
+            if (props._expanded) {
+                const bodyHeight = number(props._collapseBodyHeight, number(props.height, 100));
+                if (
+                    bodyHeight <= 0 ||
+                    !add(
+                        transformBounds(
+                            itemTransform,
+                            -padding,
+                            height - padding,
+                            width + 2 * padding,
+                            bodyHeight + 2 * padding,
+                        ),
+                    )
+                )
+                    return null;
+            }
             for (const child of item.children) {
+                if (child.type !== 'text') continue;
                 const textProps = previous ? (child.previousProps ?? child.props) : child.props;
                 if (textProps.visible === false) continue;
                 const size = number(textProps.fontSize, 16);

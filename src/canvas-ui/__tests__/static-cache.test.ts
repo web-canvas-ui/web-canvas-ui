@@ -823,6 +823,16 @@ describe('static layer cache', () => {
                             props: { x: 12, y: 8, text: `Content ${id}` },
                             children: [],
                         },
+                        ...(id === 'a'
+                            ? [
+                                  {
+                                      type: 'input' as const,
+                                      key: null,
+                                      props: { x: 12, y: 24, width: 200, placeholder: 'Name' },
+                                      children: [],
+                                  },
+                              ]
+                            : []),
                     ],
                 })),
             },

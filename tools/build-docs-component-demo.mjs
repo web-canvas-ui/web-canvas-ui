@@ -117,6 +117,28 @@ try {
                     entryFileNames: '[name].js',
                     assetFileNames: '[name]-[hash][extname]',
                     chunkFileNames: '[name]-[hash].js',
+                    manualChunks(id) {
+                        if (
+                            id.includes('/node_modules/react/') ||
+                            id.includes('/node_modules/react-dom/') ||
+                            id.includes('/node_modules/scheduler/')
+                        ) {
+                            return 'react-vendor';
+                        }
+                        if (
+                            id.includes('/src/canvas-ui/engine/') ||
+                            id.includes('/src/canvas-ui/worker/') ||
+                            id.endsWith('/src/canvas-ui/engine.ts') ||
+                            id.endsWith('/src/canvas-ui/renderer.ts') ||
+                            id.endsWith('/src/canvas-ui/scene.ts') ||
+                            id.endsWith('/src/canvas-ui/input-bridge.ts')
+                        ) {
+                            return 'canvas-engine';
+                        }
+                        if (id.includes('/src/canvas-ui/')) {
+                            return 'canvas-components';
+                        }
+                    },
                 },
             },
         },
