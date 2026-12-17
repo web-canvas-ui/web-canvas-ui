@@ -76,6 +76,19 @@ function generateData(count: number): TableRow[] {
     }));
 }
 
+const Inputs = () => {
+    return (
+        <Input
+            x={40}
+            y={130}
+            width={280}
+            placeholder="Type a name…"
+            value={'sad'}
+            color={'#333'}
+        />
+    );
+};
+
 function DemoApp() {
     const carouselController = useMemo(createCarouselController, []);
     const [count, setCount] = useState(0);
@@ -372,7 +385,7 @@ function DemoApp() {
                         text={`Clicks: ${count}   ·   Volume: ${volume}`}
                     />
 
-                    <Input
+                    {/* <Input
                         x={40}
                         y={130}
                         width={280}
@@ -380,7 +393,8 @@ function DemoApp() {
                         value={name}
                         onChange={setName}
                         color={'#333'}
-                    />
+                    /> */}
+                    {Inputs()}
                     <Button
                         x={360}
                         y={128}
@@ -467,7 +481,7 @@ function DemoApp() {
                             />
                         </PopoverContent>
                     </Popover>
-                    <DatePicker x={150} y={680} visible={true} />
+                    <DatePicker x={150} y={680} visible={true} onChange={(date) => console.log(date)} />
                     <Tooltip x={20} y={740} text="保存当前修改">
                         <Button text="Tooltip" />
                     </Tooltip>

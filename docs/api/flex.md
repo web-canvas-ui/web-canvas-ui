@@ -27,7 +27,7 @@ Direct children accept `flexGrow` and `flexShrink`, non-negative finite numbers 
 
 Resizable dimensions in this version: horizontally, the width of Rect, Button, Image, Input, Textarea, DatePicker, Dropdown, Video, CustomDraw and CanvasView; vertically, the height of Rect, Button, Image, DatePicker, Dropdown, Video, CustomDraw and CanvasView. Other components can be fixed-size children. Enabling resizing on an unsupported dimension, a rotated or scaled child, or a stroked Rect throws an error. For Image, `objectFit` determines how the image fits its resized area.
 
-React Native uses its rendered text box (default 100 × 40) for layout instead of intrinsic text measurement. Video, CustomDraw and CanvasView remain placeholders in the React Native adapter.
+React Native uses its rendered text box (default 100 × 40) for layout instead of intrinsic text measurement. 
 
 Content and state changes trigger layout recalculation; many children, deep nesting or per-frame changes increase cost. This is not a virtual list. Import `Flex` from the appropriate Vue or Svelte entry. In Angular use `<canvas-flex [width]="400">` and `[flexGrow]="1"` on a child.
 {% endraw %}

@@ -27,7 +27,7 @@ title: Flex 弹性布局
 
 第一版可伸缩的尺寸：横向支持 Rect、Button、Image、Input、Textarea、DatePicker、Dropdown、Video、CustomDraw 和 CanvasView 的宽度；纵向支持 Rect、Button、Image、DatePicker、Dropdown、Video、CustomDraw 和 CanvasView 的高度。其他组件仍可作为固定尺寸子项。对不支持的尺寸、带旋转或缩放的伸缩子项，以及带描边的伸缩 Rect，设置伸缩会报错。Image 使用 `objectFit` 控制图片在伸缩后区域内的适配方式。
 
-React Native 按文本渲染框（默认 100 × 40）布局，尚不会测量文本固有尺寸。Video、CustomDraw 和 CanvasView 在 RN 适配器中仍是占位实现。
+React Native 按文本渲染框（默认 100 × 40）布局，尚不会测量文本固有尺寸。
 
 布局会在内容或状态变化后重新计算；大量子项、深层嵌套或每帧变动会增加开销。它不是虚拟列表。Vue、Svelte 从各自入口导入 `Flex`；Angular 使用 `<canvas-flex [width]="400">`，子项使用 `[flexGrow]="1"`。
 {% endraw %}

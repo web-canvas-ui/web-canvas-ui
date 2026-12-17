@@ -1059,7 +1059,17 @@ export const Canvas = defineComponent({
                         defaultInputBridge?.input(entry.id, date, date.length);
                         finish();
                     },
-                    onCancel: finish,
+                    onCancel: () => {
+                        const current = defaultInputBridge?.entry(entry.id);
+                        if (
+                            current &&
+                            !current.props.disabled &&
+                            current.layout.visible &&
+                            (current.props.value ?? current.props.defaultValue ?? '') !== ''
+                        )
+                            defaultInputBridge?.input(entry.id, '', 0);
+                        finish();
+                    },
                     style: {
                         position: 'absolute',
                         left: '0',

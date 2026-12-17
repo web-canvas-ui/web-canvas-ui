@@ -415,7 +415,7 @@ const DemoApp = defineComponent({
                                                 ],
                                             },
                                         ),
-                                        h(DatePicker, { x: 150, y: 680, visible: true }),
+                                        h(DatePicker, { x: 150, y: 680, visible: true, onChange: (date) => console.log(date) }),
                                         h(
                                             Tooltip,
                                             { x: 20, y: 740, text: '保存当前修改' },

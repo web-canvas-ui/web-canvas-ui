@@ -27,27 +27,37 @@ rendered by the same Canvas 2D engine and available in all five adapter entries.
 
 ## Canvas and custom drawing
 
-- [Canvas](canvas.html) — scene container, events, and redraws.
 - [CanvasView](canvas-view.html) — embed another Canvas's pixels.
 - [CustomDraw](custom-draw.html) — custom Canvas 2D drawing.
 
-## Layout and drawing
+## Data display
 
-- [Group](group.html) · [Stack](stack.html) · [Flex](flex.html) · [ScrollView](scroll-view.html) · [Grid](grid.html) · [GridItem](grid-item.html)
-- [Rect](rect.html) · [Circle](circle.html) · [Text](text.html) · [Icon](icon.html)
+- [Pagination](pagination.html) · [Progress](progress.html) · [Table](table.html)
+
+## Drawing
+
+- [Circle](circle.html) · [Icon](icon.html) · [Rect](rect.html) · [Text](text.html)
+
+## Feedback and overlays
+
+- [Alert](alert.html) · [Dialog](dialog.html) · [Message](message.html) · [Popover](popover.html) · [Tooltip](tooltip.html)
 
 ## Forms and input
 
-- [Form and FormItem](form.html) · [Input](input.html) · [InputNumber](input-number.html) · [Textarea](textarea.html)
-- [DatePicker](date-picker.html) · [Radio and Checkbox](choice.html) · [Dropdown](dropdown.html)
-- [Slider](slider.html) · [Switch](switch.html) · [Button](button.html) · [Upload](upload.html)
+- [Button](button.html) · [DatePicker](date-picker.html) · [Dropdown](dropdown.html) · [Form and FormItem](form.html)
+- [Input](input.html) · [InputNumber](input-number.html) · [Radio and Checkbox](choice.html)
+- [Slider](slider.html) · [Switch](switch.html) · [Textarea](textarea.html) · [Upload](upload.html)
 
-## Media, display, and navigation
+## Layout
 
-- [Image](image.html) · [Video](video.html) · [Progress](progress.html)
-- [Alert](alert.html) · [Message](message.html)
-- [Carousel and CarouselItem](carousel.html) · [Tabs and TabItem](tabs.html)
-- [Collapse and CollapseItem](collapse.html) · [Menu](menu.html) · [Dialog](dialog.html)
-- [Tooltip](tooltip.html) · [Popover](popover.html)
+- [Flex](flex.html) · [Grid](grid.html) · [GridItem](grid-item.html) · [Group](group.html) · [ScrollView](scroll-view.html) · [Stack](stack.html)
+
+## Media
+
+- [Image](image.html) · [Video](video.html)
+
+## Navigation
+
+- [Carousel and CarouselItem](carousel.html) · [Collapse and CollapseItem](collapse.html) · [Menu](menu.html) · [Tabs and TabItem](tabs.html)
 
 For more options, see the [theme guide](../guide/theme.html) and [image export](../guide/export.html).

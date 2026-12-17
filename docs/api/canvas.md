@@ -29,6 +29,37 @@ For web adapters, `staticCache` opts into caching unchanged consecutive top-leve
 | `onEvent`                                                    | `(event: CanvasUIEvent) => void`                                                               |       No |                                                                                                     — | Unified event entry point for the Canvas, receiving `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, and `wheel`.            |
 | Children                                                     | React children / Vue and uni-app x default slot / Svelte children / Angular content projection |       No |                                                                                                     — | Canvas UI component tree.                                                                                                                        |
 
+The scene tree accepts Canvas UI components, not ordinary host DOM or framework wrapper components:
+
+- React, React Native, Vue and uni-app x reject wrapper components that are not registered Canvas components. Use a function/render function that returns a Fragment or array of Canvas UI components.
+- Svelte and Angular should also keep wrapper content inside the same Canvas scope and expose only Canvas UI directives/components, rather than mixing DOM nodes into the scene tree.
+- Framework components that only prepare state or layout props can be used outside `<Canvas>`; build the final Canvas UI tree from their returned props.
+
+Example in React:
+
+```tsx
+function NameInputs() {
+    return (
+        <>
+            <Input
+                x={40}
+                y={130}
+                width={280}
+                placeholder="Type a name..."
+                value="Ada"
+            />
+            <Button x={340} y={130} text="Submit" />
+        </>
+    );
+}
+
+<Canvas width={480} height={220}>
+    <Group x={16} y={16}>{NameInputs()}</Group>
+</Canvas>
+```
+
+Calling `NameInputs()` expands the Canvas UI elements at compile time, so they remain part of the same scene tree. Do not place the wrapper as `<NameInputs />` inside React or React Native `<Canvas>`.
+
 For web adapters, `onReady` runs once after the Worker has completed the first render of the Canvas scene. Uni-app x calls it after initializing the Canvas engine. Remote images and videos may still be loading.
 
 React Native supports the props above. Its `onReady` runs once after the first successful WebGPU frame is submitted and presented. `className` selects the shared theme classes rather than applying CSS.

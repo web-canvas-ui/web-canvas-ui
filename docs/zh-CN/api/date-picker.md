@@ -24,7 +24,6 @@ Canvas 绘制日期输入框，点击后使用浏览器原生日期选择器。
 | `onChange`                         | `(value: string) => void` |                                — | 日期变化回调。                                |
 | `onFocus` / `onBlur`               | `() => void`              |                                — | 获取 / 失去焦点时回调。                       |
 
-上下限必须是有效日期，且 `minDate` 不能晚于 `maxDate`。超出范围的编辑不会触发 `onChange`；失焦时浏览器提示错误并恢复上一次接受的值。更改范围不会自动修改已有值或外部传入的值。
+上下限必须是有效日期，且 `minDate` 不能晚于 `maxDate`。超出范围的编辑不会触发 `onChange`；失焦时浏览器提示错误并恢复上一次接受的值。更改范围不会自动修改已有值或外部传入的值。Angular 使用 `<canvas-date-picker>`；日期选择通过 `(valueChange)` 或 `(change)` 监听
 
-React Native 使用可访问的日历覆盖层，而不是浏览器日期输入框。
 {% endraw %}

@@ -203,20 +203,25 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                             {% if lang == 'zh-CN' %}普通组件{% else %}Standard components{% endif %}
                         </summary>
                         {% for group in site.data.components %} {% unless group.glass %}
-                        <div class="component-group">
-                            <h3>
+                        <details
+                            class="component-group-menu"
+                            {% for item in group.items %}{% if item.page == page_name %}open{% endif %}{% endfor %}
+                        >
+                            <summary>
                                 {% if lang == 'zh-CN' %}{{ group.zh }}{% else %}{{ group.en }}{%
                                 endif %}
-                            </h3>
-                            {% for item in group.items %} {% assign component_url = api_path |
-                            append: item.page | append: '.html' %}
-                            <a
-                                href="{{ component_url | relative_url }}"
-                                class="{% if is_api and item.page == page_name %}active{% endif %}"
-                                >{{ item.name }}</a
-                            >
-                            {% endfor %}
-                        </div>
+                            </summary>
+                            <div class="component-group">
+                                {% for item in group.items %} {% assign component_url = api_path |
+                                append: item.page | append: '.html' %}
+                                <a
+                                    href="{{ component_url | relative_url }}"
+                                    class="{% if is_api and item.page == page_name %}active{% endif %}"
+                                    >{{ item.name }}</a
+                                >
+                                {% endfor %}
+                            </div>
+                        </details>
                         {% endunless %} {% endfor %}
                     </details>
                     <details class="component-menu" {% if is_glass %}open{% endif %}>

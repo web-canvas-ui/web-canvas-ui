@@ -262,11 +262,38 @@ a:hover {
     list-style-position: inside;
 }
 
+.component-group-menu {
+    margin: 0.08rem 0;
+}
+
+.component-group-menu summary {
+    min-height: 30px;
+    border-radius: 8px;
+    padding: 0.36rem 0.58rem 0.36rem 0.78rem;
+    color: #718096;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    list-style-position: inside;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
+}
+
+.component-group-menu summary:hover {
+    background: #edf4ff;
+    color: var(--docs-primary-strong);
+}
+
+.component-group-menu[open] summary {
+    color: #5d6d83;
+}
+
 .component-group {
     display: flex;
     flex-direction: column;
     gap: 0.04rem;
-    padding: 0 0 0.08rem 0.58rem;
+    padding: 0 0 0.08rem 0.78rem;
 }
 
 .component-group h3 {

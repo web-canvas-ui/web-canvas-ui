@@ -29,6 +29,37 @@ Web 适配器的 `staticCache` 可选择启用静态层缓存，其他子树变�
 | `onEvent`                                                     | `(event: CanvasUIEvent) => void`                                                           |   否 |                                                                                                         — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                                        | React children / Vue 与 uni-app x 默认 slot / Svelte children / Angular content projection |   否 |                                                                                                         — | Canvas UI 组件树。                                                                                         |
 
+场景树只接受 Canvas UI 组件，不接受普通宿主 DOM 或框架包装组件：
+
+- React、React Native、Vue 和 uni-app x 会拒绝未注册为 Canvas UI 的包装组件。请使用函数、render 函数或 Fragment/数组直接返回多个 Canvas UI 组件。
+- Svelte 和 Angular 应继续在同一个 Canvas作用域内封装，并只暴露 Canvas UI 组件或指令，不要把 DOM 节点混入场景树。
+- 只负责准备状态或布局参数的框架组件可以放在 `<Canvas>` 外部；再根据组件返回的 props 构建最终 Canvas UI 树。
+
+React 示例：
+
+```tsx
+function NameInputs() {
+    return (
+        <>
+            <Input
+                x={40}
+                y={130}
+                width={280}
+                placeholder="请输入姓名"
+                value="Ada"
+            />
+            <Button x={340} y={130} text="提交" />
+        </>
+    );
+}
+
+<Canvas width={480} height={220}>
+    <Group x={16} y={16}>{NameInputs()}</Group>
+</Canvas>
+```
+
+调用 `NameInputs()` 会在编译阶段展开其中的 Canvas UI 元素，因此这些元素仍属于同一棵场景树。不要在 React 或 React Native 的 `<Canvas>` 内写成 `<NameInputs />`。
+
 Web 适配器的 `onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次；uni-app x 则在 Canvas 引擎初始化后调用。远程图片和视频此时仍可能加载中。
 
 React Native 支持以上属性。`onReady` 在首个 WebGPU 帧成功提交并呈现后调用一次；`className` 用于选择共享主题，而不应用 CSS。

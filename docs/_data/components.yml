@@ -1,61 +1,73 @@
-- en: Canvas and drawing
-  zh: 画布与自定义绘制
+- en: Canvas
+  zh: 画布
   items:
       - { name: CanvasView, page: canvas-view }
       - { name: CustomDraw, page: custom-draw }
-- en: Layout and basics
-  zh: 布局与基础绘制
+- en: Data display
+  zh: 数据展示
   items:
-      - { name: Group, page: group }
-      - { name: Stack, page: stack }
-      - { name: Flex, page: flex }
-      - { name: ScrollView, page: scroll-view }
-      - { name: Grid, page: grid }
-      - { name: GridItem, page: grid-item }
-      - { name: Rect, page: rect }
+      - { name: Pagination, page: pagination }
+      - { name: Progress, page: progress }
+      - { name: Table, page: table }
+- en: Drawing
+  zh: 基础绘制
+  items:
       - { name: Circle, page: circle }
-      - { name: Text, page: text }
       - { name: Icon, page: icon }
+      - { name: Rect, page: rect }
+      - { name: Text, page: text }
+- en: Feedback and overlays
+  zh: 反馈与浮层
+  items:
+      - { name: Alert, page: alert }
+      - { name: Dialog, page: dialog }
+      - { name: Message, page: message }
+      - { name: Popover, page: popover }
+      - { name: Tooltip, page: tooltip }
 - en: Forms and input
   zh: 表单与输入
   items:
+      - { name: Button, page: button }
+      - { name: DatePicker, page: date-picker }
+      - { name: Dropdown, page: dropdown }
       - { name: Form, page: form }
       - { name: Input, page: input }
       - { name: InputNumber, page: input-number }
-      - { name: Textarea, page: textarea }
-      - { name: DatePicker, page: date-picker }
       - { name: Radio / Checkbox, page: choice }
-      - { name: Dropdown, page: dropdown }
       - { name: Slider, page: slider }
       - { name: Switch, page: switch }
-      - { name: Button, page: button }
+      - { name: Textarea, page: textarea }
       - { name: Upload, page: upload }
-- en: Media and navigation
-  zh: 媒体、展示与导航
+- en: Layout
+  zh: 布局
+  items:
+      - { name: Flex, page: flex }
+      - { name: Grid, page: grid }
+      - { name: GridItem, page: grid-item }
+      - { name: Group, page: group }
+      - { name: ScrollView, page: scroll-view }
+      - { name: Stack, page: stack }
+- en: Media
+  zh: 媒体
   items:
       - { name: Image, page: image }
       - { name: Video, page: video }
-      - { name: Progress, page: progress }
-      - { name: Table, page: table }
-      - { name: Pagination, page: pagination }
-      - { name: Alert, page: alert }
-      - { name: Message, page: message }
+- en: Navigation
+  zh: 导航
+  items:
       - { name: Carousel, page: carousel }
-      - { name: Tabs, page: tabs }
       - { name: Collapse, page: collapse }
       - { name: Menu, page: menu }
-      - { name: Dialog, page: dialog }
-      - { name: Tooltip, page: tooltip }
-      - { name: Popover, page: popover }
+      - { name: Tabs, page: tabs }
 - en: Glass controls
   zh: 玻璃控件
   glass: true
   items:
       - { name: GlassButton, page: glass-button }
-      - { name: GlassTabs, page: glass-tabs }
       - { name: GlassCard, page: glass-card }
-      - { name: GlassSlider, page: glass-slider }
-      - { name: GlassSwitch, page: glass-switch }
-      - { name: GlassRadio, page: glass-radio }
       - { name: GlassCheckbox, page: glass-checkbox }
       - { name: GlassInput, page: glass-input }
+      - { name: GlassRadio, page: glass-radio }
+      - { name: GlassSlider, page: glass-slider }
+      - { name: GlassSwitch, page: glass-switch }
+      - { name: GlassTabs, page: glass-tabs }

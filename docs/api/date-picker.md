@@ -24,7 +24,6 @@ Canvas-drawn date input; clicking opens the browser's native date picker.
 | `onChange`                         | `(value: string) => void` |                                 — | Fires when the date changes.                                   |
 | `onFocus` / `onBlur`               | `() => void`              |                                 — | Called when focus is gained / lost.                            |
 
-Bounds must be valid dates and `minDate` must not exceed `maxDate`. Out-of-range edits do not call `onChange`; on blur the browser reports the error and the last accepted value is restored. Existing or externally supplied values are not automatically changed when bounds change.
+Bounds must be valid dates and `minDate` must not exceed `maxDate`. Out-of-range edits do not call `onChange`; on blur the browser reports the error and the last accepted value is restored. Existing or externally supplied values are not automatically changed when bounds change.Angular uses `<canvas-date-picker>`; date selection listens via `(valueChange)` or `(change)`
 
-React Native uses an accessible calendar overlay instead of a browser date input.
 {% endraw %}

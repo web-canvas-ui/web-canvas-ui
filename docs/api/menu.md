@@ -10,8 +10,7 @@ A nested, collapsible side menu. Each item can contain `children` to any depth. 
 can use `icon` to show a built-in icon to the left of the label. Parent items expand or collapse,
 with their indicators aligned to the right. Mouse hover highlights enabled rows; selecting a leaf
 highlights its ancestors' text and icons without changing their backgrounds. A menu with a fixed
-`height` scrolls by wheel or content drag, and its scrollbar thumb is draggable. Wheel scrolling is
-handled by the menu and does not scroll the surrounding page.
+`height` scrolls by wheel or content drag, and its scrollbar thumb is draggable. 
 
 | Prop                                               | Type                       |     Default | Description                                                                      |
 | -------------------------------------------------- | -------------------------- | ----------: | -------------------------------------------------------------------------------- |

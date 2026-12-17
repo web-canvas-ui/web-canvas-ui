@@ -26,27 +26,37 @@ description: >-
 
 ## 画布与自定义绘制
 
-- [Canvas](canvas.html) — 场景容器、事件和重绘。
 - [CanvasView](canvas-view.html) — 嵌入其他 Canvas 的画面。
 - [CustomDraw](custom-draw.html) — 自定义 Canvas 2D 绘制。
 
-## 布局与基础绘制
+## 数据展示
 
-- [Group](group.html) · [Stack](stack.html) · [Flex](flex.html) · [ScrollView](scroll-view.html) · [Grid](grid.html) · [GridItem](grid-item.html)
-- [Rect](rect.html) · [Circle](circle.html) · [Text](text.html) · [Icon](icon.html)
+- [Pagination](pagination.html) · [Progress](progress.html) · [Table](table.html)
+
+## 基础绘制
+
+- [Circle](circle.html) · [Icon](icon.html) · [Rect](rect.html) · [Text](text.html)
+
+## 反馈与浮层
+
+- [Alert](alert.html) · [Dialog](dialog.html) · [Message](message.html) · [Popover](popover.html) · [Tooltip](tooltip.html)
 
 ## 表单与输入
 
-- [Form 与 FormItem](form.html) · [Input](input.html) · [InputNumber](input-number.html) · [Textarea](textarea.html)
-- [DatePicker](date-picker.html) · [Radio 与 Checkbox](choice.html) · [Dropdown](dropdown.html)
-- [Slider](slider.html) · [Switch](switch.html) · [Button](button.html) · [Upload](upload.html)
+- [Button](button.html) · [DatePicker](date-picker.html) · [Dropdown](dropdown.html) · [Form 与 FormItem](form.html)
+- [Input](input.html) · [InputNumber](input-number.html) · [Radio 与 Checkbox](choice.html)
+- [Slider](slider.html) · [Switch](switch.html) · [Textarea](textarea.html) · [Upload](upload.html)
 
-## 媒体、展示与导航
+## 布局
 
-- [Image](image.html) · [Video](video.html) · [Progress](progress.html)
-- [Alert](alert.html) · [Message](message.html)
-- [Carousel 与 CarouselItem](carousel.html) · [Tabs 与 TabItem](tabs.html)
-- [Collapse 与 CollapseItem](collapse.html) · [Menu](menu.html) · [Dialog](dialog.html)
-- [Tooltip](tooltip.html) · [Popover](popover.html)
+- [Flex](flex.html) · [Grid](grid.html) · [GridItem](grid-item.html) · [Group](group.html) · [ScrollView](scroll-view.html) · [Stack](stack.html)
+
+## 媒体
+
+- [Image](image.html) · [Video](video.html)
+
+## 导航
+
+- [Carousel 与 CarouselItem](carousel.html) · [Collapse 与 CollapseItem](collapse.html) · [Menu](menu.html) · [Tabs 与 TabItem](tabs.html)
 
 更多主题配置和导出选项请参阅[主题指南](../guide/theme.html)和[图片导出](../guide/export.html)。

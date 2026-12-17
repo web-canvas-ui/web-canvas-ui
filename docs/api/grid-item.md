@@ -13,8 +13,6 @@ title: 'GridItem'
 | `columnSpan`                                 | `number` |     `1` | Number of columns to span; a positive integer not exceeding Grid's `columns`. |
 | `rowSpan`                                    | `number` |     `1` | Number of rows to span; positive integer.                                     |
 | `backgroundColor`                            | `string` |       — | Draws a grid-item background covering its spanned cells.                      |
-| `x` / `y`                                    | `number` |     `0` | Offset from the cell's origin.                                                |
-| `rotation` / `scaleX` / `scaleY` / `visible` | —        |       — | Same transform and visibility props as `Group`.                               |
 
 Grid places items row by row, skipping cells already occupied by spanning items:
 
@@ -27,6 +25,50 @@ Grid places items row by row, skipping cells already occupied by spanning items:
     <Rect width={80} height={40} color="#e5efff" />
 </Grid>
 ```
+
+To calculate the pixel width of a child that fills a `GridItem` span, use the Grid total width, column count, gap, and `columnSpan`:
+
+```tsx
+const getGridItemWidth = ({
+    width,
+    columns,
+    gap,
+    columnSpan,
+}: {
+    width: number;
+    columns: number;
+    gap: number;
+    columnSpan: number;
+}) => {
+    const cellWidth = (width - gap * (columns - 1)) / columns;
+    return cellWidth * columnSpan + gap * (columnSpan - 1);
+};
+
+const gridWidth = 395;
+const gridColumns = 3;
+const gridGap = 8;
+const span2Width = getGridItemWidth({
+    width: gridWidth,
+    columns: gridColumns,
+    gap: gridGap,
+    columnSpan: 2,
+});
+
+<Grid
+    width={gridWidth}
+    columns={gridColumns}
+    gap={gridGap}
+    cellHeight={50}
+>
+    <GridItem columnSpan={2}>
+        <Rect width={span2Width} height={40} color="#f5f8fc" />
+        <Text width={span2Width} y={8} textAlign="center" text="Spans 2 columns" />
+    </GridItem>
+    <Rect width={80} height={40} color="#e5efff" />
+</Grid>
+```
+
+This is useful for children such as `Rect` or `Text` that need an explicit width. The formula subtracts the gaps before dividing the remaining width into equal columns, then adds the internal gaps covered by the span.
 
 Angular uses `<canvas-grid-item [columnSpan]="2">...</canvas-grid-item>` and imports `GridItem` from the corresponding module.
 {% endraw %}

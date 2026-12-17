@@ -664,14 +664,15 @@ describe('uni-app Canvas', () => {
 
         (picker.props.onOpen as () => void)();
         (picker.props.onCancel as () => void)();
-        expect(events.input).toHaveBeenCalledOnce();
+        expect(events.input).toHaveBeenCalledTimes(2);
+        expect(events.input).toHaveBeenLastCalledWith('', 0);
         expect(events.blur).toHaveBeenCalledTimes(2);
 
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         (picker.props.onOpen as () => void)();
         (picker.props.onChange as (event: unknown) => void)({ detail: {} });
         expect(error).toHaveBeenCalledOnce();
-        expect(events.input).toHaveBeenCalledOnce();
+        expect(events.input).toHaveBeenCalledTimes(2);
         expect(events.blur).toHaveBeenCalledTimes(3);
         error.mockRestore();
 
@@ -692,7 +693,7 @@ describe('uni-app Canvas', () => {
         (picker.props.onOpen as () => void)();
         (picker.props.onChange as (event: unknown) => void)({ detail: { value: '2026-04-13' } });
         expect(events.focus).toHaveBeenCalledTimes(3);
-        expect(events.input).toHaveBeenCalledOnce();
+        expect(events.input).toHaveBeenCalledTimes(2);
         app.unmount();
     });
 
