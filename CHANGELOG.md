@@ -6,6 +6,12 @@
 
 - Added bilingual component overview pages with colorful glass-style cards and on-demand interactive demos.
 - Added `frosted` and `gradient` options to Glass components, with theme and documentation support.
+- Added vertical sliding to `Carousel`, with vertically arranged arrows and indicator dots.
+- Added `TableColumn.renderCell` for custom nested Canvas content such as buttons in table cells.
+- Added circular mode to `Progress`, including configurable stroke width and centered percentage text.
+- Added `Text.textDecoration` for underline, strikethrough, overline, and combined decorations.
+- Added pixel-based `Image.objectPosition` coordinates for selecting the source crop origin.
+- Added `Tabs.indicatorWidth` to control the centered active-tab indicator line width.
 - Added `Table` column `headerAlign` for left, center, or right header text alignment.
 - Added `Table` `compact` mode with smaller header and row heights.
 - Added theme-colored row hover highlighting to web tables, with partial repaint when `staticCache` is enabled and safe.
@@ -13,6 +19,7 @@
 ### Changed
 
 - Redesigned Pagination buttons and enlarged navigation arrows while preserving selection and disabled states.
+- Restyled `Collapse` headers with theme-tinted backgrounds and expanded-state chevrons.
 - Updated GlassTabs, GlassSwitch, and GlassSlider backgrounds and tracks, including their gradient and frosted effects.
 - Updated Menu and Table colors to follow light, dark, and primary-color themes; improved table header contrast.
 - Limited Vite dependency scanning to the app entry to avoid scanning Jekyll templates during development.
@@ -31,7 +38,7 @@
 
 ### Docs
 
-- Updated English and Chinese component and theme documentation and regenerated the documentation demos.
+- Updated English and Chinese API docs and examples for the new component features, added live `objectFit` previews, and regenerated the documentation demos.
 
 ## Released — 2.0.5
 

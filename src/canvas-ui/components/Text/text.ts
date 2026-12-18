@@ -26,6 +26,15 @@ export interface TextProps extends TransformProps {
     fontFamily?: string;
     fontWeight?: 'normal' | 'bold';
     color?: string;
+    textDecoration?:
+        | 'none'
+        | 'underline'
+        | 'line-through'
+        | 'overline'
+        | 'underline line-through'
+        | 'underline overline'
+        | 'line-through overline'
+        | 'underline overline line-through';
     baseline?: CanvasTextBaseline;
     textAlign?: CanvasTextAlign;
     onClick?: () => void;
@@ -105,5 +114,40 @@ export function drawText(context: CanvasRenderingContext2D, props: TextDrawProps
     box.lines.forEach((line, index) => {
         context.fillText(line, anchorX, index * fontSize * TEXT_LINE_HEIGHT);
     });
+    const decorations = new Set(props.textDecoration?.split(' '));
+    if (
+        decorations.has('underline') ||
+        decorations.has('line-through') ||
+        decorations.has('overline')
+    ) {
+        context.strokeStyle = context.fillStyle;
+        context.lineWidth = Math.max(1, fontSize / 16);
+        context.beginPath();
+        box.lines.forEach((line, index) => {
+            const lineWidth = context.measureText(line).width;
+            const lineX =
+                textAlign === 'center'
+                    ? anchorX - lineWidth / 2
+                    : textAlign === 'right'
+                      ? anchorX - lineWidth
+                      : 0;
+            const lineY = index * fontSize * TEXT_LINE_HEIGHT;
+            if (decorations.has('overline')) {
+                context.moveTo(lineX, lineY + fontSize * 0.08);
+                context.lineTo(lineX + lineWidth, lineY + fontSize * 0.08);
+            }
+            if (decorations.has('underline')) {
+                const underlineY = lineY + fontSize * 0.9;
+                context.moveTo(lineX, underlineY);
+                context.lineTo(lineX + lineWidth, underlineY);
+            }
+            if (decorations.has('line-through')) {
+                const strikeY = lineY + fontSize * 0.52;
+                context.moveTo(lineX, strikeY);
+                context.lineTo(lineX + lineWidth, strikeY);
+            }
+        });
+        context.stroke();
+    }
     context.textAlign = 'left';
 }

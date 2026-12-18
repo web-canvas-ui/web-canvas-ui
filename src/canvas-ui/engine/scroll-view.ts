@@ -1,4 +1,5 @@
 import { number } from '../components/draw-utils';
+import { circleProgressGeometry } from '../components/Progress/logic';
 import { IDENTITY_TRANSFORM, type Transform } from '../types';
 import type { SceneNode } from '../scene';
 import { controlSize } from './nodes';
@@ -53,6 +54,10 @@ export function sceneNodeBox(
             width: number(props.width, 100) + stroke * 2,
             height: number(props.height, 40) + stroke * 2,
         };
+    }
+    if (node.type === 'progress' && props.type === 'circle') {
+        const { width, height } = circleProgressGeometry(props);
+        return { x: 0, y: 0, width, height };
     }
     if (node.type === 'progress')
         return { x: 0, y: 0, width: number(props.width, 200), height: number(props.height, 12) };

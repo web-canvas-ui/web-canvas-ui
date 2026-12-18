@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createTableChildren, Table, validateTableProps } from '../components/Table';
-import type { TableProps } from '../components/Table';
+import {
+    createTableChildren,
+    materializeTableRenderers,
+    Table,
+    validateTableProps,
+} from '../components/Table/table';
+import type { TableCellNode, TableProps } from '../components/Table';
 import { kindSymbol } from '../components/shared';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { drawRect } from '../components/Rect/rect';
@@ -25,6 +30,75 @@ const props: TableProps = {
 afterEach(() => setWorkerThemeColors({}));
 
 describe('Table', () => {
+    it('materializes custom cell renderers before worker serialization', () => {
+        const action: TableCellNode = {
+            type: 'button',
+            props: { text: 'Open', onClick: vi.fn() },
+        };
+        const renderCell = vi.fn(() => action);
+        const input: VNode = {
+            type: 'table',
+            key: 'table',
+            props: {
+                ...props,
+                columns: [{ key: 'action', title: 'Action', width: 100, renderCell }],
+                rows: [{ key: 'a', name: 'Ada' }],
+            },
+            children: [],
+        };
+
+        const output = materializeTableRenderers([input])[0];
+
+        expect(renderCell).toHaveBeenCalledWith(undefined, { key: 'a', name: 'Ada' }, 0);
+        expect((output.props.columns as TableProps['columns'])[0].renderCell).toBeUndefined();
+        expect((output.props.rows as TableProps['rows'])[0].action).toEqual(action);
+    });
+
+    it('renders framework-neutral Canvas nodes as custom cell content', () => {
+        const onClick = vi.fn();
+        const action: TableCellNode = {
+            type: 'button',
+            key: 'edit',
+            props: { x: 8, y: 4, width: 64, height: 32, text: 'Edit', onClick },
+        };
+        const [header, body] = createTableChildren(
+            {
+                ...props,
+                width: 100,
+                columns: [
+                    {
+                        key: 'action',
+                        title: 'Action',
+                        width: 100,
+                        renderCell: (_value, row, rowIndex) => {
+                            expect(row.key).toBe('user-1');
+                            expect(rowIndex).toBe(0);
+                            return action;
+                        },
+                    },
+                ],
+                rows: [{ key: 'user-1' }],
+            },
+            [],
+            vi.fn(),
+        );
+        const cell = body.children[0].children.find((child) => child.key === 'column:action');
+        const button = cell?.children[0];
+
+        expect(header.children[1].props.text).toBe('Action');
+        expect(cell).toMatchObject({
+            type: 'group',
+            props: { x: 0, width: 100, height: 40, _tableCell: true },
+        });
+        expect(button).toMatchObject({
+            type: 'button',
+            key: 'edit',
+            props: { text: 'Edit', onClick },
+        });
+        (button?.props.onClick as () => void)();
+        expect(onClick).toHaveBeenCalledOnce();
+    });
+
     it('uses fixed normal and compact heights', () => {
         const [normalHeader, normalBody] = createTableChildren(props, [], vi.fn());
         const [header, body] = createTableChildren(

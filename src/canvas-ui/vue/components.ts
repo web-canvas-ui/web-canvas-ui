@@ -1,4 +1,4 @@
-import { defineComponent, type DefineComponent } from 'vue';
+import { defineComponent, type DefineComponent, type VNodeChild } from 'vue';
 import type {
     AlertProps,
     ButtonProps,
@@ -39,7 +39,6 @@ import type {
     ImageProps,
     DialogProps,
     ProgressProps,
-    TableProps,
     PaginationProps,
     TooltipProps,
     PopoverProps,
@@ -52,6 +51,7 @@ import type {
     CanvasViewProps,
     VideoProps,
 } from '../types';
+import type { TableProps } from './table-types';
 
 export const vueKindSymbol = Symbol.for('rnative55.web-canvas-ui.vue-kind');
 
@@ -76,7 +76,9 @@ export function createComponent<Props>(kind: ComponentKind): VueUiComponent<Prop
     return component as unknown as VueUiComponent<Props>;
 }
 
-export const Group = createComponent<Omit<GroupProps, 'children'>>('group');
+export const Group = createComponent<Omit<GroupProps, 'children'> & { children?: VNodeChild }>(
+    'group',
+);
 export const Alert = createComponent<AlertProps>('alert');
 export const Form = createComponent<Omit<FormProps, 'children'>>('form');
 export const FormItem = createComponent<Omit<FormItemProps, 'children'>>('formItem');

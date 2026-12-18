@@ -1,13 +1,14 @@
 import type { TransformProps } from '../../types';
 import { createComponent } from '../shared';
 import { getCanvasImage } from '../../image-assets';
-import { drawFitMedia, number, type MediaObjectFit } from '../draw-utils';
+import { drawFitMedia, number, type MediaObjectFit, type MediaObjectPosition } from '../draw-utils';
 
 export interface ImageProps extends TransformProps {
     src: string;
     width: number;
     height: number;
     objectFit?: MediaObjectFit;
+    objectPosition?: MediaObjectPosition;
     onError?: (error: Error) => void;
     onClick?: () => void;
 }
@@ -32,6 +33,7 @@ export function drawImage(context: CanvasRenderingContext2D, props: ImageProps):
         width,
         height,
         props.objectFit ?? 'contain',
+        props.objectPosition,
     );
     context.restore();
 }

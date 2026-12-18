@@ -6,7 +6,7 @@ title: 'Carousel 和 CarouselItem'
 {% raw %}
 # `<Carousel>` 和 `<CarouselItem>`
 
-`Carousel` 按子项顺序展示一个 `CarouselItem`，可自动轮播、循环切换，并使用左右箭头或底部指示点切换。子项内容支持任意 Canvas UI 组件；未显式传入 `activeIndex` 时为非受控模式，默认从第 0 项开始。
+`Carousel` 按子项顺序展示一个 `CarouselItem`，可自动轮播、循环切换，并使用箭头或指示点切换。设置 `vertical` 后会改为垂直滑动，箭头和指示点也沿垂直方向排列。子项内容支持任意 Canvas UI 组件；未显式传入 `activeIndex` 时为非受控模式，默认从第 0 项开始。
 
 | 组件           | 属性                                         | 类型                      | 默认值                                                     | 说明                                                 |
 | -------------- | -------------------------------------------- | ------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
@@ -15,9 +15,10 @@ title: 'Carousel 和 CarouselItem'
 | `Carousel`     | `defaultActiveIndex`                         | `number`                  | `0`                                                        | 非受控初始项索引。                                   |
 | `Carousel`     | `autoplay`                                   | `boolean`                 | `true`                                                     | 是否自动轮播；少于两项时不自动切换。                 |
 | `Carousel`     | `interval`                                   | `number`                  | `3000`                                                     | 自动切换间隔，单位毫秒，最小按 `250` 毫秒处理。      |
-| `Carousel`     | `transitionDuration`                         | `number`                  | `450`                                                      | 横向滑动过渡时长，单位毫秒；设为 `0` 可立即切换。    |
+| `Carousel`     | `transitionDuration`                         | `number`                  | `450`                                                      | 滑动过渡时长，单位毫秒；设为 `0` 可立即切换。        |
+| `Carousel`     | `vertical`                                   | `boolean`                 | `false`                                                    | 垂直滑动，并沿垂直方向排列箭头和指示点。             |
 | `Carousel`     | `loop`                                       | `boolean`                 | `true`                                                     | 到达末项后是否循环回首项。                           |
-| `Carousel`     | `showArrows` / `showDots`                    | `boolean`                 | `true`                                                     | 是否显示左右切换箭头和底部指示点。                   |
+| `Carousel`     | `showArrows` / `showDots`                    | `boolean`                 | `true`                                                     | 是否显示切换箭头和指示点。                           |
 | `Carousel`     | `controller`                                 | `CarouselController`      | —                                                          | 提供 `previous()`、`next()` 和 `goTo(index)`。       |
 | `Carousel`     | `backgroundColor`                            | `string`                  | `"transparent"`                                            | 轮播视口背景色。                                     |
 | `Carousel`     | `arrowColor` / `dotColor` / `activeDotColor` | `string`                  | 主题 / `"#fff"` / `"rgba(255,255,255,0.65)"` / `"#1677ff"` | 箭头、普通指示点和当前指示点颜色；所列颜色为后备值。 |

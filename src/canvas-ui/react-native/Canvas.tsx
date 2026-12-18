@@ -171,7 +171,14 @@ function NativeImageLayer({ image }: { image: NativeCanvasFrame['images'][number
     };
     const bounds =
         size && size.width > 0 && size.height > 0
-            ? nativeImageBounds(image.width, image.height, size.width, size.height, image.objectFit)
+            ? nativeImageBounds(
+                  image.width,
+                  image.height,
+                  size.width,
+                  size.height,
+                  image.objectFit,
+                  image.objectPosition,
+              )
             : { left: 0, top: 0, width: image.width, height: image.height };
     return (
         <View
@@ -297,6 +304,39 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     let localDx = dpdx(input.localPosition);
     let localDy = dpdy(input.localPosition);
     let coverage = select(1.0, 1.0 - smoothstep(-edge, edge, shapeDistance), input.radius > 0.0);
+    if (input.glassEffect <= -1000.0) {
+        let progress = clamp(-input.glassEffect - 1000.0, 0.0, 1.0);
+        let stroke = input.radius;
+        let cap = input.size.y;
+        let ringRadius = (input.size.x - stroke) * 0.5;
+        let point = input.localPosition - vec2f(input.size.x * 0.5);
+        let sweep = progress * 6.28318530718;
+        var angle = atan2(point.x, -point.y);
+        if (angle < 0.0) { angle += 6.28318530718; }
+        let ringDistance = abs(length(point) - ringRadius) - stroke * 0.5;
+        var distance = ringDistance;
+        if (progress < 1.0 && angle > sweep) {
+            distance = 1000000.0;
+            if (cap > 0.0) {
+                let startDelta = point - vec2f(0.0, -ringRadius);
+                let endNormal = vec2f(sin(sweep), -cos(sweep));
+                let endTangent = vec2f(cos(sweep), sin(sweep));
+                let endDelta = point - endNormal * ringRadius;
+                let startLocal = vec2f(startDelta.x, -startDelta.y);
+                let endLocal = vec2f(dot(endDelta, endTangent), dot(endDelta, endNormal));
+                let corner = vec2f(cap, stroke * 0.5);
+                let qStart = abs(startLocal) - corner + vec2f(cap);
+                let qEnd = abs(endLocal) - corner + vec2f(cap);
+                let startDistance = length(max(qStart, vec2f(0.0))) +
+                    min(max(qStart.x, qStart.y), 0.0) - cap;
+                let endDistance = length(max(qEnd, vec2f(0.0))) +
+                    min(max(qEnd.x, qEnd.y), 0.0) - cap;
+                distance = max(ringDistance, min(startDistance, endDistance));
+            }
+        }
+        let ringEdge = max(max(pixel.x, pixel.y) * 0.5, 0.001);
+        return vec4f(input.color.rgb, input.color.a * (1.0 - smoothstep(-ringEdge, ringEdge, distance)));
+    }
     if (input.radius < 0.0) {
         let left = clamp(input.localPosition.x / pixel.x + 0.5, 0.0, 1.0);
         let right = clamp((input.size.x - input.localPosition.x) / pixel.x + 0.5, 0.0, 1.0);
@@ -631,6 +671,7 @@ function textStyle(layer: NativeCanvasFrame['textLayers'][number]): TextStyle {
         fontWeight: layer.fontWeight,
         color: layer.color,
         textAlign: layer.textAlign,
+        textDecorationLine: layer.textDecoration,
         includeFontPadding: false,
         lineHeight: layer.lineHeight,
         transform:

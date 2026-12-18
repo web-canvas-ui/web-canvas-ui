@@ -3,6 +3,8 @@ import { CanvasEngine } from '../engine';
 import { CanvasRenderer } from '../renderer';
 import { SceneNode } from '../scene';
 import { advanceVideos, syncVideos } from '../engine/videos';
+import { nodeTransform } from '../engine/transform';
+import { setWorkerThemeColors } from '../components/draw-utils';
 import { EngineState } from '../engine/state';
 import type { EngineCore } from '../engine/state';
 import type {
@@ -928,6 +930,289 @@ describe('static layer cache', () => {
         engine.render();
         expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
         engine.destroy();
+    });
+
+    it.each(['flex', 'stack'] as const)(
+        'repaints nested content and moving siblings inside %s',
+        (layoutType) => {
+            const { context } = makeContext();
+            context.lineWidth = 1;
+            context.measureText = measureInk;
+            Object.assign(context.canvas, {
+                width: 1400,
+                height: 6200,
+                getBoundingClientRect: () => ({ left: 0, top: 0, width: 1400, height: 6200 }),
+                setPointerCapture: vi.fn(),
+                releasePointerCapture: vi.fn(),
+                hasPointerCapture: () => false,
+            });
+            const engine = new CanvasEngine(context, {
+                mount: () => () => {},
+                update: vi.fn(),
+                pickFiles: vi.fn(),
+                setOverlayVisible: vi.fn(),
+                destroy: vi.fn(),
+            });
+            engine.setStaticCacheEnabled(true);
+            const nodes: VNode[] = [
+                {
+                    type: 'group',
+                    key: 'group',
+                    props: { x: 44, y: 1120 },
+                    children: [
+                        {
+                            type: layoutType,
+                            key: 'flex',
+                            props: { y: 240, width: 320, wrap: true },
+                            children: [
+                                {
+                                    type: 'collapse',
+                                    key: 'collapse',
+                                    props: {
+                                        width: 320,
+                                        defaultActiveKeys: ['details'],
+                                        accordion: true,
+                                    },
+                                    children: [
+                                        {
+                                            type: 'collapseItem',
+                                            key: 'details',
+                                            props: { id: 'details', title: 'Details', height: 72 },
+                                            children: [
+                                                {
+                                                    type: 'text',
+                                                    key: null,
+                                                    props: { text: 'Panel content', x: 12, y: 8 },
+                                                    children: [],
+                                                },
+                                                {
+                                                    type: 'input',
+                                                    key: null,
+                                                    props: { x: 12, y: 24 },
+                                                    children: [],
+                                                },
+                                                {
+                                                    type: 'group',
+                                                    key: 'content-group',
+                                                    props: { x: 240, y: 4 },
+                                                    children: [
+                                                        {
+                                                            type: 'rect',
+                                                            key: null,
+                                                            props: { width: 30, height: 24 },
+                                                            children: [],
+                                                        },
+                                                        {
+                                                            type: 'button',
+                                                            key: null,
+                                                            props: {
+                                                                y: 28,
+                                                                text: 'Nested',
+                                                                width: 80,
+                                                            },
+                                                            children: [],
+                                                        },
+                                                        {
+                                                            type: 'textarea',
+                                                            key: null,
+                                                            props: { y: 80, width: 80 },
+                                                            children: [],
+                                                        },
+                                                        {
+                                                            type: 'scrollView',
+                                                            key: null,
+                                                            props: {
+                                                                y: 185,
+                                                                width: 80,
+                                                                height: 45,
+                                                            },
+                                                            children: [
+                                                                {
+                                                                    type: 'rect',
+                                                                    key: null,
+                                                                    props: {
+                                                                        y: 30,
+                                                                        width: 80,
+                                                                        height: 60,
+                                                                    },
+                                                                    children: [],
+                                                                },
+                                                            ],
+                                                        },
+                                                    ],
+                                                },
+                                            ],
+                                        },
+                                        ...['more', 'more2'].map((id) => ({
+                                            type: 'collapseItem' as const,
+                                            key: id,
+                                            props: { id, title: id, height: 72 },
+                                            children: [
+                                                {
+                                                    type: 'input' as const,
+                                                    key: null,
+                                                    props: { x: 12, y: 8 },
+                                                    children: [],
+                                                },
+                                            ],
+                                        })),
+                                    ],
+                                },
+                                {
+                                    type: 'radio',
+                                    key: 'radio',
+                                    props: {
+                                        options: ['Small', 'Medium', 'Large', 'Large2', 'Large3'],
+                                        value: 'Medium',
+                                        y: 40,
+                                    },
+                                    children: [],
+                                },
+                                {
+                                    type: 'checkbox',
+                                    key: 'checkbox',
+                                    props: {
+                                        options: ['Email', 'SMS', 'SMS2', 'SMS3'],
+                                        value: ['SMS'],
+                                        y: 60,
+                                    },
+                                    children: [],
+                                },
+                                {
+                                    type: 'group',
+                                    key: 'moving-group',
+                                    props: {},
+                                    children: [
+                                        {
+                                            type: 'text',
+                                            key: null,
+                                            props: { text: 'Nested sibling' },
+                                            children: [],
+                                        },
+                                        {
+                                            type: 'rect',
+                                            key: null,
+                                            props: { y: 24, width: 50, height: 20 },
+                                            children: [],
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ];
+            engine.update(nodes);
+            engine.render();
+            const pointer: CanvasPointerEvent = {
+                currentTarget: context.canvas,
+                clientX: 100,
+                clientY: 1380,
+                pointerId: 1,
+                pointerType: 'mouse',
+                preventDefault: vi.fn(),
+            };
+            const radio = engine.getNode('radio');
+            const checkbox = engine.getNode('checkbox');
+            const movingGroup = engine.getNode('moving-group');
+            expect(radio).toBeDefined();
+            expect(checkbox).toBeDefined();
+            expect(movingGroup).toBeDefined();
+            if (!radio || !checkbox || !movingGroup) throw new Error('Expected layout children');
+            const positions = () =>
+                [radio, checkbox, movingGroup].map((node) => {
+                    const [, , , , x, y] = nodeTransform(node);
+                    return { x: x + 9, y: y + 14 };
+                });
+            for (let i = 0; i < 2; i++) {
+                const before = positions();
+                vi.mocked(context.clearRect).mockClear();
+                engine.pointerDown(pointer);
+                engine.pointerUp(pointer);
+                engine.render();
+                const after = positions();
+                expect(after[0].y).not.toBe(before[0].y);
+                expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+                const clear = vi.mocked(context.clearRect).mock.lastCall;
+                expect(clear).toBeDefined();
+                if (!clear) throw new Error('Expected repaint region');
+                const [x, y, width, height] = clear;
+                for (const point of [...before, ...after]) {
+                    expect(x).toBeLessThanOrEqual(point.x - 9);
+                    expect(y).toBeLessThanOrEqual(point.y - 9);
+                    expect(x + width).toBeGreaterThanOrEqual(point.x + 9);
+                    expect(y + height).toBeGreaterThanOrEqual(point.y + 9);
+                }
+                expect(y).toBeLessThanOrEqual(1360);
+                expect(y + height).toBeGreaterThanOrEqual(1360 + 3 * 40 + 72);
+            }
+            context.measureText = (text: string) =>
+                text === 'Large3' ? ({ width: 48 } as TextMetrics) : measureInk(text);
+            engine.pointerDown(pointer);
+            engine.pointerUp(pointer);
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+            context.measureText = measureInk;
+            const content = nodes[0].children[0].children[0].children[0].children;
+            content.push({
+                type: 'customDraw',
+                key: 'custom',
+                props: { width: 10, height: 10, draw: () => {} },
+                children: [],
+            });
+            engine.update(nodes);
+            engine.pointerDown(pointer);
+            engine.pointerUp(pointer);
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+            engine.pointerDown(pointer);
+            engine.pointerUp(pointer);
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+            engine.destroy();
+        },
+    );
+
+    it('repaints collapse theme changes fully when static caching is enabled', () => {
+        const { context, fill } = makeContext();
+        const colors: string[] = [];
+        fill.mockImplementation(() => colors.push(String(context.fillStyle)));
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        try {
+            engine.setStaticCacheEnabled(true);
+            engine.update([
+                {
+                    type: 'collapse',
+                    key: 'collapse',
+                    props: { width: 80 },
+                    children: [
+                        {
+                            type: 'collapseItem',
+                            key: 'item',
+                            props: { id: 'item', title: 'Title' },
+                            children: [],
+                        },
+                    ],
+                },
+            ]);
+            engine.render();
+            colors.length = 0;
+            setWorkerThemeColors({ '--canvas-ui-collapse-header-background': '#abcdef' });
+            engine.requestRender();
+            engine.render();
+
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+            expect(colors).toContain('#abcdef');
+        } finally {
+            setWorkerThemeColors({});
+            engine.destroy();
+        }
     });
 
     it('repaints menu interaction within the transformed menu bounds', () => {

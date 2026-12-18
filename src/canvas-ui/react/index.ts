@@ -80,8 +80,8 @@ export type {
     MenuProps,
     DialogProps,
     ProgressProps,
-    TableColumn,
-    TableProps,
+    TableCellNode,
+    TableCellValue,
     TableRow,
     PaginationProps,
     TooltipProps,
@@ -135,3 +135,4 @@ export type {
     CanvasUIWheelEvent,
     CanvasUIEventTarget,
 } from '../types';
+export type { TableColumn, TableProps } from './table-types';

@@ -36,6 +36,10 @@ import type { ProgressProps as SharedProgressProps } from '../../components/Prog
 import type { AlertProps as SharedAlertProps } from '../../components/Alert';
 import type { PaginationProps as SharedPaginationProps } from '../../components/Pagination';
 import type { TableProps as SharedTableProps } from '../../components/Table/table';
+import type {
+    TableCellNode as SharedTableCellNode,
+    TableCellValue as SharedTableCellValue,
+} from '../../components/Table/table';
 import type { MenuProps as SharedMenuProps } from '../../components/Menu/menu';
 import type { ImageProps as SharedImageProps } from '../../components/Image/image';
 import type { IconProps as SharedIconProps } from '../../components/Icon/icon';
@@ -127,6 +131,8 @@ export type AlertProps = SharedAlertProps;
 export type PaginationProps = SharedPaginationProps;
 
 export type TableProps = SharedTableProps;
+export type TableCellNode = SharedTableCellNode;
+export type TableCellValue = SharedTableCellValue;
 export type MenuProps = SharedMenuProps;
 
 export type DialogProps = SharedDialogProps;

@@ -71,6 +71,8 @@ export type {
     AlertProps,
     PaginationProps,
     TableProps,
+    TableCellNode,
+    TableCellValue,
     MenuItemData,
     MenuProps,
     DialogProps,

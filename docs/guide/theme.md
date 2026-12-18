@@ -36,7 +36,7 @@ Five built-in primary palettes are provided: blue, green, purple, orange, and re
 | Orange         | `theme-orange` | `#d46b08` |
 | Red            | `theme-red`    | `#cf1322` |
 
-For example, adding both `dark` and `theme-purple` — or `data-theme="dark"` and `theme-purple` — enables the purple dark theme. In every palette, the light / pressed / dark accent variants are derived from the corresponding primary color by Sass.
+For example, adding both `dark` and `theme-purple` — or `data-theme="dark"` and `theme-purple` — enables the purple dark theme. In every palette, the light / pressed / dark accent variants and Collapse header colors are derived from the corresponding primary color by Sass.
 
 The class or `data-theme` belongs on the Canvas or an ancestor, not individual Canvas components. Form fields use their own control themes; FormItem error messages use a semantic error color. Video controls retain contrasting neutral colors over video frames in every palette.
 

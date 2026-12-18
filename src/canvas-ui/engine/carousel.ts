@@ -25,7 +25,8 @@ function setCarouselItems(
     transition: CarouselTransition | null,
     progress: number,
 ): void {
-    const width = number(node.props.width, 300);
+    const vertical = node.props.vertical === true;
+    const size = number(node.props[vertical ? 'height' : 'width'], vertical ? 180 : 300);
     const items = node.children.filter((child) => child.type === 'carouselItem');
     items.forEach((item, index) => {
         const visible = transition
@@ -33,8 +34,12 @@ function setCarouselItems(
               item.props._userVisible !== false
             : index === activeIndex && item.props._userVisible !== false;
         const baseX = number(item.props._carouselBaseX, number(item.props.x, 0));
-        const offset = carouselItemOffset(index, transition, progress, width);
-        item.setProps({ x: baseX + offset });
+        const baseY = number(item.props._carouselBaseY, number(item.props.y, 0));
+        const offset = carouselItemOffset(index, transition, progress, size);
+        item.setProps({
+            x: baseX + (vertical ? 0 : offset),
+            y: baseY + (vertical ? offset : 0),
+        });
         setTreeVisibility(item, visible);
     });
 }

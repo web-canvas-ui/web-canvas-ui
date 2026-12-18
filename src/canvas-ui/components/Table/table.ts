@@ -1,22 +1,32 @@
-import type { TransformProps, VNode } from '../../types';
+import type { ComponentKind, TransformProps, VNode } from '../../types';
 import { createComponent } from '../shared';
 
-export interface TableColumn {
+export interface TableColumn<TCellOutput = TableCellValue> {
     key: string;
     title: string;
     width: number;
     headerAlign?: 'left' | 'center' | 'right';
+    renderCell?: (value: TableCellValue, row: TableRow, rowIndex: number) => TCellOutput;
 }
+
+export interface TableCellNode {
+    type: ComponentKind;
+    key?: string | null;
+    props?: Record<string, unknown>;
+    children?: TableCellNode[];
+}
+
+export type TableCellValue = string | number | null | undefined | TableCellNode | TableCellNode[];
 
 export interface TableRow {
     key: string;
-    [field: string]: string | number | null | undefined;
+    [field: string]: TableCellValue;
 }
 
-export interface TableProps extends TransformProps {
+export interface TableProps<TCellOutput = TableCellValue> extends TransformProps {
     width: number;
     height: number;
-    columns: TableColumn[];
+    columns: TableColumn<TCellOutput>[];
     rows: TableRow[];
     selectable?: boolean;
     selectedRowKeys?: string[];
@@ -56,6 +66,60 @@ function positive(value: unknown, name: string): asserts value is number {
     if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
         throw new RangeError(`Table ${name} must be a positive finite number.`);
     }
+}
+
+function isTableCellNode(value: unknown, ancestors = new Set<object>()): value is TableCellNode {
+    if (typeof value !== 'object' || value === null || Array.isArray(value) || ancestors.has(value))
+        return false;
+    const node = value as Record<string, unknown>;
+    if (typeof node.type !== 'string') return false;
+    if (node.key !== undefined && node.key !== null && typeof node.key !== 'string') return false;
+    if (
+        node.props !== undefined &&
+        (typeof node.props !== 'object' || node.props === null || Array.isArray(node.props))
+    )
+        return false;
+    if (node.children !== undefined && !Array.isArray(node.children)) return false;
+    ancestors.add(value);
+    const valid = (node.children as unknown[] | undefined)?.every((child) =>
+        isTableCellNode(child, ancestors),
+    );
+    ancestors.delete(value);
+    return valid !== false;
+}
+
+function isTableCellValue(value: unknown): value is TableCellValue {
+    if (value == null || typeof value === 'string') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    return Array.isArray(value)
+        ? value.every((cell) => isTableCellNode(cell))
+        : isTableCellNode(value);
+}
+
+function toVNode(cell: TableCellNode, fallbackKey: string): VNode {
+    return {
+        type: cell.type,
+        key: cell.key ?? fallbackKey,
+        props: { ...(cell.props ?? {}) },
+        children: (cell.children ?? []).map((child, index) =>
+            toVNode(child, `${fallbackKey}:${index}`),
+        ),
+    };
+}
+
+function cellDescription(value: TableCellValue): string {
+    if (value == null) return 'empty';
+    if (typeof value === 'string' || typeof value === 'number') return String(value);
+    const nodes = Array.isArray(value) ? value : [value];
+    return nodes
+        .map((cell) => {
+            const label =
+                cell.props?.ariaLabel ?? cell.props?.text ?? cell.props?.title ?? cell.props?.name;
+            return typeof label === 'string' || typeof label === 'number'
+                ? String(label)
+                : 'custom content';
+        })
+        .join(', ');
 }
 
 export function validateTableProps(
@@ -112,6 +176,9 @@ export function validateTableProps(
         ) {
             throw new TypeError('Table column headerAlign must be left, center, or right.');
         }
+        if (column.renderCell !== undefined && typeof column.renderCell !== 'function') {
+            throw new TypeError('Table column renderCell must be a function.');
+        }
         totalWidth += column.width;
     }
     if (!Number.isFinite(totalWidth) || !Number.isFinite(props.rows.length * cellHeight)) {
@@ -125,13 +192,10 @@ export function validateTableProps(
         if (rowKeys.has(row.key)) throw new TypeError('Table row keys must be unique.');
         rowKeys.add(row.key);
         for (const value of Object.values(row)) {
-            if (
-                value != null &&
-                typeof value !== 'string' &&
-                (typeof value !== 'number' || !Number.isFinite(value))
-            ) {
-                throw new TypeError('Table row values must be strings, finite numbers, or empty.');
-            }
+            if (!isTableCellValue(value))
+                throw new TypeError(
+                    'Table row values must be strings, finite numbers, empty, or Canvas cell nodes.',
+                );
         }
     }
     for (const name of ['borderWidth'] as const) {
@@ -348,7 +412,10 @@ export function createTableChildren(
 
         if (props.selectable) {
             const description = props.columns
-                .map((column) => `${column.title}: ${row[column.key] ?? 'empty'}`)
+                .map(
+                    (column) =>
+                        `${column.title}: ${column.renderCell ? 'custom content' : cellDescription(row[column.key])}`,
+                )
                 .join(', ');
             children.push(
                 node('checkbox', 'selection', {
@@ -393,16 +460,42 @@ export function createTableChildren(
 
         let cellX = offset;
         for (const column of props.columns) {
-            const value = row[column.key];
-            children.push(
-                cellText(
-                    `column:${column.key}`,
-                    value == null ? '' : String(value),
-                    cellX,
-                    column.width,
-                    rowHeight,
-                ),
-            );
+            const value = column.renderCell
+                ? column.renderCell(row[column.key], row, index)
+                : row[column.key];
+            if (!isTableCellValue(value)) {
+                throw new TypeError(
+                    `Table column ${column.key} renderCell must return a cell value or Canvas node.`,
+                );
+            }
+            if (value && typeof value === 'object') {
+                const cells = Array.isArray(value) ? value : [value];
+                children.push(
+                    node(
+                        'group',
+                        `column:${column.key}`,
+                        {
+                            x: cellX,
+                            width: column.width,
+                            height: rowHeight,
+                            _tableCell: true,
+                        },
+                        cells.map((cell, cellIndex) =>
+                            toVNode(cell, `${row.key}:${column.key}:${cellIndex}`),
+                        ),
+                    ),
+                );
+            } else {
+                children.push(
+                    cellText(
+                        `column:${column.key}`,
+                        value == null ? '' : String(value),
+                        cellX,
+                        column.width,
+                        rowHeight,
+                    ),
+                );
+            }
             // Vertical grid line after each column
             if (showVerticalBorder && borderWidth > 0) {
                 children.push(
@@ -475,4 +568,46 @@ export function createTableChildren(
             bodyChildren,
         ),
     ];
+}
+
+export function materializeTableRenderers(nodes: VNode[]): VNode[] {
+    let changed = false;
+    const materialized = nodes.map((vnode) => {
+        const children = materializeTableRenderers(vnode.children);
+        if (vnode.type !== 'table') {
+            if (children === vnode.children) return vnode;
+            changed = true;
+            return { ...vnode, children };
+        }
+        const props = vnode.props;
+        validateTableProps(props);
+        const columns = props.columns;
+        if (!columns.some((column) => column.renderCell)) {
+            if (children === vnode.children) return vnode;
+            changed = true;
+            return { ...vnode, children };
+        }
+        const rows = props.rows.map((row, rowIndex) => {
+            let renderedRow: TableRow | undefined;
+            for (const column of columns) {
+                if (!column.renderCell) continue;
+                const value = column.renderCell(row[column.key], row, rowIndex);
+                if (!isTableCellValue(value)) {
+                    throw new TypeError(
+                        `Table column ${column.key} renderCell must return a cell value or Canvas node.`,
+                    );
+                }
+                (renderedRow ??= { ...row })[column.key] = value;
+            }
+            return renderedRow ?? row;
+        });
+        const serializableColumns = columns.map(({ renderCell: _renderCell, ...column }) => column);
+        changed = true;
+        return {
+            ...vnode,
+            props: { ...props, columns: serializableColumns, rows },
+            children,
+        };
+    });
+    return changed ? materialized : nodes;
 }

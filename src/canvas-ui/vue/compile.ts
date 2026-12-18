@@ -1,5 +1,7 @@
 import { computed, type ComputedRef, type VNode as VueVNode } from 'vue';
+import type { TableCellValue, TableRow } from '../components/Table/table';
 import type { ComponentKind, VNode } from '../types';
+import type { TableColumn } from './table-types';
 import { vueKindSymbol } from './components';
 
 const compiledGrids = new WeakMap<VueVNode, ComputedRef<VNode[]>>();
@@ -14,6 +16,17 @@ function isVueVNode(value: unknown): value is VueVNode {
         (Object.hasOwn(vnode, 'props') ||
             Object.hasOwn(vnode, 'key') ||
             Object.hasOwn(vnode, 'children'))
+    );
+}
+
+function isCanvasComponentVNode(value: unknown): value is VueVNode {
+    if (!isVueVNode(value)) return false;
+    if (isFragmentVNode(value)) return true;
+    const type = value.type;
+    return (
+        typeof type === 'object' &&
+        type !== null &&
+        (type as { [vueKindSymbol]?: ComponentKind })[vueKindSymbol] !== undefined
     );
 }
 
@@ -236,6 +249,41 @@ function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[
     }
     if (isButtonKind(kind) && props.text === undefined) {
         props.text = textContent(children);
+    }
+    if (kind === 'table' && Array.isArray(props.columns)) {
+        props.columns = (props.columns as TableColumn[]).map((column) => {
+            if (
+                !column ||
+                typeof column !== 'object' ||
+                Array.isArray(column) ||
+                typeof column.renderCell !== 'function'
+            ) {
+                return column;
+            }
+            const renderCell = column.renderCell;
+            return {
+                ...column,
+                renderCell: (value: TableCellValue, row: TableRow, rowIndex: number) => {
+                    const cell = renderCell(value, row, rowIndex);
+                    if (cell == null || typeof cell === 'string' || typeof cell === 'number') {
+                        return cell;
+                    }
+                    if (Array.isArray(cell)) {
+                        return cell.flatMap((item, index) =>
+                            isCanvasComponentVNode(item)
+                                ? compileChild(
+                                      item,
+                                      `${path}.table.${column.key}[${rowIndex}].${index}`,
+                                  )
+                                : [item],
+                        );
+                    }
+                    return isCanvasComponentVNode(cell)
+                        ? compileChild(cell, `${path}.table.${column.key}[${rowIndex}]`)
+                        : cell;
+                },
+            };
+        });
     }
 
     return [

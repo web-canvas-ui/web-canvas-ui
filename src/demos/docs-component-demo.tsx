@@ -876,11 +876,52 @@ function ComponentScene({
                 />
             );
             break;
-        case 'image':
+        case 'image': {
+            const objectFits = ['contain', 'cover', 'fill', 'none', 'scale-down'] as const;
+            const smallImageSource = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 320 160"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#d8eaff"/><stop offset="1" stop-color="#b6d2ff"/></linearGradient></defs><rect width="320" height="160" rx="14" fill="url(#g)"/><circle cx="242" cy="50" r="22" fill="#ffd166"/><path d="M0 130 82 66l54 45 38-31 80 50v30H0z" fill="#69a9e8"/><path d="m140 160 78-74 102 73v1z" fill="#397fc4"/></svg>',
+            )}`;
             scene = (
-                <Image x={24} y={18} src={imageSource} width={320} height={160} objectFit="cover" />
+                <>
+                    <Text
+                        x={24}
+                        y={12}
+                        fontSize={14}
+                        color="#334155"
+                        text={label('objectFit comparison', 'objectFit 效果对比')}
+                    />
+                    {objectFits.map((objectFit, index) => (
+                        <Group key={objectFit} x={24 + index * 120} y={36}>
+                            <Rect
+                                width={104}
+                                height={104}
+                                radius={8}
+                                color="#eef3fa"
+                                stroke="#cbd5e1"
+                            />
+                            <Image
+                                src={objectFit === 'scale-down' ? smallImageSource : imageSource}
+                                width={104}
+                                height={104}
+                                objectFit={objectFit}
+                            />
+                            <Text y={110} fontSize={11} color="#334155" text={objectFit} />
+                        </Group>
+                    ))}
+                    <Text
+                        x={24}
+                        y={176}
+                        fontSize={11}
+                        color="#475569"
+                        text={label(
+                            'scale-down keeps the smaller source at its natural size.',
+                            'scale-down 不会放大小于显示区域的原图。',
+                        )}
+                    />
+                </>
             );
             break;
+        }
         case 'video':
             scene = (
                 <>
@@ -1017,7 +1058,13 @@ function ComponentScene({
             );
             break;
         case 'progress':
-            scene = <Progress x={24} y={32} width={420} value={range} showText />;
+            scene = (
+                <>
+                    <Progress x={24} y={42} width={280} value={range} showText />
+                    <Slider x={24} y={92} width={280} value={range} onChange={setRange} />
+                    <Progress x={410} y={24} type="circle" value={range} showText />
+                </>
+            );
             break;
         case 'menu':
             scene = (

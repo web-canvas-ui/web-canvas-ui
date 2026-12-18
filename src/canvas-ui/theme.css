@@ -28,8 +28,8 @@
   --canvas-ui-choice-color: #333333;
   --canvas-ui-choice-disabled: #bfbfbf;
   --canvas-ui-choice-disabled-background: #f5f5f5;
-  --canvas-ui-collapse-header-background: #fafafa;
-  --canvas-ui-collapse-border: #d9d9d9;
+  --canvas-ui-collapse-header-background: rgb(93.6039215686%, 95.8549019608%, 99.0392156863%);
+  --canvas-ui-collapse-border: rgb(84.4666666667%, 89.9333333333%, 97.6666666667%);
   --canvas-ui-collapse-color: #262626;
   --canvas-ui-collapse-disabled-color: #bfbfbf;
   --canvas-ui-dialog-mask: rgba(0, 0, 0, 0.45);
@@ -121,8 +121,8 @@
   --canvas-ui-choice-color: #e6e6e6;
   --canvas-ui-choice-disabled: #595959;
   --canvas-ui-choice-disabled-background: #262626;
-  --canvas-ui-collapse-header-background: #1f1f1f;
-  --canvas-ui-collapse-border: #434343;
+  --canvas-ui-collapse-header-background: rgb(13.9215686275%, 19.2549019608%, 26.9803921569%);
+  --canvas-ui-collapse-border: rgb(18.2941176471%, 26.1176470588%, 37.2745098039%);
   --canvas-ui-collapse-color: #e6e6e6;
   --canvas-ui-collapse-disabled-color: #595959;
   --canvas-ui-dialog-background: #1f1f1f;
@@ -191,6 +191,8 @@
   --canvas-ui-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
   --canvas-ui-carousel-active-dot: #1668dc;
   --canvas-ui-choice-active: #1668dc;
+  --canvas-ui-collapse-header-background: rgb(93.6039215686%, 95.8549019608%, 99.0392156863%);
+  --canvas-ui-collapse-border: rgb(84.4666666667%, 89.9333333333%, 97.6666666667%);
   --canvas-ui-dialog-confirm-background: #1668dc;
   --canvas-ui-dropdown-focus-border: #1668dc;
   --canvas-ui-input-focus-border: #1668dc;
@@ -217,6 +219,8 @@
   --canvas-ui-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
   --canvas-ui-carousel-active-dot: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-choice-active: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
+  --canvas-ui-collapse-header-background: rgb(13.9215686275%, 19.2549019608%, 26.9803921569%);
+  --canvas-ui-collapse-border: rgb(18.2941176471%, 26.1176470588%, 37.2745098039%);
   --canvas-ui-dialog-confirm-background: #1668dc;
   --canvas-ui-dropdown-focus-border: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-input-focus-border: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
@@ -240,6 +244,8 @@
   --canvas-ui-button-pressed-background: rgb(18.0078431373%, 50.8078431373%, 4.1803921569%);
   --canvas-ui-carousel-active-dot: #389e0d;
   --canvas-ui-choice-active: #389e0d;
+  --canvas-ui-collapse-header-background: rgb(94.537254902%, 97.337254902%, 93.3568627451%);
+  --canvas-ui-collapse-border: rgb(86.7333333333%, 93.5333333333%, 83.8666666667%);
   --canvas-ui-dialog-confirm-background: #389e0d;
   --canvas-ui-dropdown-focus-border: #389e0d;
   --canvas-ui-input-focus-border: #389e0d;
@@ -266,6 +272,8 @@
   --canvas-ui-button-pressed-background: rgb(18.0078431373%, 50.8078431373%, 4.1803921569%);
   --canvas-ui-carousel-active-dot: rgb(30.6680426557%, 86.5276917785%, 7.1193670451%);
   --canvas-ui-choice-active: rgb(30.6680426557%, 86.5276917785%, 7.1193670451%);
+  --canvas-ui-collapse-header-background: rgb(15.2549019608%, 21.3725490196%, 18.862745098%);
+  --canvas-ui-collapse-border: rgb(20.2941176471%, 29.2941176471%, 25.0980392157%);
   --canvas-ui-dialog-confirm-background: #389e0d;
   --canvas-ui-dropdown-focus-border: rgb(30.6680426557%, 86.5276917785%, 7.1193670451%);
   --canvas-ui-input-focus-border: rgb(30.6680426557%, 86.5276917785%, 7.1193670451%);
@@ -289,6 +297,8 @@
   --canvas-ui-button-pressed-background: rgb(36.6588235294%, 14.7921568627%, 67.2078431373%);
   --canvas-ui-carousel-active-dot: #722ed1;
   --canvas-ui-choice-active: #722ed1;
+  --canvas-ui-collapse-header-background: rgb(96.1294117647%, 94.262745098%, 98.737254902%);
+  --canvas-ui-collapse-border: rgb(90.6%, 86.0666666667%, 96.9333333333%);
   --canvas-ui-dialog-confirm-background: #722ed1;
   --canvas-ui-dropdown-focus-border: #722ed1;
   --canvas-ui-input-focus-border: #722ed1;
@@ -315,6 +325,8 @@
   --canvas-ui-button-pressed-background: rgb(36.6588235294%, 14.7921568627%, 67.2078431373%);
   --canvas-ui-carousel-active-dot: rgb(55.7647058824%, 34.431372549%, 85.568627451%);
   --canvas-ui-choice-active: rgb(55.7647058824%, 34.431372549%, 85.568627451%);
+  --canvas-ui-collapse-header-background: rgb(17.5294117647%, 16.9803921569%, 26.5490196078%);
+  --canvas-ui-collapse-border: rgb(23.7058823529%, 22.7058823529%, 36.6274509804%);
   --canvas-ui-dialog-confirm-background: #722ed1;
   --canvas-ui-dropdown-focus-border: rgb(55.7647058824%, 34.431372549%, 85.568627451%);
   --canvas-ui-input-focus-border: rgb(55.7647058824%, 34.431372549%, 85.568627451%);
@@ -338,6 +350,8 @@
   --canvas-ui-button-pressed-background: rgb(68.1725490196%, 34.4078431373%, 2.5725490196%);
   --canvas-ui-carousel-active-dot: #d46b08;
   --canvas-ui-choice-active: #d46b08;
+  --canvas-ui-collapse-header-background: rgb(98.8196078431%, 95.937254902%, 93.2196078431%);
+  --canvas-ui-collapse-border: rgb(97.1333333333%, 90.1333333333%, 83.5333333333%);
   --canvas-ui-dialog-confirm-background: #d46b08;
   --canvas-ui-dropdown-focus-border: #d46b08;
   --canvas-ui-input-focus-border: #d46b08;
@@ -364,6 +378,8 @@
   --canvas-ui-button-pressed-background: rgb(68.1725490196%, 34.4078431373%, 2.5725490196%);
   --canvas-ui-carousel-active-dot: rgb(96.6916221034%, 53.2691622103%, 12.3279857398%);
   --canvas-ui-choice-active: rgb(96.6916221034%, 53.2691622103%, 12.3279857398%);
+  --canvas-ui-collapse-header-background: rgb(21.3725490196%, 19.3725490196%, 18.6666666667%);
+  --canvas-ui-collapse-border: rgb(29.4705882353%, 26.2941176471%, 24.8039215686%);
   --canvas-ui-dialog-confirm-background: #d46b08;
   --canvas-ui-dropdown-focus-border: rgb(96.6916221034%, 53.2691622103%, 12.3279857398%);
   --canvas-ui-input-focus-border: rgb(96.6916221034%, 53.2691622103%, 12.3279857398%);
@@ -387,6 +403,8 @@
   --canvas-ui-button-pressed-background: rgb(66.5647058824%, 6.1098039216%, 10.9333333333%);
   --canvas-ui-carousel-active-dot: #cf1322;
   --canvas-ui-choice-active: #cf1322;
+  --canvas-ui-collapse-header-background: rgb(98.6823529412%, 93.5215686275%, 93.9333333333%);
+  --canvas-ui-collapse-border: rgb(96.8%, 84.2666666667%, 85.2666666667%);
   --canvas-ui-dialog-confirm-background: #cf1322;
   --canvas-ui-dropdown-focus-border: #cf1322;
   --canvas-ui-input-focus-border: #cf1322;
@@ -413,6 +431,8 @@
   --canvas-ui-button-pressed-background: rgb(66.5647058824%, 6.1098039216%, 10.9333333333%);
   --canvas-ui-carousel-active-dot: rgb(92.5094568801%, 18.3925039042%, 24.3060905778%);
   --canvas-ui-choice-active: rgb(92.5094568801%, 18.3925039042%, 24.3060905778%);
+  --canvas-ui-collapse-header-background: rgb(21.1764705882%, 15.9215686275%, 19.6862745098%);
+  --canvas-ui-collapse-border: rgb(29.1764705882%, 21.1176470588%, 26.3333333333%);
   --canvas-ui-dialog-confirm-background: #cf1322;
   --canvas-ui-dropdown-focus-border: rgb(92.5094568801%, 18.3925039042%, 24.3060905778%);
   --canvas-ui-input-focus-border: rgb(92.5094568801%, 18.3925039042%, 24.3060905778%);

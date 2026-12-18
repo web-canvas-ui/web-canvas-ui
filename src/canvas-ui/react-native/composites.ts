@@ -1,7 +1,8 @@
 import { carouselIndex } from '../components/Carousel/logic';
 import { choiceOptions } from '../components/ChoiceGroup/choiceGroup';
 import { ICON_NAMES } from '../components/Icon/icon';
-import { toggleCollapseKeys } from '../components/Collapse/logic';
+import { tabIndicatorBounds } from '../components/Tabs/logic';
+import { collapseHeaderLayout, toggleCollapseKeys } from '../components/Collapse/logic';
 import {
     menuMetrics,
     menuSelectedKeys,
@@ -12,7 +13,7 @@ import { createTableChildren, validateTableProps } from '../components/Table/tab
 import { number } from '../components/draw-utils';
 import { glassTabsSize } from '../glass-components/GlassTabs/glass-tabs';
 import type { VNode } from '../types';
-import type { NativeCanvasNode, NativeClip, NativeGlassTab } from './scene';
+import type { NativeCanvasKind, NativeCanvasNode, NativeClip, NativeGlassTab } from './scene';
 import { nativePalette } from './theme';
 import { translateNativeTransform } from './transform';
 import {
@@ -36,6 +37,30 @@ export interface NativeAutoplay {
     interval: number;
     index: number;
     next: () => void;
+}
+
+function intersectNativeClip(first?: NativeClip, second?: NativeClip): NativeClip | undefined {
+    if (!first) return second;
+    if (!second) return first;
+    const x = Math.max(first.x, second.x);
+    const y = Math.max(first.y, second.y);
+    return {
+        x,
+        y,
+        width: Math.max(0, Math.min(first.x + first.width, second.x + second.width) - x),
+        height: Math.max(0, Math.min(first.y + first.height, second.y + second.height) - y),
+    };
+}
+
+function toNativeCellNode(node: VNode, key: string): NativeCanvasNode {
+    return {
+        type: node.type as NativeCanvasKind,
+        key,
+        props: node.props,
+        children: node.children.map((child, index) =>
+            toNativeCellNode(child, `${key}:${child.key ?? index}`),
+        ),
+    };
 }
 
 export function expandNativeComposites(
@@ -246,14 +271,16 @@ export function expandNativeComposites(
                             : undefined,
                     );
                     if (!glass) {
-                        if (active)
+                        if (active) {
+                            const indicator = tabIndicatorBounds(left, size, p.indicatorWidth);
                             add('rect', 'indicator', {
-                                x: left,
+                                x: indicator.x,
                                 y: y + header - 2,
-                                width: size,
+                                width: indicator.width,
                                 height: 2,
                                 color: p.indicatorColor ?? palette['--canvas-ui-tabs-indicator'],
                             });
+                        }
                         content(items[index], header, active);
                     }
                 });
@@ -273,10 +300,19 @@ export function expandNativeComposites(
                     const expanded = keys.includes(value);
                     const border =
                         borderColor ?? p.borderColor ?? palette['--canvas-ui-collapse-border'];
-                    add('rect', `border:${value}`, { y: y + top, height: header, color: border });
+                    const color = disabled
+                        ? palette['--canvas-ui-collapse-disabled-color']
+                        : (textColor ?? p.textColor ?? palette['--canvas-ui-collapse-color']);
+                    const { showIndicator } = collapseHeaderLayout(width, header);
+                    add('rect', `border:${value}`, {
+                        y: y + top,
+                        height: header,
+                        color: border,
+                        radius: 8,
+                    });
                     button(
                         `header:${value}`,
-                        `${expanded ? '−' : '+'}  ${title}`,
+                        String(title ?? ''),
                         () => {
                             if (disabled) return;
                             const next = toggleCollapseKeys(keys, value, p.accordion === true);
@@ -291,18 +327,26 @@ export function expandNativeComposites(
                             disabled,
                             ariaLabel: title,
                             textAlign: 'left',
-                            _labelPadding: 11,
+                            _labelPadding: 15,
+                            _labelRightPadding: showIndicator ? 35 : 8,
+                            borderRadius: 7,
                             backgroundColor:
                                 backgroundColor ??
                                 p.backgroundColor ??
                                 palette['--canvas-ui-collapse-header-background'],
-                            fontColor: disabled
-                                ? palette['--canvas-ui-collapse-disabled-color']
-                                : (textColor ??
-                                  p.textColor ??
-                                  palette['--canvas-ui-collapse-color']),
+                            fontColor: color,
                         },
                     );
+                    if (showIndicator)
+                        add('text', `marker:${value}`, {
+                            text: expanded ? '▾' : '▸',
+                            x: x + width - 26,
+                            y: y + top + header / 2 - 9,
+                            width: 16,
+                            height: 18,
+                            fontSize: 14,
+                            color,
+                        });
                     top += header;
                     content(item, top, expanded);
                     if (expanded)
@@ -360,29 +404,30 @@ export function expandNativeComposites(
                     height: Math.max(0, bottom - top),
                 };
                 for (const child of node.children ?? []) {
-                    if (child.type === 'carouselItem')
+                    if (child.type === 'carouselItem') {
+                        const offset = carouselItemOffset(
+                            slides.indexOf(child),
+                            activeTransition,
+                            activeTransition
+                                ? activeTransition.progress *
+                                      activeTransition.progress *
+                                      (3 - 2 * activeTransition.progress)
+                                : 1,
+                            p.vertical === true ? height : width,
+                        );
                         content(
                             child,
-                            0,
+                            p.vertical === true ? offset : 0,
                             (activeTransition
                                 ? slides.indexOf(child) === activeTransition.from ||
                                   slides.indexOf(child) === activeTransition.to
                                 : slides.indexOf(child) === index) &&
                                 !child.hidden &&
                                 child.props.visible !== false,
-                            carouselItemOffset(
-                                slides.indexOf(child),
-                                activeTransition,
-                                activeTransition
-                                    ? activeTransition.progress *
-                                          activeTransition.progress *
-                                          (3 - 2 * activeTransition.progress)
-                                    : 1,
-                                width,
-                            ),
+                            p.vertical === true ? 0 : offset,
                             viewport,
                         );
-                    else visit(child, dy, hidden, dx, viewport);
+                    } else visit(child, dy, hidden, dx, viewport);
                 }
                 if (count < 2) break;
                 if (!hidden && p.autoplay !== false && (loop || index < count - 1)) {
@@ -396,35 +441,48 @@ export function expandNativeComposites(
                 if (p.showArrows !== false) {
                     for (const step of [-1, 1]) {
                         const prev = step < 0;
-                        button(`arrow:${step}`, prev ? '‹' : '›', () => change(index + step), {
-                            x: prev ? x + 6 : x + width - 38,
-                            y: y + height / 2 - 16,
-                            width: 32,
-                            height: 32,
-                            ariaLabel: prev ? '上一张' : '下一张',
-                            borderRadius: 16,
-                            fontSize: 22,
-                            disabled: !loop && (prev ? index === 0 : index === count - 1),
-                            backgroundColor: '#0000004d',
-                            fontColor: p.arrowColor ?? palette['--canvas-ui-carousel-arrow'],
-                        });
+                        const vertical = p.vertical === true;
+                        button(
+                            `arrow:${step}`,
+                            vertical ? (prev ? '↑' : '↓') : prev ? '‹' : '›',
+                            () => change(index + step),
+                            {
+                                x: vertical ? x + width / 2 - 16 : prev ? x + 6 : x + width - 38,
+                                y: vertical
+                                    ? prev
+                                        ? y + 6
+                                        : y + height - 38
+                                    : y + height / 2 - 16,
+                                width: 32,
+                                height: 32,
+                                ariaLabel: prev ? '上一张' : '下一张',
+                                borderRadius: 16,
+                                fontSize: 22,
+                                disabled: !loop && (prev ? index === 0 : index === count - 1),
+                                backgroundColor: '#0000004d',
+                                fontColor: p.arrowColor ?? palette['--canvas-ui-carousel-arrow'],
+                            },
+                        );
                     }
                 }
                 if (p.showDots !== false)
                     slides.forEach((_, i) => {
-                        const center = x + (width - (count - 1) * 14) / 2 + i * 14;
+                        const vertical = p.vertical === true;
+                        const center = vertical
+                            ? y + (height - (count - 1) * 14) / 2 + i * 14
+                            : x + (width - (count - 1) * 14) / 2 + i * 14;
                         button(`dot:${i}`, '', () => change(i), {
-                            x: center - 7,
-                            y: y + height - 24,
+                            x: vertical ? x + width - 24 : center - 7,
+                            y: vertical ? center - 7 : y + height - 24,
                             width: 14,
-                            height: 24,
+                            height: vertical ? 14 : 24,
                             ariaLabel: `Slide ${i + 1}`,
                             backgroundColor: '#00000000',
                             pressedBackgroundColor: '#00000000',
                         });
                         add('rect', `mark:${i}`, {
-                            x: center - 4,
-                            y: y + height - 18,
+                            x: vertical ? x + width - 18 : center - 4,
+                            y: vertical ? center - 4 : y + height - 18,
                             width: 8,
                             height: 8,
                             radius: 4,
@@ -538,35 +596,60 @@ export function expandNativeComposites(
                     },
                     0,
                 );
-                const cell = (child: VNode, path: string, top: number) => {
+                const cell = (
+                    child: VNode,
+                    path: string,
+                    top: number,
+                    left = 0,
+                    cellClip?: NativeClip,
+                ) => {
                     if (child.props._tablePart === 'hover') return;
-                    const left = number(child.props.x, 0);
+                    left += number(child.props.x, 0);
                     const row = top + number(child.props.y, 0);
                     if (row >= height || left >= width) return;
                     const id = `${path}:${child.key}`;
+                    let nextClip = cellClip;
+                    if (child.type === 'group' && child.props._tableCell === true) {
+                        nextClip = intersectNativeClip(nextClip, {
+                            x: x + left,
+                            y: y + row,
+                            width: number(child.props.width, width - left),
+                            height: number(child.props.height, height - row),
+                        });
+                    }
                     if (child.type === 'scrollView' || child.type === 'group') {
-                        for (const nested of child.children) cell(nested, id, row);
-                    } else if (
-                        child.type === 'rect' ||
-                        child.type === 'text' ||
-                        child.type === 'checkbox'
-                    ) {
+                        for (const nested of child.children) cell(nested, id, row, left, nextClip);
+                    } else {
                         const remaining = height - row;
                         if (
                             child.type === 'checkbox' &&
                             number(child.props.optionHeight, 0) > remaining
                         )
                             return;
-                        add(child.type, id, {
-                            ...child.props,
-                            x: x + left,
-                            y: y + row,
-                            width: Math.min(width - left, number(child.props.width, width)),
-                            height: Math.min(remaining, number(child.props.height, 40)),
-                            ...(child.key === 'background'
-                                ? { color: palette['--canvas-ui-table-header-background'] }
-                                : {}),
-                        });
+                        const nativeNode = toNativeCellNode(
+                            {
+                                ...child,
+                                props: {
+                                    ...child.props,
+                                    width: Math.min(width - left, number(child.props.width, width)),
+                                    height: Math.min(remaining, number(child.props.height, 40)),
+                                    ...(child.key === 'background'
+                                        ? { color: palette['--canvas-ui-table-header-background'] }
+                                        : {}),
+                                },
+                            },
+                            id,
+                        );
+                        visit(
+                            {
+                                ...nativeNode,
+                                props: { ...nativeNode.props, x: left, y: row },
+                            },
+                            y,
+                            hidden,
+                            x,
+                            nextClip ?? clip,
+                        );
                     }
                 };
                 for (const section of sections) cell(section, 'table', 0);

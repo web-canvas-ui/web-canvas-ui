@@ -278,6 +278,118 @@ export function estimateTextWidth(text: string, font: string): number {
 /** How a media source is fitted into its box; shared by the `<Image>` and `<Video>` draw paths. */
 export type MediaObjectFit = 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
 
+export interface MediaObjectPosition {
+    x?: number;
+    y?: number;
+}
+
+export interface MediaFitGeometry {
+    sourceX: number;
+    sourceY: number;
+    sourceWidth: number;
+    sourceHeight: number;
+    destinationX: number;
+    destinationY: number;
+    destinationWidth: number;
+    destinationHeight: number;
+    imageX: number;
+    imageY: number;
+    imageWidth: number;
+    imageHeight: number;
+    alignmentX: number;
+    alignmentY: number;
+}
+
+export function resolveMediaObjectPosition(value: unknown): MediaObjectPosition | undefined {
+    if (value === undefined) return undefined;
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        throw new TypeError('Image objectPosition must be an object.');
+    }
+
+    const position = value as Record<string, unknown>;
+    const resolveAxis = (axis: 'x' | 'y'): number | undefined => {
+        const coordinate = position[axis];
+        if (coordinate === undefined) return undefined;
+        if (typeof coordinate !== 'number' || !Number.isFinite(coordinate) || coordinate < 0) {
+            throw new RangeError(
+                `Image objectPosition.${axis} must be a non-negative source pixel coordinate.`,
+            );
+        }
+        return coordinate;
+    };
+
+    return { x: resolveAxis('x'), y: resolveAxis('y') };
+}
+
+export function getMediaFitGeometry(
+    sourceWidth: number,
+    sourceHeight: number,
+    width: number,
+    height: number,
+    fit: MediaObjectFit,
+    objectPosition?: MediaObjectPosition,
+): MediaFitGeometry {
+    if (
+        ![sourceWidth, sourceHeight, width, height].every(
+            (dimension) => Number.isFinite(dimension) && dimension > 0,
+        )
+    ) {
+        throw new RangeError('Media source and box dimensions must be positive and finite.');
+    }
+
+    const scale =
+        fit === 'cover'
+            ? Math.max(width / sourceWidth, height / sourceHeight)
+            : fit === 'none'
+              ? 1
+              : fit === 'scale-down'
+                ? Math.min(1, width / sourceWidth, height / sourceHeight)
+                : Math.min(width / sourceWidth, height / sourceHeight);
+    const imageWidth = fit === 'fill' ? width : sourceWidth * scale;
+    const imageHeight = fit === 'fill' ? height : sourceHeight * scale;
+    const sourceWindowWidth = fit === 'fill' ? sourceWidth : Math.min(sourceWidth, width / scale);
+    const sourceWindowHeight =
+        fit === 'fill' ? sourceHeight : Math.min(sourceHeight, height / scale);
+    const maxCropX = Math.max(0, sourceWidth - sourceWindowWidth);
+    const maxCropY = Math.max(0, sourceHeight - sourceWindowHeight);
+    const position = resolveMediaObjectPosition(objectPosition);
+    const cropOrigin = (value: number | undefined, max: number, axis: 'x' | 'y'): number => {
+        if (max === 0) return 0;
+        const origin = value ?? max / 2;
+        if (origin > max) {
+            throw new RangeError(
+                `Image objectPosition.${axis} cannot exceed ${max} source pixels for the current fit.`,
+            );
+        }
+        return origin;
+    };
+    const sourceX = cropOrigin(position?.x, maxCropX, 'x');
+    const sourceY = cropOrigin(position?.y, maxCropY, 'y');
+    const isCroppingX = maxCropX > 0;
+    const isCroppingY = maxCropY > 0;
+    const destinationWidth = sourceWindowWidth * (fit === 'fill' ? width / sourceWidth : scale);
+    const destinationHeight = sourceWindowHeight * (fit === 'fill' ? height / sourceHeight : scale);
+    const destinationX = isCroppingX ? 0 : (width - destinationWidth) / 2;
+    const destinationY = isCroppingY ? 0 : (height - destinationHeight) / 2;
+
+    return {
+        sourceX,
+        sourceY,
+        sourceWidth: sourceWindowWidth,
+        sourceHeight: sourceWindowHeight,
+        destinationX,
+        destinationY,
+        destinationWidth,
+        destinationHeight,
+        imageX: isCroppingX ? -sourceX * scale : (width - imageWidth) / 2,
+        imageY: isCroppingY ? -sourceY * scale : (height - imageHeight) / 2,
+        imageWidth,
+        imageHeight,
+        alignmentX: maxCropX > 0 ? sourceX / maxCropX : 0.5,
+        alignmentY: maxCropY > 0 ? sourceY / maxCropY : 0.5,
+    };
+}
+
 /**
  * Draws a raster source (image or video frame) into the `width`x`height` box at the current
  * origin under the CSS `objectFit` semantics, clipping to the box. Shared so `<Image>` and
@@ -291,49 +403,45 @@ export function drawFitMedia(
     width: number,
     height: number,
     fit: MediaObjectFit,
+    objectPosition?: MediaObjectPosition,
 ): void {
     context.beginPath();
     context.rect(0, 0, width, height);
     context.clip();
     if (!(sourceWidth > 0) || !(sourceHeight > 0) || !(width > 0) || !(height > 0)) return;
-    if (fit === 'fill') {
-        context.drawImage(source, 0, 0, width, height);
-        return;
-    }
-    const scale =
-        fit === 'cover'
-            ? Math.max(width / sourceWidth, height / sourceHeight)
-            : fit === 'none'
-              ? 1
-              : fit === 'scale-down'
-                ? Math.min(1, width / sourceWidth, height / sourceHeight)
-                : Math.min(width / sourceWidth, height / sourceHeight);
-    if (fit === 'cover') {
-        // Cover crops the source instead of letterboxing: scale so the box is filled, then take
-        // the centred window of source pixels that maps exactly onto it.
-        const sourceWidthInBox = width / scale;
-        const sourceHeightInBox = height / scale;
+    const geometry = getMediaFitGeometry(
+        sourceWidth,
+        sourceHeight,
+        width,
+        height,
+        fit,
+        objectPosition,
+    );
+    if (
+        geometry.sourceX === 0 &&
+        geometry.sourceY === 0 &&
+        geometry.sourceWidth === sourceWidth &&
+        geometry.sourceHeight === sourceHeight
+    ) {
         context.drawImage(
             source,
-            (sourceWidth - sourceWidthInBox) / 2,
-            (sourceHeight - sourceHeightInBox) / 2,
-            sourceWidthInBox,
-            sourceHeightInBox,
-            0,
-            0,
-            width,
-            height,
+            geometry.destinationX,
+            geometry.destinationY,
+            geometry.destinationWidth,
+            geometry.destinationHeight,
         );
         return;
     }
-    const drawWidth = sourceWidth * scale;
-    const drawHeight = sourceHeight * scale;
     context.drawImage(
         source,
-        (width - drawWidth) / 2,
-        (height - drawHeight) / 2,
-        drawWidth,
-        drawHeight,
+        geometry.sourceX,
+        geometry.sourceY,
+        geometry.sourceWidth,
+        geometry.sourceHeight,
+        geometry.destinationX,
+        geometry.destinationY,
+        geometry.destinationWidth,
+        geometry.destinationHeight,
     );
 }
 

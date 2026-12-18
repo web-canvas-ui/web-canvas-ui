@@ -135,6 +135,24 @@ describe('isWithinClip', () => {
         expect(isWithinClip(core, makeCanvas(), 150, 150, child)).toBe(false);
     });
 
+    it('clips custom table cell controls to the cell bounds', () => {
+        const scene = root();
+        const cell = new SceneNode('group', {
+            x: 20,
+            y: 30,
+            width: 40,
+            height: 20,
+            _tableCell: true,
+        });
+        const button = new SceneNode('button', { width: 100, height: 40 });
+        link(scene, cell);
+        link(cell, button);
+        const core = makeCore(scene);
+
+        expect(isWithinClip(core, makeCanvas(), 30, 35, button)).toBe(true);
+        expect(isWithinClip(core, makeCanvas(), 70, 40, button)).toBe(false);
+    });
+
     it('is always true without grid/carousel ancestors', () => {
         const scene = root();
         const node = new SceneNode('rect');

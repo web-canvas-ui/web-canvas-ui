@@ -171,6 +171,7 @@ export interface WorkerMediaLayout {
     src: string;
     layout: InputLayout;
     objectFit: 'contain' | 'cover' | 'fill' | 'none' | 'scale-down';
+    objectPosition?: { x?: number; y?: number };
     opacity: number;
     controlsVisible: boolean;
     carouselControls?: Array<{

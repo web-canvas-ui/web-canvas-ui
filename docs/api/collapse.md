@@ -8,6 +8,8 @@ title: 'Collapse and CollapseItem'
 
 Each `CollapseItem` header toggles its panel; children serve as panel content.
 
+Headers use a soft tint of the selected theme color in light and dark modes. The indicator on the right shows the expanded state; colors can also be set through component props.
+
 | Component      | Prop                                            | Type                       | Description                                                                                                         |
 | -------------- | ----------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `Collapse`     | `width`                                         | `number`                   | Panel width; required.                                                                                              |

@@ -1,4 +1,5 @@
-import type { MediaObjectFit } from '../components/draw-utils';
+import { getMediaFitGeometry } from '../components/draw-utils';
+import type { MediaObjectFit, MediaObjectPosition } from '../components/draw-utils';
 
 export function nativeImageBounds(
     width: number,
@@ -6,23 +7,20 @@ export function nativeImageBounds(
     sourceWidth: number,
     sourceHeight: number,
     fit: MediaObjectFit,
+    objectPosition?: MediaObjectPosition,
 ) {
-    const scale =
-        fit === 'fill'
-            ? undefined
-            : fit === 'none'
-              ? 1
-              : fit === 'cover'
-                ? Math.max(width / sourceWidth, height / sourceHeight)
-                : fit === 'scale-down'
-                  ? Math.min(1, width / sourceWidth, height / sourceHeight)
-                  : Math.min(width / sourceWidth, height / sourceHeight);
-    const imageWidth = scale === undefined ? width : sourceWidth * scale;
-    const imageHeight = scale === undefined ? height : sourceHeight * scale;
+    const geometry = getMediaFitGeometry(
+        sourceWidth,
+        sourceHeight,
+        width,
+        height,
+        fit,
+        objectPosition,
+    );
     return {
-        left: (width - imageWidth) / 2,
-        top: (height - imageHeight) / 2,
-        width: imageWidth,
-        height: imageHeight,
+        left: geometry.imageX,
+        top: geometry.imageY,
+        width: geometry.imageWidth,
+        height: geometry.imageHeight,
     };
 }

@@ -196,6 +196,8 @@ export type {
     ProgressProps,
     TableColumn,
     TableProps,
+    TableCellNode,
+    TableCellValue,
     TableRow,
     PaginationProps,
     TooltipProps,

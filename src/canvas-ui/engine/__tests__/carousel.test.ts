@@ -64,6 +64,24 @@ describe('transitionProgress', () => {
 // --- changeCarousel ---------------------------------------------------------
 
 describe('changeCarousel', () => {
+    it('slides vertical items along the carousel height', () => {
+        const state = new EngineState();
+        const { scene, carousel, items } = carouselFixture({
+            vertical: true,
+            height: 100,
+            _activeIndex: 0,
+        });
+        state.carouselTransitions.set('c1', transition({ startedAt: 0, duration: 100 }));
+        carousel.setProps({ _activeIndex: 1 });
+
+        advanceCarousels(makeCore(scene), state, 50);
+
+        expect(items[0].props.y).toBe(-50);
+        expect(items[1].props.y).toBe(50);
+        expect(items[0].props.x).toBe(0);
+        expect(items[1].props.x).toBe(0);
+    });
+
     it('starts an eased transition and records the pending state', () => {
         const state = new EngineState();
         state.currentFrameTime = 1000;

@@ -36,7 +36,7 @@ title: '主题'
 | 橙色         | `theme-orange` | `#d46b08` |
 | 红色         | `theme-red`    | `#cf1322` |
 
-例如同时添加 `dark` 和 `theme-purple`，或添加 `data-theme="dark"` 与 `theme-purple`，即可使用紫色深色主题。所有主题的浅色/按压/深色强调色都根据对应主色由 Sass 统一派生。
+例如同时添加 `dark` 和 `theme-purple`，或添加 `data-theme="dark"` 与 `theme-purple`，即可使用紫色深色主题。所有主题的浅色/按压/深色强调色都根据对应主色由 Sass 统一派生，Collapse 标题栏的背景和边框也随主色变化。
 
 主题 class 或 `data-theme` 应设置在 Canvas 或其祖先元素上，而不是单个 Canvas 组件上。表单字段使用各控件自身的主题，FormItem 错误提示使用语义化错误颜色。视频控件在所有主题中保持中性色，以便在视频画面上清晰显示。
 

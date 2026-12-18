@@ -1430,6 +1430,7 @@ describe('React Native WebGPU scene', () => {
                     width: 100,
                     height: 50,
                     objectFit: 'cover',
+                    objectPosition: { x: 25, y: 37 },
                     onClick,
                     onError,
                 }),
@@ -1443,6 +1444,7 @@ describe('React Native WebGPU scene', () => {
                 width: 100,
                 height: 50,
                 objectFit: 'cover',
+                objectPosition: { x: 25, y: 37 },
                 onError,
             },
         ]);
@@ -1463,6 +1465,15 @@ describe('React Native WebGPU scene', () => {
         ['scale-down', { left: 0, top: 25, width: 100, height: 50 }],
     ] as const)('positions image with %s fit', (fit, expected) => {
         expect(nativeImageBounds(100, 100, 200, 100, fit)).toEqual(expected);
+    });
+
+    it('positions an image crop using source-pixel objectPosition coordinates', () => {
+        expect(nativeImageBounds(100, 100, 256, 256, 'none', { x: 78, y: 78 })).toEqual({
+            left: -78,
+            top: -78,
+            width: 256,
+            height: 256,
+        });
     });
 
     it('does not enlarge images with scale-down fit', () => {
@@ -1808,6 +1819,63 @@ describe('React Native WebGPU scene', () => {
         );
         expect(frame.vertexCount).toBe(vertices);
         expect(frame.textLayers[0].text).toBe(text);
+    });
+
+    it.each([
+        { value: 0, vertices: 6, effect: undefined, text: '0%' },
+        { value: 30, vertices: 12, effect: -1000.5, text: '50%' },
+        { value: 100, vertices: 12, effect: -1001, text: '100%' },
+    ])('renders circular progress at $text', ({ value, vertices, effect, text }) => {
+        const frame = createNativeCanvasFrame(
+            [
+                {
+                    type: 'progress',
+                    key: 'p',
+                    props: {
+                        type: 'circle',
+                        x: 10,
+                        y: 20,
+                        width: 100,
+                        height: 140,
+                        strokeWidth: 10,
+                        value,
+                        min: 20,
+                        max: 40,
+                        showText: true,
+                    },
+                },
+            ],
+            300,
+            300,
+        );
+        expect(frame.vertexCount).toBe(vertices);
+        expect(frame.vertices[9]).toBe(5);
+        expect(frame.vertices[10]).toBe(10);
+        expect(frame.vertices[11]).toBe(-1001);
+        if (effect !== undefined) expect(frame.vertices[72 + 11]).toBe(effect);
+        expect(frame.textLayers[0]).toMatchObject({
+            text,
+            x: 10,
+            y: 82,
+            width: 100,
+            height: 16,
+            textAlign: 'center',
+        });
+    });
+
+    it.each([0, 2, 20])('uses circle borderRadius %i in native progress', (borderRadius) => {
+        const frame = createNativeCanvasFrame(
+            [
+                {
+                    type: 'progress',
+                    key: 'p',
+                    props: { type: 'circle', width: 100, strokeWidth: 10, borderRadius, value: 50 },
+                },
+            ],
+            200,
+            200,
+        );
+        expect(frame.vertices[72 + 9]).toBe(Math.min(borderRadius, 5));
     });
 
     it('renders themed alerts with descriptions and a close hit target', () => {
@@ -2640,6 +2708,10 @@ describe('React Native WebGPU scene', () => {
             list.find((node) => node.key.endsWith(':indicator'))?.props.x;
         expect(selected(nodes())).toBe(0);
         expect(selected(nodes({ activeKey: 'missing' }))).toBeUndefined();
+        const indicator = nodes({ activeKey: 'b', indicatorWidth: 40 }).find((node) =>
+            node.key.endsWith(':indicator'),
+        );
+        expect(indicator?.props).toMatchObject({ x: 130, width: 40 });
     });
 
     it('limits initially expanded Collapse items in accordion mode', () => {
@@ -2666,8 +2738,10 @@ describe('React Native WebGPU scene', () => {
             new Map(),
             vi.fn(),
         ).nodes;
-        expect(nodes.find((node) => node.key.endsWith(':header:a'))?.props.text).toBe('−  A');
-        expect(nodes.find((node) => node.key.endsWith(':header:b'))?.props.text).toBe('+  B');
+        expect(nodes.find((node) => node.key.endsWith(':header:a'))?.props.text).toBe('A');
+        expect(nodes.find((node) => node.key.endsWith(':header:b'))?.props.text).toBe('B');
+        expect(nodes.find((node) => node.key.endsWith(':marker:a'))?.props.text).toBe('▾');
+        expect(nodes.find((node) => node.key.endsWith(':marker:b'))?.props.text).toBe('▸');
     });
 
     it('draws icon strokes from the shared path instead of displaying the icon name', () => {

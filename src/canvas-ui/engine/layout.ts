@@ -598,16 +598,31 @@ export function prepare(
                 props: {
                     ...item.props,
                     _carouselBaseX: item.props._carouselBaseX ?? number(item.props.x, 0),
+                    _carouselBaseY: item.props._carouselBaseY ?? number(item.props.y, 0),
                     x:
                         item.type === 'carouselItem'
-                            ? number(item.props.x, 0) +
-                              carouselItemOffset(
-                                  items.indexOf(item),
-                                  transition,
-                                  eased,
-                                  number(props.width, 300),
-                              )
+                            ? number(item.props._carouselBaseX, number(item.props.x, 0)) +
+                              (props.vertical === true
+                                  ? 0
+                                  : carouselItemOffset(
+                                        items.indexOf(item),
+                                        transition,
+                                        eased,
+                                        number(props.width, 300),
+                                    ))
                             : item.props.x,
+                    y:
+                        item.type === 'carouselItem'
+                            ? number(item.props._carouselBaseY, number(item.props.y, 0)) +
+                              (props.vertical === true
+                                  ? carouselItemOffset(
+                                        items.indexOf(item),
+                                        transition,
+                                        eased,
+                                        number(props.height, 180),
+                                    )
+                                  : 0)
+                            : item.props.y,
                     visible:
                         item.type !== 'carouselItem' ||
                         (item.props.visible !== false &&

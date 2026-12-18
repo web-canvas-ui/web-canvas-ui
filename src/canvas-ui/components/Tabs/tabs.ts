@@ -1,6 +1,7 @@
 import type { TransformProps } from '../../types';
 import { fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
+import { tabIndicatorBounds } from './logic';
 import type { ComponentSize } from '../size';
 
 export interface TabsProps extends TransformProps {
@@ -13,6 +14,7 @@ export interface TabsProps extends TransformProps {
     textColor?: string;
     activeColor?: string;
     indicatorColor?: string;
+    indicatorWidth?: number;
     children?: unknown;
     onChange?: (key: string) => void;
 }
@@ -71,7 +73,12 @@ export function drawTabs(context: CanvasRenderingContext2D, props: TabsDrawProps
                 props.indicatorColor,
                 themeColor(context, '--canvas-ui-tabs-indicator', '#1677ff'),
             );
-            context.fillRect(itemWidth * index, headerHeight - 2, itemWidth, 2);
+            const indicator = tabIndicatorBounds(
+                itemWidth * index,
+                itemWidth,
+                props.indicatorWidth,
+            );
+            context.fillRect(indicator.x, headerHeight - 2, indicator.width, 2);
         }
     });
     context.textAlign = 'left';

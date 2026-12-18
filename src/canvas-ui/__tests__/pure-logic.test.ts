@@ -95,6 +95,12 @@ describe('carouselControlIndex', () => {
         // startX = (300 - (3-1)*14) / 2 = 136, first dot at x = 136.
         expect(carouselControlIndex({ showDots: true }, 136, 160, 3, 1, 300, 180)).toBe(0);
     });
+    it('hits vertical arrows and dots along the vertical axis', () => {
+        const props = { vertical: true };
+        expect(carouselControlIndex(props, 150, 10, 3, 1, 300, 180)).toBe(0);
+        expect(carouselControlIndex(props, 150, 170, 3, 1, 300, 180)).toBe(2);
+        expect(carouselControlIndex(props, 286, 76, 3, 1, 300, 180)).toBe(0);
+    });
 });
 
 describe('sliderValueAt', () => {

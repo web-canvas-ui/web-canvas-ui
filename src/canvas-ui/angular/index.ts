@@ -93,6 +93,8 @@ export type {
     DialogProps,
     ProgressProps,
     TableColumn,
+    TableCellNode,
+    TableCellValue,
     TableProps,
     TableRow,
     PaginationProps,

@@ -7,13 +7,18 @@ import type { ManagedVideo } from '../video-assets';
 import { WebInputBridge } from '../input-bridge';
 import { videoControlsLayout } from '../components/Video/logic';
 import { drawCarouselControls } from '../components/Carousel';
+import { materializeTableRenderers } from '../components/Table/table';
 import {
     bindCarouselController,
     isCarouselController,
     unbindCarouselController,
 } from '../components/Carousel/controller';
 import type { CarouselController } from '../components/Carousel/controller';
-import { invalidateThemeColors, setThemeCanvasSource } from '../components/draw-utils';
+import {
+    getMediaFitGeometry,
+    invalidateThemeColors,
+    setThemeCanvasSource,
+} from '../components/draw-utils';
 import type {
     AccessibilitySnapshot,
     CanvasFrameContext,
@@ -799,6 +804,7 @@ export class WorkerCanvasEngine {
         transfer: Transferable[],
         force: boolean,
     ): Promise<{ workerTree: WorkerVNode[]; activeGridIds: Set<number> }> {
+        tree = materializeTableRenderers(tree);
         const activeFormControllerIds = new Set<string>();
         const activeCarouselControllerIds = new Set<string>();
         const activeGridIds = new Set<number>();
@@ -1639,6 +1645,10 @@ export class WorkerCanvasEngine {
                     pointerEvents: 'none',
                 });
                 if (image) {
+                    image.onload = () => {
+                        if (this.media.get(item.id) !== created) return;
+                        this.syncMedia();
+                    };
                     image.onerror = () => {
                         if (this.media.get(item.id) !== created) return;
                         this.post({ type: 'image-fallback-error', id: item.id, src: item.src });
@@ -1665,6 +1675,26 @@ export class WorkerCanvasEngine {
                     if (media.carouselCanvas) media.wrapper.appendChild(media.carouselCanvas);
                 }
                 media.element.style.objectFit = item.objectFit;
+                const sourceWidth =
+                    media.type === 'image'
+                        ? (media.element as HTMLImageElement).naturalWidth
+                        : (media.element as HTMLVideoElement).videoWidth;
+                const sourceHeight =
+                    media.type === 'image'
+                        ? (media.element as HTMLImageElement).naturalHeight
+                        : (media.element as HTMLVideoElement).videoHeight;
+                const position =
+                    sourceWidth > 0 && sourceHeight > 0 && layout.width > 0 && layout.height > 0
+                        ? getMediaFitGeometry(
+                              sourceWidth,
+                              sourceHeight,
+                              layout.width,
+                              layout.height,
+                              item.objectFit,
+                              item.objectPosition,
+                          )
+                        : { alignmentX: 0.5, alignmentY: 0.5 };
+                media.element.style.objectPosition = `${position.alignmentX * 100}% ${position.alignmentY * 100}%`;
                 const barHeight = item.controlsVisible
                     ? videoControlsLayout(layout.width, layout.height, 0).bar.height
                     : 0;

@@ -129,6 +129,7 @@ const PROP_KEYS = [
     'rowSpan',
     'src',
     'objectFit',
+    'objectPosition',
     'onError',
     'open',
     'defaultOpen',
@@ -150,6 +151,7 @@ const PROP_KEYS = [
     'defaultActiveKey',
     'headerHeight',
     'indicatorColor',
+    'indicatorWidth',
     'id',
     'activeKeys',
     'defaultActiveKeys',
@@ -322,6 +324,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() rowSpan?: CanvasNodePropValue<'rowSpan'>;
     @AngularInput() src?: CanvasNodePropValue<'src'>;
     @AngularInput() objectFit?: CanvasNodePropValue<'objectFit'>;
+    @AngularInput() objectPosition?: CanvasNodePropValue<'objectPosition'>;
     @AngularInput() onError?: CanvasNodePropValue<'onError'>;
     @AngularInput() open?: CanvasNodePropValue<'open'>;
     @AngularInput() defaultOpen?: CanvasNodePropValue<'defaultOpen'>;
@@ -339,6 +342,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() defaultActiveKey?: CanvasNodePropValue<'defaultActiveKey'>;
     @AngularInput() headerHeight?: CanvasNodePropValue<'headerHeight'>;
     @AngularInput() indicatorColor?: CanvasNodePropValue<'indicatorColor'>;
+    @AngularInput() indicatorWidth?: CanvasNodePropValue<'indicatorWidth'>;
     @AngularInput() id?: CanvasNodePropValue<'id'>;
     @AngularInput() activeKeys?: CanvasNodePropValue<'activeKeys'>;
     @AngularInput() defaultActiveKeys?: CanvasNodePropValue<'defaultActiveKeys'>;

@@ -33,7 +33,7 @@ export type { MenuItemData, MenuProps } from './Menu';
 export type { InputProps } from './Input';
 export type { InputNumberProps } from './InputNumber';
 export type { ProgressProps } from './Progress';
-export type { TableColumn, TableProps, TableRow } from './Table';
+export type { TableCellNode, TableCellValue, TableColumn, TableProps, TableRow } from './Table';
 export type { PaginationProps } from './Pagination';
 export type {
     TooltipProps,

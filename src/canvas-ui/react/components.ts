@@ -1,6 +1,13 @@
 import React from 'react';
-import { isButtonKind, kindSymbol, type MarkedComponent } from '../components/shared';
+import {
+    createComponent,
+    isButtonKind,
+    kindSymbol,
+    type MarkedComponent,
+} from '../components/shared';
 import type { VNode } from '../types';
+import type { TableCellValue, TableRow } from '../components/Table/table';
+import type { TableColumn, TableProps } from './table-types';
 
 export type * from '../components/types';
 
@@ -40,7 +47,7 @@ export { Icon } from '../components/Icon';
 export { Menu } from '../components/Menu';
 export { Dialog } from '../components/Dialog';
 export { Progress } from '../components/Progress';
-export { Table } from '../components/Table';
+export const Table = createComponent<TableProps>('table');
 export { Pagination } from '../components/Pagination';
 export { Tooltip, Popover, PopoverContent } from '../components/Popup';
 export { Tabs, TabItem } from '../components/Tabs';
@@ -131,6 +138,41 @@ function compileChild(child: unknown, path: string): VNode[] {
     if (isButtonKind(kind) && props.text === undefined) {
         props.text =
             typeof children === 'string' || typeof children === 'number' ? String(children) : '';
+    }
+    if (kind === 'table' && Array.isArray(props.columns)) {
+        props.columns = (props.columns as TableColumn[]).map((column) => {
+            if (
+                !column ||
+                typeof column !== 'object' ||
+                Array.isArray(column) ||
+                typeof column.renderCell !== 'function'
+            ) {
+                return column;
+            }
+            const renderCell = column.renderCell;
+            return {
+                ...column,
+                renderCell: (value: TableCellValue, row: TableRow, rowIndex: number) => {
+                    const cell = renderCell(value, row, rowIndex);
+                    if (cell == null || typeof cell === 'string' || typeof cell === 'number') {
+                        return cell;
+                    }
+                    if (Array.isArray(cell)) {
+                        return cell.flatMap((item, index) =>
+                            React.isValidElement(item)
+                                ? compileChild(
+                                      item,
+                                      `${path}.table.${column.key}[${rowIndex}].${index}`,
+                                  )
+                                : [item],
+                        );
+                    }
+                    return React.isValidElement(cell)
+                        ? compileChild(cell, `${path}.table.${column.key}[${rowIndex}]`)
+                        : cell;
+                },
+            };
+        });
     }
 
     const nodes: VNode[] = [

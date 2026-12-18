@@ -11,13 +11,18 @@ import {
 } from '../components/ChoiceGroup/choiceGroup';
 import { estimateTextWidth, TEXT_LINE_HEIGHT } from '../components/draw-utils';
 import { dropdownMetrics } from '../components/Dropdown/logic';
-import { progressRatio } from '../components/Progress/logic';
+import { circleProgressGeometry, progressRatio } from '../components/Progress/logic';
 import { validateDateBounds } from '../components/DatePicker/logic';
 import { alertCloseBounds, alertColors, alertSize, validateAlert } from '../components/Alert/alert';
 import type { AlertType } from '../components/Alert';
 import type { DropdownOption } from '../components/Dropdown/dropdown';
-import type { MediaObjectFit } from '../components/draw-utils';
+import {
+    resolveMediaObjectPosition,
+    type MediaObjectFit,
+    type MediaObjectPosition,
+} from '../components/draw-utils';
 import type { Transform } from '../types';
+import type { TextProps } from '../components/Text';
 import { nativeLocalPoint, nativePoint } from './transform';
 import { nativeThemeTokens } from './theme-tokens';
 import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-components/glass-theme';
@@ -130,6 +135,7 @@ export interface NativeTextLayer extends NativeTransformed {
     color: string;
     textAlign: 'left' | 'center' | 'right';
     fontWeight: 'normal' | 'bold' | '600';
+    textDecoration?: TextProps['textDecoration'];
     button: boolean;
     numberOfLines?: number;
     lineHeight?: number;
@@ -173,6 +179,7 @@ export interface NativeImageLayer extends NativeTransformed {
     width: number;
     height: number;
     objectFit: MediaObjectFit;
+    objectPosition?: MediaObjectPosition;
     onError?: (error: Error) => void;
 }
 
@@ -664,6 +671,17 @@ function createTextLayer(
                   ? 'center'
                   : 'left',
         fontWeight: props.fontWeight === 'bold' ? 'bold' : glassButton ? '600' : 'normal',
+        ...(node.type === 'text' &&
+        (props.textDecoration === 'none' ||
+            props.textDecoration === 'underline' ||
+            props.textDecoration === 'line-through' ||
+            props.textDecoration === 'overline' ||
+            props.textDecoration === 'underline line-through' ||
+            props.textDecoration === 'underline overline' ||
+            props.textDecoration === 'line-through overline' ||
+            props.textDecoration === 'underline overline line-through')
+            ? { textDecoration: props.textDecoration }
+            : {}),
         button,
         numberOfLines:
             lines !== undefined && lines > 0 ? Math.max(1, Math.round(lines)) : undefined,
@@ -734,6 +752,45 @@ function appendRoundedRect(
             antialias && antialias !== 'rounded' ? -1 : clampedRadius * pressScale,
             glassEffect ? 1 : strokeWidth > 0 ? -strokeWidth : 0,
         );
+    }
+}
+
+function appendProgressCircle(
+    vertices: number[],
+    x: number,
+    y: number,
+    diameter: number,
+    strokeWidth: number,
+    capRadius: number,
+    ratio: number,
+    color: [number, number, number, number],
+    canvasWidth: number,
+    canvasHeight: number,
+): void {
+    if (diameter <= 0 || ratio <= 0) return;
+    const start = vertices.length;
+    appendRoundedRect(
+        vertices,
+        x,
+        y,
+        diameter,
+        diameter,
+        0,
+        color,
+        canvasWidth,
+        canvasHeight,
+        false,
+        1,
+        diameter,
+        0,
+        0,
+        'rounded',
+    );
+    for (let i = start; i < vertices.length; i += FLOATS_PER_VERTEX) {
+        // The circular-progress shader stores cap radius, stroke width and ratio in these fields.
+        vertices[i + 9] = capRadius;
+        vertices[i + 10] = strokeWidth;
+        vertices[i + 11] = -1000 - ratio;
     }
 }
 
@@ -1032,6 +1089,7 @@ export function createNativeCanvasFrame(
                 width,
                 height,
                 objectFit: fit,
+                objectPosition: resolveMediaObjectPosition(props.objectPosition),
                 onError:
                     typeof props.onError === 'function'
                         ? (props.onError as (error: Error) => void)
@@ -1663,6 +1721,61 @@ export function createNativeCanvasFrame(
             return;
         }
         if (node.type === 'progress') {
+            if (props.type !== undefined && props.type !== 'line' && props.type !== 'circle')
+                throw new TypeError(`Unknown Progress type: ${String(props.type)}.`);
+            if (props.type === 'circle') {
+                const geometry = circleProgressGeometry(props);
+                const { width, height, diameter, strokeWidth, capRadius, fontSize } = geometry;
+                const ratio = progressRatio(props.value, props.min, props.max);
+                const left = x + geometry.x;
+                const top = y + geometry.y;
+                appendProgressCircle(
+                    vertices,
+                    left,
+                    top,
+                    diameter,
+                    strokeWidth,
+                    capRadius,
+                    1,
+                    colorToRgba(stringProp(props, 'trackColor', '#f0f0f0')),
+                    canvasWidth,
+                    canvasHeight,
+                );
+                appendProgressCircle(
+                    vertices,
+                    left,
+                    top,
+                    diameter,
+                    strokeWidth,
+                    capRadius,
+                    ratio,
+                    colorToRgba(stringProp(props, 'color', '#1677ff')),
+                    canvasWidth,
+                    canvasHeight,
+                );
+                if (props.showText && diameter > 0) {
+                    const label = createTextLayer(
+                        {
+                            ...node,
+                            props: {
+                                ...props,
+                                color: stringProp(props, 'textColor', '#333333'),
+                                fontSize,
+                                textAlign: 'center',
+                                text: `${Math.round(ratio * 100)}%`,
+                            },
+                        },
+                        x,
+                        y + (height - fontSize) / 2,
+                        width,
+                        fontSize,
+                        false,
+                        false,
+                    );
+                    if (label) textLayers.push(label);
+                }
+                return;
+            }
             const width = numberProp(props, 'width', 200);
             const height = numberProp(props, 'height', 12);
             const ratio = progressRatio(props.value, props.min, props.max);

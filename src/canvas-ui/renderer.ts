@@ -19,6 +19,7 @@ import { drawCircle } from './components/Circle';
 import { drawCustomDraw } from './components/CustomDraw';
 import { drawCanvasView } from './components/CanvasView';
 import { drawCollapseItem } from './components/Collapse';
+import { collapseHeaderLayout } from './components/Collapse/logic';
 import {
     drawDropdown,
     drawDropdownOptions,
@@ -28,6 +29,7 @@ import {
 import { drawMenu } from './components/Menu';
 import { drawImage } from './components/Image';
 import { drawProgress } from './components/Progress';
+import { circleProgressGeometry } from './components/Progress/logic';
 import { drawPopupContent } from './components/Popup';
 import { drawInput } from './components/Input';
 import { drawInputNumber } from './components/InputNumber';
@@ -49,7 +51,6 @@ import {
 import { drawTabs } from './components/Tabs';
 import { drawText, measureTextBox } from './components/Text';
 import { drawTextarea } from './components/Textarea';
-import { isInputKind } from './components/shared';
 import { SceneNode, sceneNodesByType } from './scene';
 import { controlSize } from './engine/nodes';
 import { nodeTransform } from './engine/transform';
@@ -455,8 +456,241 @@ const POPUP_CONTENT_PARTIAL_PROPS = new Set([
     '_popupLayer',
 ]);
 const VISIBILITY_PARTIAL_PROPS = new Set(['visible']);
+const SCROLL_SUBTREE_PARTIAL_PROPS = new Set(['visible', '_gridContentHeight', '_scrollTop']);
 const COLLAPSE_PARTIAL_PROPS = new Set(['activeKeys', '_activeKeys']);
 const COLLAPSE_ITEM_PARTIAL_PROPS = new Set(['y', '_expanded']);
+const LAYOUT_SIZE_PARTIAL_PROPS = new Set([
+    '_flexWidth',
+    '_flexHeight',
+    '_stackWidth',
+    '_stackHeight',
+]);
+const LAYOUT_POSITION_PARTIAL_PROPS = new Set(['x', 'y', '_stackLayoutX', '_stackLayoutY']);
+
+function stableLayoutAncestors(node: SceneNode | null): boolean {
+    for (let ancestor = node; ancestor; ancestor = ancestor.parent) {
+        if (
+            ancestor.selfDirty &&
+            ((ancestor.type !== 'flex' && ancestor.type !== 'stack') ||
+                !changedOnly(ancestor, LAYOUT_SIZE_PARTIAL_PROPS))
+        )
+            return false;
+    }
+    return true;
+}
+
+function subtreePaintBounds(
+    context: CanvasRenderingContext2D,
+    node: SceneNode,
+    parentTransform: Transform,
+    previous: boolean,
+    cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
+    movedRoot = false,
+): { bounds: Bounds | null } | null {
+    if (
+        context.globalCompositeOperation !== 'source-over' ||
+        context.filter !== 'none' ||
+        context.shadowBlur !== 0 ||
+        context.shadowOffsetX !== 0 ||
+        context.shadowOffsetY !== 0 ||
+        context.shadowColor !== 'rgba(0, 0, 0, 0)'
+    )
+        return null;
+    let bounds: Bounds | null = null;
+    const add = (next: Bounds | null): boolean => {
+        if (!next) return false;
+        if (!bounds) bounds = next;
+        else {
+            bounds.left = Math.min(bounds.left, next.left);
+            bounds.top = Math.min(bounds.top, next.top);
+            bounds.right = Math.max(bounds.right, next.right);
+            bounds.bottom = Math.max(bounds.bottom, next.bottom);
+        }
+        return true;
+    };
+    const addText = (
+        text: string,
+        font: string,
+        align: CanvasTextAlign,
+        baseline: CanvasTextBaseline,
+        transform: Transform,
+        x: number,
+        y: number,
+    ): boolean => {
+        const metrics = cachedPaintMetrics(context, text, font, align, baseline, cache);
+        const {
+            actualBoundingBoxLeft: left,
+            actualBoundingBoxRight: right,
+            actualBoundingBoxAscent: ascent,
+            actualBoundingBoxDescent: descent,
+        } = metrics;
+        return (
+            [left, right, ascent, descent].every(Number.isFinite) &&
+            add(
+                transformBounds(
+                    transform,
+                    x - left - 2,
+                    y - ascent - 2,
+                    left + right + 4,
+                    ascent + descent + 4,
+                ),
+            )
+        );
+    };
+    const visit = (item: SceneNode, parent: Transform, root: boolean): boolean => {
+        if (
+            item.selfDirty &&
+            !changedOnly(
+                item,
+                root && movedRoot
+                    ? LAYOUT_POSITION_PARTIAL_PROPS
+                    : item.type === 'scrollView'
+                      ? SCROLL_SUBTREE_PARTIAL_PROPS
+                      : VISIBILITY_PARTIAL_PROPS,
+            )
+        )
+            return false;
+        const props = previous ? (item.previousProps ?? item.props) : item.props;
+        if (props.visible === false) return true;
+        const transform = multiplyTransform(parent, props);
+        if (item.type === 'text') {
+            const size = number(props.fontSize, 16);
+            if (size <= 0 || !Number.isFinite(size)) return false;
+            const font = `${props.fontWeight === 'bold' ? 'bold ' : ''}${size}px ${typeof props.fontFamily === 'string' ? props.fontFamily : 'sans-serif'}`;
+            const align =
+                props.textAlign === 'center' || props.textAlign === 'right'
+                    ? props.textAlign
+                    : 'left';
+            const baseline = (props.baseline ?? 'top') as CanvasTextBaseline;
+            const box = measureTextBox(props as unknown as TextDrawProps);
+            const anchorX = align === 'center' ? box.width / 2 : align === 'right' ? box.width : 0;
+            for (const [index, line] of box.lines.entries())
+                if (
+                    !addText(
+                        line,
+                        font,
+                        align,
+                        baseline,
+                        transform,
+                        anchorX,
+                        index * size * TEXT_LINE_HEIGHT,
+                    )
+                )
+                    return false;
+        } else if (item.type === 'radio' || item.type === 'checkbox') {
+            const fontSize = number(props.fontSize, 14);
+            const optionHeight = number(props.optionHeight, 28);
+            const gap = number(props.gap, 12);
+            if (![fontSize, optionHeight, gap].every(Number.isFinite) || fontSize <= 0)
+                return false;
+            let x = 0;
+            let y = 0;
+            for (const option of choiceOptions(props.options)) {
+                const centerY = y + optionHeight / 2;
+                if (
+                    !add(transformBounds(transform, x - 1, centerY - 10, 20, 20)) ||
+                    !addText(
+                        option.label,
+                        `${fontSize}px sans-serif`,
+                        context.textAlign || 'start',
+                        'middle',
+                        transform,
+                        x + 23,
+                        centerY,
+                    )
+                )
+                    return false;
+                if (props.direction !== 'vertical')
+                    x += optionLayoutWidth(option.label, fontSize) + gap;
+                else y += optionHeight + gap;
+            }
+        } else if (item.type === 'textarea' || item.type === 'inputNumber') {
+            const width = number(props.width, 200);
+            const height =
+                item.type === 'textarea'
+                    ? textInputHeight({ ...props, rows: props.rows ?? 4 }, true)
+                    : textInputHeight(props, false);
+            if (
+                width <= 0 ||
+                height <= 0 ||
+                !add(transformBounds(transform, -8, -8, width + 16, height + 16))
+            )
+                return false;
+        } else if (
+            item.type === 'dialog' ||
+            item.type === 'popoverContent' ||
+            item.type === 'customDraw' ||
+            item.type === 'canvasView'
+        ) {
+            return false;
+        } else if (
+            item.type === 'scrollView' ||
+            (item.type === 'grid' && typeof props.height === 'number')
+        ) {
+            let safe = true;
+            item.traverse((child) => {
+                if (
+                    child !== item &&
+                    ((child.selfDirty && !changedOnly(child, VISIBILITY_PARTIAL_PROPS)) ||
+                        child.type === 'customDraw' ||
+                        child.type === 'canvasView' ||
+                        child.type === 'dialog' ||
+                        child.type === 'popoverContent')
+                )
+                    safe = false;
+            });
+            const width = number(props._gridWidth, number(props.width, 0));
+            const height = number(props.height, 0);
+            return (
+                safe &&
+                width > 0 &&
+                height > 0 &&
+                add(transformBounds(transform, -1, -1, width + 2, height + 2))
+            );
+        } else if (item.type === 'gridItem' && props.backgroundColor) {
+            const width = number(props._gridItemWidth, 0);
+            const height = number(props._gridItemHeight, 0);
+            if (width < 0 || height < 0 || !add(transformBounds(transform, 0, 0, width, height)))
+                return false;
+        } else if (item.type !== 'root' && looseDrawComponent[item.type]) {
+            const width = context.canvas.width;
+            const height = context.canvas.height;
+            const viewport = { left: 0, top: 0, right: width, bottom: height };
+            if (!nodeOutsideViewport(context, item, transform, viewport, cache)) {
+                // Reuse conservative culling to bound paint; unknown types cover the whole canvas.
+                const edge = (horizontal: boolean, start: boolean): number => {
+                    let low = 0;
+                    let high = horizontal ? width : height;
+                    while (high - low > 1) {
+                        const mid = (low + high) / 2;
+                        const region = horizontal
+                            ? { ...viewport, left: start ? 0 : mid, right: start ? mid : width }
+                            : { ...viewport, top: start ? 0 : mid, bottom: start ? mid : height };
+                        const outside = nodeOutsideViewport(
+                            context,
+                            item,
+                            transform,
+                            region,
+                            cache,
+                        );
+                        if (outside === start) low = mid;
+                        else high = mid;
+                    }
+                    return start ? low : high;
+                };
+                const next = {
+                    left: edge(true, true),
+                    top: edge(false, true),
+                    right: edge(true, false),
+                    bottom: edge(false, false),
+                };
+                if (!add(next)) return false;
+            }
+        }
+        return item.children.every((child) => visit(child, transform, false));
+    };
+    return visit(node, parentTransform, true) ? { bounds } : null;
+}
 
 function collapsePaintBounds(
     context: CanvasRenderingContext2D,
@@ -515,19 +749,7 @@ function collapsePaintBounds(
     };
     const transform = composeTransform(canvasTransform, nodeTransform(node));
     for (const item of node.children) {
-        if (
-            item.type !== 'collapseItem' ||
-            !changedOnly(item, COLLAPSE_ITEM_PARTIAL_PROPS) ||
-            item.children.some(
-                (child) =>
-                    (child.type !== 'text' &&
-                        !isInputKind(child.type) &&
-                        child.type !== 'textarea' &&
-                        child.type !== 'inputNumber') ||
-                    child.children.length > 0 ||
-                    !changedOnly(child, VISIBILITY_PARTIAL_PROPS),
-            )
-        )
+        if (item.type !== 'collapseItem' || !changedOnly(item, COLLAPSE_ITEM_PARTIAL_PROPS))
             return null;
         for (const previous of [true, false]) {
             const props = previous ? (item.previousProps ?? item.props) : item.props;
@@ -552,13 +774,22 @@ function collapsePaintBounds(
                 return null;
             context.save();
             context.font = '14px sans-serif';
-            const title = fitText(
-                context,
-                `${props._expanded ? '−' : '+'}  ${String(props.title ?? '')}`,
-                Math.max(0, width - 24),
-            );
+            const { textX, textWidth } = collapseHeaderLayout(width, height);
+            const title =
+                textWidth > 0 ? fitText(context, String(props.title ?? ''), textWidth) : '';
             context.restore();
-            if (!addText(title, '14px sans-serif', 'left', 'middle', itemTransform, 12, height / 2))
+            if (
+                title &&
+                !addText(
+                    title,
+                    '14px sans-serif',
+                    'left',
+                    'middle',
+                    itemTransform,
+                    textX,
+                    height / 2,
+                )
+            )
                 return null;
             if (props._expanded) {
                 const bodyHeight = number(props._collapseBodyHeight, number(props.height, 100));
@@ -577,35 +808,14 @@ function collapsePaintBounds(
                     return null;
             }
             for (const child of item.children) {
-                if (child.type !== 'text') continue;
-                const textProps = previous ? (child.previousProps ?? child.props) : child.props;
-                if (textProps.visible === false) continue;
-                const size = number(textProps.fontSize, 16);
-                if (size <= 0 || !Number.isFinite(size)) return null;
-                const font = `${textProps.fontWeight === 'bold' ? 'bold ' : ''}${size}px ${typeof textProps.fontFamily === 'string' ? textProps.fontFamily : 'sans-serif'}`;
-                const align =
-                    textProps.textAlign === 'center' || textProps.textAlign === 'right'
-                        ? textProps.textAlign
-                        : 'left';
-                const baseline = (textProps.baseline ?? 'top') as CanvasTextBaseline;
-                const box = measureTextBox(textProps as unknown as TextDrawProps);
-                const anchorX =
-                    align === 'center' ? box.width / 2 : align === 'right' ? box.width : 0;
-                const textTransform = multiplyTransform(itemTransform, textProps);
-                for (const [index, line] of box.lines.entries()) {
-                    if (
-                        !addText(
-                            line,
-                            font,
-                            align,
-                            baseline,
-                            textTransform,
-                            anchorX,
-                            index * size * TEXT_LINE_HEIGHT,
-                        )
-                    )
-                        return null;
-                }
+                const childBounds = subtreePaintBounds(
+                    context,
+                    child,
+                    itemTransform,
+                    previous,
+                    cache,
+                );
+                if (!childBounds || (childBounds.bounds && !add(childBounds.bounds))) return null;
             }
         }
     }
@@ -621,6 +831,8 @@ export class CanvasRenderer {
     private staticLayerDrawFailed = false;
     private fontIds = new WeakMap<FontFace, number>();
     private nextFontId = 0;
+    private lastRoot: SceneNode | null = null;
+    private lastStructureRevision = -1;
     private cacheEnabled = true;
     private paintMetrics = new WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>();
     private lastRenderStats: CanvasRenderStats | null = null;
@@ -710,6 +922,8 @@ export class CanvasRenderer {
             node.paintOnlyDirty = false;
             node.previousProps = null;
         });
+        this.lastRoot = root;
+        this.lastStructureRevision = root.structureRevision;
         this.lastRenderStats = {
             renderId: ++this.renderId,
             mode: viewport ? 'partial' : 'full',
@@ -747,6 +961,7 @@ export class CanvasRenderer {
         });
         if (!dirty.length) return null;
         const repaintNodes = new Set<SceneNode>();
+        const movedLayoutNodes = new Set<SceneNode>();
         for (const node of dirty) {
             if (node.type === 'alert' || node.type === 'video') {
                 if (
@@ -811,10 +1026,34 @@ export class CanvasRenderer {
             let collapse: SceneNode | null = node;
             while (collapse && collapse.type !== 'collapse') collapse = collapse.parent;
             if (collapse?.selfDirty && changedOnly(collapse, COLLAPSE_PARTIAL_PROPS)) {
-                for (let ancestor = collapse.parent; ancestor; ancestor = ancestor.parent) {
-                    if (ancestor.selfDirty) return null;
-                }
+                if (
+                    root !== this.lastRoot ||
+                    root.structureRevision !== this.lastStructureRevision ||
+                    !stableLayoutAncestors(collapse.parent)
+                )
+                    return null;
                 repaintNodes.add(collapse);
+                continue;
+            }
+            let moved: SceneNode | null = node;
+            while (
+                moved &&
+                !(
+                    (moved.parent?.type === 'flex' || moved.parent?.type === 'stack') &&
+                    moved.selfDirty &&
+                    moved.previousProps &&
+                    changedOnly(moved, LAYOUT_POSITION_PARTIAL_PROPS)
+                )
+            )
+                moved = moved.parent;
+            if (
+                moved &&
+                root === this.lastRoot &&
+                root.structureRevision === this.lastStructureRevision &&
+                stableLayoutAncestors(moved.parent)
+            ) {
+                repaintNodes.add(moved);
+                movedLayoutNodes.add(moved);
                 continue;
             }
             let pagination: SceneNode | null = node;
@@ -938,6 +1177,30 @@ export class CanvasRenderer {
                 top = Math.min(top, bounds.top);
                 right = Math.max(right, bounds.right);
                 bottom = Math.max(bottom, bounds.bottom);
+                continue;
+            }
+            if (movedLayoutNodes.has(node)) {
+                if (!node.parent) return null;
+                const parentTransform = composeTransform(
+                    canvasTransform,
+                    nodeTransform(node.parent),
+                );
+                for (const previous of [true, false]) {
+                    const result = subtreePaintBounds(
+                        context,
+                        node,
+                        parentTransform,
+                        previous,
+                        this.paintMetrics,
+                        true,
+                    );
+                    if (!result) return null;
+                    if (!result.bounds) continue;
+                    left = Math.min(left, result.bounds.left);
+                    top = Math.min(top, result.bounds.top);
+                    right = Math.max(right, result.bounds.right);
+                    bottom = Math.max(bottom, result.bounds.bottom);
+                }
                 continue;
             }
             let boundsLocal: LocalPaintBounds | null = null;
@@ -1663,6 +1926,13 @@ export class CanvasRenderer {
             node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
             context.restore();
             this.safeDraw(context, eraseDraw(drawCarouselControls), node);
+        } else if (node.type === 'group' && node.props._tableCell === true) {
+            context.save();
+            context.beginPath();
+            context.rect(0, 0, number(node.props.width, 0), number(node.props.height, 0));
+            context.clip();
+            node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
+            context.restore();
         } else {
             node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
         }
@@ -2265,8 +2535,12 @@ function outsideViewport(
     } else {
         const defaultWidth = node.type === 'rect' ? 100 : node.type === 'switch' ? 44 : 200;
         const defaultHeight = node.type === 'rect' ? 40 : node.type === 'switch' ? 24 : 12;
-        width = number(node.props.width, defaultWidth);
-        height = number(node.props.height, defaultHeight);
+        const progressCircle =
+            node.type === 'progress' && node.props.type === 'circle'
+                ? circleProgressGeometry(node.props)
+                : undefined;
+        width = progressCircle?.width ?? number(node.props.width, defaultWidth);
+        height = progressCircle?.height ?? number(node.props.height, defaultHeight);
         if (width < 0 || height < 0) return false;
         if (node.type === 'switch') {
             const trackRadius = height / 2;

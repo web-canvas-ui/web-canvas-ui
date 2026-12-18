@@ -2,7 +2,7 @@ import { CanvasEngine } from '../engine';
 import { nodeTransform } from '../engine/transform';
 import { createFormController } from '../components/Form/controller';
 import type { FormController, FormValue } from '../components/Form/controller';
-import { setWorkerThemeColors } from '../components/draw-utils';
+import { number, resolveMediaObjectPosition, setWorkerThemeColors } from '../components/draw-utils';
 import { createHitSnapshot } from '../engine/hit-test';
 import type { CanvasEventTarget, CanvasPointerEvent, CanvasWheelEvent, VNode } from '../types';
 import { WorkerInputBridge } from './input-bridge';
@@ -13,7 +13,6 @@ import {
     isDescendantOf,
     textControlLayout,
 } from '../engine/nodes';
-import { number } from '../components/draw-utils';
 import { sceneNodesByType, type SceneNode } from '../scene';
 import type {
     CustomHitDescriptor,
@@ -345,6 +344,7 @@ function postMediaLayout(): void {
             src,
             layout,
             objectFit,
+            objectPosition: resolveMediaObjectPosition(node.props.objectPosition),
             opacity,
             carouselControls,
             controlsVisible:
@@ -558,8 +558,10 @@ scope.onmessage = ({ data }) => {
         else if (data.type === 'form-set-field') {
             const controller = formControllers.get(data.id);
             controller?.setFieldValue(data.name, data.value as FormValue);
-        } else if (data.type === 'set-theme-colors') setWorkerThemeColors(data.colors);
-        else if (data.type === 'dispose') dispose();
+        } else if (data.type === 'set-theme-colors') {
+            setWorkerThemeColors(data.colors);
+            engine?.requestRender();
+        } else if (data.type === 'dispose') dispose();
         postFormStates();
     } catch (error) {
         sendError(error);

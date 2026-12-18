@@ -61,7 +61,23 @@ const COLUMNS: TableColumn[] = [
     { key: 'name', title: 'Name', width: 180 },
     { key: 'email', title: 'Email', width: 220 },
     { key: 'role', title: 'Role', width: 120, headerAlign: 'right' },
-    { key: 'status', title: 'Status', width: 100 },
+    // { key: 'status', title: 'Status', width: 100 },
+    {
+        key: 'status',
+        title: 'Action',
+        width: 90,
+        renderCell: (_value, row) => (
+            <Group x={8} y={4}>
+                <Button
+                    width={64}
+                    height={32}
+                    text={_value == null ? 'View' : String(_value)}
+                    ariaLabel={`View user ${String(row.id)}`}
+                    onClick={() => console.log('View user:', _value, row)}
+                />
+            </Group>
+        ),
+    },
 ];
 const ROLES = ['Admin', 'User', 'Editor', 'Viewer', 'Moderator'];
 const STATUSES = ['Active', 'Pending', 'Inactive', 'Banned'];
@@ -345,7 +361,7 @@ function DemoApp() {
                 }}
                 ariaLabel="React canvas demo"
                 style={{ border: '1px solid #ddd', borderRadius: 12 }}
-                className={`${theme}`}
+                className={`${theme} theme-purple`}
             >
                 <Group x={16} y={16}>
                     <Rect
@@ -371,6 +387,9 @@ function DemoApp() {
                         color={muted}
                         text={`Clicks: ${count}   ·   Volume: ${volume}`}
                     />
+                    <Text x={40} y={104} text="Underline" textDecoration="underline" />
+                    <Text x={140} y={104} text="Strikethrough" textDecoration="line-through" />
+                    <Text x={250} y={104} text="Overline" textDecoration="overline" />
 
                     <Input
                         x={40}
@@ -424,7 +443,14 @@ function DemoApp() {
                             color={'#333'}
                         />
                     </Dialog>
-                    <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile">
+                    <Tabs
+                        x={16}
+                        y={424}
+                        width={320}
+                        height={180}
+                        defaultActiveKey="profile"
+                        indicatorWidth={80}
+                    >
                         <TabItem id="profile" title="Profile">
                             <Text x={12} y={12} text="Profile content" />
                         </TabItem>
@@ -515,14 +541,40 @@ function DemoApp() {
                 />
                 <Text x={44} y={1144} fontSize={18} color={fg} text="展示、轮播与滚动" />
                 <Group x={-381} y={1120}>
-                    <Progress x={425} y={50} value={56} borderRadius={6} showText />
+                    <Progress x={425} y={50} value={56} borderRadius={0} showText />
+                    <Progress x={425} y={90} value={56} width={120} borderRadius={0} showText type="circle" />
+                    <Stack x={881} y={130} direction="horizontal" gap={12}>
                     <Image
-                        x={881}
-                        y={130}
                         src={'https://picsum.photos/id/123/220/100'}
-                        width={220}
+                        width={100}
                         height={100}
+                        objectFit='contain'
                     />
+                    <Image
+                        src={'https://picsum.photos/id/123/220/100'}
+                        width={100}
+                        height={100}
+                        objectFit='cover'
+                    />
+                    <Image
+                        src={'https://picsum.photos/id/123/220/100'}
+                        width={100}
+                        height={100}
+                        objectFit='fill'
+                    />
+                    <Image
+                        src={'https://picsum.photos/id/123/220/100'}
+                        width={100}
+                        height={100}
+                        objectFit='none'
+                    />
+                    <Image
+                        src={'https://picsum.photos/id/123/220/100'}
+                        width={100}
+                        height={100}
+                        objectFit='scale-down'
+                    />
+                    </Stack>
                     <Flex x={425} y={240} width={320} wrap>
                         <Collapse width={320} defaultActiveKeys={['details']} accordion>
                             <CollapseItem id="details" title="Details" height={72}>
@@ -564,6 +616,7 @@ function DemoApp() {
                         y={650}
                         width={320}
                         height={180}
+                        vertical
                         controller={carouselController}
                         onChange={setActiveIndex}
                         autoplay={false}
@@ -753,14 +806,13 @@ function DemoApp() {
                 ;
                 <Group x={-200} y={2360}>
                     <Table
-                        x={600}
+                        x={570}
                         y={1440}
                         width={totalWidth}
                         height={520}
                         columns={COLUMNS}
                         rows={filteredData}
                         selectable
-                        compact
                         selectedRowKeys={selectedKeys}
                         onSelectionChange={setSelectedKeys}
                         emptyText="No matching users"
@@ -769,7 +821,7 @@ function DemoApp() {
                         showVerticalBorder={showVerticalBorder}
                     />
                     <Pagination
-                        x={600}
+                        x={570}
                         y={1880}
                         total={100}
                         current={page}
@@ -792,7 +844,6 @@ function DemoApp() {
                     <Circle x={42} y={1744} radius={32} color={dark ? '#32487a' : '#95baff'} />
                     <Circle x={105} y={1725} radius={30} color={dark ? '#265954' : '#85e1ce'} />
 
-                        
                     <Circle x={42} y={1944} radius={32} color={dark ? '#32487a' : '#95baff'} />
                     <Circle x={205} y={1944} radius={30} color={dark ? '#265954' : '#85e1ce'} />
 

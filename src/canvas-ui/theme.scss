@@ -29,6 +29,8 @@ $theme-colors: (
   --canvas-ui-button-pressed-background: #{$hover};
   --canvas-ui-carousel-active-dot: #{$base};
   --canvas-ui-choice-active: #{$base};
+  --canvas-ui-collapse-header-background: #{color.mix($white, $base, 93%)};
+  --canvas-ui-collapse-border: #{color.mix($white, $base, 83%)};
   --canvas-ui-dialog-confirm-background: #{$base};
   --canvas-ui-dropdown-focus-border: #{$base};
   --canvas-ui-input-focus-border: #{$base};
@@ -55,6 +57,8 @@ $theme-colors: (
   --canvas-ui-button-pressed-background: #{$pressed};
   --canvas-ui-carousel-active-dot: #{$highlight};
   --canvas-ui-choice-active: #{$highlight};
+  --canvas-ui-collapse-header-background: #{color.mix(#252b34, $base, 90%)};
+  --canvas-ui-collapse-border: #{color.mix(#333c49, $base, 85%)};
   --canvas-ui-dialog-confirm-background: #{$base};
   --canvas-ui-dropdown-focus-border: #{$highlight};
   --canvas-ui-input-focus-border: #{$highlight};
@@ -119,8 +123,8 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-choice-disabled: #{$gray-400};
   --canvas-ui-choice-disabled-background: #{$gray-100};
 
-  --canvas-ui-collapse-header-background: #{$gray-50};
-  --canvas-ui-collapse-border: #{$gray-300};
+  --canvas-ui-collapse-header-background: #{color.mix($white, $primary, 93%)};
+  --canvas-ui-collapse-border: #{color.mix($white, $primary, 83%)};
   --canvas-ui-collapse-color: #{$gray-800};
   --canvas-ui-collapse-disabled-color: #{$gray-400};
 
@@ -229,8 +233,8 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-choice-disabled: #{$gray-600};
   --canvas-ui-choice-disabled-background: #{$gray-800};
 
-  --canvas-ui-collapse-header-background: #{$gray-850};
-  --canvas-ui-collapse-border: #{$gray-700};
+  --canvas-ui-collapse-header-background: #{color.mix(#252b34, $primary, 90%)};
+  --canvas-ui-collapse-border: #{color.mix(#333c49, $primary, 85%)};
   --canvas-ui-collapse-color: #{$text-dark};
   --canvas-ui-collapse-disabled-color: #{$gray-600};
 

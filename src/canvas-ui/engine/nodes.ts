@@ -1,6 +1,7 @@
 import { sceneNodesByType, type SceneNode } from '../scene';
 import type { CanvasUIEventTarget, InputLayout } from '../types';
 import { number } from '../components/draw-utils';
+import { circleProgressGeometry } from '../components/Progress/logic';
 import { alertSize } from '../components/Alert';
 import { choiceGroupSize } from '../components/ChoiceGroup';
 import { SWITCH_HEIGHT, SWITCH_WIDTH } from '../components/Switch';
@@ -106,6 +107,10 @@ export function setTreeVisibility(node: SceneNode, visible: boolean): void {
 }
 
 export function controlSize(node: SceneNode): { width: number; height: number } {
+    if (node.type === 'progress' && node.props.type === 'circle') {
+        const { width, height } = circleProgressGeometry(node.props);
+        return { width, height };
+    }
     if (node.type === 'glassCard')
         return { width: number(node.props.width, 300), height: number(node.props.height, 180) };
     if (node.type === 'alert') return alertSize(node.props);

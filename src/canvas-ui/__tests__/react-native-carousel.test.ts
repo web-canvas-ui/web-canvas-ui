@@ -41,6 +41,31 @@ function fixture(props: Record<string, unknown> = {}) {
 }
 
 describe('native carousel', () => {
+    it('slides vertical items along the carousel height', () => {
+        const { node, states } = fixture({ vertical: true, height: 100, autoplay: false });
+        node.children![0].hidden = false;
+        node.children![0].props.visible = true;
+        states.set('carousel', { index: 1 });
+        const transition = {
+            from: 0,
+            to: 1,
+            direction: 1 as const,
+            startedAt: 0,
+            duration: 100,
+            progress: 0.5,
+        };
+        const result = expandNativeComposites(
+            [node],
+            states,
+            (key, patch) => states.set(key, { ...states.get(key), ...patch }),
+            undefined,
+            new Map([['carousel', transition]]),
+        );
+
+        expect(result.nodes.find((item) => item.key === 'first')?.props.y).toBe(-50);
+        expect(result.nodes.find((item) => item.key === 'second')?.props.y).toBe(50);
+    });
+
     it('slides both items with shared easing and preserves the requested wrap direction', () => {
         const { node, states } = fixture({ autoplay: false });
         node.children![0].hidden = false;

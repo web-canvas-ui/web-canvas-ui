@@ -6,7 +6,7 @@ title: 'Table'
 {% raw %}
 # `<Table>`
 
-`Table` displays string and numeric cells, with an optional checkbox for each row. Header titles are bold and stay fixed while the body scrolls vertically. Columns extending beyond the table width are clipped; horizontal scrolling is not supported.
+`Table` displays string and numeric cells, with an optional checkbox for each row. A column can define `renderCell(value, row, rowIndex)` to render custom content. React can return a JSX tree, Vue can return a VNode from `h()`, and other adapters can return framework-neutral Canvas node descriptors. Child coordinates are relative to the cell. Header titles are bold and stay fixed while the body scrolls vertically. Columns extending beyond the table width are clipped; horizontal scrolling is not supported.
 
 The header, text, and default borders follow the active theme. Checkboxes use the shared control
 colors, and the body is transparent.
@@ -58,24 +58,85 @@ function Example() {
 }
 ```
 
-| Prop                     | Type                                                                        | Description                                                                                                                            |
-| ------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `width`, `height`        | `number`                                                                    | Required positive, finite dimensions.                                                                                                  |
-| `columns`                | `{ key: string; title: string; width: number }[]`                           | Required; unique keys and positive finite widths.                                                                                      |
-| `rows`                   | `{ key: string; [field: string]: string \| number \| null \| undefined }[]` | Required; row keys must be unique and stable. Numeric cells must be finite.                                                            |
-| `selectable`             | `boolean`                                                                   | Show row checkboxes; default `false`.                                                                                                  |
-| `selectedRowKeys`        | `string[]`                                                                  | Controlled selection. Keys not present in the current rows are retained.                                                               |
-| `defaultSelectedRowKeys` | `string[]`                                                                  | Initial uncontrolled selection.                                                                                                        |
-| `onSelectionChange`      | `(keys: string[]) => void`                                                  | Receives a new selection array.                                                                                                        |
-| `compact`                | `boolean`                                                                   | Compact mode; default `false`. Header and row heights are 40 normally or 32 in compact mode. The table must be taller than its header. |
-| `emptyText`              | `string`                                                                    | Empty body message; default `No data`.                                                                                                 |
-| `disabled`               | `boolean`                                                                   | Disable row selection.                                                                                                                 |
-| `borderColor`            | `string`                                                                    | Border color; defaults to the current theme.                                                                                           |
-| `borderWidth`            | `number`                                                                    | Non-negative finite border width; default 1. Zero hides borders.                                                                       |
-| `showRowBorder`          | `boolean`                                                                   | Show horizontal row and header borders; default `false`.                                                                               |
-| `showVerticalBorder`     | `boolean`                                                                   | Show vertical column borders; default `true`.                                                                                          |
+| Prop                     | Type                                                 | Description                                                                                                                             |
+| ------------------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `width`, `height`        | `number`                                             | Required positive, finite dimensions.                                                                                                   |
+| `columns`                | `TableColumn[]`                                      | Required; unique keys and positive finite widths. Optional `renderCell(value, row, rowIndex)` returns text or custom Canvas components. |
+| `rows`                   | `{ key: string; [field: string]: TableCellValue }[]` | Required; row keys must be unique and stable. Numeric cells must be finite.                                                             |
+| `selectable`             | `boolean`                                            | Show row checkboxes; default `false`.                                                                                                   |
+| `selectedRowKeys`        | `string[]`                                           | Controlled selection. Keys not present in the current rows are retained.                                                                |
+| `defaultSelectedRowKeys` | `string[]`                                           | Initial uncontrolled selection.                                                                                                         |
+| `onSelectionChange`      | `(keys: string[]) => void`                           | Receives a new selection array.                                                                                                         |
+| `compact`                | `boolean`                                            | Compact mode; default `false`. Header and row heights are 40 normally or 32 in compact mode. The table must be taller than its header.  |
+| `emptyText`              | `string`                                             | Empty body message; default `No data`.                                                                                                  |
+| `disabled`               | `boolean`                                            | Disable row selection.                                                                                                                  |
+| `borderColor`            | `string`                                             | Border color; defaults to the current theme.                                                                                            |
+| `borderWidth`            | `number`                                             | Non-negative finite border width; default 1. Zero hides borders.                                                                        |
+| `showRowBorder`          | `boolean`                                            | Show horizontal row and header borders; default `false`.                                                                                |
+| `showVerticalBorder`     | `boolean`                                            | Show vertical column borders; default `true`.                                                                                           |
 
 Each column can set `headerAlign: 'left' | 'center' | 'right'` to align its header text. The default is `left`; body cells are unaffected.
+
+`TableColumn.renderCell` receives the cell value, row, and row index. In React, it can return nested Canvas components directly:
+
+```tsx
+renderCell: (_value, row) => (
+    <Group x={8} y={4}>
+        <Button text={`View ${row.key}`} width={64} height={32} onClick={() => console.log(row)} />
+    </Group>
+);
+```
+
+Vue column callbacks can return nested component VNodes with Vue's `h()` function, without a JSX transform. Pass a slot function as the third argument to `h(Group, ...)` to nest child components:
+
+```ts
+import { h } from 'vue';
+import { Button, Group } from '@web-canvas-ui/vue';
+import type { TableColumn } from '@web-canvas-ui/vue';
+
+const columns: TableColumn[] = [
+    {
+        key: 'action',
+        title: 'Action',
+        width: 120,
+        renderCell: (_value, row) =>
+            h(Group, { x: 8, y: 4 }, () =>
+                h(Button, {
+                    width: 64,
+                    height: 32,
+                    text: `View ${row.key}`,
+                    onClick: () => console.log(row),
+                }),
+            ),
+    },
+];
+```
+
+JSX is optional. To use it in a `.tsx` file, install `@vitejs/plugin-vue-jsx` and add `vueJsx()` to your Vite plugins.
+
+In adapters that use Canvas node descriptors, each node can have `type`, `key`, `props`, and `children` fields. Nest child nodes in the `children` array, which is a sibling of `props` (not part of it):
+
+```ts
+renderCell: (_value, row) => ({
+    type: 'group',
+    key: 'actions',
+    props: { x: 8, y: 4 },
+    children: [
+        {
+            type: 'button',
+            key: 'edit',
+            props: {
+                width: 64,
+                height: 32,
+                text: `Edit ${row.key}`,
+                onClick: () => console.log(row),
+            },
+        },
+    ],
+});
+```
+
+`children` can contain multiple nested nodes. Child coordinates are relative to the parent; the top-level node's coordinates are relative to the cell. Columns without a renderer continue to display the row field as text.
 
 `headerHeight` and `rowHeight` have been removed; use `compact` to select the table density.
 

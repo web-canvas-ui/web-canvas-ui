@@ -8,6 +8,7 @@ false %} {% if page.url contains api_path %}{% assign is_api = true %}{% endif %
 {% assign open_component_menu = false %} {% if is_api and page_name != 'index' and page_name !=
 'common' and page_name != 'canvas' %} {% assign open_component_menu = true %} {% endif %} {% assign
 is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true %}{% endif %}
+{% assign gallery_url = prefix | append: '/components.html' %}
 <!doctype html>
 <html lang="{{ lang }}">
     <head>
@@ -259,7 +260,7 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                 </nav>
             </aside>
             {% endunless %}
-            <main id="content" class="content{% if is_home %} home-content{% endif %}">
+            <main id="content" class="content{% if is_home %} home-content{% endif %}{% if is_api %} api-content{% endif %}{% if page.url == gallery_url %} gallery-content{% endif %}">
                 {% if is_api and page_name != 'index' and page_name != 'common' %} {% include
                 component-demo.html component=page_name lang=lang %} {% endif %} {{ content }}
             </main>
@@ -280,9 +281,13 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                     wrapper.setAttribute('role', 'region');
                     wrapper.setAttribute(
                         'aria-label',
-                        document.documentElement.lang === 'zh-CN'
-                            ? '可横向滚动的表格'
-                            : 'Horizontally scrollable table',
+                        table.closest('.api-content')
+                            ? document.documentElement.lang === 'zh-CN'
+                                ? '表格（必要时可横向滚动）'
+                                : 'Table (scroll horizontally if needed)'
+                            : document.documentElement.lang === 'zh-CN'
+                              ? '可横向滚动的表格'
+                              : 'Horizontally scrollable table',
                     );
                     wrapper.tabIndex = 0;
                     table.parentNode.insertBefore(wrapper, table);

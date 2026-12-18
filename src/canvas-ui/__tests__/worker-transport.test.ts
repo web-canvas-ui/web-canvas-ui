@@ -111,6 +111,9 @@ class MockElement extends EventTarget {
 
 class MockImage extends MockElement {
     src = '';
+    naturalWidth = 0;
+    naturalHeight = 0;
+    onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
 }
 
@@ -296,6 +299,20 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('requests a redraw after the worker receives updated theme colors', async () => {
+        const { scope } = await workerRuntimeFixture();
+        mocks.requestRender.mockClear();
+
+        scope.onmessage?.({
+            data: {
+                type: 'set-theme-colors',
+                colors: { '--canvas-ui-collapse-header-background': '#abcdef' },
+            },
+        });
+
+        expect(mocks.requestRender).toHaveBeenCalledOnce();
+    });
+
     it('does not send non-serializable event callback return values to the worker', async () => {
         const { worker, engine } = mediaFixture();
         engine.update([
@@ -1370,13 +1387,21 @@ describe('worker component transport', () => {
 
     it('retries failed images without CORS and ignores stale errors after a source change', () => {
         const { worker, overlay, engine } = mediaFixture();
-        const image = mediaLayout('image', 'image-1', 'first.png');
+        const image = {
+            ...mediaLayout('image', 'image-1', 'first.png'),
+            objectFit: 'none' as const,
+            objectPosition: { x: 25, y: 75 },
+        };
         worker.emit({ type: 'media-layout', items: [image] });
         const wrapper = overlay.children.find((element) => element.dataset.canvasUiMedia);
         expect(wrapper?.style.transform).toBe('matrix(1,0,0,1,15,20)');
         expect(wrapper?.style.clipPath).toBe('inset(5px)');
         const first = wrapper?.children[0] as MockImage;
         expect(first.src).toBe('first.png');
+        first.naturalWidth = 200;
+        first.naturalHeight = 200;
+        first.onload?.();
+        expect(first.style.objectPosition).toBe('25% 62.5%');
         worker.emit({ type: 'media-layout', items: [{ ...image, src: 'second.png' }] });
         first.onerror?.();
         expect(worker.messages.some((message) => message.type === 'image-fallback-error')).toBe(

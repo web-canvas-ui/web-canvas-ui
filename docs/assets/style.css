@@ -173,7 +173,7 @@ a:hover {
 
 .page {
     display: grid;
-    width: min(100% - 48px, 1480px);
+    width: min(100% - 48px, 1720px);
     flex: 1;
     grid-template-columns: 264px minmax(0, 1fr);
     align-items: start;
@@ -319,7 +319,6 @@ a:hover {
 .content {
     width: 100%;
     min-width: 0;
-    max-width: 1120px;
     min-height: 560px;
     padding: 38px clamp(28px, 4.2vw, 58px) 68px;
     border: 1px solid rgba(226, 234, 244, 0.95);
@@ -445,6 +444,21 @@ a:hover {
     border-right: 0;
 }
 
+@media (min-width: 761px) {
+    .api-content table {
+        width: 100%;
+    }
+
+    .api-content th,
+    .api-content td {
+        overflow-wrap: anywhere;
+    }
+}
+
+.api-content .tabs-api-table table {
+    min-width: 860px;
+}
+
 .content blockquote {
     margin: 1rem 0;
     padding: 0.2rem 1rem;
@@ -473,6 +487,7 @@ a:hover {
 }
 
 .page-home {
+    max-width: 1480px;
     grid-template-columns: minmax(0, 1fr);
 }
 
@@ -996,41 +1011,35 @@ a:hover {
     padding-bottom: 3rem;
 }
 
+@media (min-width: 761px) {
+    .gallery-content {
+        padding-right: clamp(28px, 2vw, 36px);
+        padding-left: clamp(28px, 2vw, 36px);
+    }
+}
+
 .gallery-hero {
-    position: relative;
-    overflow: hidden;
-    padding: clamp(30px, 5vw, 58px);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    border-radius: 26px;
-    background:
-        radial-gradient(circle at 88% 20%, rgba(251, 170, 197, 0.75), transparent 25%),
-        radial-gradient(circle at 75% 85%, rgba(155, 142, 245, 0.52), transparent 28%),
-        radial-gradient(circle at 45% 5%, rgba(146, 222, 242, 0.6), transparent 30%),
-        linear-gradient(120deg, #f8fbff, #f1eaff 65%, #fff1e8);
-    box-shadow: 0 18px 48px rgba(80, 90, 150, 0.1);
+    padding: clamp(24px, 3vw, 36px);
+    border: 1px solid var(--docs-border);
+    border-radius: 16px;
+    background: #f7f9fc;
 }
 
 .gallery-kicker,
-.gallery-group-number,
-.gallery-card-label {
+.gallery-group-number {
     color: #647397;
     font-size: 0.68rem;
     font-weight: 800;
     letter-spacing: 0.13em;
 }
 
-.gallery-kicker span {
-    padding: 0 0.35rem;
-    color: #a362d1;
-}
-
 .content .gallery-hero h1 {
-    margin: 0.75rem 0;
+    margin: 0.5rem 0;
     padding: 0;
     border: 0;
     color: #1b2548;
-    font-size: clamp(2.2rem, 5vw, 4rem);
-    letter-spacing: -0.05em;
+    font-size: clamp(2rem, 3vw, 2.8rem);
+    letter-spacing: -0.035em;
     line-height: 1.15;
 }
 
@@ -1048,7 +1057,7 @@ a:hover {
     display: flex;
     flex-wrap: wrap;
     gap: 0.7rem;
-    margin-top: 2rem;
+    margin-top: 1.25rem;
     color: #647397;
     font-size: 0.67rem;
     font-weight: 800;
@@ -1079,8 +1088,13 @@ a:hover {
 }
 
 .gallery-group {
-    margin-top: 3rem;
+    margin-top: 2rem;
     scroll-margin-top: 90px;
+}
+
+.gallery-group + .gallery-group {
+    padding-top: 2rem;
+    border-top: 1px solid var(--docs-border);
 }
 
 .gallery-group-heading {
@@ -1109,66 +1123,29 @@ a:hover {
 
 .gallery-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-    gap: 1.15rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+    gap: 1.25rem 1rem;
 }
 
-.gallery-card {
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid #e4e9f4;
-    border-radius: 20px;
-    background: #fff;
-    box-shadow: 0 10px 28px rgba(44, 58, 103, 0.06);
-}
-
-.gallery-card-stage {
-    display: flex;
-    min-height: 220px;
-    align-items: center;
-    padding: 22px;
-    background:
-        radial-gradient(circle at 12% 18%, #ffb6c8 0 11%, transparent 11.5%),
-        radial-gradient(circle at 85% 22%, #a497f4 0 15%, transparent 15.5%),
-        radial-gradient(circle at 75% 90%, #ffca8c 0 14%, transparent 14.5%),
-        radial-gradient(circle at 24% 85%, #83dccc 0 13%, transparent 13.5%),
-        linear-gradient(135deg, #dceeff, #f5e6f7);
-}
-
-.gallery-card:nth-child(3n + 2) .gallery-card-stage {
-    background:
-        radial-gradient(circle at 12% 18%, #ffc997 0 11%, transparent 11.5%),
-        radial-gradient(circle at 85% 22%, #87cef1 0 15%, transparent 15.5%),
-        radial-gradient(circle at 75% 90%, #d7a8ef 0 14%, transparent 14.5%),
-        radial-gradient(circle at 24% 85%, #f7a8bf 0 13%, transparent 13.5%),
-        linear-gradient(135deg, #fce9e5, #e1edff);
-}
-
-.gallery-card:nth-child(3n + 3) .gallery-card-stage {
-    background:
-        radial-gradient(circle at 12% 18%, #9fd9f4 0 11%, transparent 11.5%),
-        radial-gradient(circle at 85% 22%, #ed9fca 0 15%, transparent 15.5%),
-        radial-gradient(circle at 75% 90%, #a8dba4 0 14%, transparent 14.5%),
-        radial-gradient(circle at 24% 85%, #b8a5f2 0 13%, transparent 13.5%),
-        linear-gradient(135deg, #e5f5ee, #f9e8f4);
-}
-
-.gallery-card-glass {
+.gallery-item {
     width: 100%;
-    max-height: 300px;
-    overflow: auto;
-    padding: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.55);
-    box-shadow:
-        0 10px 28px rgba(65, 66, 116, 0.12),
-        inset 0 1px rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(15px);
+    min-width: 0;
+    max-width: 440px;
+    justify-self: center;
+}
+
+.gallery-preview {
+    display: flex;
+    min-height: 160px;
+    max-height: 360px;
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
 .gallery-demo-mount {
+    width: 100%;
     min-width: 0;
+    margin: auto 0;
     position: relative;
 }
 
@@ -1177,8 +1154,9 @@ a:hover {
 }
 
 .gallery-demo-mount .demo-loading {
-    min-height: 145px;
-    background: rgba(255, 255, 255, 0.35);
+    min-height: 160px;
+    border: 0;
+    background: transparent;
 }
 
 .gallery-demo-error {
@@ -1188,28 +1166,28 @@ a:hover {
     text-align: center;
 }
 
-.gallery-card-footer {
+.gallery-item-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 1rem 1.2rem 1.15rem;
+    padding-top: 0.25rem;
 }
 
-.gallery-card-footer h3 {
-    margin: 0.1rem 0 0;
+.gallery-item-footer h3 {
+    margin: 0;
     color: #24304e;
     font-size: 1.05rem;
 }
 
-.gallery-card-footer a {
+.gallery-item-footer a {
     flex-shrink: 0;
     color: #526ca6;
     font-size: 0.8rem;
     font-weight: 700;
 }
 
-.gallery-card-footer a span {
+.gallery-item-footer a span {
     margin-left: 0.25rem;
 }
 

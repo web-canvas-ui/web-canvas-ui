@@ -50,6 +50,7 @@ import {
     Video,
 } from '../canvas-ui/vue';
 import { createCarouselController, message } from '../canvas-ui/apis';
+import { vueTableColumns, vueTableWidth } from './vue-table-columns';
 import {
     checkboxOptions,
     createPerformanceReporter,
@@ -62,7 +63,6 @@ import {
     menuItems,
     radioOptions,
     scrollbarTrackColor,
-    tableColumns,
     tableRows,
 } from './framework-demo-data';
 import videoSrc from '../assets/test.mp4?url';
@@ -928,12 +928,11 @@ const DemoApp = defineComponent({
                                         h(Table, {
                                             x: 600,
                                             y: 1440,
-                                            width: 736,
+                                            width: vueTableWidth,
                                             height: 520,
-                                            columns: tableColumns,
+                                            columns: vueTableColumns,
                                             rows: tableRows,
                                             selectable: true,
-                                            compact: true,
                                             selectedRowKeys: selectedKeys.value,
                                             onSelectionChange: (keys: string[]) => {
                                                 selectedKeys.value = keys;
@@ -1047,9 +1046,6 @@ const DemoApp = defineComponent({
                                                             ],
                                                         },
                                                     ),
-                                                ],
-                                            },
-                                        ),
                                         h(GlassRadio, {
                                             options: glassRadioOptions,
                                             defaultValue: '单选一',
@@ -1062,6 +1058,9 @@ const DemoApp = defineComponent({
                                             color: fg,
                                             ariaLabel: '玻璃多选框',
                                         }),
+                                                ],
+                                            },
+                                        ),
                                     ],
                                 },
                             ),

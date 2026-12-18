@@ -8,6 +8,8 @@ title: 'Table'
 
 `Table` 显示字符串和数字单元格，可选择显示行复选框。表头文字固定加粗，表头固定，表体支持纵向滚动；超出宽度的列会被裁剪，不支持横向滚动。
 
+列配置可通过 `renderCell(value, row, rowIndex)` 渲染自定义内容。React 中可以直接返回 JSX 组件树；Vue 中可通过内置的 `h()` 返回 VNode；其他适配器可返回跨框架共用的 Canvas 节点描述。节点坐标相对于该单元格；请为按钮等内容设置合适的 `x`、`y`、`width` 和 `height`。
+
 表头、文字和默认边框跟随当前主题；复选框使用公共控件配色，表体保持透明。
 
 Web 端鼠标悬停数据行时会显示主题高亮。Canvas 开启 `staticCache` 后，在满足局部绘制条件时只重绘受影响的行。
@@ -56,22 +58,83 @@ function Example() {
 }
 ```
 
-| 属性                     | 类型                                                                        | 说明                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `width`、`height`        | `number`                                                                    | 必填，正的有限尺寸。                                                                   |
-| `columns`                | `{ key: string; title: string; width: number }[]`                           | 必填；列 key 唯一，宽度为正的有限数。                                                  |
-| `rows`                   | `{ key: string; [field: string]: string \| number \| null \| undefined }[]` | 必填；行 key 唯一且稳定，数字必须有限。                                                |
-| `selectable`             | `boolean`                                                                   | 显示多选框，默认为 `false`。                                                           |
-| `selectedRowKeys`        | `string[]`                                                                  | 受控选中值；保留当前数据中不存在的 key。                                               |
-| `defaultSelectedRowKeys` | `string[]`                                                                  | 非受控选中值的初始值。                                                                 |
-| `onSelectionChange`      | `(keys: string[]) => void`                                                  | 返回新的选中 key 数组。                                                                |
-| `compact`                | `boolean`                                                                   | 紧凑模式，默认 `false`；表头和行高默认为 40，开启后均为 32。表格高度必须大于表头高度。 |
-| `emptyText`              | `string`                                                                    | 空数据提示，默认 `No data`。                                                           |
-| `disabled`               | `boolean`                                                                   | 禁用行选择。                                                                           |
-| `borderColor`            | `string`                                                                    | 边框颜色，默认跟随当前主题。                                                           |
-| `borderWidth`            | `number`                                                                    | 非负有限边框宽度，默认 1；为 0 时不显示边框。                                          |
-| `showRowBorder`          | `boolean`                                                                   | 显示表头及行的横向边框，默认 `false`。                                                 |
-| `showVerticalBorder`     | `boolean`                                                                   | 显示列的纵向边框，默认 `true`。                                                        |
+| 属性                     | 类型                                                 | 说明                                                                                                        |
+| ------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `width`、`height`        | `number`                                             | 必填，正的有限尺寸。                                                                                        |
+| `columns`                | `TableColumn[]`                                      | 必填；列 key 唯一，宽度为正的有限数；可选 `renderCell(value, row, rowIndex)` 返回文本或自定义 Canvas 组件。 |
+| `rows`                   | `{ key: string; [field: string]: TableCellValue }[]` | 必填；行 key 唯一且稳定，数字必须有限；普通单元格值可为空。                                                 |
+| `selectable`             | `boolean`                                            | 显示多选框，默认为 `false`。                                                                                |
+| `selectedRowKeys`        | `string[]`                                           | 受控选中值；保留当前数据中不存在的 key。                                                                    |
+| `defaultSelectedRowKeys` | `string[]`                                           | 非受控选中值的初始值。                                                                                      |
+| `onSelectionChange`      | `(keys: string[]) => void`                           | 返回新的选中 key 数组。                                                                                     |
+| `compact`                | `boolean`                                            | 紧凑模式，默认 `false`；表头和行高默认为 40，开启后均为 32。表格高度必须大于表头高度。                      |
+| `emptyText`              | `string`                                             | 空数据提示，默认 `No data`。                                                                                |
+| `disabled`               | `boolean`                                            | 禁用行选择。                                                                                                |
+| `borderColor`            | `string`                                             | 边框颜色，默认跟随当前主题。                                                                                |
+| `borderWidth`            | `number`                                             | 非负有限边框宽度，默认 1；为 0 时不显示边框。                                                               |
+| `showRowBorder`          | `boolean`                                            | 显示表头及行的横向边框，默认 `false`。                                                                      |
+| `showVerticalBorder`     | `boolean`                                            | 显示列的纵向边框，默认 `true`。                                                                             |
+
+`TableColumn.renderCell` 接收单元格值、行数据和行索引。React 中可以直接返回嵌套组件：
+
+```tsx
+renderCell: (_value, row) => (
+    <Group x={8} y={4}>
+        <Button text={`查看 ${row.key}`} width={64} height={32} onClick={() => console.log(row)} />
+    </Group>
+);
+```
+
+Vue 的列回调可以通过 `h()` 返回嵌套组件 VNode，无需 JSX 转换。将插槽函数作为 `h(Group, ...)` 的第三个参数，即可嵌套子组件：
+
+```ts
+import { h } from 'vue';
+import { Button, Group } from '@web-canvas-ui/vue';
+import type { TableColumn } from '@web-canvas-ui/vue';
+
+const columns: TableColumn[] = [
+    {
+        key: 'action',
+        title: '操作',
+        width: 120,
+        renderCell: (_value, row) =>
+            h(Group, { x: 8, y: 4 }, () =>
+                h(Button, {
+                    width: 64,
+                    height: 32,
+                    text: `查看 ${row.key}`,
+                    onClick: () => console.log(row),
+                }),
+            ),
+    },
+];
+```
+
+JSX 是可选的；若要在 `.tsx` 文件中使用，需安装 `@vitejs/plugin-vue-jsx` 并在 Vite 插件中配置 `vueJsx()`。
+
+使用 Canvas 节点描述的适配器中，每个节点可包含 `type`、`key`、`props` 和 `children` 字段。嵌套子节点放在 `children` 数组中；它与 `props` 是同级字段，而不是写在 `props` 里面：
+
+```ts
+renderCell: (_value, row) => ({
+    type: 'group',
+    key: 'actions',
+    props: { x: 8, y: 4 },
+    children: [
+        {
+            type: 'button',
+            key: 'edit',
+            props: {
+                width: 64,
+                height: 32,
+                text: `编辑 ${row.key}`,
+                onClick: () => console.log(row),
+            },
+        },
+    ],
+});
+```
+
+`children` 可以包含多个嵌套节点。子节点坐标相对于父节点，最外层节点坐标相对于单元格；未定义回调的列仍显示对应行字段的文本。
 
 每个列配置可设置 `headerAlign: 'left' | 'center' | 'right'`，仅控制表头文字对齐；默认为 `left`，不影响表体单元格。
 

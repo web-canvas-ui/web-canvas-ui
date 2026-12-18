@@ -63,6 +63,7 @@ function context() {
         }),
         moveTo: vi.fn(),
         lineTo: vi.fn(),
+        closePath: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
     return { ctx, fill };
 }
@@ -76,6 +77,18 @@ function scrollView(children: VNode[], props: Record<string, unknown> = {}): VNo
 }
 
 describe('ScrollView culling', () => {
+    it('keeps circular progress visible when its default ring extends into the viewport', () => {
+        const { ctx } = context();
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [scrollView([node('progress', { y: -100, type: 'circle', value: 50 })])],
+            () => {},
+        );
+        new CanvasRenderer().render(ctx, root);
+        expect(ctx.arc).toHaveBeenCalledTimes(5);
+        expect(ctx.fill).toHaveBeenCalledOnce();
+    });
+
     it('does not skip drawing nodes outside the Canvas without a ScrollView', () => {
         const { ctx, fill } = context();
         const root = new SceneNode('root');

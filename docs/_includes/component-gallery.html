@@ -8,16 +8,20 @@
     data-lang="{{ gallery_lang }}"
 >
     <header class="gallery-hero">
-        <p class="gallery-kicker">THE COMPONENT COLLECTION <span>✦</span> CANVAS 2D</p>
-        <h1>{% if gallery_lang == 'zh-CN' %}组件，尽情探索。{% else %}Components, in play.{% endif %}</h1>
+        <p class="gallery-kicker">CANVAS 2D / COMPONENTS</p>
+        <h1>{% if gallery_lang == 'zh-CN' %}组件预览{% else %}Component previews{% endif %}</h1>
         <p>
             {% if gallery_lang == 'zh-CN' %}
-            在色彩与光影中发现每一个组件。点击、拖动、输入，亲自感受 Canvas 的交互。
+            按分类浏览组件，直接点击、拖动或输入体验交互，并查看详细文档。
             {% else %}
-            Discover every component in color and light. Click, drag, and type to experience Canvas in action.
+            Browse components by category, try their interactions, and explore the documentation.
             {% endif %}
         </p>
-        <div class="gallery-hero-tags"><span>LIVE PREVIEWS</span><span>✳</span><span>MADE WITH CANVAS</span></div>
+        <div class="gallery-hero-tags">
+            <span>{% if gallery_lang == 'zh-CN' %}实时交互{% else %}LIVE PREVIEWS{% endif %}</span>
+            <span>{% if gallery_lang == 'zh-CN' %}分类浏览{% else %}CATEGORIES{% endif %}</span>
+            <span>{% if gallery_lang == 'zh-CN' %}API 文档{% else %}API DOCS{% endif %}</span>
+        </div>
     </header>
 
     <nav class="gallery-navigation" aria-label="{% if gallery_lang == 'zh-CN' %}组件分类{% else %}Component categories{% endif %}">
@@ -37,16 +41,14 @@
         </div>
         <div class="gallery-grid">
             {% for item in group.items %}
-            <article class="gallery-card">
-                <div class="gallery-card-stage">
-                    <div class="gallery-card-glass">
-                        <div class="gallery-demo-mount" data-gallery-component="{{ item.page }}" data-lang="{{ gallery_lang }}">
-                            <div class="demo-loading"><span></span>{% if gallery_lang == 'zh-CN' %}即将加载{% else %}Loading preview{% endif %}</div>
-                        </div>
+            <article class="gallery-item">
+                <div class="gallery-preview">
+                    <div class="gallery-demo-mount" data-gallery-component="{{ item.page }}" data-lang="{{ gallery_lang }}">
+                        <div class="demo-loading"><span></span>{% if gallery_lang == 'zh-CN' %}即将加载{% else %}Loading preview{% endif %}</div>
                     </div>
                 </div>
-                <div class="gallery-card-footer">
-                    <div><span class="gallery-card-label">COMPONENT / {{ forloop.index | prepend: '0' | slice: -2, 2 }}</span><h3>{{ item.name }}</h3></div>
+                <div class="gallery-item-footer">
+                    <h3>{{ item.name }}</h3>
                     {% assign gallery_api_url = gallery_prefix | append: '/api/' | append: item.page | append: '.html' %}
                     <a href="{{ gallery_api_url | relative_url }}" aria-label="{% if gallery_lang == 'zh-CN' %}查看 {{ item.name }} 文档{% else %}View {{ item.name }} documentation{% endif %}">{% if gallery_lang == 'zh-CN' %}查看文档{% else %}View docs{% endif %} <span aria-hidden="true">↗</span></a>
                 </div>

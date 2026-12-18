@@ -96,6 +96,7 @@ export function isWithinClip(
         }
         if (parent.type === 'dialog') break;
         if (
+            (parent.type === 'group' && parent.props._tableCell === true) ||
             (parent.type === 'grid' && typeof parent.props.height === 'number') ||
             parent.type === 'scrollView' ||
             parent.type === 'carousel'
