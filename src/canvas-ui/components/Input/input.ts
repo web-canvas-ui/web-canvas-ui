@@ -3,7 +3,7 @@ import type { FormControlProps } from '../Form/form';
 import { roundRectPath, number, string, themeColor, verticalScrollbarWidth } from '../draw-utils';
 import { createComponent } from '../shared';
 import { measureTextareaLayout, type TextareaLayoutSnapshot } from './textarea-layout';
-import { textInputHeight } from './size';
+import { inputClearBounds, textInputHeight } from './size';
 
 export interface InputProps extends TransformProps, FormControlProps {
     width?: number;
@@ -83,7 +83,8 @@ export function drawInput(
     context.save();
     context.beginPath();
     const showClear = !multiline && props.clearable && value && !props.disabled && !props.readOnly;
-    const rightInset = showClear ? 24 : padding;
+    const clearBounds = inputClearBounds(width);
+    const rightInset = showClear ? width - clearBounds.x : padding;
     context.rect(
         multiline ? 0 : padding,
         0,
@@ -262,7 +263,7 @@ export function drawInput(
         );
         context.textBaseline = 'middle';
         context.textAlign = 'center';
-        context.fillText('×', width - 12, height / 2);
+        context.fillText('×', clearBounds.x + clearBounds.width / 2, height / 2);
     }
 }
 

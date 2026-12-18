@@ -60,6 +60,12 @@ const BASE: InputDrawProps = { width: 68, rows: 7, padding: 8, fontSize: 10 };
 const LINE_HEIGHT = 10 * 1.35;
 
 describe('single-line input caret', () => {
+    it('draws the clear icon slightly inside the right edge', () => {
+        const { context, lines } = makeContext();
+        drawInput(context, { width: 200, value: 'Ada', clearable: true, borderRadius: 16 });
+        expect(lines.find((line) => line.text === '×')).toMatchObject({ x: 184 });
+    });
+
     it('draws text and the focus border without an opaque fill for a glass surface', () => {
         const { context, lines } = makeContext();
         const fill = vi.spyOn(context, 'fill');

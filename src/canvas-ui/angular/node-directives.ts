@@ -75,6 +75,8 @@ const PROP_KEYS = [
     'borderWidth',
     'focusBorderColor',
     'borderRadius',
+    'frosted',
+    'gradient',
     'padding',
     'disabled',
     'readOnly',
@@ -102,7 +104,7 @@ const PROP_KEYS = [
     'onFocus',
     'onBlur',
     'columns',
-    'rowHeight',
+    'compact',
     'showRowBorder',
     'showVerticalBorder',
     'emptyText',
@@ -269,6 +271,8 @@ export abstract class CanvasNodeDirective {
     @AngularInput() borderWidth?: CanvasNodePropValue<'borderWidth'>;
     @AngularInput() focusBorderColor?: CanvasNodePropValue<'focusBorderColor'>;
     @AngularInput() borderRadius?: CanvasNodePropValue<'borderRadius'>;
+    @AngularInput() frosted?: CanvasNodePropValue<'frosted'>;
+    @AngularInput() gradient?: CanvasNodePropValue<'gradient'>;
     @AngularInput() padding?: CanvasNodePropValue<'padding'>;
     @AngularInput() disabled?: CanvasNodePropValue<'disabled'>;
     @AngularInput() readOnly?: CanvasNodePropValue<'readOnly'>;
@@ -293,7 +297,7 @@ export abstract class CanvasNodeDirective {
     @AngularInput() textColor?: CanvasNodePropValue<'textColor'>;
     @AngularInput() fontColor?: CanvasNodePropValue<'fontColor'>;
     @AngularInput() columns?: CanvasNodePropValue<'columns'>;
-    @AngularInput() rowHeight?: CanvasNodePropValue<'rowHeight'>;
+    @AngularInput() compact?: CanvasNodePropValue<'compact'>;
     @AngularInput() showRowBorder?: CanvasNodePropValue<'showRowBorder'>;
     @AngularInput() showVerticalBorder?: CanvasNodePropValue<'showVerticalBorder'>;
     @AngularInput() emptyText?: CanvasNodePropValue<'emptyText'>;

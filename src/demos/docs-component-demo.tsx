@@ -108,6 +108,7 @@ function ComponentScene({
     const [number, setNumber] = useState<number | null>(3);
     const [selected, setSelected] = useState('React');
     const [glassTab, setGlassTab] = useState('week');
+    const [frosted, setFrosted] = useState(false);
     const [layoutDirection, setLayoutDirection] = useState<'horizontal' | 'vertical'>('horizontal');
     const [menuSelectedKey, setMenuSelectedKey] = useState('input');
     const [checked, setChecked] = useState<string[]>(['Canvas']);
@@ -741,7 +742,25 @@ function ComponentScene({
             scene = (
                 <>
                     {glassDemoBackground}
-                    <GlassCard x={180} y={30} width={280} height={140}>
+                    <Button
+                        x={24}
+                        y={30}
+                        width={140}
+                        text={
+                            frosted
+                                ? label('Frosted: on', '毛玻璃：开')
+                                : label('Frosted: off', '毛玻璃：关')
+                        }
+                        onClick={() => setFrosted((value) => !value)}
+                    />
+                    <GlassCard
+                        x={180}
+                        y={30}
+                        width={280}
+                        height={140}
+                        frosted={frosted}
+                        gradient={{ from: '#9dcaff55', to: '#eea6db66' }}
+                    >
                         <Text x={22} y={30} text={label('Glass card', '玻璃卡片')} fontSize={20} />
                         <Text
                             x={22}

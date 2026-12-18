@@ -6,6 +6,8 @@ title: 'Pagination'
 {% raw %}
 # `<Pagination>`
 
+当前页使用主题强调色，其余页码和翻页按钮使用中性色，并适配浅色和深色主题。
+
 `Pagination` 与数据视图独立：应用自行切分本地数据，或向服务端请求当前页。组合使用示例见 [Table](table.html)。
 
 | 属性                          | 类型                                       | 说明                                                  |

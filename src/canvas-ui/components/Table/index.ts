@@ -1,2 +1,2 @@
-export { Table, createTableChildren, validateTableProps } from './table';
+export { Table, createTableChildren, tableCellHeight, validateTableProps } from './table';
 export type { TableColumn, TableProps, TableRow } from './table';

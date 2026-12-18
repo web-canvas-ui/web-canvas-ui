@@ -8,6 +8,7 @@ import type {
 } from './types';
 import { parseNumberDraft } from './components/InputNumber/logic';
 import { measureTextareaLayout } from './components/Input/textarea-layout';
+import { inputClearBounds } from './components/Input/size';
 
 interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
@@ -296,7 +297,7 @@ export class WebInputBridge implements WebInputBridgeContract {
             !props.disabled &&
             !props.readOnly &&
             value
-                ? { paddingRight: '24px' }
+                ? { paddingRight: `${layout.width - inputClearBounds(layout.width).x}px` }
                 : {}),
         });
         if (singleLine) mounted.events.horizontalScroll?.(element.scrollLeft);

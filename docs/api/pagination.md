@@ -6,6 +6,9 @@ title: 'Pagination'
 {% raw %}
 # `<Pagination>`
 
+The current page uses the theme accent; other page and navigation buttons use a neutral
+surface. The control follows the active light or dark theme.
+
 `Pagination` is independent of the data view: the application slices local rows or requests the desired page from its server. See the [Table example](table.html) for a combined controlled example.
 
 | Prop                          | Type                                       | Description                                                                   |

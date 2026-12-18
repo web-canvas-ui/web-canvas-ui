@@ -47,6 +47,16 @@ const { Button, Group, Rect, Text } = directives as Record<
 >;
 
 describe('Angular leaf click bindings', () => {
+    it('passes the Table compact input through to its props', () => {
+        const Table = directives.Table as new (ref: angular.ElementRef<HTMLElement>) => {
+            compact?: boolean;
+            getProps(): Record<string, unknown>;
+        };
+        const table = new Table(new angular.ElementRef({} as HTMLElement));
+        table.compact = true;
+        expect(table.getProps().compact).toBe(true);
+    });
+
     it.each(['Text', 'Image', 'Icon'])(
         'exposes a click callback only while %s has a listener or input',
         (name) => {

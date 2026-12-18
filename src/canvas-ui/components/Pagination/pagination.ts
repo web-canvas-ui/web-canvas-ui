@@ -92,8 +92,22 @@ export function createPaginationChildren(
     const result: VNode[] = [];
     let x = 0;
 
-    function button(key: string, buttonProps: ButtonProps): void {
-        result.push({ type: 'button', key, props: { ...buttonProps, x, y: 0 }, children: [] });
+    function button(key: string, buttonProps: ButtonProps, selected = false): void {
+        result.push({
+            type: 'button',
+            key,
+            props: {
+                ...buttonProps,
+                x,
+                y: 0,
+                borderRadius: 8,
+                fontSize: buttonProps.fontSize ?? 14,
+                _paginationButton: true,
+                _paginationSelected: selected,
+                _paginationCurrent: selected && !disabled && props.total > 0,
+            },
+            children: [],
+        });
         x += (buttonProps.width ?? 36) + GAP;
     }
 
@@ -103,6 +117,7 @@ export function createPaginationChildren(
         ariaLabel: 'Previous page',
         width: 36,
         height: HEIGHT,
+        fontSize: 22,
         disabled: disabled || page === 1,
         onClick: () => {
             if (!disabled && page > 1) onPageChange(page - 1);
@@ -114,16 +129,20 @@ export function createPaginationChildren(
         .sort((a, b) => a - b);
     function pageButton(value: number): void {
         const selected = value === page;
-        button(`page-${value}`, {
-            text: String(value),
-            ariaLabel: selected ? `Current page, page ${value}` : `Page ${value}`,
-            width: pageButtonWidth,
-            height: HEIGHT,
-            disabled: disabled || selected || props.total === 0,
-            onClick: () => {
-                if (!disabled && !selected && props.total > 0) onPageChange(value);
+        button(
+            `page-${value}`,
+            {
+                text: String(value),
+                ariaLabel: selected ? `Current page, page ${value}` : `Page ${value}`,
+                width: pageButtonWidth,
+                height: HEIGHT,
+                disabled: disabled || selected || props.total === 0,
+                onClick: () => {
+                    if (!disabled && !selected && props.total > 0) onPageChange(value);
+                },
             },
-        });
+            selected,
+        );
     }
     pages.forEach((value, index) => {
         const previous = pages[index - 1];
@@ -147,6 +166,8 @@ export function createPaginationChildren(
         ariaLabel: 'Next page',
         width: 36,
         height: HEIGHT,
+        fontSize: 22,
+        borderRadius: 8,
         disabled: disabled || page === totalPages,
         onClick: () => {
             if (!disabled && page < totalPages) onPageChange(page + 1);

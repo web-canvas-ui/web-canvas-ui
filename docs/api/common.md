@@ -37,6 +37,49 @@ React Native canvas-drawn colors currently accept hex (`#RGB`, `#RRGGBB`, `#RRGG
 
 `CustomDraw` and `CanvasView` are not implemented yet.
 
+<a id="glass-surface"></a>
+
+### Glass surface
+
+All Glass components accept `frosted?: boolean` and
+`gradient?: { from: string; to: string }`. `frosted` defaults to `false` and blurs the
+previously drawn Canvas background without refraction or dark edge shadows; it still samples the
+same Canvas, not external DOM or native views. Explicit gradient colors must be `#RRGGBB` or `#RRGGBBAA`; use
+alpha to retain transparency. Most components have no default gradient. On the shared Canvas
+renderer, GlassSlider and GlassSwitch instead default to a theme-colored track gradient.
+
+On the shared Canvas renderer, GlassTabs applies `gradient` to its background, GlassSwitch to its
+track when on, and GlassSlider to its active track. Slider gradients run left to right across the
+full track width; other glass surface gradients run diagonally. GlassRadio and GlassCheckbox apply
+the gradient to their glass indicators. `frosted` affects the slider and switch tracks and the
+Tabs background, not their thumbs. React Native currently applies the custom gradient to the lens
+or thumb.
+
+Draw the background first. Opaque gradient colors hide the background; the last two hex
+digits specify opacity (`00` transparent to `ff` opaque). Invalid color formats throw an
+error. Glass effects sample and redraw the backdrop, so many large or animated surfaces
+can be expensive.
+
+```tsx
+<Canvas width={400} height={220}>
+    <Rect width={400} height={220} color="#b6d2ef" />
+    <Circle x={100} y={70} radius={55} color="#a78bfa" />
+    <GlassCard
+        x={40}
+        y={30}
+        width={320}
+        height={160}
+        frosted
+        gradient={{ from: '#80caff55', to: '#f4a8d166' }}
+    >
+        <Text x={20} y={20} text="Frosted glass" />
+    </GlassCard>
+</Canvas>
+```
+
+In Angular, pass these values as inputs, for example
+`[frosted]="true"` and `[gradient]="{ from: '#80caff55', to: '#f4a8d166' }"`.
+
 ### Keyboard and accessibility
 
 `Input`, `Textarea`, `DatePicker`, `Button`, `Upload`, `Switch`, `Radio`, `Checkbox`, `Slider`, and `Dropdown` support keyboard focus and native accessibility semantics. Set `ariaLabel` on interactive components for a meaningful name, for example `<Switch ariaLabel="Notifications" />`; text inputs fall back to their placeholder. Form errors are associated with their fields for assistive technology.

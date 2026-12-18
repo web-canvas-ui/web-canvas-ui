@@ -21,35 +21,54 @@ export interface ButtonProps extends TransformProps {
 export const Button = createComponent<ButtonProps>('button');
 
 /** Public props plus the engine-injected press state consumed by the draw layer. */
-export type ButtonDrawProps = ButtonProps & { pressed?: boolean };
+export type ButtonDrawProps = ButtonProps & {
+    pressed?: boolean;
+    _paginationButton?: boolean;
+    _paginationSelected?: boolean;
+};
 
 export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawProps): void {
     const width = number(props.width, 120);
     const height = number(props.height, 40);
     const radius = number(props.borderRadius, 6);
+    const pagination = props._paginationButton === true;
+    const selected = pagination && props._paginationSelected === true;
     context.beginPath();
     roundRectPath(context, 0, 0, width, height, radius);
-    context.fillStyle = props.pressed
-        ? themeColor(context, '--canvas-ui-button-pressed-background', '#0958d9')
-        : string(
-              props.backgroundColor,
-              themeColor(context, '--canvas-ui-button-background', '#1677ff'),
-          );
+    context.fillStyle = pagination
+        ? selected
+            ? themeColor(context, '--canvas-ui-button-background', '#1677ff')
+            : themeColor(context, '--canvas-ui-dropdown-background', '#fff')
+        : props.pressed
+          ? themeColor(context, '--canvas-ui-button-pressed-background', '#0958d9')
+          : string(
+                props.backgroundColor,
+                themeColor(context, '--canvas-ui-button-background', '#1677ff'),
+            );
     context.fill();
-    if (props.borderColor) {
-        context.strokeStyle = string(
-            props.borderColor,
-            themeColor(context, '--canvas-ui-button-border', '#1677ff'),
-        );
+    if ((pagination && !selected) || props.borderColor) {
+        context.strokeStyle = pagination
+            ? themeColor(
+                  context,
+                  props.pressed
+                      ? '--canvas-ui-dropdown-focus-border'
+                      : '--canvas-ui-dropdown-border',
+                  props.pressed ? '#1677ff' : '#d9d9d9',
+              )
+            : string(
+                  props.borderColor,
+                  themeColor(context, '--canvas-ui-button-border', '#1677ff'),
+              );
         context.stroke();
     }
     context.font = `${number(props.fontSize, 15)}px sans-serif`;
     context.textBaseline = 'middle';
     context.textAlign = 'center';
-    context.fillStyle = string(
-        props.fontColor,
-        themeColor(context, '--canvas-ui-button-color', '#fff'),
-    );
+    context.fillStyle = pagination
+        ? selected
+            ? themeColor(context, '--canvas-ui-button-color', '#fff')
+            : themeColor(context, '--canvas-ui-text-color', '#333')
+        : string(props.fontColor, themeColor(context, '--canvas-ui-button-color', '#fff'));
     context.fillText(
         fitText(context, String(props.text ?? ''), Math.max(0, width - 16)),
         width / 2,

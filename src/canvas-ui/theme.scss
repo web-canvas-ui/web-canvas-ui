@@ -32,6 +32,9 @@ $theme-colors: (
   --canvas-ui-dialog-confirm-background: #{$base};
   --canvas-ui-dropdown-focus-border: #{$base};
   --canvas-ui-input-focus-border: #{$base};
+  --canvas-ui-menu-selected: #{$base};
+  --canvas-ui-menu-selected-background: #{$light};
+  --canvas-ui-table-row-hover-background: #{$light};
   --canvas-ui-progress-active: #{$base};
   --canvas-ui-slider-active: #{$base};
   --canvas-ui-switch-on: #{$base};
@@ -55,6 +58,9 @@ $theme-colors: (
   --canvas-ui-dialog-confirm-background: #{$base};
   --canvas-ui-dropdown-focus-border: #{$highlight};
   --canvas-ui-input-focus-border: #{$highlight};
+  --canvas-ui-menu-selected: #{$highlight};
+  --canvas-ui-menu-selected-background: #{color.mix(#141414, $base, 80%)};
+  --canvas-ui-table-row-hover-background: #{color.mix(#1f1f1f, $base, 75%)};
   --canvas-ui-progress-active: #{$highlight};
   --canvas-ui-slider-active: #{$highlight};
   --canvas-ui-switch-on: #{$base};
@@ -149,6 +155,15 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-input-border: #{$gray-300};
   --canvas-ui-input-focus-border: #{$primary};
 
+  --canvas-ui-menu-background: #{$white};
+  --canvas-ui-menu-color: #{$text-primary};
+  --canvas-ui-menu-hover-background: #{$gray-100};
+  --canvas-ui-menu-selected: #{$primary};
+  --canvas-ui-menu-selected-background: #{$primary-light};
+  --canvas-ui-menu-disabled: #{$gray-400};
+  --canvas-ui-menu-border: #{$gray-200};
+  --canvas-ui-menu-scrollbar: rgba(0, 0, 0, 0.3);
+
   --canvas-ui-progress-track: #{$gray-150};
   --canvas-ui-progress-active: #{$primary};
   --canvas-ui-progress-text: #{$text-primary};
@@ -169,6 +184,10 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-switch-on: #{$primary};
   --canvas-ui-switch-off: #{$gray-300};
   --canvas-ui-switch-thumb: #{$white};
+
+  --canvas-ui-table-header-background: #e6e6e6;
+  --canvas-ui-table-border: #e5e7eb;
+  --canvas-ui-table-row-hover-background: #{$primary-light};
 
   --canvas-ui-tabs-background: #{$white};
   --canvas-ui-tabs-color: #{$gray-600};
@@ -245,6 +264,15 @@ $text-placeholder-dark: #8c8c8c;
   --canvas-ui-input-border: #{$gray-700};
   --canvas-ui-input-focus-border: #{$primary-dark};
 
+  --canvas-ui-menu-background: #{$gray-850};
+  --canvas-ui-menu-color: #{$text-dark};
+  --canvas-ui-menu-hover-background: #{$gray-800};
+  --canvas-ui-menu-selected: #{$primary-dark};
+  --canvas-ui-menu-selected-background: #{color.mix($gray-900, $primary, 80%)};
+  --canvas-ui-menu-disabled: #{$gray-600};
+  --canvas-ui-menu-border: #{$gray-700};
+  --canvas-ui-menu-scrollbar: rgba(255, 255, 255, 0.35);
+
   --canvas-ui-progress-track: #{$gray-700};
   --canvas-ui-progress-active: #{$primary-dark};
   --canvas-ui-progress-text: #{$text-dark};
@@ -261,6 +289,10 @@ $text-placeholder-dark: #8c8c8c;
 
   --canvas-ui-switch-on: #{$primary};
   --canvas-ui-switch-off: #{$gray-700};
+
+  --canvas-ui-table-header-background: #3b3b3b;
+  --canvas-ui-table-border: #{$gray-700};
+  --canvas-ui-table-row-hover-background: #{color.mix($gray-850, $primary, 75%)};
 
   --canvas-ui-tabs-background: #{$gray-850};
   --canvas-ui-tabs-color: #{$gray-400};

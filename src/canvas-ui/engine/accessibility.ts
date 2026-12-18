@@ -38,6 +38,7 @@ import { chooseUploadFiles, removeUploadFile } from './uploads';
 import { UPLOAD_ROW_HEIGHT } from '../components/Upload';
 import { activateMenuRow, setGridScroll } from './interaction';
 import { NUMBER_BUTTON_WIDTH } from '../components/InputNumber';
+import { inputClearBounds } from '../components/Input/size';
 import { menuMetrics } from '../components/Menu/logic';
 import type { MenuDrawProps } from '../components/Menu';
 
@@ -209,6 +210,7 @@ export function accessibilitySnapshot(
                 !node.props.readOnly
             ) {
                 const { width, height } = controlSize(node);
+                const clearBounds = inputClearBounds(width);
                 add({
                     id: `${id}:clear`,
                     kind: 'button',
@@ -218,10 +220,10 @@ export function accessibilitySnapshot(
                     layout: textControlLayout(
                         node,
                         {
-                            width: Math.min(24, width),
+                            width: clearBounds.width,
                             height,
                             transform: multiplyTransform(nodeTransform(node), {
-                                x: Math.max(0, width - 24),
+                                x: clearBounds.x,
                             }),
                             visible: true,
                         },

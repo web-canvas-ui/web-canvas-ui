@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased — 2.0.6
+
+### Added
+
+- Added bilingual component overview pages with colorful glass-style cards and on-demand interactive demos.
+- Added `frosted` and `gradient` options to Glass components, with theme and documentation support.
+- Added `Table` column `headerAlign` for left, center, or right header text alignment.
+- Added `Table` `compact` mode with smaller header and row heights.
+- Added theme-colored row hover highlighting to web tables, with partial repaint when `staticCache` is enabled and safe.
+
+### Changed
+
+- Redesigned Pagination buttons and enlarged navigation arrows while preserving selection and disabled states.
+- Updated GlassTabs, GlassSwitch, and GlassSlider backgrounds and tracks, including their gradient and frosted effects.
+- Updated Menu and Table colors to follow light, dark, and primary-color themes; improved table header contrast.
+- Limited Vite dependency scanning to the app entry to avoid scanning Jekyll templates during development.
+- Removed `Table` `headerHeight` and `rowHeight`; use `compact` to select the table density.
+
+### Fixed
+
+- Removed dark edge shadows from frosted glass surfaces.
+- Aligned the input clear icon, its hit area, and text spacing.
+- Handled percentage-based `rgb()` theme colors in glass rendering.
+
+### Compatibility notes
+
+- Table row hover is web-only. React Native currently applies custom GlassTabs, GlassSwitch, and GlassSlider gradients to the lens or thumb rather than the background or track.
+- `staticCache` remains opt-in; unsupported partial-rendering cases fall back to full drawing.
+
+### Docs
+
+- Updated English and Chinese component and theme documentation and regenerated the documentation demos.
+
 ## Released — 2.0.5
 
 ### Added

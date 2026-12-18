@@ -1,14 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTableChildren, Table, validateTableProps } from '../components/Table';
 import type { TableProps } from '../components/Table';
 import { kindSymbol } from '../components/shared';
+import { setWorkerThemeColors } from '../components/draw-utils';
+import { drawRect } from '../components/Rect/rect';
 import { drawText, measureTextBox } from '../components/Text';
+import { nativePalette } from '../react-native/theme';
+import type { VNode } from '../types';
 
 const props: TableProps = {
     width: 180,
     height: 100,
-    headerHeight: 30,
-    rowHeight: 25,
     columns: [
         { key: 'name', title: 'Name', width: 90 },
         { key: 'count', title: 'Count', width: 100 },
@@ -20,7 +22,90 @@ const props: TableProps = {
     ],
 };
 
+afterEach(() => setWorkerThemeColors({}));
+
 describe('Table', () => {
+    it('uses fixed normal and compact heights', () => {
+        const [normalHeader, normalBody] = createTableChildren(props, [], vi.fn());
+        const [header, body] = createTableChildren(
+            { ...props, compact: true, selectable: true },
+            [],
+            vi.fn(),
+        );
+        expect(normalHeader.props.height).toBe(40);
+        expect(normalBody.props.contentHeight).toBe(120);
+        expect(header.props.height).toBe(32);
+        expect(body.props.y).toBe(32);
+        expect(body.props.contentHeight).toBe(96);
+        expect(body.children[1].props.y).toBe(32);
+        expect(
+            body.children[0].children.find((child) => child.key === 'selection')?.props,
+        ).toMatchObject({ optionHeight: 32 });
+
+        expect(() => validateTableProps({ ...props, compact: true, height: 36 })).not.toThrow();
+    });
+
+    it('updates header, text and borders with the theme while retaining custom borders', () => {
+        const [header, body] = createTableChildren(props, [], vi.fn());
+        const background = header.children[0];
+        const border = header.children.find((child) => child.key === 'v-border:name');
+        const title = header.children.find((child) => child.key === 'column:name');
+        const cell = body.children[0].children.find((child) => child.key === 'column:name');
+        const hover = body.children[0].children.find((child) => child.key === 'hover-background');
+        if (!border || !title || !cell || !hover) throw new Error('Missing table cells');
+        const context = {
+            canvas: {},
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(),
+            fillText: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        const light = nativePalette({ mode: 'light' });
+        const dark = nativePalette({ mode: 'dark' });
+        expect(light['--canvas-ui-table-header-background']).not.toBe(
+            dark['--canvas-ui-table-header-background'],
+        );
+        expect(light['--canvas-ui-table-border']).not.toBe(dark['--canvas-ui-table-border']);
+        expect(light['--canvas-ui-table-row-hover-background']).not.toBe(
+            nativePalette({ mode: 'light', color: 'green' })[
+                '--canvas-ui-table-row-hover-background'
+            ],
+        );
+        expect(dark['--canvas-ui-table-row-hover-background']).not.toBe(
+            nativePalette({ mode: 'dark', color: 'green' })[
+                '--canvas-ui-table-row-hover-background'
+            ],
+        );
+        const headerLevel = (color: string) => Number.parseInt(color.slice(1, 3), 16);
+        expect(
+            0xfa - headerLevel(light['--canvas-ui-table-header-background']),
+        ).toBeGreaterThanOrEqual(20);
+        expect(
+            headerLevel(dark['--canvas-ui-table-header-background']) - 0x24,
+        ).toBeGreaterThanOrEqual(20);
+
+        for (const palette of [light, dark]) {
+            setWorkerThemeColors(palette);
+            vi.mocked(context.fill).mockClear();
+            drawRect(context, hover.props);
+            expect(context.fill).not.toHaveBeenCalled();
+            drawRect(context, background.props);
+            expect(context.fillStyle).toBe(palette['--canvas-ui-table-header-background']);
+            drawRect(context, border.props);
+            expect(context.fillStyle).toBe(palette['--canvas-ui-table-border']);
+            drawRect(context, { ...hover.props, color: undefined });
+            expect(context.fillStyle).toBe(palette['--canvas-ui-table-row-hover-background']);
+            drawText(context, title.props);
+            expect(context.fillStyle).toBe(palette['--canvas-ui-text-color']);
+            drawText(context, cell.props);
+            expect(context.fillStyle).toBe(palette['--canvas-ui-text-color']);
+            drawRect(context, { ...border.props, color: '#123456' });
+            expect(context.fillStyle).toBe('#123456');
+            drawRect(context, {});
+            expect(context.fillStyle).toBe('transparent');
+        }
+    });
+
     it('produces a clipped fixed header and a separate vertically scrollable body', () => {
         expect(Table[kindSymbol]).toBe('table');
         const [header, body] = createTableChildren(
@@ -31,12 +116,12 @@ describe('Table', () => {
         expect(header).toMatchObject({
             type: 'scrollView',
             key: 'header',
-            props: { width: 180, height: 30, contentHeight: 30 },
+            props: { width: 180, height: 40, contentHeight: 40 },
         });
         expect(body).toMatchObject({
             type: 'scrollView',
             key: 'body',
-            props: { y: 30, width: 180, height: 70, contentHeight: 75 },
+            props: { y: 40, width: 180, height: 60, contentHeight: 120 },
         });
         expect(header.children.map((child) => child.type)).toEqual(['rect', 'text', 'text']);
         expect(header.children.slice(1).map((child) => child.props.text)).toEqual([
@@ -45,12 +130,14 @@ describe('Table', () => {
         ]);
         expect(body.children.map((row) => [row.key, row.props.y])).toEqual([
             ['a', 0],
-            ['b', 25],
-            ['c', 50],
+            ['b', 40],
+            ['c', 80],
         ]);
-        expect(body.children[0].children.map((cell) => cell.props.text)).toEqual(['Alpha', '0']);
-        expect(body.children[1].children.map((cell) => cell.props.text)).toEqual(['', '42']);
-        expect(body.children[2].children.map((cell) => cell.props.text)).toEqual(['Gamma', '']);
+        const values = (row: VNode) =>
+            row.children.filter((cell) => cell.type === 'text').map((cell) => cell.props.text);
+        expect(values(body.children[0])).toEqual(['Alpha', '0']);
+        expect(values(body.children[1])).toEqual(['', '42']);
+        expect(values(body.children[2])).toEqual(['Gamma', '']);
         const [, reordered] = createTableChildren(
             { ...props, rows: [...props.rows].reverse() },
             [],
@@ -80,12 +167,50 @@ describe('Table', () => {
         );
     });
 
+    it('aligns each header independently without changing body cells', () => {
+        const [header, body] = createTableChildren(
+            {
+                ...props,
+                selectable: true,
+                columns: [
+                    { key: 'name', title: 'Name', width: 90 },
+                    { key: 'count', title: 'Count', width: 100, headerAlign: 'center' },
+                    { key: 'other', title: 'Other', width: 80, headerAlign: 'right' },
+                    { key: 'last', title: 'Last', width: 60, headerAlign: 'left' },
+                ],
+            },
+            [],
+            vi.fn(),
+        );
+        const context = {
+            canvas: {},
+            fillText: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        const expected = [
+            ['name', undefined, 0],
+            ['count', 'center', 42],
+            ['other', 'right', 64],
+            ['last', 'left', 0],
+        ] as const;
+        for (const [key, align, anchor] of expected) {
+            const title = header.children.find((child) => child.key === `column:${key}`);
+            const cell = body.children[0].children.find((child) => child.key === `column:${key}`);
+            if (!title || !cell) throw new Error('Missing table text');
+            expect(title.props.textAlign).toBe(align);
+            expect(cell.props.textAlign).toBeUndefined();
+            drawText(context, title.props);
+            expect(context.fillText).toHaveBeenLastCalledWith(title.props.text, anchor, 0);
+        }
+        expect(header.children.find((child) => child.key === 'column:count')?.props.x).toBe(154);
+    });
+
     it('preserves off-page selection and never mutates the selected array', () => {
         const selected = Object.freeze(['off-page', 'a']);
         const change = vi.fn();
         const [, body] = createTableChildren({ ...props, selectable: true }, selected, change);
-        const first = body.children[0].children[0];
-        const second = body.children[1].children[0];
+        const first = body.children[0].children.find((child) => child.key === 'selection');
+        const second = body.children[1].children.find((child) => child.key === 'selection');
+        if (!first || !second) throw new Error('Missing selection controls');
         expect(first).toMatchObject({
             type: 'checkbox',
             props: {
@@ -146,17 +271,17 @@ describe('Table', () => {
             vi.fn(),
         );
         expect(header.children.find((child) => child.key === 'v-border:name')).toMatchObject({
-            props: { x: 87, width: 3, height: 30, color: '#123456' },
+            props: { x: 87, width: 3, height: 40, color: '#123456' },
         });
         expect(header.children.find((child) => child.key === 'header-bottom-border')).toMatchObject(
             {
-                props: { y: 27, height: 3, color: '#123456' },
+                props: { y: 37, height: 3, color: '#123456' },
             },
         );
         expect(
             body.children[0].children.find((child) => child.key === 'row-border:a'),
         ).toMatchObject({
-            props: { y: 22, height: 3, color: '#123456' },
+            props: { y: 37, height: 3, color: '#123456' },
         });
         const border = header.children.find((child) => child.key === 'v-border:name');
         expect(border?.props.stroke).toBeUndefined();
@@ -178,7 +303,8 @@ describe('Table', () => {
             [],
             change,
         );
-        const checkbox = body.children[0].children[0];
+        const checkbox = body.children[0].children.find((child) => child.key === 'selection');
+        if (!checkbox) throw new Error('Missing selection control');
         expect(checkbox.props.disabled).toBe(true);
         (checkbox.props.onChange as (value: string[]) => void)(['a']);
         expect(change).not.toHaveBeenCalled();
@@ -190,7 +316,7 @@ describe('Table', () => {
             [],
             vi.fn(),
         );
-        expect(body.props.contentHeight).toBe(25);
+        expect(body.props.contentHeight).toBe(40);
         expect(body.children).toHaveLength(1);
         expect(body.children[0]).toMatchObject({ type: 'text', props: { text: 'Nothing' } });
         const [, defaultBody] = createTableChildren({ ...props, rows: [] }, [], vi.fn());
@@ -201,10 +327,15 @@ describe('Table', () => {
         const invalid: Array<[Record<string, unknown>, string]> = [
             [{ ...props, width: 0 }, 'width'],
             [{ ...props, height: Infinity }, 'height'],
-            [{ ...props, headerHeight: 100 }, 'headerHeight'],
-            [{ ...props, rowHeight: NaN }, 'rowHeight'],
-            [{ ...props, selectable: true, rowHeight: 15 }, 'rowHeight'],
+            [{ ...props, height: 40 }, 'height'],
+            [{ ...props, compact: true, height: 32 }, 'height'],
+            [{ ...props, headerHeight: 40 }, 'headerHeight is no longer supported'],
+            [{ ...props, rowHeight: 40 }, 'rowHeight is no longer supported'],
             [{ ...props, columns: [{ key: 'x', title: 'X', width: -1 }] }, 'column width'],
+            [
+                { ...props, columns: [{ key: 'x', title: 'X', width: 10, headerAlign: 'start' }] },
+                'headerAlign',
+            ],
             [{ ...props, columns: [props.columns[0], props.columns[0]] }, 'column keys'],
             [{ ...props, rows: [props.rows[0], props.rows[0]] }, 'row keys'],
             [{ ...props, rows: [{ key: 'x', bad: {} }] }, 'row values'],
@@ -213,6 +344,7 @@ describe('Table', () => {
             [{ ...props, selectedRowKeys: [1] }, 'selectedRowKeys'],
             [{ ...props, defaultSelectedRowKeys: null }, 'defaultSelectedRowKeys'],
             [{ ...props, selectable: 'yes' }, 'selectable'],
+            [{ ...props, compact: 'yes' }, 'compact'],
             [{ ...props, borderWidth: NaN }, 'borderWidth'],
             [{ ...props, borderWidth: Infinity }, 'borderWidth'],
             [{ ...props, borderWidth: -1 }, 'borderWidth'],

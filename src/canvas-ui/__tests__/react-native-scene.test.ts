@@ -107,6 +107,49 @@ import {
 } from '../react-native/scene';
 
 describe('React Native WebGPU scene', () => {
+    it('applies frosted to glass backgrounds rather than slider, switch and tabs thumbs', () => {
+        const options = { frosted: true, gradient: { from: '#ff000080', to: '#0000ff80' } };
+        const controls = [
+            React.createElement(GlassButton, { ...options, rotation: 0.3 }),
+            React.createElement(GlassCard, options),
+            React.createElement(GlassInput, options),
+            React.createElement(GlassSwitch, options),
+            React.createElement(GlassSlider, options),
+            React.createElement(GlassRadio, { ...options, options: ['A'] }),
+            React.createElement(GlassCheckbox, { ...options, options: ['A'] }),
+            React.createElement(GlassTabs, { ...options, options: ['A', 'B'], value: 'A' }),
+        ];
+        controls.forEach((control, index) => {
+            const nodes = expandNativeComposites(
+                compileChildren(control),
+                new Map(),
+                vi.fn(),
+            ).nodes;
+            const vertices = createNativeCanvasFrame(nodes, 500, 300).vertices;
+            const glass = Array.from(
+                { length: vertices.length / FLOATS_PER_VERTEX },
+                (_, vertex) => vertex * FLOATS_PER_VERTEX,
+            ).filter((offset) => vertices[offset + 11] > 0.5);
+            expect(glass.length).toBeGreaterThan(0);
+            if (index === 3 || index === 4 || index === 7) {
+                expect(glass.some((offset) => vertices[offset + 11] === 3)).toBe(true);
+                expect(glass.some((offset) => vertices[offset + 11] === 5)).toBe(true);
+                expect(glass.every((offset) => [3, 5].includes(vertices[offset + 11]))).toBe(true);
+            } else {
+                expect(
+                    glass.every((offset) => vertices[offset + 11] === (index === 0 ? 8 : 7)),
+                ).toBe(true);
+                expect(vertices[glass[0] + 2]).not.toBe(vertices[glass[2] + 2]);
+            }
+        });
+        const invalid: NativeCanvasNode = {
+            type: 'glassCard',
+            key: 'invalid',
+            props: { gradient: { from: 'red', to: '#ffffff' } },
+        };
+        expect(() => createNativeCanvasFrame([invalid], 100, 100)).toThrow(/gradient colors/);
+    });
+
     it('reuses unchanged text layers but detects visible, transform and clip changes', () => {
         const layer: NativeTextLayer = {
             key: 'text',
@@ -1915,6 +1958,33 @@ describe('React Native WebGPU scene', () => {
         ).toBe(true);
     });
 
+    it('uses neutral page buttons and a themed current page in native pagination', () => {
+        const nodes = compileChildren(React.createElement(Pagination, { total: 100, current: 2 }));
+        const expanded = expandNativePagination(nodes, new Map(), vi.fn());
+        const neutral = expanded.find((node) => node.props.ariaLabel === 'Page 1');
+        const current = expanded.find((node) => node.props.ariaLabel === 'Current page, page 2');
+        expect(neutral?.props._paginationSelected).toBe(false);
+        expect(current?.props._paginationSelected).toBe(true);
+        const theme = { mode: 'dark', color: 'green' } as const;
+        const palette = nativePalette(theme);
+        const themed = applyNativeTheme(expanded, theme);
+        expect(themed.find((node) => node.props.ariaLabel === 'Page 1')?.props).toMatchObject({
+            backgroundColor: palette['--canvas-ui-dropdown-background'],
+            borderColor: palette['--canvas-ui-dropdown-border'],
+            fontColor: palette['--canvas-ui-text-color'],
+        });
+        expect(
+            themed.find((node) => node.props.ariaLabel === 'Current page, page 2')?.props,
+        ).toMatchObject({
+            backgroundColor: palette['--canvas-ui-button-background'],
+            fontColor: palette['--canvas-ui-button-color'],
+        });
+        const frame = createNativeCanvasFrame(expanded, 600, 200);
+        expect(frame.textLayers.find((layer) => layer.text === '1')?.color).toBe(
+            nativePalette()['--canvas-ui-text-color'],
+        );
+    });
+
     it('keeps controlled pagination values until the owner updates them', () => {
         const onChange = vi.fn();
         const onPageSizeChange = vi.fn();
@@ -2194,6 +2264,32 @@ describe('React Native WebGPU scene', () => {
         ]);
     });
 
+    it('themes native table headers and default borders while respecting custom borders', () => {
+        const props = {
+            width: 220,
+            height: 100,
+            columns: [{ key: 'name', title: 'Name', width: 120 }],
+            rows: [{ key: 'alice', name: 'Alice' }],
+        };
+        const dark = nativePalette({ mode: 'dark' });
+        const render = (borderColor?: string) =>
+            expandNativeComposites(
+                [{ type: 'table', key: 'table', props: { ...props, borderColor } }],
+                new Map(),
+                vi.fn(),
+                dark,
+            ).nodes;
+        const themed = render();
+        const header = themed.find((node) => node.key.endsWith(':table:header:background'));
+        const border = themed.find((node) => node.key.endsWith(':table:header:v-border:name'));
+        expect(header?.props.color).toBe(dark['--canvas-ui-table-header-background']);
+        expect(border?.props.color).toBe(dark['--canvas-ui-table-border']);
+        const custom = render('#123456');
+        expect(
+            custom.find((node) => node.key.endsWith(':table:header:v-border:name'))?.props.color,
+        ).toBe('#123456');
+    });
+
     it('lays out table cells and glass tabs as individually interactive controls', () => {
         const update = vi.fn();
         const { nodes } = expandNativeComposites(
@@ -2235,6 +2331,60 @@ describe('React Native WebGPU scene', () => {
         expect(update).toHaveBeenCalledWith('table', { keys: ['alice'] });
         hitTestNativeButton(frame.buttons, 130, 310)?.onClick?.();
         expect(update).toHaveBeenCalledWith('tabs', { selected: 'B' });
+    });
+
+    it('applies table header alignment without changing native body alignment', () => {
+        const { nodes } = expandNativeComposites(
+            [
+                {
+                    type: 'table',
+                    key: 'table',
+                    props: {
+                        width: 300,
+                        height: 100,
+                        columns: [
+                            { key: 'name', title: 'Name', width: 100, headerAlign: 'center' },
+                            { key: 'score', title: 'Score', width: 100, headerAlign: 'right' },
+                        ],
+                        rows: [{ key: 'a', name: 'Alice', score: 95 }],
+                    },
+                },
+            ],
+            new Map(),
+            vi.fn(),
+        );
+        const frame = createNativeCanvasFrame(nodes, 300, 100);
+        expect(frame.textLayers.find((layer) => layer.text === 'Name')?.textAlign).toBe('center');
+        expect(frame.textLayers.find((layer) => layer.text === 'Score')?.textAlign).toBe('right');
+        expect(frame.textLayers.find((layer) => layer.text === 'Alice')?.textAlign).toBe('left');
+    });
+
+    it('uses compact table heights for native headers and rows', () => {
+        const { nodes } = expandNativeComposites(
+            [
+                {
+                    type: 'table',
+                    key: 'table',
+                    props: {
+                        width: 200,
+                        height: 100,
+                        compact: true,
+                        columns: [{ key: 'name', title: 'Name', width: 120 }],
+                        rows: [
+                            { key: 'a', name: 'Alice' },
+                            { key: 'b', name: 'Bob' },
+                        ],
+                    },
+                },
+            ],
+            new Map(),
+            vi.fn(),
+        );
+        const header = nodes.find((node) => node.key.endsWith(':table:header:background'));
+        const alice = nodes.find((node) => node.props.text === 'Alice');
+        const bob = nodes.find((node) => node.props.text === 'Bob');
+        expect(header?.props.height).toBe(32);
+        expect(Number(bob?.props.y) - Number(alice?.props.y)).toBeCloseTo(32);
     });
 
     it('uses the shared GlassCard defaults and keeps explicit dimensions', () => {
@@ -2703,6 +2853,66 @@ describe('React Native WebGPU scene', () => {
         first.buttons[0].onClick?.();
         hitTestNativeButton(render().buttons, 50, 49)?.onClick?.();
         expect(onSelect).toHaveBeenCalledWith('leaf', leaf);
+    });
+
+    it('uses the menu palette in native composites while preserving explicit colors', () => {
+        const theme = { mode: 'dark', color: 'green' } as const;
+        const palette = nativePalette(theme);
+        const lightPalette = nativePalette({ mode: 'light', color: 'green' });
+        const bluePalette = nativePalette({ mode: 'dark', color: 'blue' });
+        expect(palette['--canvas-ui-menu-background']).not.toBe(
+            lightPalette['--canvas-ui-menu-background'],
+        );
+        expect(palette['--canvas-ui-menu-selected']).not.toBe(
+            bluePalette['--canvas-ui-menu-selected'],
+        );
+        expect(palette['--canvas-ui-menu-selected-background']).not.toBe(
+            bluePalette['--canvas-ui-menu-selected-background'],
+        );
+        const items = [
+            { key: 'selected', label: 'Selected' },
+            { key: 'normal', label: 'Normal' },
+            { key: 'disabled', label: 'Disabled', disabled: true },
+        ];
+        const render = (props: React.ComponentProps<typeof Menu>) =>
+            expandNativeComposites(
+                compileChildren(React.createElement(Menu, props)),
+                new Map(),
+                vi.fn(),
+                palette,
+            ).nodes;
+        const themed = render({ items, selectedKey: 'selected' });
+        const find = (nodes: typeof themed, suffix: string) =>
+            nodes.find((node) => node.key.endsWith(suffix))?.props;
+        expect(find(themed, ':background')?.color).toBe(palette['--canvas-ui-menu-background']);
+        expect(find(themed, ':border')?.color).toBe(palette['--canvas-ui-menu-border']);
+        expect(find(themed, ':row:selected')).toMatchObject({
+            fontColor: palette['--canvas-ui-menu-selected'],
+            backgroundColor: palette['--canvas-ui-menu-selected-background'],
+            pressedBackgroundColor: palette['--canvas-ui-menu-hover-background'],
+        });
+        expect(find(themed, ':row:normal')?.fontColor).toBe(palette['--canvas-ui-menu-color']);
+        expect(find(themed, ':row:disabled')?.fontColor).toBe(palette['--canvas-ui-menu-disabled']);
+        const custom = render({
+            items,
+            selectedKey: 'selected',
+            backgroundColor: '#010101',
+            textColor: '#020202',
+            selectedColor: '#030303',
+            selectedBackgroundColor: '#040404',
+            hoverBackgroundColor: '#050505',
+            disabledColor: '#060606',
+            borderColor: '#070707',
+        });
+        expect(find(custom, ':background')?.color).toBe('#010101');
+        expect(find(custom, ':border')?.color).toBe('#070707');
+        expect(find(custom, ':row:selected')).toMatchObject({
+            fontColor: '#030303',
+            backgroundColor: '#040404',
+            pressedBackgroundColor: '#050505',
+        });
+        expect(find(custom, ':row:normal')?.fontColor).toBe('#020202');
+        expect(find(custom, ':row:disabled')?.fontColor).toBe('#060606');
     });
 
     it('limits damage to changed geometry including removed pixels at device scale', () => {

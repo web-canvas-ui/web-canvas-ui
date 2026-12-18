@@ -21,6 +21,7 @@ import type { Transform } from '../types';
 import { nativeLocalPoint, nativePoint } from './transform';
 import { nativeThemeTokens } from './theme-tokens';
 import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-components/glass-theme';
+import { glassGradient } from '../glass-components/glass-options';
 
 export type NativeCanvasKind =
     | 'rect'
@@ -559,6 +560,26 @@ function glassTrackColor(color: string): [number, number, number, number] {
     return rgba;
 }
 
+function applyGlassOptions(
+    vertices: number[],
+    start: number,
+    props: Record<string, unknown>,
+): void {
+    const gradient = glassGradient(props.gradient);
+    const from = gradient && colorToRgba(gradient.from);
+    const to = gradient && colorToRgba(gradient.to);
+    for (let i = start; i < vertices.length; i += FLOATS_PER_VERTEX) {
+        if (props.frosted === true) vertices[i + 11] += 2;
+        if (from && to) {
+            vertices[i + 11] += 4;
+            const t = (vertices[i + 6] / vertices[i + 8] + vertices[i + 7] / vertices[i + 9]) / 2;
+            for (let channel = 0; channel < 4; channel++) {
+                vertices[i + 2 + channel] = from[channel] + (to[channel] - from[channel]) * t;
+            }
+        }
+    }
+}
+
 function createTextLayer(
     node: NativeCanvasNode,
     x: number,
@@ -628,7 +649,13 @@ function createTextLayer(
         color: stringProp(
             props,
             button ? 'fontColor' : 'color',
-            glassButton ? '#1e293b' : button ? DEFAULT_BUTTON_TEXT_COLOR : '#333333',
+            glassButton
+                ? '#1e293b'
+                : button && props._paginationButton === true && props._paginationSelected !== true
+                  ? nativeThemeTokens.base['--canvas-ui-text-color']
+                  : button
+                    ? DEFAULT_BUTTON_TEXT_COLOR
+                    : '#333333',
         ),
         textAlign:
             align === 'left' || align === 'center' || align === 'right'
@@ -958,6 +985,7 @@ export function createNativeCanvasFrame(
             const input = createInputLayer(node, x, y, numberProp(props, 'width', 200), order);
             if (node.type === 'glassInput' && !input.hidden) {
                 input.borderRadius = numberProp(props, 'borderRadius', input.height / 2);
+                const glassStart = vertices.length;
                 appendRoundedRect(
                     vertices,
                     x,
@@ -971,6 +999,7 @@ export function createNativeCanvasFrame(
                     true,
                     1,
                 );
+                applyGlassOptions(vertices, glassStart, props);
                 input.backgroundColor = 'transparent';
                 input.borderColor = stringProp(props, 'borderColor', 'transparent');
                 input.focusBorderColor = stringProp(props, 'focusBorderColor', '#ffffffcc');
@@ -1178,6 +1207,7 @@ export function createNativeCanvasFrame(
             const checked = controlled
                 ? props.checked === true
                 : (switchValues[node.key] ?? props.defaultChecked === true);
+            const trackStart = vertices.length;
             appendRoundedRect(
                 vertices,
                 x,
@@ -1204,9 +1234,11 @@ export function createNativeCanvasFrame(
                       ),
                 canvasWidth,
                 canvasHeight,
-                false,
+                glass && props.frosted === true,
                 1,
             );
+            if (glass && props.frosted === true)
+                applyGlassOptions(vertices, trackStart, { frosted: true });
             const thumbSize = Math.max(1, Math.min(width, height) - 6);
             if (glass)
                 lenses.push({
@@ -1215,6 +1247,7 @@ export function createNativeCanvasFrame(
                     target: checked ? 1 : 0,
                     step: (2 * (width - height)) / canvasWidth,
                 });
+            const glassStart = vertices.length;
             appendRoundedRect(
                 vertices,
                 x + (checked ? width - thumbSize - 3 : 3),
@@ -1228,6 +1261,7 @@ export function createNativeCanvasFrame(
                 glass,
                 1,
             );
+            if (glass) applyGlassOptions(vertices, glassStart, { ...props, frosted: false });
             switches.push({
                 key: node.key,
                 order,
@@ -1319,6 +1353,7 @@ export function createNativeCanvasFrame(
             const thumbX = x + thumbRadius + Math.max(0, width - thumbRadius * 2) * ratio;
             const inset = thumbRadius;
             const trackHeight = glass ? Math.min(10, height / 2) : 6;
+            const trackStart = vertices.length;
             appendRoundedRect(
                 vertices,
                 x + inset,
@@ -1329,9 +1364,11 @@ export function createNativeCanvasFrame(
                 colorToRgba(stringProp(props, 'trackColor', glass ? '#505a6938' : '#f0f0f0')),
                 canvasWidth,
                 canvasHeight,
-                false,
+                glass && props.frosted === true,
                 1,
             );
+            if (glass && props.frosted === true)
+                applyGlassOptions(vertices, trackStart, { frosted: true });
             appendRoundedRect(
                 vertices,
                 x + inset,
@@ -1370,6 +1407,7 @@ export function createNativeCanvasFrame(
                 );
             }
             const inner = glass ? thumbRadius : Math.max(0, thumbRadius - 0.5);
+            const glassStart = vertices.length;
             appendRoundedRect(
                 vertices,
                 thumbX - inner,
@@ -1383,6 +1421,7 @@ export function createNativeCanvasFrame(
                 glass,
                 1,
             );
+            if (glass) applyGlassOptions(vertices, glassStart, { ...props, frosted: false });
             sliders.push({
                 key: node.key,
                 order,
@@ -1487,6 +1526,7 @@ export function createNativeCanvasFrame(
                     : stringProp(props, 'borderColor', '#d9d9d9');
                 const indicatorY = optionY + optionHeight / 2 - 8;
                 const radius = radio ? 8 : 3;
+                const glassStart = vertices.length;
                 appendRoundedRect(
                     vertices,
                     optionX + 1,
@@ -1500,6 +1540,7 @@ export function createNativeCanvasFrame(
                     glass,
                     1,
                 );
+                if (glass) applyGlassOptions(vertices, glassStart, props);
                 if (!glass) {
                     appendRoundedRect(
                         vertices,
@@ -1695,6 +1736,7 @@ export function createNativeCanvasFrame(
                 'height',
                 node.type === 'dialog' ? 160 : node.type === 'glassCard' ? 180 : 40,
             );
+            const glassStart = vertices.length;
             appendRoundedRect(
                 vertices,
                 x,
@@ -1718,6 +1760,7 @@ export function createNativeCanvasFrame(
                 node.type === 'glassCard',
                 1,
             );
+            if (node.type === 'glassCard') applyGlassOptions(vertices, glassStart, props);
             const label = createTextLayer(
                 node,
                 x + 12,
@@ -1766,6 +1809,11 @@ export function createNativeCanvasFrame(
         const growY = motion ? height * (motion.value * 0.18 - wobble) : 0;
 
         if (node.type !== 'text') {
+            const neutralPagination =
+                button && props._paginationButton === true && props._paginationSelected !== true;
+            const buttonBackground = neutralPagination
+                ? nativeThemeTokens.base['--canvas-ui-dropdown-background']
+                : DEFAULT_BUTTON_COLOR;
             const color = glassButton
                 ? colorToRgba(
                       props.disabled === true ? '#ffffff12' : pressed ? '#ffffff50' : '#ffffff24',
@@ -1773,8 +1821,12 @@ export function createNativeCanvasFrame(
                 : button
                   ? colorToRgba(
                         pressedKey === node.key
-                            ? stringProp(props, 'pressedBackgroundColor', PRESSED_BUTTON_COLOR)
-                            : stringProp(props, 'backgroundColor', DEFAULT_BUTTON_COLOR),
+                            ? stringProp(
+                                  props,
+                                  'pressedBackgroundColor',
+                                  neutralPagination ? buttonBackground : PRESSED_BUTTON_COLOR,
+                              )
+                            : stringProp(props, 'backgroundColor', buttonBackground),
                     )
                   : colorToRgba(stringProp(props, 'color', DEFAULT_RECT_COLOR));
             const radius = numberProp(
@@ -1782,6 +1834,7 @@ export function createNativeCanvasFrame(
                 button ? 'borderRadius' : 'radius',
                 glassButton ? height / 2 : button ? 6 : 0,
             );
+            const glassStart = vertices.length;
             appendRoundedRect(
                 vertices,
                 x - growX / 2,
@@ -1795,7 +1848,12 @@ export function createNativeCanvasFrame(
                 glassButton || props._glass === true,
                 glassButton && pressed ? 0.975 : 1,
             );
-            if (node.type === 'rect' || (node.type === 'button' && props.borderColor)) {
+            if (glassButton || props._glass === true)
+                applyGlassOptions(vertices, glassStart, props);
+            if (
+                node.type === 'rect' ||
+                (node.type === 'button' && (props.borderColor || neutralPagination))
+            ) {
                 appendStroke(
                     vertices,
                     x,
@@ -1803,7 +1861,13 @@ export function createNativeCanvasFrame(
                     width,
                     height,
                     radius,
-                    node.type === 'button' ? { stroke: props.borderColor } : props,
+                    node.type === 'button'
+                        ? {
+                              stroke:
+                                  props.borderColor ??
+                                  nativeThemeTokens.base['--canvas-ui-dropdown-border'],
+                          }
+                        : props,
                     canvasWidth,
                     canvasHeight,
                 );
@@ -1893,7 +1957,7 @@ export function createNativeCanvasFrame(
                 );
                 vertices[i] = (point.x / canvasWidth) * 2 - 1;
                 vertices[i + 1] = 1 - (point.y / canvasHeight) * 2;
-                if (vertices[i + 11] > 0.5) vertices[i + 11] = 2;
+                if (vertices[i + 11] > 0.5) vertices[i + 11] += 1;
             }
         }
         const attach = (layers: NativeTransformed[], start: number) => {

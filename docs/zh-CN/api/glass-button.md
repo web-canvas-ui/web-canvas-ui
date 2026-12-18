@@ -6,6 +6,13 @@ title: 'GlassButton'
 {% raw %}
 # `<GlassButton>`
 
+| 玻璃表面属性 | 类型                           | 默认值  | 说明                                         |
+| ------------ | ------------------------------ | ------- | -------------------------------------------- |
+| `frosted`    | `boolean`                      | `false` | 模糊背景，不产生折射变形。                   |
+| `gradient`   | `{ from: string; to: string }` | —       | 表面对角渐变，使用可带透明度的十六进制颜色。 |
+
+详情参见[玻璃表面选项](common.html#glass-surface)。
+
 Canvas 2D 绘制的玻璃风格按钮，支持[通用属性](common.html)，复用
 [Button](button.html) 的点击、键盘、禁用以及 Form 提交/重置行为。
 

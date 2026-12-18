@@ -138,7 +138,7 @@ describe('Vue Canvas', () => {
                 columns: [],
                 rows: [],
                 'selected-row-keys': ['a'],
-                'header-height': 42,
+                compact: true,
                 'border-color': '#123456',
                 'border-width': 3,
                 'show-row-border': true,
@@ -155,7 +155,7 @@ describe('Vue Canvas', () => {
         ]);
         expect(table.props).toMatchObject({
             selectedRowKeys: ['a'],
-            headerHeight: 42,
+            compact: true,
             borderColor: '#123456',
             borderWidth: 3,
             showRowBorder: true,

@@ -35,6 +35,7 @@ import {
     pointerLeave,
     pointerMove,
     pointerUp,
+    refreshTableHover,
     wheel,
 } from './engine/interaction';
 import { invalidateThemeColors, number } from './components/draw-utils';
@@ -303,6 +304,7 @@ export class CanvasEngine {
         syncVideos(this.core, this.state);
         // Layout and resource synchronization can temporarily remove and reapply computed props.
         if (reconcileState) discardTransientReconcileChanges(this.scene, reconcileState);
+        refreshTableHover(this.core, this.state);
         this.syncAccessibility();
     }
 

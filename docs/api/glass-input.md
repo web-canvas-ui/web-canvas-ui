@@ -6,6 +6,13 @@ title: 'GlassInput'
 {% raw %}
 # `<GlassInput>`
 
+| Glass surface prop | Type                           | Default | Description                                                |
+| ------------------ | ------------------------------ | ------- | ---------------------------------------------------------- |
+| `frosted`          | `boolean`                      | `false` | Blur the backdrop without refraction.                      |
+| `gradient`         | `{ from: string; to: string }` | —       | Diagonal surface tint; use hex colors with optional alpha. |
+
+See [glass surface options](common.html#glass-surface) for details.
+
 A glass text input with a refractive background and a glass-highlight focus border by default.
 Editing, selection, composition, form integration and accessibility follow [Input](input.html).
 

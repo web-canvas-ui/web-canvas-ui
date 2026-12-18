@@ -1,6 +1,6 @@
 import { sceneNodesByType, type SceneNode } from '../scene';
 import { stepGlassHover } from '../glass-components/spring';
-import type { CanvasPointerEvent, CanvasWheelEvent } from '../types';
+import type { CanvasEventTarget, CanvasPointerEvent, CanvasWheelEvent } from '../types';
 import type { CustomDrawClickEvent } from '../components/CustomDraw';
 import { number, measureTextWidth } from '../components/draw-utils';
 import { toggleSwitch } from '../components/Switch';
@@ -21,15 +21,11 @@ import {
     choiceOptions,
     radioSelection,
 } from '../components/ChoiceGroup';
-import {
-    glassTabAt,
-    glassTabLensContains,
-    glassTabsSize,
-    selectGlassTab,
-} from '../glass-components/GlassTabs';
+import { glassTabAt, glassTabsSize, selectGlassTab } from '../glass-components/GlassTabs';
 import { tabKeyAt } from '../components/Tabs';
 import { clearDropdown, dropdownMetrics, selectDropdownOption } from '../components/Dropdown';
 import { sliderValueAt } from '../components/Slider';
+import { tableCellHeight } from '../components/Table';
 import { chooseUploadFiles, removeUploadFile, uploadRowAt } from './uploads';
 import { toggleCollapseKeys } from '../components/Collapse';
 import {
@@ -193,6 +189,15 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         const option = glassTabAt(node.props, x, y);
         if (!option || option.disabled || state.activeGlassTabs) return;
         state.activeGlassTabs = { node, pointerId: event.pointerId, x, moved: false };
+        setGlassButtonHoverTarget(state, node, 1);
+        const count = choiceOptions(node.props.options).length;
+        const { width } = glassTabsSize(node.props);
+        const index = Math.max(0, Math.min(count - 1, (x / width) * count - 0.5));
+        node.setProps({
+            _glassPosition: index,
+            _glassDragPosition: index,
+            _glassVelocity: 0,
+        });
     } else if (isCheckboxKind(node.type)) {
         const option = choiceAt(node.props, x, y);
         if (!option || option.disabled) return;
@@ -326,10 +331,12 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         updateGlassButtonHover(state, hit?.node ?? null, hit?.x, hit?.y);
         updateDropdownHover(state, hit);
         updateMenuHover(state, hit);
+        updateTableHover(core, state, event.currentTarget, event.clientX, event.clientY, hit);
     } else {
         state.glassTabsPointer = null;
         updateGlassButtonHover(state, null);
         clearMenuHover(state);
+        clearTableHover(state);
     }
     if (event.pointerType !== 'touch' && !state.activeVideo)
         updateVideoHover(state, hit?.node ?? null);
@@ -448,6 +455,15 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
                     active.scrollTop +
                         ((localPosition.y - active.pointerY) * metrics.maxScroll) / trackRange,
                 );
+                if (event.pointerType !== 'touch')
+                    updateTableHover(
+                        core,
+                        state,
+                        event.currentTarget,
+                        event.clientX,
+                        event.clientY,
+                        findHit(core, event.currentTarget, event.clientX, event.clientY),
+                    );
             }
         }
         return;
@@ -498,6 +514,7 @@ export function pointerUp(
     const glassTabs = state.activeGlassTabs;
     if (glassTabs?.pointerId === event.pointerId) {
         state.activeGlassTabs = null;
+        setGlassButtonHoverTarget(state, glassTabs.node, 0);
         glassTabs.node.setProps({ _glassDragPosition: undefined });
         if (!cancelled && hit?.node === glassTabs.node) {
             const option = glassTabAt(glassTabs.node.props, hit.x, hit.y);
@@ -695,11 +712,7 @@ function updateGlassButtonHover(
             (node?.type === 'glassSlider' &&
                 x !== undefined &&
                 y !== undefined &&
-                (state.activeSlider === node || glassSliderThumbContains(node.props, x, y))) ||
-            (node?.type === 'glassTabs' &&
-                x !== undefined &&
-                y !== undefined &&
-                glassTabLensContains(node, x, y)))
+                (state.activeSlider === node || glassSliderThumbContains(node.props, x, y))))
             ? node
             : null;
     if (state.hoveredGlassButton === next) return;
@@ -899,12 +912,66 @@ function clearMenuHover(state: EngineState): void {
     state.hoveredMenu = null;
 }
 
+function clearTableHover(state: EngineState): void {
+    state.hoveredTable?.background.setProps({ color: 'transparent' });
+    state.hoveredTable = null;
+}
+
+function updateTableHover(
+    core: EngineCore,
+    state: EngineState,
+    canvas: CanvasEventTarget,
+    clientX: number,
+    clientY: number,
+    hit: { node: SceneNode; x: number; y: number } | null,
+): void {
+    let body = hit?.node ?? null;
+    while (body && !(body.type === 'scrollView' && body.parent?.type === 'table'))
+        body = body.parent;
+    const point = body ? localPoint(core, canvas, clientX, clientY, body) : null;
+    const metrics = body ? gridScrollbarMetrics(body.props) : null;
+    const rowHeight = tableCellHeight(body?.parent?.props.compact);
+    const row =
+        body &&
+        point &&
+        metrics &&
+        point.x >= 0 &&
+        point.x < (metrics.maxScroll > 0 ? metrics.trackX : metrics.width) &&
+        point.y >= 0 &&
+        point.y < metrics.height
+            ? body.children.find((child) => {
+                  const y = number(child.props.y, 0);
+                  return child.type === 'group' && point.y >= y && point.y < y + rowHeight;
+              })
+            : undefined;
+    const background = row?.children.find((child) => child.props._tablePart === 'hover');
+    if (state.hoveredTable?.background !== background) clearTableHover(state);
+    if (background) {
+        if (background.props.color !== undefined) background.setProps({ color: undefined });
+        state.hoveredTable = { background, canvas, clientX, clientY };
+    }
+}
+
+export function refreshTableHover(core: EngineCore, state: EngineState): void {
+    const hover = state.hoveredTable;
+    if (!hover) return;
+    updateTableHover(
+        core,
+        state,
+        hover.canvas,
+        hover.clientX,
+        hover.clientY,
+        findHit(core, hover.canvas, hover.clientX, hover.clientY),
+    );
+}
+
 export function pointerLeave(state: EngineState, pointerType: string): void {
     if (pointerType !== 'touch') {
         state.glassTabsPointer = null;
         updateGlassButtonHover(state, null);
         clearDropdownHover(state);
         clearMenuHover(state);
+        clearTableHover(state);
         if (!state.activeVideo) setHoveredVideo(state, null);
     }
 }
@@ -999,6 +1066,15 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
                 const scrollTop = number(grid.props._scrollTop, 0) + (deltaY * a) / determinant;
                 const moved = setGridScroll(core, state, grid, scrollTop);
                 if (moved || grid.type === 'grid') {
+                    if (moved && grid.type === 'scrollView' && grid.parent?.type === 'table')
+                        updateTableHover(
+                            core,
+                            state,
+                            event.currentTarget,
+                            event.clientX,
+                            event.clientY,
+                            findHit(core, event.currentTarget, event.clientX, event.clientY),
+                        );
                     event.preventDefault();
                     return;
                 }

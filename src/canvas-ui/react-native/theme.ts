@@ -34,11 +34,20 @@ export function applyNativeTheme(
         let defaults: Record<string, unknown> = {};
         switch (node.type) {
             case 'button':
-                defaults = {
-                    backgroundColor: palette['--canvas-ui-button-background'],
-                    pressedBackgroundColor: palette['--canvas-ui-button-pressed-background'],
-                    fontColor: palette['--canvas-ui-button-color'],
-                };
+                defaults =
+                    node.props._paginationButton === true && node.props._paginationSelected !== true
+                        ? {
+                              backgroundColor: palette['--canvas-ui-dropdown-background'],
+                              pressedBackgroundColor: palette['--canvas-ui-dropdown-background'],
+                              borderColor: palette['--canvas-ui-dropdown-border'],
+                              fontColor: palette['--canvas-ui-text-color'],
+                          }
+                        : {
+                              backgroundColor: palette['--canvas-ui-button-background'],
+                              pressedBackgroundColor:
+                                  palette['--canvas-ui-button-pressed-background'],
+                              fontColor: palette['--canvas-ui-button-color'],
+                          };
                 break;
             case 'upload':
                 defaults = {

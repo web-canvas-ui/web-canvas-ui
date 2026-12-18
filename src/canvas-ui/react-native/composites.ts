@@ -176,7 +176,12 @@ export function expandNativeComposites(
                         : entries.find((entry) => entry.id === requested);
                 const size = width / entries.length;
                 if (glass) {
-                    add('rect', 'track', { radius: height / 2, color: '#505a692e' });
+                    add('rect', 'track', {
+                        radius: height / 2,
+                        color: '#505a692e',
+                        _glass: p.frosted === true,
+                        frosted: p.frosted,
+                    });
                     if (selected || state?.dragPosition !== undefined) {
                         const index =
                             state?.dragPosition ?? entries.findIndex((entry) => entry === selected);
@@ -188,6 +193,7 @@ export function expandNativeComposites(
                             radius: height / 2,
                             color: '#ffffff55',
                             _glass: true,
+                            gradient: p.gradient,
                             _glassPosition: index,
                             _glassDragging: state?.dragPosition !== undefined,
                             _glassStep: size,
@@ -442,24 +448,24 @@ export function expandNativeComposites(
                 add('rect', 'border', {
                     width: metrics.width,
                     height: metrics.height,
-                    color: menu.borderColor ?? palette['--canvas-ui-collapse-border'],
+                    color: menu.borderColor ?? palette['--canvas-ui-menu-border'],
                 });
                 add('rect', 'background', {
                     x: x + 1,
                     y: y + 1,
                     width: metrics.width - 2,
                     height: metrics.height - 2,
-                    color: menu.backgroundColor ?? surface,
+                    color: menu.backgroundColor ?? palette['--canvas-ui-menu-background'],
                 });
                 metrics.rows.forEach(({ item, depth, hasChildren }, i) => {
                     if (i * itemHeight >= metrics.height) return;
                     const disabled = menu.disabled || item.disabled;
                     const active = selectedKeys.has(item.key);
                     const color = disabled
-                        ? (menu.disabledColor ?? palette['--canvas-ui-choice-disabled'])
+                        ? (menu.disabledColor ?? palette['--canvas-ui-menu-disabled'])
                         : active
-                          ? (menu.selectedColor ?? accent)
-                          : (menu.textColor ?? foreground);
+                          ? (menu.selectedColor ?? palette['--canvas-ui-menu-selected'])
+                          : (menu.textColor ?? palette['--canvas-ui-menu-color']);
                     const rowY = y + i * itemHeight;
                     const icon = ICON_NAMES.find((name) => name === item.icon);
                     button(
@@ -489,9 +495,13 @@ export function expandNativeComposites(
                             height: Math.min(itemHeight, metrics.height - i * itemHeight) - 2,
                             fontSize: menu.fontSize ?? 14,
                             fontColor: color,
+                            pressedBackgroundColor:
+                                menu.hoverBackgroundColor ??
+                                palette['--canvas-ui-menu-hover-background'],
                             backgroundColor:
                                 active && !hasChildren
-                                    ? (menu.selectedBackgroundColor ?? `${accent}22`)
+                                    ? (menu.selectedBackgroundColor ??
+                                      palette['--canvas-ui-menu-selected-background'])
                                     : 'transparent',
                         },
                     );
@@ -520,7 +530,7 @@ export function expandNativeComposites(
                 validateTableProps(p);
                 const selected = p.selectedRowKeys ?? state?.keys ?? p.defaultSelectedRowKeys ?? [];
                 const sections = createTableChildren(
-                    { borderColor: palette['--canvas-ui-collapse-border'], ...p },
+                    { ...p, borderColor: p.borderColor ?? palette['--canvas-ui-table-border'] },
                     selected,
                     (keys) => {
                         if (p.selectedRowKeys === undefined) update(key, { keys });
@@ -529,6 +539,7 @@ export function expandNativeComposites(
                     0,
                 );
                 const cell = (child: VNode, path: string, top: number) => {
+                    if (child.props._tablePart === 'hover') return;
                     const left = number(child.props.x, 0);
                     const row = top + number(child.props.y, 0);
                     if (row >= height || left >= width) return;
@@ -553,7 +564,7 @@ export function expandNativeComposites(
                             width: Math.min(width - left, number(child.props.width, width)),
                             height: Math.min(remaining, number(child.props.height, 40)),
                             ...(child.key === 'background'
-                                ? { color: palette['--canvas-ui-collapse-header-background'] }
+                                ? { color: palette['--canvas-ui-table-header-background'] }
                                 : {}),
                         });
                     }

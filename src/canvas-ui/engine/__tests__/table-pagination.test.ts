@@ -44,6 +44,128 @@ function vnode(type: VNode['type'], props: Record<string, unknown>, key = 'compo
 }
 
 describe('table and pagination integration', () => {
+    it('keeps compact row hover, scrolling, and mode changes in sync', () => {
+        const { engine, canvas } = setup();
+        const props = {
+            width: 200,
+            height: 120,
+            columns: [{ key: 'name', title: 'Name', width: 120 }],
+            rows: Array.from({ length: 10 }, (_, i) => ({ key: String(i), name: `Row ${i}` })),
+            compact: true,
+        };
+        engine.update([vnode('table', props)]);
+        const body = engine.scene.children[0].children[1];
+        const background = (key: string) =>
+            body.children
+                .find((row) => row.props._rawKey === key)
+                ?.children.find((child) => child.props._tablePart === 'hover');
+        const move = (y: number) =>
+            engine.pointerMove({
+                currentTarget: canvas,
+                clientX: 60,
+                clientY: y,
+                pointerId: 1,
+                pointerType: 'mouse',
+                preventDefault: vi.fn(),
+            } as CanvasPointerEvent);
+        move(63);
+        expect(background('0')?.props.color).toBeUndefined();
+        move(65);
+        expect(background('0')?.props.color).toBe('transparent');
+        expect(background('1')?.props.color).toBeUndefined();
+        engine.wheel({
+            currentTarget: canvas,
+            clientX: 60,
+            clientY: 65,
+            deltaY: 10000,
+            preventDefault: vi.fn(),
+        });
+        expect(body.props._scrollTop).toBe(232);
+        expect(body.children.some((row) => row.props._rawKey === '9')).toBe(true);
+        engine.update([vnode('table', { ...props, compact: false })]);
+        expect(body.props.y).toBe(40);
+        expect(body.props.contentHeight).toBe(400);
+        engine.destroy();
+    });
+
+    it('updates header alignment when columns change', () => {
+        const { engine } = setup();
+        const props = {
+            width: 200,
+            height: 100,
+            columns: [{ key: 'name', title: 'Name', width: 120 }],
+            rows: [{ key: 'a', name: 'Alice' }],
+        };
+        engine.update([vnode('table', props)]);
+        const header = engine.scene.children[0].children[0];
+        const title = () => header.children.find((child) => child.props.text === 'Name');
+        expect(title()?.props.textAlign).toBeUndefined();
+        engine.update([
+            vnode('table', {
+                ...props,
+                columns: [{ ...props.columns[0], headerAlign: 'right' }],
+            }),
+        ]);
+        expect(title()?.props.textAlign).toBe('right');
+        engine.destroy();
+    });
+
+    it('highlights only the row under the mouse, including after scrolling or updating', () => {
+        const { engine, canvas } = setup();
+        const props = {
+            width: 200,
+            height: 120,
+            columns: [{ key: 'name', title: 'Name', width: 120 }],
+            rows: Array.from({ length: 10 }, (_, i) => ({ key: String(i), name: `Row ${i}` })),
+            selectable: true,
+        };
+        engine.update([vnode('table', props)]);
+        const body = engine.scene.children[0].children[1];
+        const background = (key: string) =>
+            body.children
+                .find((row) => row.props._rawKey === key)
+                ?.children.find((child) => child.props._tablePart === 'hover');
+        const move = (x: number, y: number, pointerType = 'mouse') =>
+            engine.pointerMove({
+                currentTarget: canvas,
+                clientX: x,
+                clientY: y,
+                pointerId: 1,
+                pointerType,
+                preventDefault: vi.fn(),
+            } as CanvasPointerEvent);
+        move(15, 60);
+        expect(background('0')?.props.color).toBeUndefined();
+        const revision = engine.scene.revision;
+        const hitRevision = engine.scene.hitRevision;
+        move(100, 65);
+        expect(engine.scene.revision).toBe(revision);
+        expect(engine.scene.hitRevision).toBe(hitRevision);
+        move(100, 100);
+        expect(background('0')?.props.color).toBe('transparent');
+        expect(background('1')?.props.color).toBeUndefined();
+        engine.update([vnode('table', { ...props, rows: [...props.rows] })]);
+        expect(background('1')?.props.color).toBeUndefined();
+        engine.wheel({
+            currentTarget: canvas,
+            clientX: 100,
+            clientY: 100,
+            deltaY: 40,
+            preventDefault: vi.fn(),
+        });
+        expect(background('1')?.props.color).toBe('transparent');
+        expect(background('2')?.props.color).toBeUndefined();
+        move(100, 20);
+        expect(background('2')?.props.color).toBe('transparent');
+        move(100, 60, 'touch');
+        expect(background('1')?.props.color).toBe('transparent');
+        move(100, 60);
+        expect(background('1')?.props.color).toBeUndefined();
+        engine.pointerLeave('mouse');
+        expect(background('1')?.props.color).toBe('transparent');
+        engine.destroy();
+    });
+
     it('keeps only nearby rows mounted while preserving selection and scroll bounds', () => {
         const { engine, canvas, click, snapshot } = setup();
         const change = vi.fn();

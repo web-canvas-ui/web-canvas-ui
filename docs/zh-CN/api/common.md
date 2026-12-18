@@ -26,6 +26,45 @@ React Native 画布绘制的颜色目前支持十六进制（`#RGB`、`#RRGGBB`�
 
 `CustomDraw` 和 `CanvasView` 目前仍为暂未实现。
 
+<a id="glass-surface"></a>
+
+### 玻璃表面
+
+所有 Glass 组件支持 `frosted?: boolean` 和 `gradient?: { from: string; to: string }`。
+`frosted` 默认为 `false`，开启后模糊之前绘制的 Canvas 背景，不再产生折射变形和深色边缘阴影；
+仍然只采样同一个 Canvas，不采样外部 DOM 或原生视图。显式传入的渐变颜色须使用
+`#RRGGBB` 或 `#RRGGBBAA`，可通过透明度保留背景。大多数组件默认没有渐变；
+共享 Canvas 渲染器中的 GlassSlider 和 GlassSwitch 默认使用主题色轨道渐变。
+
+共享 Canvas 渲染器中，GlassTabs 的渐变作用于背景，GlassSwitch 在开启时作用于轨道，
+GlassSlider 作用于已选轨道。Slider 渐变沿完整轨道从左向右绘制，其他玻璃表面渐变沿对角线绘制；
+GlassRadio 和 GlassCheckbox 的渐变作用于玻璃选中指示器。`frosted` 作用于 Slider 和 Switch
+的轨道以及 Tabs 的背景，不作用于滑块。React Native 当前将自定义渐变应用于镜片或滑块。
+
+请先绘制背景，再绘制玻璃组件。不透明的渐变色会遮住背景；颜色最后两位表示透明度
+（`00` 全透明，`ff` 不透明）。不支持的颜色格式会报错。玻璃效果需要采样并重绘背景，
+大量、大尺寸或持续动画的玻璃组件可能增加渲染开销。
+
+```tsx
+<Canvas width={400} height={220}>
+    <Rect width={400} height={220} color="#b6d2ef" />
+    <Circle x={100} y={70} radius={55} color="#a78bfa" />
+    <GlassCard
+        x={40}
+        y={30}
+        width={320}
+        height={160}
+        frosted
+        gradient={{ from: '#80caff55', to: '#f4a8d166' }}
+    >
+        <Text x={20} y={20} text="毛玻璃" />
+    </GlassCard>
+</Canvas>
+```
+
+Angular 使用输入绑定，例如 `[frosted]="true"` 和
+`[gradient]="{ from: '#80caff55', to: '#f4a8d166' }"`。
+
 ### 键盘与无障碍
 
 `Input`、`Textarea`、`DatePicker`、`Button`、`Upload`、`Switch`、`Radio`、`Checkbox`、`Slider` 和 `Dropdown` 支持键盘焦点和原生无障碍语义。通过交互组件的 `ariaLabel` 设置易理解的名称，例如 `<Switch ariaLabel="接收通知" />`；输入框未指定时使用 placeholder。表单错误会关联到字段的无障碍描述。

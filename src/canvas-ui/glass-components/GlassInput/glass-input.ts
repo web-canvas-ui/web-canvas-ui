@@ -3,9 +3,10 @@ import type { InputProps, InputDrawProps } from '../../components/Input';
 import { number } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
+import type { GlassSurfaceProps } from '../glass-options';
 
-export type GlassInputProps = Omit<InputProps, 'bgColor'>;
-export type GlassInputDrawProps = Omit<InputDrawProps, 'bgColor'>;
+export type GlassInputProps = Omit<InputProps, 'bgColor'> & GlassSurfaceProps;
+export type GlassInputDrawProps = Omit<InputDrawProps, 'bgColor'> & GlassSurfaceProps;
 
 export const GlassInput = createComponent<GlassInputProps>('glassInput');
 
@@ -22,6 +23,8 @@ export function drawGlassInput(
         borderRadius: number(props.borderRadius, 4),
         text: '',
         disabled: props.disabled,
+        frosted: props.frosted,
+        gradient: props.gradient,
     });
     drawInput(context, {
         ...props,

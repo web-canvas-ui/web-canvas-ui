@@ -2,12 +2,13 @@ import type { TransformProps } from '../../types';
 import type { ChoiceOption } from '../../components/ChoiceGroup';
 import type { FormControlProps } from '../../components/Form/form';
 import { choiceOptions, radioSelection } from '../../components/ChoiceGroup';
-import { roundRectPath, fitText, number, themeColor } from '../../components/draw-utils';
+import { fitText, number, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import type { SceneNode } from '../../scene';
 import { drawGlassButton } from '../GlassButton';
+import type { GlassSurfaceProps } from '../glass-options';
 
-export interface GlassTabsProps extends TransformProps, FormControlProps {
+export interface GlassTabsProps extends TransformProps, FormControlProps, GlassSurfaceProps {
     options: Array<string | ChoiceOption>;
     width?: number;
     height?: number;
@@ -81,13 +82,15 @@ export function drawGlassTabs(context: CanvasRenderingContext2D, props: GlassTab
     const itemWidth = width / options.length;
     const radius = height / 2;
     context.save();
-    context.beginPath();
-    roundRectPath(context, 0, 0, width, height, radius);
-    context.fillStyle = 'rgba(80, 90, 105, 0.18)';
-    context.fill();
-    context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    context.lineWidth = 1;
-    context.stroke();
+    drawGlassButton(context, {
+        width,
+        height,
+        borderRadius: radius,
+        text: '',
+        frosted: props.frosted,
+        gradient: props.gradient,
+        _reduceRefractionQuality: props._glassDragPosition !== undefined,
+    });
 
     const selected = options.findIndex((option) => option.value === props.value);
     const position = props._glassDragPosition ?? props._glassPosition ?? selected;
@@ -102,6 +105,7 @@ export function drawGlassTabs(context: CanvasRenderingContext2D, props: GlassTab
             text: '',
             _hoverProgress: props._hoverProgress,
             _hoverVelocity: props._hoverVelocity,
+            _subtleSurface: true,
             _reduceRefractionQuality:
                 props._glassDragPosition !== undefined || props._glassPosition !== selected,
         });

@@ -105,6 +105,67 @@ function measureInk(text: string): TextMetrics {
 }
 
 describe('static layer cache', () => {
+    it('repaints only affected table rows when the mouse hover changes', () => {
+        const { context } = makeContext();
+        context.lineWidth = 1;
+        Object.assign(context.canvas, {
+            width: 900,
+            height: 700,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 700 }),
+        });
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        engine.update([
+            {
+                type: 'table',
+                key: 'table',
+                props: {
+                    x: 100,
+                    y: 100,
+                    width: 200,
+                    height: 160,
+                    columns: [{ key: 'name', title: 'Name', width: 180 }],
+                    rows: [
+                        { key: 'a', name: 'A' },
+                        { key: 'b', name: 'B' },
+                    ],
+                },
+                children: [],
+            },
+        ]);
+        engine.setStaticCacheEnabled(true);
+        engine.render();
+        const hitRevision = engine.scene.hitRevision;
+        const move = (y: number) =>
+            engine.pointerMove({
+                currentTarget: context.canvas,
+                clientX: 120,
+                clientY: y,
+                pointerId: 1,
+                pointerType: 'mouse',
+                preventDefault: vi.fn(),
+            } as CanvasPointerEvent);
+        for (const y of [160, 200]) {
+            move(y);
+            expect(engine.scene.hitRevision).toBe(hitRevision);
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(
+                900 * 700 * 0.05,
+            );
+        }
+        engine.pointerLeave('mouse');
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(900 * 700 * 0.05);
+        engine.destroy();
+    });
+
     it('uses a full frame when the context cannot report its transform', () => {
         const { context } = makeContext();
         Object.defineProperty(context, 'getTransform', { value: undefined });
@@ -1099,9 +1160,10 @@ describe('static layer cache', () => {
         update(['a']);
         engine.render();
         expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
-        expect(engine.scene.children[0].children[1].children[0].children[0].props.value).toEqual([
-            'a',
-        ]);
+        const row = engine.scene.children[0].children[1].children[0];
+        expect(
+            row.children.find((child) => child.props._rawKey === 'selection')?.props.value,
+        ).toEqual(['a']);
         update(['a', 'b']);
         engine.render();
         expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');

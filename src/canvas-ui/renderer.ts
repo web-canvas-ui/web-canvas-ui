@@ -232,6 +232,7 @@ const STATIC_LAYER_TYPES = new Set<SceneNode['type']>([
 ]);
 const STATIC_LAYER_PIXEL_LIMIT = 8 * 1024 * 1024;
 const STATIC_LAYER_COUNT_LIMIT = 2;
+const TABLE_HOVER_PARTIAL_PROPS = new Set(['color']);
 const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
     'glassButton',
     'glassTabs',
@@ -908,7 +909,10 @@ export class CanvasRenderer {
                     return null;
                 repaintNodes.add(carousel);
             } else {
-                if (!node.paintOnlyDirty || !PARTIAL_REPAINT_TYPES.has(node.type)) return null;
+                const tableHover = node.type === 'rect' && node.props._tablePart === 'hover';
+                if (!node.paintOnlyDirty || (!PARTIAL_REPAINT_TYPES.has(node.type) && !tableHover))
+                    return null;
+                if (tableHover && !changedOnly(node, TABLE_HOVER_PARTIAL_PROPS)) return null;
                 for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
                     if (ancestor.selfDirty) return null;
                 }
@@ -1030,6 +1034,11 @@ export class CanvasRenderer {
                     width: width + padding * 2,
                     height: height + padding * 2,
                 };
+            } else if (node.type === 'rect' && node.props._tablePart === 'hover') {
+                const width = number(node.props.width, 0);
+                const height = number(node.props.height, 0);
+                if (width <= 0 || height <= 0) return null;
+                boundsLocal = { x: -1, y: -1, width: width + 2, height: height + 2 };
             } else if (node.type === 'pagination') {
                 const width = Math.max(
                     number(node.props._paginationWidth, 0),
@@ -1599,6 +1608,12 @@ export class CanvasRenderer {
         viewport?: Bounds,
     ): void {
         if (node.props.visible === false) return;
+        if (
+            node.type === 'rect' &&
+            node.props._tablePart === 'hover' &&
+            node.props.color === 'transparent'
+        )
+            return;
         if (node.type === 'dialog' || node.type === 'popoverContent') return;
         const parent = parentTransform ?? contextTransform(context);
         const transform = parent ? multiplyTransform(parent, node.props) : undefined;
@@ -1616,7 +1631,8 @@ export class CanvasRenderer {
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
         context.rotate(number(node.props.rotation, 0));
         context.scale(number(node.props.scaleX, 1), number(node.props.scaleY, 1));
-        if (node.props.disabled === true) context.globalAlpha *= DISABLED_OPACITY;
+        if (node.props.disabled === true && node.props._paginationCurrent !== true)
+            context.globalAlpha *= DISABLED_OPACITY;
 
         if (node.type === 'gridItem' && typeof node.props.backgroundColor === 'string') {
             drawGridItemBackground(context, node);

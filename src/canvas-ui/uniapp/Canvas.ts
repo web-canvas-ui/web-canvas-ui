@@ -25,6 +25,7 @@ import type {
 import { compileVueChildren } from './compile';
 import { overlayTextStyle } from '../input-bridge';
 import { measureTextareaLayout } from '../components/Input/textarea-layout';
+import { inputClearBounds } from '../components/Input/size';
 import { registerCanvasImageProvider } from '../image-assets';
 import { UniAppImageProvider } from './image-assets';
 import { nodeTransform } from '../engine/transform';
@@ -1264,7 +1265,11 @@ export const Canvas = defineComponent({
                     entry.props.value &&
                     !entry.props.disabled &&
                     !controlProps.readOnly
-                        ? { paddingRight: '24px' }
+                        ? {
+                              paddingRight: `${
+                                  entry.layout.width - inputClearBounds(entry.layout.width).x
+                              }px`,
+                          }
                         : {}),
                 },
             });

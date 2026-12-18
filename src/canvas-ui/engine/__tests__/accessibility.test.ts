@@ -265,6 +265,9 @@ describe('accessible control descriptors', () => {
         expect(
             snapshot().controls.find((control) => control.label === 'Clear Name')?.layout.height,
         ).toBe(37);
+        expect(
+            snapshot().controls.find((control) => control.label === 'Clear Name')?.layout,
+        ).toMatchObject({ width: 24, transform: [1, 0, 0, 1, 172, 0] });
         engine.update(tree(10, 3));
         expect(layouts.get('Name')?.height).toBe(47);
         expect(layouts.get('Notes')?.height).toBe(101);

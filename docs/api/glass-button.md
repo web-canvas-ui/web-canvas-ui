@@ -6,6 +6,13 @@ title: 'GlassButton'
 {% raw %}
 # `<GlassButton>`
 
+| Glass surface prop | Type                           | Default | Description                                                |
+| ------------------ | ------------------------------ | ------- | ---------------------------------------------------------- |
+| `frosted`          | `boolean`                      | `false` | Blur the backdrop without refraction.                      |
+| `gradient`         | `{ from: string; to: string }` | —       | Diagonal surface tint; use hex colors with optional alpha. |
+
+See [glass surface options](common.html#glass-surface) for details.
+
 A glass-style button drawn in Canvas 2D. Supports [common props](common.html) and the
 click, keyboard, disabled and Form submit/reset behavior of [Button](button.html).
 

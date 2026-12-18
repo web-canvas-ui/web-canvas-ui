@@ -6,6 +6,13 @@ title: 'GlassCheckbox'
 {% raw %}
 # `<GlassCheckbox>`
 
+| Glass surface prop | Type                           | Default | Description                                                  |
+| ------------------ | ------------------------------ | ------- | ------------------------------------------------------------ |
+| `frosted`          | `boolean`                      | `false` | Blur the indicator backdrop without refraction.              |
+| `gradient`         | `{ from: string; to: string }` | —       | Diagonal indicator tint; use hex colors with optional alpha. |
+
+See [glass surface options](common.html#glass-surface) for details.
+
 Glass checkbox group with refractive controls and centered spring hover scaling. Options,
 layout, disabled states, form integration and keyboard accessibility follow [Checkbox](choice.html).
 

@@ -11,18 +11,28 @@ export interface RectProps extends TransformProps {
     strokeWidth?: number;
 }
 
+type RectDrawProps = RectProps & {
+    _tablePart?: 'header' | 'border' | 'hover';
+};
+
 export const Rect = createComponent<RectProps>('rect');
 
-export function drawRect(context: CanvasRenderingContext2D, props: RectProps): void {
+export function drawRect(context: CanvasRenderingContext2D, props: RectDrawProps): void {
+    if (props._tablePart === 'hover' && props.color === 'transparent') return;
     const width = number(props.width, 100);
     const height = number(props.height, 40);
     const radius = Math.max(0, Math.min(number(props.radius, 0), width / 2, height / 2));
     context.beginPath();
     roundRectPath(context, 0, 0, width, height, radius);
-    context.fillStyle = string(
-        props.color,
-        themeColor(context, '--canvas-ui-rect-background', 'transparent'),
-    );
+    const fill =
+        props._tablePart === 'header'
+            ? themeColor(context, '--canvas-ui-table-header-background', '#f5f5f5')
+            : props._tablePart === 'hover'
+              ? themeColor(context, '--canvas-ui-table-row-hover-background', '#f5f5f5')
+              : props._tablePart === 'border'
+                ? themeColor(context, '--canvas-ui-table-border', '#e5e7eb')
+                : themeColor(context, '--canvas-ui-rect-background', 'transparent');
+    context.fillStyle = string(props.color, fill);
     context.fill();
     if (props.stroke) {
         context.strokeStyle = string(

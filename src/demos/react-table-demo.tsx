@@ -241,8 +241,6 @@ function TableDemo() {
                         selectable
                         selectedRowKeys={selectedKeys}
                         onSelectionChange={setSelectedKeys}
-                        rowHeight={44}
-                        headerHeight={44}
                         emptyText="No matching users"
                         borderColor={borderColor}
                         borderWidth={borderWidth}

@@ -3,6 +3,7 @@ import type { CanvasRenderer } from '../renderer';
 import type {
     CanvasFrameHandler,
     CanvasFrameNodeTransform,
+    CanvasEventTarget,
     CanvasUIEvent,
     InputLayout,
     TextControlProps,
@@ -176,6 +177,12 @@ export class EngineState {
     } | null = null;
     hoveredDropdown: SceneNode | null = null;
     hoveredMenu: SceneNode | null = null;
+    hoveredTable: {
+        background: SceneNode;
+        canvas: CanvasEventTarget;
+        clientX: number;
+        clientY: number;
+    } | null = null;
     /** The video node whose seek track is being scrubbed, mirroring the slider drag gesture. */
     activeVideo: SceneNode | null = null;
     hoveredVideo: SceneNode | null = null;

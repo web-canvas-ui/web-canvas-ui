@@ -1,10 +1,11 @@
 import type { SliderProps } from '../../components/Slider';
-import { roundRectPath, number, themeColor } from '../../components/draw-utils';
+import { number, roundRectPath } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
-import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-theme';
+import { glassGradient, glassThemeGradient, type GlassSurfaceProps } from '../glass-options';
 
-export type GlassSliderProps = Omit<SliderProps, 'trackColor' | 'activeColor' | 'thumbColor'>;
+export type GlassSliderProps = Omit<SliderProps, 'trackColor' | 'activeColor' | 'thumbColor'> &
+    GlassSurfaceProps;
 export type GlassSliderDrawProps = GlassSliderProps & {
     _hoverProgress?: number;
     _hoverVelocity?: number;
@@ -54,28 +55,39 @@ export function drawGlassSlider(
     if (!radius) return;
     const trackHeight = Math.min(10, height / 2);
     const trackWidth = Math.max(0, width - radius * 2);
+    const trackGradient = glassGradient(
+        props.gradient ?? glassThemeGradient(context, '--canvas-ui-slider-active', '#1677ff'),
+    );
     context.save();
-    context.beginPath();
-    roundRectPath(context, radius, y - trackHeight / 2, trackWidth, trackHeight, trackHeight / 2);
-    context.fillStyle = 'rgba(80, 90, 105, 0.22)';
-    context.fill();
-    context.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    context.lineWidth = 1;
-    context.stroke();
-    if (x > radius) {
-        context.beginPath();
-        roundRectPath(
-            context,
+    context.save();
+    context.translate(radius, y - trackHeight / 2);
+    drawGlassButton(context, {
+        width: trackWidth,
+        height: trackHeight,
+        borderRadius: trackHeight / 2,
+        text: '',
+        disabled: props.disabled,
+        frosted: props.frosted,
+        _subtleSurface: true,
+        _reduceRefractionQuality: props._dragProgress !== undefined && props._dragProgress > 0,
+    });
+    context.restore();
+    if (x > radius && trackGradient) {
+        const trackY = y - trackHeight / 2;
+        const progressGradient = context.createLinearGradient(
             radius,
-            y - trackHeight / 2,
-            x - radius,
-            trackHeight,
-            trackHeight / 2,
+            trackY,
+            radius + trackWidth,
+            trackY,
         );
-        context.fillStyle = themeColor(context, '--canvas-ui-slider-active', '#1677ff');
+        progressGradient.addColorStop(0, trackGradient.from);
+        progressGradient.addColorStop(1, trackGradient.to);
         context.save();
-        context.globalAlpha *= GLASS_ACTIVE_TRACK_OPACITY;
-        context.fill();
+        context.beginPath();
+        roundRectPath(context, radius, trackY, x - radius, trackHeight, trackHeight / 2);
+        context.clip();
+        context.fillStyle = progressGradient;
+        context.fillRect(radius, trackY, trackWidth, trackHeight);
         context.restore();
     }
     context.translate(x, y);

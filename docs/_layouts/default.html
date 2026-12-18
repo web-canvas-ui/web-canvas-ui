@@ -191,6 +191,9 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                         >{% if lang == 'zh-CN' %}例子{% else %}Examples{% endif %}</a
                     >
                     <h2>{% if lang == 'zh-CN' %}参考{% else %}Reference{% endif %}</h2>
+                    <a href="{{ prefix | append: '/components.html' | relative_url }}"
+                        >{% if lang == 'zh-CN' %}组件总览{% else %}Component gallery{% endif %}</a
+                    >
                     <a href="{{ prefix | append: '/api/index.html' | relative_url }}"
                         >{% if lang == 'zh-CN' %}组件与 API 索引{% else %}Component and API index{%
                         endif %}</a

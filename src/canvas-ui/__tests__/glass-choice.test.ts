@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { drawGlassRadio, drawGlassCheckbox } from '../glass-components/GlassChoice';
 import { drawGlassButton } from '../glass-components/GlassButton';
+import { drawGlassTabs } from '../glass-components/GlassTabs';
 
 vi.mock('../glass-components/GlassButton', () => ({ drawGlassButton: vi.fn() }));
 
@@ -11,6 +12,70 @@ afterEach(() => {
 });
 
 describe('glass choice drawing', () => {
+    it('draws a glass background with the gradient, separate from the selected lens', () => {
+        const context = {
+            canvas: {},
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(),
+            stroke: vi.fn(),
+            translate: vi.fn(),
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({ width: 10 })),
+        } as unknown as CanvasRenderingContext2D;
+        const gradient = { from: '#ff000080', to: '#0000ff80' };
+        drawGlassTabs(context, { options: ['A', 'B'], value: 'A', frosted: true, gradient });
+        expect(drawGlassButton).toHaveBeenNthCalledWith(
+            1,
+            context,
+            expect.objectContaining({
+                width: 192,
+                height: 40,
+                frosted: true,
+                gradient,
+            }),
+        );
+        expect(drawGlassButton).toHaveBeenNthCalledWith(
+            2,
+            context,
+            expect.objectContaining({
+                _subtleSurface: true,
+            }),
+        );
+        expect(drawGlassButton).not.toHaveBeenNthCalledWith(
+            2,
+            context,
+            expect.objectContaining({ frosted: true }),
+        );
+        expect(drawGlassButton).not.toHaveBeenNthCalledWith(
+            2,
+            context,
+            expect.objectContaining({ gradient }),
+        );
+        drawGlassTabs(context, {
+            options: ['A', 'B'],
+            value: 'A',
+            _glassDragPosition: 0.5,
+            _hoverProgress: 0.8,
+            _hoverVelocity: 0.2,
+        });
+        expect(drawGlassButton).toHaveBeenNthCalledWith(
+            4,
+            context,
+            expect.objectContaining({
+                _hoverProgress: 0.8,
+                _hoverVelocity: 0.2,
+            }),
+        );
+        expect(drawGlassButton).not.toHaveBeenNthCalledWith(
+            4,
+            context,
+            expect.objectContaining({ _externalHoverTransform: true }),
+        );
+    });
+
     it.each([
         ['radio', 8],
         ['checkbox', 3],
@@ -42,6 +107,8 @@ describe('glass choice drawing', () => {
             options: ['A', { label: 'B', value: 'B', disabled: true }],
             _glassHoverIndex: 0,
             _hoverProgress: 0.6,
+            frosted: true,
+            gradient: { from: '#ff000080', to: '#0000ff80' },
         };
         if (kind === 'radio') drawGlassRadio(context, { ...props, value: 'A' });
         else drawGlassCheckbox(context, { ...props, value: ['A'] });
@@ -52,6 +119,8 @@ describe('glass choice drawing', () => {
                 borderRadius: radius,
                 _hoverProgress: 0.6,
                 _externalHoverTransform: true,
+                frosted: true,
+                gradient: { from: '#ff000080', to: '#0000ff80' },
             }),
         );
         expect(drawGlassButton).toHaveBeenNthCalledWith(

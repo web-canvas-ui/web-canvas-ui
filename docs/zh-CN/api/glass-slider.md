@@ -6,6 +6,13 @@ title: 'GlassSlider'
 {% raw %}
 # `<GlassSlider>`
 
+| 玻璃表面属性 | 类型                           | 默认值                 | 说明                                       |
+| ------------ | ------------------------------ | ---------------------- | ------------------------------------------ |
+| `frosted`    | `boolean`                      | `false`                | 模糊玻璃轨道背景，不作用于圆形滑块。       |
+| `gradient`   | `{ from: string; to: string }` | 主题色，从透明到不透明 | 为已选轨道添加水平渐变，不作用于圆形滑块。 |
+
+详情参见[玻璃表面选项](common.html#glass-surface)。
+
 玻璃滑动条，滑块具有背景折射和悬停弹簧效果。数值与表单行为沿用
 [Slider](slider.html)。
 
@@ -29,8 +36,10 @@ title: 'GlassSlider'
 指针处理不等待画面绘制完成，绘制仍由 Canvas 帧循环统一调度。
 拖动期间以最新指针值为准，避免回传的受控值导致圆点回跳；松开后恢复外部数值更新。
 范围、步长和禁用状态的变更仍立即生效。
-所在虚拟网格不使用位图缓存。已选轨道使用半透明的 `--canvas-ui-slider-active` 主题色；
-轨道和滑块不提供普通 Slider 的颜色属性。
+所在虚拟网格不使用位图缓存。默认已选轨道渐变使用 `--canvas-ui-slider-active`，从透明过渡到不透明；
+渐变按轨道最大宽度绘制，并裁剪到滑块当前位置。可用自定义渐变覆盖。整条轨道为玻璃表面，
+圆形滑块不使用渐变；不提供普通 Slider 的颜色属性。以上轨道效果适用于共享 Canvas 渲染器；
+React Native 当前使用主题色绘制已选轨道，自定义渐变作用于圆形滑块。
 支持 React、Vue、Svelte、Angular 和 uni-app x；Angular 选择器为 `canvas-glass-slider`，
 可通过 `(valueChange)` 接收数值。
 {% endraw %}

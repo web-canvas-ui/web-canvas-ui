@@ -4,9 +4,11 @@ import { choiceOptions, optionLayoutWidth } from '../../components/ChoiceGroup';
 import { number, string, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
+import type { GlassSurfaceProps } from '../glass-options';
 
-export type GlassRadioProps = Omit<RadioProps, 'activeColor' | 'borderColor'>;
-export type GlassCheckboxProps = Omit<CheckboxProps, 'activeColor' | 'borderColor'>;
+export type GlassRadioProps = Omit<RadioProps, 'activeColor' | 'borderColor'> & GlassSurfaceProps;
+export type GlassCheckboxProps = Omit<CheckboxProps, 'activeColor' | 'borderColor'> &
+    GlassSurfaceProps;
 type HoverProps = { _glassHoverIndex?: number; _hoverProgress?: number; _hoverVelocity?: number };
 export type GlassRadioDrawProps = GlassRadioProps & HoverProps;
 export type GlassCheckboxDrawProps = GlassCheckboxProps & HoverProps;
@@ -48,6 +50,8 @@ function drawGlassChoice(
             borderRadius: kind === 'radio' ? 8 : 3,
             text: '',
             disabled: props.disabled || option.disabled,
+            frosted: props.frosted,
+            gradient: props.gradient,
             _hoverProgress: hover,
             _hoverVelocity: velocity,
             _externalHoverTransform: true,

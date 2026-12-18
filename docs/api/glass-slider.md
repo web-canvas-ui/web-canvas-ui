@@ -6,6 +6,13 @@ title: 'GlassSlider'
 {% raw %}
 # `<GlassSlider>`
 
+| Glass surface prop | Type                           | Default                            | Description                                            |
+| ------------------ | ------------------------------ | ---------------------------------- | ------------------------------------------------------ |
+| `frosted`          | `boolean`                      | `false`                            | Blur the glass track backdrop, not the thumb.          |
+| `gradient`         | `{ from: string; to: string }` | Theme color, transparent to opaque | Tint the active track segment, not the circular thumb. |
+
+See [glass surface options](common.html#glass-surface) for details.
+
 A glass slider with a refractive thumb. It uses the same value and form behavior as
 [Slider](slider.html), with a translucent track and a spring hover response on the thumb.
 
@@ -33,8 +40,12 @@ During dragging, the latest pointer value takes precedence over incoming control
 External value updates resume after release; range changes and disabling still apply immediately.
 As with GlassButton, the thumb samples earlier
 Canvas content rather than DOM elements. Its containing virtual grid cannot use bitmap caching.
-The filled track uses a translucent `--canvas-ui-slider-active` theme color; the track and thumb do not
-accept the standard Slider's color props.
+The default active-track gradient uses `--canvas-ui-slider-active`, from transparent to opaque. The
+gradient spans the full track width and is clipped to the colored portion as the thumb moves. A
+custom gradient overrides it. The full track is a glass surface and the circular thumb has no
+gradient. The standard Slider color props are not supported. These track effects apply to the
+shared Canvas renderer; React Native currently uses a theme-colored active track and applies the
+custom gradient to the thumb.
 React, Vue, Svelte, Angular, and uni-app x are supported; the Angular selector is `canvas-glass-slider`,
 and `(valueChange)` emits the value.
 {% endraw %}

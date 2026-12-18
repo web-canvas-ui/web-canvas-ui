@@ -19,10 +19,17 @@ describe('GlassInput drawing', () => {
             cursorPos: 3,
             _scrollLeft: 5,
             clearable: true,
+            frosted: true,
+            gradient: { from: '#ff000080', to: '#0000ff80' },
         });
         expect(drawGlassButton).toHaveBeenCalledWith(
             context,
-            expect.objectContaining({ width: 240, text: '' }),
+            expect.objectContaining({
+                width: 240,
+                text: '',
+                frosted: true,
+                gradient: { from: '#ff000080', to: '#0000ff80' },
+            }),
         );
         expect(vi.mocked(drawGlassButton).mock.calls[0][1].height).toBeCloseTo(34.9);
         expect(drawInput).toHaveBeenCalledWith(

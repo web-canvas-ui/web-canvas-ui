@@ -12,6 +12,8 @@ with their indicators aligned to the right. Mouse hover highlights enabled rows;
 highlights its ancestors' text and icons without changing their backgrounds. A menu with a fixed
 `height` scrolls by wheel or content drag, and its scrollbar thumb is draggable. 
 
+Menu colors follow the active light/dark and primary-color theme unless overridden by color props.
+
 | Prop                                               | Type                       |     Default | Description                                                                      |
 | -------------------------------------------------- | -------------------------- | ----------: | -------------------------------------------------------------------------------- |
 | `items`                                            | `MenuItemData[]`           |    required | Recursive menu items; keys must be unique and non-empty.                         |

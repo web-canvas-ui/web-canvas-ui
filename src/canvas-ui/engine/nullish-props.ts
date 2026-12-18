@@ -163,8 +163,7 @@ export function nullishPropProblem(
             return (
                 required(type, props, ['width', 'height', 'columns', 'rows']) ??
                 optional(type, props, [
-                    'rowHeight',
-                    'headerHeight',
+                    'compact',
                     'selectable',
                     'disabled',
                     'selectedRowKeys',

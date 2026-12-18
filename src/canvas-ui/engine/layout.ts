@@ -22,7 +22,7 @@ import {
 import { transitionProgress } from './carousel';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 import { prepareForm } from './forms';
-import { createTableChildren, validateTableProps } from '../components/Table';
+import { createTableChildren, tableCellHeight, validateTableProps } from '../components/Table';
 import {
     createPaginationChildren,
     pageCount,
@@ -255,8 +255,9 @@ export function prepare(
                 [];
             state.tableSelections.set(path, [...selected]);
             const bodyPath = `${path}/kbody`;
-            const bodyHeight = props.height - (props.headerHeight ?? 40);
-            const maxScroll = Math.max(0, props.rows.length * (props.rowHeight ?? 40) - bodyHeight);
+            const cellHeight = tableCellHeight(props.compact);
+            const bodyHeight = props.height - cellHeight;
+            const maxScroll = Math.max(0, props.rows.length * cellHeight - bodyHeight);
             const scrollTop = Math.max(
                 0,
                 Math.min(maxScroll, state.scrollViewPositions.get(bodyPath) ?? 0),

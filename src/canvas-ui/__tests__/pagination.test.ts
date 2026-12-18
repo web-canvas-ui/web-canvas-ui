@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     createPaginationChildren,
     pageCount,
@@ -7,7 +7,11 @@ import {
     type PaginationProps,
 } from '../components/Pagination';
 import { kindSymbol } from '../components/shared';
+import { drawButton } from '../components/Button';
+import { setWorkerThemeColors } from '../components/draw-utils';
 import type { VNode } from '../types';
+
+afterEach(() => setWorkerThemeColors({}));
 
 function create(props: PaginationProps, current = 1, size = 10) {
     const onPage = vi.fn();
@@ -32,6 +36,53 @@ function activate(item: VNode, value?: string): void {
 }
 
 describe('Pagination', () => {
+    it('distinguishes the current page from neutral navigation using theme colors', () => {
+        const { nodes } = create({ total: 100 }, 3);
+        const selected = node(nodes, 'page-3');
+        const next = node(nodes, 'page-4');
+        expect(selected.props).toMatchObject({
+            disabled: true,
+            _paginationButton: true,
+            _paginationSelected: true,
+            _paginationCurrent: true,
+        });
+        expect(next.props).toMatchObject({
+            disabled: false,
+            _paginationButton: true,
+            _paginationSelected: false,
+        });
+        expect(node(nodes, 'previous').props.fontSize).toBeGreaterThan(Number(next.props.fontSize));
+        expect(node(nodes, 'next').props.fontSize).toBeGreaterThan(Number(next.props.fontSize));
+        const colors: Array<string | CanvasGradient | CanvasPattern> = [];
+        const context = {
+            canvas: {},
+            fillStyle: '',
+            strokeStyle: '',
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(() => colors.push(context.fillStyle)),
+            stroke: vi.fn(),
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({ width: 8 })),
+        } as unknown as CanvasRenderingContext2D;
+        setWorkerThemeColors({
+            '--canvas-ui-button-background': '#389e0d',
+            '--canvas-ui-button-color': '#ffffff',
+            '--canvas-ui-dropdown-background': '#252525',
+            '--canvas-ui-dropdown-border': '#555555',
+            '--canvas-ui-text-color': '#eeeeee',
+        });
+        drawButton(context, { _paginationButton: true, _paginationSelected: true, text: '3' });
+        expect(context.fillStyle).toBe('#ffffff');
+        drawButton(context, { _paginationButton: true, _paginationSelected: false, text: '4' });
+        expect(context.fillStyle).toBe('#eeeeee');
+        expect(context.strokeStyle).toBe('#555555');
+        expect(colors).toEqual(['#389e0d', '#252525']);
+        expect(node(create({ total: 100, disabled: true }, 3).nodes, 'page-3').props).toMatchObject(
+            { _paginationCurrent: false },
+        );
+    });
+
     it('exposes its component marker and computes page counts', () => {
         expect(Pagination[kindSymbol]).toBe('pagination');
         expect(pageCount(0, 10)).toBe(1);

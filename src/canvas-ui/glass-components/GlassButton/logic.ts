@@ -177,6 +177,7 @@ export function refractBackdrop(
     pressed: boolean,
     hovered: boolean | number = false,
     reducedQuality = false,
+    frosted = false,
 ): { canvas: Surface['canvas']; width: number; height: number } | null {
     if (width === 0 || height === 0) return null;
     if (width < 0 || height < 0)
@@ -233,6 +234,8 @@ export function refractBackdrop(
         right - left,
         bottom - top,
     );
+
+    if (frosted) return { canvas: backdrop.canvas, width: pixelWidth, height: pixelHeight };
 
     const strength = refractStrength(pressed, hovered);
     const pixelsPerSlice = reducedQuality

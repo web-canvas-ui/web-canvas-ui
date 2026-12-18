@@ -66,4 +66,52 @@ describe('GlassCard', () => {
         );
         expect(context.drawImage).toHaveBeenCalledWith(layerCanvas, 0, 0, 400, 200, 0, 0, 200, 100);
     });
+
+    it('forwards frosted mode and paints the configured translucent gradient', () => {
+        const stops = vi.fn();
+        const gradient = { addColorStop: stops };
+        const surface = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            clip: vi.fn(),
+            drawImage: vi.fn(),
+            fillRect: vi.fn(),
+            createLinearGradient: vi.fn(() => gradient),
+            createRadialGradient: () => gradient,
+            stroke: vi.fn(),
+            filter: '',
+        };
+        const context = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        vi.mocked(refractBackdrop).mockReturnValue({
+            canvas: {} as HTMLCanvasElement,
+            width: 200,
+            height: 100,
+        });
+        vi.mocked(prepareGlassSurface).mockReturnValue({
+            canvas: {} as HTMLCanvasElement,
+            context: surface as unknown as CanvasRenderingContext2D,
+            width: 400,
+            height: 200,
+        });
+        drawGlassCard(context, {
+            width: 200,
+            height: 100,
+            frosted: true,
+            gradient: { from: '#80caff55', to: '#f4a8d166' },
+        });
+        expect(refractBackdrop).toHaveBeenLastCalledWith(context, 200, 100, false, 0, false, true);
+        expect(surface.filter).toBe('blur(6px)');
+        expect(surface.createLinearGradient).toHaveBeenCalledWith(0, 0, 200, 100);
+        expect(stops).toHaveBeenCalledWith(0, '#80caff55');
+        expect(stops).toHaveBeenCalledWith(1, '#f4a8d166');
+        expect(() => drawGlassCard(context, { gradient: { from: 'red', to: '#ffffff' } })).toThrow(
+            /gradient colors/,
+        );
+    });
 });

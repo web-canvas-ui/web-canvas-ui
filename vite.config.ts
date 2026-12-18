@@ -3,4 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
     plugins: [svelte({ preprocess: vitePreprocess() })],
+    optimizeDeps: {
+        entries: ['index.html'],
+    },
 });

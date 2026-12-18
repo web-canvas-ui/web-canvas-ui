@@ -6,6 +6,13 @@ title: 'GlassSwitch'
 {% raw %}
 # `<GlassSwitch>`
 
+| Glass surface prop | Type                           | Default                  | Description                                              |
+| ------------------ | ------------------------------ | ------------------------ | -------------------------------------------------------- |
+| `frosted`          | `boolean`                      | `false`                  | Blur the glass track backdrop, not the thumb.            |
+| `gradient`         | `{ from: string; to: string }` | Theme color when checked | Tint the glass track diagonally, not the circular thumb. |
+
+See [glass surface options](common.html#glass-surface) for details.
+
 A glass switch with a refractive thumb, spring hover and smooth switching. The thumb grows
 while moving and returns to its normal size at either end. It uses the same
 state and form behavior as [Switch](switch.html).
@@ -26,8 +33,11 @@ state and form behavior as [Switch](switch.html).
 Supports mouse, touch and keyboard through its native accessible switch. Reduced motion makes
 the thumb's movement and hover response immediate. The thumb refracts previously drawn Canvas
 content, not external DOM; its containing virtual grid does not use bitmap caching.
-The on track uses a translucent `--canvas-ui-switch-on` theme color; the off track remains neutral.
-The standard Switch color props are not supported.
+When checked, the default track gradient uses `--canvas-ui-switch-on`, from transparent to opaque.
+A custom gradient overrides it. The off track has no gradient; the full track is a glass surface
+and the circular thumb has no gradient. Standard Switch color props are not supported. These
+track effects apply to the shared Canvas renderer; React Native currently uses a theme-colored on
+track and applies the custom gradient to the thumb.
 React, Vue, Svelte, Angular, and uni-app x are supported. Angular uses `canvas-glass-switch` and emits
 `(checkedChange)`.
 {% endraw %}

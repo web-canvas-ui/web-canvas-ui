@@ -6,6 +6,13 @@ title: 'GlassCard'
 {% raw %}
 # `<GlassCard>`
 
+| Glass surface prop | Type                           | Default | Description                                                |
+| ------------------ | ------------------------------ | ------- | ---------------------------------------------------------- |
+| `frosted`          | `boolean`                      | `false` | Blur the backdrop without refraction.                      |
+| `gradient`         | `{ from: string; to: string }` | —       | Diagonal surface tint; use hex colors with optional alpha. |
+
+See [glass surface options](common.html#glass-surface) for details.
+
 A stationary glass container with a clear center, refractive edges and soft highlights. Children use coordinates relative to the
 card and remain interactive; they are not clipped to the rounded card boundary. Like
 [GlassButton](glass-button.html), the card samples and refracts content already drawn in the

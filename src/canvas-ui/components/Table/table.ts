@@ -5,6 +5,7 @@ export interface TableColumn {
     key: string;
     title: string;
     width: number;
+    headerAlign?: 'left' | 'center' | 'right';
 }
 
 export interface TableRow {
@@ -21,11 +22,10 @@ export interface TableProps extends TransformProps {
     selectedRowKeys?: string[];
     defaultSelectedRowKeys?: string[];
     onSelectionChange?: (keys: string[]) => void;
-    rowHeight?: number;
-    headerHeight?: number;
+    compact?: boolean;
     emptyText?: string;
     disabled?: boolean;
-    /** Border color for all table lines (default: #e5e7eb) */
+    /** Border color for all table lines (defaults to the current theme) */
     borderColor?: string;
     /** Border width for all table lines (default: 1) */
     borderWidth?: number;
@@ -38,6 +38,10 @@ export interface TableProps extends TransformProps {
 export const Table = createComponent<TableProps>('table');
 
 const SELECTION_WIDTH = 56;
+
+export function tableCellHeight(compact: unknown): number {
+    return compact === true ? 32 : 40;
+}
 
 function node(
     type: VNode['type'],
@@ -57,22 +61,21 @@ function positive(value: unknown, name: string): asserts value is number {
 export function validateTableProps(
     props: Record<string, unknown>,
 ): asserts props is Record<string, unknown> & TableProps {
-    const rowHeight = props.rowHeight === undefined ? 40 : props.rowHeight;
-    const headerHeight = props.headerHeight === undefined ? 40 : props.headerHeight;
+    const cellHeight = tableCellHeight(props.compact);
     positive(props.width, 'width');
     positive(props.height, 'height');
-    positive(rowHeight, 'rowHeight');
-    positive(headerHeight, 'headerHeight');
-    if (headerHeight >= props.height) {
-        throw new RangeError('Table headerHeight must be less than height.');
+    if (cellHeight >= props.height) {
+        throw new RangeError('Table height must be greater than its header height.');
     }
-    for (const name of ['selectable', 'disabled'] as const) {
+    for (const name of ['rowHeight', 'headerHeight'] as const) {
+        if (props[name] !== undefined) {
+            throw new TypeError(`Table ${name} is no longer supported; use compact instead.`);
+        }
+    }
+    for (const name of ['selectable', 'disabled', 'compact'] as const) {
         if (props[name] !== undefined && typeof props[name] !== 'boolean') {
             throw new TypeError(`Table ${name} must be a boolean.`);
         }
-    }
-    if (props.selectable === true && rowHeight < 16) {
-        throw new RangeError('Table rowHeight must be at least 16 when selectable.');
     }
     if (props.emptyText !== undefined && typeof props.emptyText !== 'string') {
         throw new TypeError('Table emptyText must be a string.');
@@ -101,9 +104,17 @@ export function validateTableProps(
         if (columnKeys.has(column.key)) throw new TypeError('Table column keys must be unique.');
         columnKeys.add(column.key);
         positive(column.width, 'column width');
+        if (
+            column.headerAlign !== undefined &&
+            column.headerAlign !== 'left' &&
+            column.headerAlign !== 'center' &&
+            column.headerAlign !== 'right'
+        ) {
+            throw new TypeError('Table column headerAlign must be left, center, or right.');
+        }
         totalWidth += column.width;
     }
-    if (!Number.isFinite(totalWidth) || !Number.isFinite(props.rows.length * rowHeight)) {
+    if (!Number.isFinite(totalWidth) || !Number.isFinite(props.rows.length * cellHeight)) {
         throw new RangeError('Table content dimensions must be finite.');
     }
     const rowKeys = new Set<string>();
@@ -173,7 +184,7 @@ function borderRect(
     y: number,
     width: number,
     height: number,
-    color: string,
+    color: string | undefined,
 ): VNode {
     return node('rect', key, {
         x,
@@ -181,6 +192,7 @@ function borderRect(
         width,
         height,
         color,
+        _tablePart: 'border',
     });
 }
 
@@ -191,9 +203,9 @@ export function createTableChildren(
     scrollTop?: number,
     getSelectedKeys: () => readonly string[] = () => selectedKeys,
 ): VNode[] {
-    const rowHeight = props.rowHeight ?? 40;
-    const headerHeight = props.headerHeight ?? 40;
     validateTableProps(props as unknown as Record<string, unknown>);
+    const rowHeight = tableCellHeight(props.compact);
+    const headerHeight = rowHeight;
     if (!Array.isArray(selectedKeys) || selectedKeys.some((key) => typeof key !== 'string')) {
         throw new TypeError('Table selectedKeys must be an array of strings.');
     }
@@ -208,7 +220,7 @@ export function createTableChildren(
     let x = offset;
 
     // Border configuration with defaults
-    const borderColor = props.borderColor ?? '#e5e7eb';
+    const borderColor = props.borderColor;
     const borderWidth = props.borderWidth ?? 1;
     const showRowBorder = props.showRowBorder ?? false;
     const showVerticalBorder = props.showVerticalBorder ?? true;
@@ -217,7 +229,7 @@ export function createTableChildren(
         node('rect', 'background', {
             width: props.width,
             height: headerHeight,
-            color: '#f5f5f5',
+            _tablePart: 'header',
         }),
     ];
 
@@ -271,7 +283,15 @@ export function createTableChildren(
 
     for (const column of props.columns) {
         headerChildren.push(
-            cellText(`column:${column.key}`, column.title, x, column.width, headerHeight, 'bold'),
+            cellText(
+                `column:${column.key}`,
+                column.title,
+                x,
+                column.width,
+                headerHeight,
+                'bold',
+                column.headerAlign,
+            ),
         );
         // Vertical grid line after each column
         if (showVerticalBorder && borderWidth > 0) {
@@ -316,7 +336,14 @@ export function createTableChildren(
               );
     const rows = props.rows.slice(firstRow, lastRow).map((row, offsetIndex) => {
         const index = firstRow + offsetIndex;
-        const children: VNode[] = [];
+        const children: VNode[] = [
+            node('rect', 'hover-background', {
+                width: props.width,
+                height: rowHeight,
+                color: 'transparent',
+                _tablePart: 'hover',
+            }),
+        ];
         const y = index * rowHeight;
 
         if (props.selectable) {

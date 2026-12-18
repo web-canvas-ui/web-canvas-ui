@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawMenu } from '../../components/Menu';
 import { menuItemAt, menuSelectedKeys } from '../../components/Menu/logic';
+import { setWorkerThemeColors } from '../../components/draw-utils';
+import { nativePalette } from '../../react-native/theme';
 import { CanvasEngine } from '../../engine';
 import { createHitSnapshot } from '../hit-test';
 import type {
@@ -34,6 +36,8 @@ const nestedItems: MenuItemData[] = [
         ],
     },
 ];
+
+afterEach(() => setWorkerThemeColors({}));
 
 function setup(props: Record<string, unknown>) {
     let snapshot: AccessibilitySnapshot = { controls: [], order: [] };
@@ -116,6 +120,65 @@ function drawContext(): CanvasRenderingContext2D {
 }
 
 describe('Menu recursive navigation', () => {
+    it.each(['light', 'dark'] as const)(
+        'draws menu states with the %s theme and respects explicit colors',
+        (mode) => {
+            const palette = nativePalette({ mode, color: 'green' });
+            setWorkerThemeColors(palette);
+            const context = drawContext();
+            const fills: string[] = [];
+            const textColors = new Map<string, string>();
+            vi.mocked(context.fillRect).mockImplementation(() =>
+                fills.push(String(context.fillStyle)),
+            );
+            vi.mocked(context.fillText).mockImplementation((text) => {
+                textColors.set(text, String(context.fillStyle));
+            });
+            const props = {
+                width: 160,
+                height: 144,
+                items: [
+                    { key: 'selected', label: 'Selected' },
+                    { key: 'hovered', label: 'Hovered' },
+                    { key: 'disabled', label: 'Disabled', disabled: true },
+                    { key: 'normal', label: 'Normal' },
+                    { key: 'extra', label: 'Extra' },
+                ],
+                selectedKey: 'selected',
+                _menuHoveredKey: 'hovered',
+            };
+            drawMenu(context, props);
+            expect(fills).toEqual([
+                palette['--canvas-ui-menu-background'],
+                palette['--canvas-ui-menu-selected-background'],
+                palette['--canvas-ui-menu-hover-background'],
+                palette['--canvas-ui-menu-scrollbar'],
+            ]);
+            expect(textColors.get('Selected')).toBe(palette['--canvas-ui-menu-selected']);
+            expect(textColors.get('Normal')).toBe(palette['--canvas-ui-menu-color']);
+            expect(textColors.get('Disabled')).toBe(palette['--canvas-ui-menu-disabled']);
+            expect(context.strokeStyle).toBe(palette['--canvas-ui-menu-border']);
+
+            fills.length = 0;
+            drawMenu(context, {
+                ...props,
+                backgroundColor: '#010101',
+                selectedBackgroundColor: '#020202',
+                hoverBackgroundColor: '#030303',
+                scrollbarColor: '#040404',
+                textColor: '#050505',
+                selectedColor: '#060606',
+                disabledColor: '#070707',
+                borderColor: '#080808',
+            });
+            expect(fills).toEqual(['#010101', '#020202', '#030303', '#040404']);
+            expect(textColors.get('Selected')).toBe('#060606');
+            expect(textColors.get('Normal')).toBe('#050505');
+            expect(textColors.get('Disabled')).toBe('#070707');
+            expect(context.strokeStyle).toBe('#080808');
+        },
+    );
+
     it('updates worker scroll regions when expanding or collapsing changes overflow', () => {
         const test = setup({
             width: 240,

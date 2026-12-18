@@ -535,12 +535,11 @@
       columns={tableColumns}
       rows={tableRows}
       selectable
+      compact
       selectedRowKeys={selectedKeys}
       onSelectionChange={(keys) => {
         selectedKeys = keys;
       }}
-      rowHeight={44}
-      headerHeight={44}
       emptyText="No matching users"
       borderColor="#e5e7eb"
       borderWidth={1}

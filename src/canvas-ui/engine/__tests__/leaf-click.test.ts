@@ -217,7 +217,7 @@ it('hits a button through nested rotation, nonuniform scaling, CSS size and pixe
 describe('GlassTabs interaction', () => {
     const options = ['Day', 'Week', { label: 'Month', value: 'month', disabled: true }];
 
-    it('uses the GlassButton hover spring only over the selected lens', () => {
+    it('uses the GlassButton spring while dragging, but not while hovering', () => {
         const { node, core, state, event } = setup('glassTabs', {
             width: 180,
             height: 40,
@@ -225,6 +225,10 @@ describe('GlassTabs interaction', () => {
             value: 'Day',
         });
         pointerMove(core, state, event(20, 20));
+        advanceGlassButtonHover(state, 16);
+        expect(node.props._hoverProgress).toBeUndefined();
+        pointerDown(core, state, event(20, 20));
+        pointerMove(core, state, event(90, 20));
         let overshot = false;
         for (let frame = 0; frame < 100; frame++) {
             advanceGlassButtonHover(state, 16);
@@ -232,20 +236,16 @@ describe('GlassTabs interaction', () => {
         }
         expect(overshot).toBe(true);
         expect(node.props._hoverProgress).toBe(1);
-        pointerMove(core, state, event(90, 20));
+        pointerUp(core, state, event(90, 20));
         for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
         expect(node.props._hoverProgress).toBe(0);
-        node.setProps({ value: 'Week' });
-        for (let frame = 0; frame < 100; frame++) {
-            advanceGlassTabs(core, state, 16);
-            advanceGlassButtonHover(state, 16);
-        }
+        pointerDown(core, state, { ...event(90, 20), pointerType: 'touch' });
+        state.reducedMotion = true;
+        advanceGlassButtonHover(state, 16);
         expect(node.props._hoverProgress).toBe(1);
-        pointerLeave(state, 'mouse');
-        for (let frame = 0; frame < 100; frame++) advanceGlassButtonHover(state, 16);
+        pointerUp(core, state, { ...event(90, 20), pointerType: 'touch' }, true);
+        advanceGlassButtonHover(state, 16);
         expect(node.props._hoverProgress).toBe(0);
-        pointerMove(core, state, { ...event(90, 20), pointerType: 'touch' });
-        expect(state.hoveredGlassButton).toBeNull();
     });
 });
 
@@ -436,10 +436,11 @@ describe('GlassTabs selection', () => {
             onChange,
         });
         advanceGlassTabs(core, state, 16);
-        pointerDown(core, state, event(20, 20));
-        pointerMove(core, state, event(90, 20));
+        pointerDown(core, state, { ...event(20, 20), pointerType: 'mouse' });
+        expect(node.props._glassDragPosition).toBeDefined();
+        pointerMove(core, state, { ...event(90, 20), pointerType: 'mouse' });
         expect(node.props._glassDragPosition).toBeGreaterThan(0);
-        pointerUp(core, state, event(90, 20));
+        pointerUp(core, state, { ...event(90, 20), pointerType: 'mouse' });
         expect(node.props.value).toBe('Week');
         expect(onChange).toHaveBeenCalledExactlyOnceWith('Week');
         pointerDown(core, state, event(150, 20));

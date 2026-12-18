@@ -57,10 +57,10 @@ import videoSrc from '../assets/test.mp4?url';
 const TOTAL_ROWS = 500;
 
 const COLUMNS: TableColumn[] = [
-    { key: 'id', title: 'ID', width: 60 },
+    { key: 'id', title: 'ID', width: 60, headerAlign: 'center' },
     { key: 'name', title: 'Name', width: 180 },
     { key: 'email', title: 'Email', width: 220 },
-    { key: 'role', title: 'Role', width: 120 },
+    { key: 'role', title: 'Role', width: 120, headerAlign: 'right' },
     { key: 'status', title: 'Status', width: 100 },
 ];
 const ROLES = ['Admin', 'User', 'Editor', 'Viewer', 'Moderator'];
@@ -76,18 +76,6 @@ function generateData(count: number): TableRow[] {
     }));
 }
 
-const Inputs = () => {
-    return (
-        <Input
-            x={40}
-            y={130}
-            width={280}
-            placeholder="Type a name…"
-            value={'sad'}
-            color={'#333'}
-        />
-    );
-};
 
 function DemoApp() {
     const carouselController = useMemo(createCarouselController, []);
@@ -190,7 +178,6 @@ function DemoApp() {
     const [tableData] = useState(() => generateData(TOTAL_ROWS));
     const [filter] = useState('');
     const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-    const [borderColor] = useState('#e5e7eb');
     const [borderWidth] = useState(1);
     const [showRowBorder] = useState(false);
     const [showVerticalBorder] = useState(true);
@@ -385,7 +372,7 @@ function DemoApp() {
                         text={`Clicks: ${count}   ·   Volume: ${volume}`}
                     />
 
-                    {/* <Input
+                    <Input
                         x={40}
                         y={130}
                         width={280}
@@ -393,8 +380,8 @@ function DemoApp() {
                         value={name}
                         onChange={setName}
                         color={'#333'}
-                    /> */}
-                    {Inputs()}
+                        clearable
+                    />
                     <Button
                         x={360}
                         y={128}
@@ -773,12 +760,10 @@ function DemoApp() {
                         columns={COLUMNS}
                         rows={filteredData}
                         selectable
+                        compact
                         selectedRowKeys={selectedKeys}
                         onSelectionChange={setSelectedKeys}
-                        rowHeight={44}
-                        headerHeight={44}
                         emptyText="No matching users"
-                        borderColor={borderColor}
                         borderWidth={borderWidth}
                         showRowBorder={showRowBorder}
                         showVerticalBorder={showVerticalBorder}
@@ -806,6 +791,11 @@ function DemoApp() {
                 <Group x={28} y={3320}>
                     <Circle x={42} y={1744} radius={32} color={dark ? '#32487a' : '#95baff'} />
                     <Circle x={105} y={1725} radius={30} color={dark ? '#265954' : '#85e1ce'} />
+
+                        
+                    <Circle x={42} y={1944} radius={32} color={dark ? '#32487a' : '#95baff'} />
+                    <Circle x={205} y={1944} radius={30} color={dark ? '#265954' : '#85e1ce'} />
+
                     <Circle x={68} y={2050} radius={61} color={dark ? '#32487a' : '#a9c4ff'} />
                     <Circle x={155} y={2072} radius={59} color={dark ? '#704870' : '#f5abd3'} />
                     <Circle x={210} y={2020} radius={40} color={dark ? '#265954' : '#88dece'} />
@@ -821,8 +811,9 @@ function DemoApp() {
                             ariaLabel="玻璃输入框"
                             borderRadius={16}
                             clearable
+                            gradient={{ from: '#80caff55', to: '#ff008866' }}
                         />
-                        <GlassButton text="Click me" onClick={() => setCount((c) => c + 1)} />
+                        <GlassButton text="Click me" onClick={() => setCount((c) => c + 1)} frosted />
                         <GlassSlider
                             width={280}
                             min={0}
@@ -842,7 +833,7 @@ function DemoApp() {
                                 { label: '月', value: 'month' },
                             ]}
                         />
-                        <GlassCard width={200} height={132}>
+                        <GlassCard width={200} height={132} frosted>
                             <Text x={18} y={24} text="玻璃卡片" fontSize={18} color={fg} />
                             <GlassButton
                                 x={18}
@@ -859,12 +850,14 @@ function DemoApp() {
                             defaultValue="单选一"
                             color={fg}
                             ariaLabel="玻璃单选框"
+                            gradient={{ from: '#80caff55', to: '#ff008866' }}
                         />
                         <GlassCheckbox
                             options={['多选一', '多选二', '多选三']}
                             defaultValue={['多选一']}
                             color={fg}
                             ariaLabel="玻璃多选框"
+                            gradient={{ from: '#80caff55', to: '#ff008866' }}
                         />
                     </Stack>
                 </Group>

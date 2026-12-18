@@ -933,12 +933,11 @@ const DemoApp = defineComponent({
                                             columns: tableColumns,
                                             rows: tableRows,
                                             selectable: true,
+                                            compact: true,
                                             selectedRowKeys: selectedKeys.value,
                                             onSelectionChange: (keys: string[]) => {
                                                 selectedKeys.value = keys;
                                             },
-                                            rowHeight: 44,
-                                            headerHeight: 44,
                                             emptyText: 'No matching users',
                                             borderColor: '#e5e7eb',
                                             borderWidth: 1,

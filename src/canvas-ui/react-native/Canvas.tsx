@@ -309,7 +309,9 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     }
     if (input.glassEffect > 0.5) {
         let offset = input.localPosition - halfSize;
+        let frosted = (u32(input.glassEffect) - 1u) % 4u >= 2u;
         if (shapeDistance > edge) {
+            if (frosted) { return vec4f(0.0); }
             let reach = min(11.0, input.size.y * 0.30);
             let below = clamp(offset.y / halfSize.y, -1.0, 1.0);
             let falloff = max(0.0, 1.0 - shapeDistance / reach);
@@ -332,7 +334,9 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         let spread = spreadAmount / pixel;
         var blur1 = spread;
         var blur2 = vec2f(spread.x, -spread.y);
-        if (input.glassEffect > 1.5) {
+        let rotated = u32(input.glassEffect) % 2u == 0u;
+        let gradient = input.glassEffect >= 5.0;
+        if (rotated) {
             let det = localDx.x * localDy.y - localDy.x * localDx.y;
             let safeDet = select(-0.000001, 0.000001, det >= 0.0);
             let inverseDet = 1.0 / select(safeDet, det, abs(det) > 0.000001);
@@ -343,7 +347,8 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
             blur2 = (axisX - axisY) * spreadAmount;
         }
         let dims = vec2f(textureDimensions(backdrop));
-        let center = input.position.xy - bend;
+        var center = input.position.xy - bend;
+        if (frosted) { center = input.position.xy; }
         let split = bend * 0.039;
         let blur = (textureSampleLevel(backdrop, linearSampler, (center + blur1) / dims, 0.0) +
                     textureSampleLevel(backdrop, linearSampler, (center - blur1) / dims, 0.0) +
@@ -352,17 +357,33 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
         let base = textureSampleLevel(backdrop, linearSampler, center / dims, 0.0);
         let red = textureSampleLevel(backdrop, linearSampler, (center + split) / dims, 0.0);
         let blue = textureSampleLevel(backdrop, linearSampler, (center - split) / dims, 0.0);
-        let refracted = mix(vec3f(red.r, base.g, blue.b), blur.rgb, 0.38) / max(mix(base.a, blur.a, 0.38), 0.001);
+        var sampleAlpha = mix(base.a, blur.a, 0.38);
+        var refracted = mix(vec3f(red.r, base.g, blue.b), blur.rgb, 0.38) / max(sampleAlpha, 0.001);
+        if (frosted) {
+            let axis1 = (blur1 + blur2) * (3.0 / spreadAmount);
+            let axis2 = (blur1 - blur2) * (3.0 / spreadAmount);
+            let soft = (base +
+                textureSampleLevel(backdrop, linearSampler, (center + axis1) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center - axis1) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center + axis2) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center - axis2) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center + axis1 + axis2) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center + axis1 - axis2) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center - axis1 + axis2) / dims, 0.0) +
+                textureSampleLevel(backdrop, linearSampler, (center - axis1 - axis2) / dims, 0.0)) / 9.0;
+            sampleAlpha = soft.a;
+            refracted = soft.rgb / max(soft.a, 0.001);
+        }
         let light = dot(normal, vec2f(-0.56, -0.828));
         let rim = 1.0 - smoothstep(0.2, 1.45, depth);
         let glint = pow(abs(light), 5.0);
         let caustic = exp(-pow(abs(depth - 2.1) * 0.82, 2.0)) * max(-light, 0.0);
         let shine = rim * (0.27 + 0.72 * abs(light)) + bevel * glint * 0.3 + caustic * 0.29;
-        let tint = input.color.a * 0.52;
+        let tint = input.color.a * select(0.52, 1.0, gradient);
         let body = mix(refracted, input.color.rgb, tint);
-        let shadow = 0.06 * bevel + 0.26 * exp(-depth * 0.58) * (1.0 - glint);
+        let shadow = select(0.06 * bevel + 0.26 * exp(-depth * 0.58) * (1.0 - glint), 0.0, frosted);
         let glass = mix(body * (1.0 - shadow), vec3f(1.0), min(shine, 1.0));
-        return vec4f(glass, coverage * max(base.a, min(1.0, tint + shine)));
+        return vec4f(glass, coverage * max(select(base.a, sampleAlpha, frosted), min(1.0, tint + shine)));
     }
     return vec4f(input.color.rgb, input.color.a * coverage);
 }

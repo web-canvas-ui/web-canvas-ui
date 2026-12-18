@@ -1,5 +1,11 @@
 import { number } from '../draw-utils';
 
+export function inputClearBounds(width: number): { x: number; width: number } {
+    const right = Math.max(0, width - 4);
+    const x = Math.max(0, right - 24);
+    return { x, width: right - x };
+}
+
 export function textInputHeight(
     props: { fontSize?: unknown; padding?: unknown; rows?: unknown },
     multiline: boolean,

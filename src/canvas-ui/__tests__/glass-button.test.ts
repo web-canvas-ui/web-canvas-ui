@@ -7,8 +7,66 @@ import {
 import { drawGlassButton } from '../glass-components/GlassButton';
 
 describe('GlassButton backdrop lens', () => {
+    it('removes dark edges and outer shadows from frosted glass surfaces', () => {
+        const colors: string[] = [];
+        const shadowAtDraw: Array<{ color: string; blur: number }> = [];
+        const gradient = { addColorStop: (_offset: number, color: string) => colors.push(color) };
+        const layer = {
+            setTransform: vi.fn(),
+            clearRect: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            clip: vi.fn(),
+            fillRect: vi.fn(),
+            stroke: vi.fn(),
+            createLinearGradient: () => gradient,
+            createRadialGradient: () => gradient,
+        };
+        const target = {
+            canvas: {
+                width: 0,
+                height: 0,
+                ownerDocument: {
+                    createElement: () => ({ width: 1, height: 1, getContext: () => layer }),
+                },
+            },
+            shadowColor: '',
+            shadowBlur: 0,
+            getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            scale: vi.fn(),
+            drawImage: vi.fn(() =>
+                shadowAtDraw.push({ color: target.shadowColor, blur: target.shadowBlur }),
+            ),
+        };
+        const context = target as unknown as CanvasRenderingContext2D;
+        drawGlassButton(context, { width: 120, height: 40 });
+        expect(colors).toContain('rgba(15, 23, 42, 0.12)');
+        expect(colors).toContain('rgba(30, 41, 59, 0.16)');
+        expect(shadowAtDraw[0]).toEqual({ color: 'rgba(15, 23, 42, 0.2)', blur: 10 });
+
+        colors.length = 0;
+        drawGlassButton(context, { width: 120, height: 40, frosted: true });
+        expect(colors).not.toContain('rgba(15, 23, 42, 0.12)');
+        expect(colors).not.toContain('rgba(15, 23, 42, 0.045)');
+        expect(colors).not.toContain('rgba(30, 41, 59, 0.16)');
+        expect(colors).toContain('rgba(255, 255, 255, 0.98)');
+        expect(shadowAtDraw[1]).toEqual({ color: 'rgba(0, 0, 0, 0)', blur: 0 });
+
+        colors.length = 0;
+        drawGlassButton(context, { width: 120, height: 10, frosted: true, _subtleSurface: true });
+        expect(colors).not.toContain('rgba(30, 41, 59, 0.12)');
+        expect(colors).toContain('rgba(255, 255, 255, 0.5)');
+        expect(shadowAtDraw[2]).toEqual({ color: 'rgba(0, 0, 0, 0)', blur: 0 });
+    });
+
     it('keeps circular glass surfaces round while preserving button hover deformation', () => {
         const gradient = { addColorStop: vi.fn() };
+        const scale = vi.fn();
         const layer = {
             setTransform: vi.fn(),
             clearRect: vi.fn(),
@@ -35,7 +93,7 @@ describe('GlassButton backdrop lens', () => {
             save: vi.fn(),
             restore: vi.fn(),
             translate: vi.fn(),
-            scale: vi.fn(),
+            scale,
             beginPath: vi.fn(),
             roundRect: vi.fn(),
             fill: vi.fn(),
@@ -46,6 +104,21 @@ describe('GlassButton backdrop lens', () => {
         expect(context.scale).toHaveBeenLastCalledWith(1.18, 1.18);
         drawGlassButton(context, { width: 120, height: 40, _hoverProgress: 1 });
         expect(context.scale).toHaveBeenLastCalledWith(1.08, 1.18);
+        const scales = scale.mock.calls.length;
+        drawGlassButton(context, {
+            width: 120,
+            height: 40,
+            _externalHoverTransform: true,
+            _hoverProgress: 1,
+        });
+        expect(scale).toHaveBeenCalledTimes(scales);
+        drawGlassButton(context, {
+            width: 120,
+            height: 40,
+            _externalHoverTransform: true,
+            pressed: true,
+        });
+        expect(scale).toHaveBeenLastCalledWith(1.045, 1.045);
     });
 
     it('supersamples the transformed button and reuses a bounded surface across size changes', () => {
@@ -188,5 +261,32 @@ describe('GlassButton backdrop lens', () => {
         expect(
             targets[0].drawImage.mock.calls.length + targets[1].drawImage.mock.calls.length,
         ).toBeLessThanOrEqual(41);
+    });
+
+    it('captures the transformed background without the refraction passes in frosted mode', () => {
+        const targets: Array<{ drawImage: ReturnType<typeof vi.fn> }> = [];
+        const context = {
+            canvas: {
+                width: 600,
+                height: 400,
+                ownerDocument: {
+                    createElement: () => {
+                        const target = {
+                            setTransform: vi.fn(),
+                            clearRect: vi.fn(),
+                            drawImage: vi.fn(),
+                        };
+                        targets.push(target);
+                        return { width: 1, height: 1, getContext: () => target };
+                    },
+                },
+            },
+            getTransform: () => ({ a: 0, b: 2, c: -2, d: 0, e: 100, f: 10 }),
+        } as unknown as CanvasRenderingContext2D;
+        const result = refractBackdrop(context, 120, 40, false, 0, false, true);
+        expect(result).toMatchObject({ width: 240, height: 80 });
+        expect(targets[0].drawImage).toHaveBeenCalledOnce();
+        expect(targets[0].drawImage.mock.calls[0][0]).toBe(context.canvas);
+        expect(targets[1].drawImage).not.toHaveBeenCalled();
     });
 });
