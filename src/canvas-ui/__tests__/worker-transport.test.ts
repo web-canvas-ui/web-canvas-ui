@@ -87,9 +87,24 @@ class MockWorker {
 class MockElement extends EventTarget {
     style: Record<string, string> = {};
     dataset: Record<string, string> = {};
+    attributes: Record<string, string> = {};
+    tagName = '';
+    textContent: string | null = null;
+    private classes = new Set<string>();
+    classList = {
+        toggle: (name: string, force: boolean) => {
+            if (force) this.classes.add(name);
+            else this.classes.delete(name);
+            return force;
+        },
+        contains: (name: string) => this.classes.has(name),
+        remove: (name: string) => this.classes.delete(name),
+    };
     parentElement: MockElement | null = null;
     children: MockElement[] = [];
-    setAttribute() {}
+    setAttribute(name: string, value: string) {
+        this.attributes[name] = value;
+    }
     closest(): MockElement | null {
         return null;
     }
@@ -101,6 +116,16 @@ class MockElement extends EventTarget {
         child.parentElement = this;
         this.children.push(child);
         return child;
+    }
+    prepend(child: MockElement) {
+        child.remove();
+        child.parentElement = this;
+        this.children.unshift(child);
+    }
+    replaceChildren(...children: MockElement[]) {
+        for (const child of this.children) child.parentElement = null;
+        this.children = [];
+        for (const child of children) this.appendChild(child);
     }
     remove() {
         if (!this.parentElement) return;
@@ -142,7 +167,15 @@ class MockVideo extends MockElement {
     }
 }
 
-function mediaFixture(onReady?: () => void, accessibility = false) {
+function mediaFixture(
+    onReady?: () => void,
+    accessibility = false,
+    guides: {
+        development?: boolean;
+        showGridGuides?: boolean;
+        showComponentBounds?: boolean;
+    } = {},
+) {
     const worker = new MockWorker();
     const videos: MockVideo[] = [];
     const canvasContexts: Array<{
@@ -184,6 +217,10 @@ function mediaFixture(onReady?: () => void, accessibility = false) {
             return new MockElement();
         },
     });
+    Object.assign(document, {
+        createElementNS: (_namespace: string, tag: string) =>
+            Object.assign(new MockElement(), { ownerDocument: document, tagName: tag }),
+    });
     const overlay = Object.assign(new MockElement(), { ownerDocument: document });
     const surface = { width: 100, height: 100, getContext: () => ({ setTransform: vi.fn() }) };
     const canvas = {
@@ -218,6 +255,7 @@ function mediaFixture(onReady?: () => void, accessibility = false) {
         pixelRatio: 1,
         accessibility,
         onReady,
+        ...guides,
     });
     return { worker, overlay, engine, videos, canvas, surface, canvasContexts, document };
 }
@@ -282,6 +320,7 @@ async function workerRuntimeFixture() {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
     vi.resetModules();
     mocks.update.mockReset();
@@ -299,6 +338,74 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('controls grid labels and component outlines independently in development', () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        const { engine, worker, overlay } = mediaFixture();
+
+        engine.resize(250, 210, 1);
+        engine.setGridGuides(true);
+        expect(overlay.classList.contains('canvas-ui-alignment-guides')).toBe(true);
+        const grid = overlay.children.find(
+            (child) => 'data-canvas-grid-labels' in child.attributes,
+        );
+        expect(grid?.children.map((child) => child.textContent)).toEqual([
+            '0',
+            '100',
+            '200',
+            '100',
+            '200',
+        ]);
+        expect(
+            worker.messages.filter((message) => message.type === 'set-component-guides'),
+        ).toEqual([]);
+
+        engine.setComponentBounds(true);
+        expect(worker.messages.at(-1)).toEqual({ type: 'set-component-guides', enabled: true });
+        const componentSvg = overlay.children.find(
+            (child) => child.tagName === 'svg' && child !== grid,
+        );
+        expect(componentSvg).toBeDefined();
+        engine.setGridGuides(false);
+        expect(overlay.classList.contains('canvas-ui-alignment-guides')).toBe(false);
+        expect(overlay.children).not.toContain(grid);
+        expect(overlay.children).toContain(componentSvg);
+        engine.setGridGuides(true);
+        engine.setComponentBounds(false);
+        expect(overlay.classList.contains('canvas-ui-alignment-guides')).toBe(true);
+        expect(overlay.children).not.toContain(componentSvg);
+        expect(worker.messages.at(-1)).toEqual({ type: 'set-component-guides', enabled: false });
+        engine.destroy();
+    });
+
+    it('does not enable either guide in production', () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const { engine, worker, overlay } = mediaFixture(undefined, false, {
+            showGridGuides: true,
+            showComponentBounds: true,
+        });
+        engine.setGridGuides(true);
+        engine.setComponentBounds(true);
+        expect(overlay.classList.contains('canvas-ui-alignment-guides')).toBe(false);
+        expect(overlay.children.some((child) => child.tagName === 'svg')).toBe(false);
+        expect(worker.messages[0]).toMatchObject({ type: 'init', showComponentBounds: false });
+        expect(worker.messages.some((message) => message.type === 'set-component-guides')).toBe(
+            false,
+        );
+        engine.destroy();
+    });
+
+    it('uses the adapter development mode when it is provided', () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const { engine, overlay, worker } = mediaFixture(undefined, false, {
+            development: true,
+            showGridGuides: true,
+            showComponentBounds: true,
+        });
+        expect(overlay.classList.contains('canvas-ui-alignment-guides')).toBe(true);
+        expect(worker.messages[0]).toMatchObject({ type: 'init', showComponentBounds: true });
+        engine.destroy();
+    });
+
     it('requests a redraw after the worker receives updated theme colors', async () => {
         const { scope } = await workerRuntimeFixture();
         mocks.requestRender.mockClear();

@@ -55,6 +55,7 @@ import type { CustomDrawClickEvent, TableColumn, TableRow } from '../canvas-ui/r
 import './index.css';
 import videoSrc from '../assets/test.mp4?url';
 const TOTAL_ROWS = 500;
+const GUIDE_SPACING = 50;
 
 const COLUMNS: TableColumn[] = [
     { key: 'id', title: 'ID', width: 60, headerAlign: 'center' },
@@ -91,7 +92,6 @@ function generateData(count: number): TableRow[] {
         status: STATUSES[Math.floor(Math.random() * STATUSES.length)],
     }));
 }
-
 
 function DemoApp() {
     const carouselController = useMemo(createCarouselController, []);
@@ -134,6 +134,8 @@ function DemoApp() {
     const [quantity, setQuantity] = useState<number | null>(2);
     const [stackHorizontal, setStackHorizontal] = useState(false);
     const [flexNarrow, setFlexNarrow] = useState(false);
+    const [showGridGuides, setShowGridGuides] = useState(false);
+    const [showComponentBounds, setShowComponentBounds] = useState(false);
 
     const performanceRef = useRef<HTMLSpanElement>(null);
     const performanceSamplesRef = useRef({
@@ -303,7 +305,43 @@ function DemoApp() {
 
     return (
         <div style={{ fontFamily: 'sans-serif', padding: 24 }}>
-            <h1 style={{ marginBottom: 4 }}>Canvas UI · React Demo</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+                <h1 style={{ marginBottom: 4 }}>Canvas UI · React Demo</h1>
+                <label
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        color: '#475569',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                    }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={showGridGuides}
+                        onChange={(event) => setShowGridGuides(event.target.checked)}
+                    />
+                    显示对齐辅助线（每格 {GUIDE_SPACING}px）
+                </label>
+                <label
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        color: '#475569',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                    }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={showComponentBounds}
+                        onChange={(event) => setShowComponentBounds(event.target.checked)}
+                    />
+                    显示组件边框和尺寸
+                </label>
+            </div>
             <p style={{ marginTop: 0, color: '#666' }}>
                 Everything below is rendered onto a single HTML5 <code>&lt;canvas&gt;</code> by the
                 engine — try the button, slider, switch and input.
@@ -315,7 +353,7 @@ function DemoApp() {
                     fontSize: 12,
                     position: 'fixed',
                     top: 140,
-                    left: 50,
+                    right: 50,
                     zIndex: 1000,
                 }}
             >
@@ -360,6 +398,8 @@ function DemoApp() {
                     samples.totalFrames = 0;
                 }}
                 ariaLabel="React canvas demo"
+                showGridGuides={showGridGuides}
+                showComponentBounds={showComponentBounds}
                 style={{ border: '1px solid #ddd', borderRadius: 12 }}
                 className={`${theme} theme-purple`}
             >
@@ -484,7 +524,7 @@ function DemoApp() {
                         onOpenChange={(open) => console.log(open)}
                     >
                         <Button text="Popover" onClick={() => setPopoverOpen(true)} />
-                        <PopoverContent width={240} height={120}>
+                        <PopoverContent width={340} height={120}>
                             <Input x={12} y={12} width={216} placeholder="姓名" />
                             <Button
                                 x={12}
@@ -495,7 +535,7 @@ function DemoApp() {
                         </PopoverContent>
                     </Popover>
                     <DatePicker x={150} y={680} visible={true} onChange={(date) => console.log(date)} />
-                    <Tooltip x={20} y={740} text="保存当前修改">
+                    <Tooltip x={200} y={740} text="保存当前修改">
                         <Button text="Tooltip" />
                     </Tooltip>
                     <Alert x={20} y={800} title="信息提示" type="info" />

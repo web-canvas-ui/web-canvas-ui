@@ -272,7 +272,11 @@ export function expandNativeComposites(
                     );
                     if (!glass) {
                         if (active) {
-                            const indicator = tabIndicatorBounds(left, size, p.indicatorWidth);
+                            const indicator = tabIndicatorBounds(
+                                left,
+                                size,
+                                typeof p.indicatorWidth === 'number' ? p.indicatorWidth : undefined,
+                            );
                             add('rect', 'indicator', {
                                 x: indicator.x,
                                 y: y + header - 2,

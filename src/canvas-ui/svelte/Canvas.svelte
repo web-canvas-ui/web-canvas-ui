@@ -16,6 +16,8 @@
         ariaLabel?: string;
         accessibility?: boolean;
         staticCache?: boolean;
+        showGridGuides?: boolean;
+        showComponentBounds?: boolean;
         onReady?: () => void;
         onFrame?: CanvasFrameHandler;
         onEvent?: (event: CanvasUIEvent) => void;
@@ -31,6 +33,8 @@
         ariaLabel = 'Canvas',
         accessibility = false,
         staticCache = false,
+        showGridGuides = false,
+        showComponentBounds = false,
         onReady,
         onFrame,
         onEvent,
@@ -119,6 +123,8 @@
             height,
             pixelRatio: actualPixelRatio,
             accessibility,
+            showGridGuides,
+            showComponentBounds,
             onReady: () => onReady?.(),
             onFrame: (time, frameContext) => onFrame?.(time, frameContext),
             onEvent: event => onEvent?.(event),
@@ -166,6 +172,16 @@
 
     $effect(() => {
         engine?.setAccessibilityEnabled(accessibility);
+    });
+
+    $effect(() => {
+        const enabled = showGridGuides;
+        engine?.setGridGuides(enabled);
+    });
+
+    $effect(() => {
+        const enabled = showComponentBounds;
+        engine?.setComponentBounds(enabled);
     });
 
     $effect(() => {

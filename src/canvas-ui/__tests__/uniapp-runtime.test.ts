@@ -9,11 +9,30 @@ import {
 import { message } from '../uniapp/apis';
 import { registerUniAppMessageHost, uniAppMessages } from '../uniapp/message';
 import { CanvasEngine } from '../engine';
-import { h } from 'vue';
-import { GlassTabs } from '../uniapp/components';
+import { h, type Component } from 'vue';
+import {
+    Carousel,
+    CarouselItem,
+    Collapse,
+    CollapseItem,
+    GlassTabs,
+    Grid,
+    GridItem,
+    Image,
+    Progress,
+    TabItem,
+    Tabs,
+    Text,
+} from '../uniapp/components';
 import { compileVueChildren } from '../uniapp/compile';
 import { getCanvasImage, registerCanvasImageProvider, subscribeCanvasImage } from '../image-assets';
 import { UniAppImageProvider } from '../uniapp/image-assets';
+import { drawImage } from '../components/Image/image';
+import { drawProgress } from '../components/Progress';
+import { drawTabs } from '../components/Tabs';
+import { advanceCarousels } from '../engine/carousel';
+import { EngineState } from '../engine/state';
+import type { EngineCore } from '../engine/state';
 import type { CanvasPointerEvent, InputEvents, InputLayout, TextControlProps } from '../types';
 
 afterEach(() => {
@@ -23,6 +42,410 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('applies Carousel template attributes and handles vertical controls', () => {
+        const onChange = vi.fn();
+        const nodes = compileVueChildren(
+            h(
+                Carousel as Component,
+                {
+                    width: 100,
+                    height: 100,
+                    'default-active-index': 1,
+                    'transition-duration': 0,
+                    'show-arrows': '',
+                    'show-dots': false,
+                    'arrow-color': '#123456',
+                    'dot-color': '#abcdef',
+                    'active-dot-color': '#654321',
+                    vertical: '',
+                    autoplay: false,
+                    loop: false,
+                    onChange,
+                },
+                () => [h(CarouselItem), h(CarouselItem)],
+            ),
+        );
+        const canvas = {
+            width: 100,
+            height: 100,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+            hasPointerCapture: () => false,
+            setPointerCapture: () => {},
+        } as unknown as HTMLCanvasElement;
+        const engine = new CanvasEngine(
+            { canvas } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        engine.update(nodes);
+        const carousel = engine.scene.children[0];
+        expect(carousel.props).toMatchObject({
+            _activeIndex: 1,
+            transitionDuration: 0,
+            showArrows: true,
+            showDots: false,
+            arrowColor: '#123456',
+            dotColor: '#abcdef',
+            activeDotColor: '#654321',
+            vertical: true,
+            autoplay: false,
+            loop: false,
+        });
+        const state = new EngineState();
+        const core = { scene: engine.scene } as EngineCore;
+        advanceCarousels(core, state, 0);
+        expect(advanceCarousels(core, state, 5000)).toBe(false);
+        expect(onChange).not.toHaveBeenCalled();
+        const click = (clientY: number) => {
+            const event = {
+                currentTarget: canvas,
+                clientX: 50,
+                clientY,
+                pointerId: 1,
+                preventDefault: vi.fn(),
+            };
+            engine.pointerDown(event);
+            engine.pointerUp(event);
+        };
+        click(22);
+        expect(onChange).toHaveBeenLastCalledWith(0);
+        expect(carousel.props._activeIndex).toBe(0);
+        click(78);
+        expect(carousel.props._activeIndex).toBe(1);
+        click(78);
+        expect(onChange).toHaveBeenCalledTimes(2);
+        engine.destroy();
+    });
+
+    it('uses mapped Carousel autoplay timing and controlled index', () => {
+        const onChange = vi.fn();
+        const nodes = compileVueChildren(
+            h(
+                Carousel as Component,
+                {
+                    width: 100,
+                    height: 100,
+                    'active-index': 0,
+                    'transition-duration': 0,
+                    interval: 500,
+                    autoplay: '',
+                    onChange,
+                },
+                () => [h(CarouselItem), h(CarouselItem)],
+            ),
+        );
+        const engine = new CanvasEngine(
+            { canvas: { width: 100, height: 100 } } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        engine.update(nodes);
+        const carousel = engine.scene.children[0];
+        expect(carousel.props).toMatchObject({ activeIndex: 0, autoplay: true });
+        const state = new EngineState();
+        const core = { scene: engine.scene } as EngineCore;
+        advanceCarousels(core, state, 0);
+        expect(advanceCarousels(core, state, 499)).toBe(false);
+        expect(advanceCarousels(core, state, 500)).toBe(true);
+        expect(onChange).toHaveBeenCalledWith(1);
+        expect(carousel.props._activeIndex).toBe(0);
+        expect(() =>
+            compileVueChildren(
+                h(Carousel, {
+                    width: 100,
+                    height: 100,
+                    activeIndex: 0,
+                    'active-index': 1,
+                }),
+            ),
+        ).toThrow('Conflicting activeIndex and active-index values.');
+        engine.destroy();
+    });
+
+    it('applies Tabs template attributes, indicator width, and disabled state', () => {
+        const onChange = vi.fn();
+        const nodes = compileVueChildren(
+            h(
+                Tabs,
+                {
+                    width: 300,
+                    height: 120,
+                    'default-active-key': 'b',
+                    'header-height': 30,
+                    'indicator-width': 80,
+                    'indicator-color': '#123456',
+                    'active-color': '#abcdef',
+                    onChange,
+                },
+                () => [
+                    h(TabItem, { id: 'a', title: 'A' }),
+                    h(TabItem, { id: 'b', title: 'B' }),
+                    h(TabItem as Component, { id: 'c', title: 'C', disabled: '' }),
+                ],
+            ),
+        );
+        const canvas = {
+            width: 300,
+            height: 120,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 120 }),
+            hasPointerCapture: () => false,
+            setPointerCapture: () => {},
+        } as unknown as HTMLCanvasElement;
+        const engine = new CanvasEngine(
+            { canvas } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        engine.update(nodes);
+        const tabs = engine.scene.children[0];
+        expect(tabs.props).toMatchObject({
+            _activeKey: 'b',
+            headerHeight: 30,
+            indicatorWidth: 80,
+            indicatorColor: '#123456',
+            activeColor: '#abcdef',
+        });
+        expect(tabs.children[2].props.disabled).toBe(true);
+
+        const colors: string[] = [];
+        const calls = {
+            canvas: {},
+            fillStyle: '',
+            fillRect: vi.fn(() => colors.push(calls.fillStyle)),
+            fillText: vi.fn(),
+            measureText: (text: string) => ({ width: text.length * 8 }),
+        };
+        const context = calls as unknown as CanvasRenderingContext2D;
+        drawTabs(context, { ...tabs.props, width: 300, height: 120 });
+        expect(context.fillRect).toHaveBeenLastCalledWith(110, 28, 80, 2);
+        expect(colors.at(-1)).toBe('#123456');
+
+        const click = (clientX: number) => {
+            const event = {
+                currentTarget: canvas,
+                clientX,
+                clientY: 10,
+                pointerId: 1,
+                preventDefault: vi.fn(),
+            };
+            engine.pointerDown(event);
+            engine.pointerUp(event);
+        };
+        click(250);
+        expect(onChange).not.toHaveBeenCalled();
+        click(50);
+        expect(onChange).toHaveBeenCalledWith('a');
+        expect(tabs.props._activeKey).toBe('a');
+
+        engine.update(
+            compileVueChildren(
+                h(Tabs, { width: 300, height: 120, 'active-key': 'b', onChange }, () => [
+                    h(TabItem, { id: 'a', title: 'A', disabled: false }),
+                    h(TabItem, { id: 'b', title: 'B' }),
+                ]),
+            ),
+        );
+        onChange.mockClear();
+        click(50);
+        expect(onChange).toHaveBeenCalledWith('a');
+        expect(engine.scene.children[0].props._activeKey).toBe('b');
+        expect(engine.scene.children[0].children[0].props.disabled).toBe(false);
+        engine.destroy();
+    });
+
+    it('handles Collapse template attributes, accordion selection, and disabled items', () => {
+        const onChange = vi.fn();
+        const nodes = compileVueChildren(
+            h(
+                Collapse as Component,
+                {
+                    width: 200,
+                    'default-active-keys': ['a'],
+                    'header-height': 20,
+                    'background-color': '#123456',
+                    accordion: '',
+                    onChange,
+                },
+                () => [
+                    h(CollapseItem, { id: 'a', title: 'A', height: 30 }, () =>
+                        h(Text, { text: 'Content' }),
+                    ),
+                    h(CollapseItem as Component, { id: 'b', title: 'B', disabled: '' }),
+                    h(CollapseItem, { id: 'c', title: 'C', 'background-color': '#abcdef' }),
+                ],
+            ),
+        );
+        const canvas = {
+            width: 200,
+            height: 200,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
+            hasPointerCapture: () => false,
+            setPointerCapture: () => {},
+        } as unknown as HTMLCanvasElement;
+        const engine = new CanvasEngine(
+            { canvas } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        engine.update(nodes);
+        const panel = engine.scene.children[0];
+        expect(panel.props.accordion).toBe(true);
+        expect(panel.children[0].props).toMatchObject({
+            _expanded: true,
+            _collapseHeaderHeight: 20,
+            backgroundColor: '#123456',
+        });
+        expect(panel.children[1].props).toMatchObject({ y: 50, disabled: true });
+        expect(panel.children[2].props.backgroundColor).toBe('#abcdef');
+
+        const click = (clientY: number) => {
+            const event = {
+                currentTarget: canvas,
+                clientX: 10,
+                clientY,
+                pointerId: 1,
+                preventDefault: vi.fn(),
+            };
+            engine.pointerDown(event);
+            engine.pointerUp(event);
+        };
+        click(60);
+        expect(onChange).not.toHaveBeenCalled();
+        click(80);
+        expect(onChange).toHaveBeenCalledWith(['c']);
+        expect(panel.children[0].props._expanded).toBe(false);
+        expect(panel.children[2].props._expanded).toBe(true);
+        engine.destroy();
+    });
+
+    it('preserves controlled Collapse keys and explicit boolean false', () => {
+        const [node] = compileVueChildren(
+            h(Collapse, { width: 100, 'active-keys': ['a', 'b'], accordion: false }, () => [
+                h(CollapseItem, { id: 'a', title: 'A', disabled: false }),
+                h(CollapseItem, { id: 'b', title: 'B' }),
+            ]),
+        );
+        const engine = new CanvasEngine(
+            { canvas: { width: 100, height: 200 } } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        engine.update([node]);
+        const panel = engine.scene.children[0];
+        expect(panel.props.accordion).toBe(false);
+        expect(panel.children[0].props.disabled).toBe(false);
+        expect(panel.children.map((item) => item.props._expanded)).toEqual([true, true]);
+        engine.destroy();
+    });
+
+    it('passes Progress template attributes through to canvas drawing', () => {
+        const [node] = compileVueChildren(
+            h(Progress, {
+                value: 50,
+                width: 100,
+                height: 10,
+                'border-radius': 0,
+                'track-color': '#123456',
+                'text-color': '#654321',
+                'show-text': '',
+            }),
+        );
+        expect(node.props).toMatchObject({
+            borderRadius: 0,
+            trackColor: '#123456',
+            textColor: '#654321',
+            showText: true,
+        });
+        const context = {
+            canvas: {},
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(),
+            fillRect: vi.fn(),
+            fillText: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            clip: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        if (typeof node.props.value !== 'number') throw new Error('Missing Progress value.');
+        drawProgress(context, { ...node.props, value: node.props.value });
+        expect(context.fillRect).toHaveBeenCalledWith(0, 0, 50, 10);
+        expect(context.fillText).toHaveBeenCalledWith('50%', 108, 5);
+        expect(context.fillStyle).toBe('#654321');
+
+        const [circle] = compileVueChildren(
+            h(Progress, {
+                value: 50,
+                type: 'circle',
+                'stroke-width': 10,
+                'show-text': false,
+            }),
+        );
+        expect(circle.props).toMatchObject({ strokeWidth: 10, showText: false });
+        expect(() =>
+            compileVueChildren(h(Progress, { value: 50, borderRadius: 1, 'border-radius': 2 })),
+        ).toThrow('Conflicting borderRadius and border-radius values.');
+    });
+
+    it('passes image fit and crop attributes from uni-app templates', () => {
+        const nodes = compileVueChildren(
+            h(Image, {
+                src: 'image.png',
+                width: 100,
+                height: 100,
+                'object-fit': 'cover',
+                'object-position': { x: 25 },
+            }),
+        );
+        expect(nodes[0].props).toMatchObject({
+            objectFit: 'cover',
+            objectPosition: { x: 25 },
+        });
+        expect(nodes[0].props).not.toHaveProperty('object-fit');
+        expect(() =>
+            compileVueChildren(
+                h(Image, {
+                    src: 'image.png',
+                    width: 100,
+                    height: 100,
+                    objectFit: 'contain',
+                    'object-fit': 'cover',
+                }),
+            ),
+        ).toThrow('Conflicting objectFit and object-fit values.');
+    });
+
+    it.each([
+        ['contain', 200, 100, [0, 25, 100, 50]],
+        ['cover', 200, 100, [50, 0, 100, 100, 0, 0, 100, 100]],
+        ['fill', 200, 100, [0, 0, 100, 100]],
+        ['none', 200, 100, [50, 0, 100, 100, 0, 0, 100, 100]],
+        ['scale-down', 200, 100, [0, 25, 100, 50]],
+        ['scale-down', 20, 10, [40, 45, 20, 10]],
+    ] as const)('draws uni-app images using %s fit', (fit, width, height, dimensions) => {
+        const image = {
+            width,
+            height,
+            src: '',
+            onload: null,
+            onerror: null,
+        } as HTMLImageElement;
+        const context = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        const unregister = registerCanvasImageProvider(
+            context,
+            new UniAppImageProvider(() => image),
+        );
+        expect(getCanvasImage('fit.png', context)).toBeNull();
+        expect(image.onload).toBeTypeOf('function');
+        image.onload?.call(image, new Event('load'));
+
+        drawImage(context, { src: 'fit.png', width: 100, height: 100, objectFit: fit });
+        expect(context.drawImage).toHaveBeenCalledWith(image, ...dimensions);
+        unregister();
+    });
+
     it('loads images independently for each canvas and reports failures', () => {
         const firstContext = {} as CanvasRenderingContext2D;
         const secondContext = {} as CanvasRenderingContext2D;
@@ -167,6 +590,34 @@ describe('UniApp runtime adapter', () => {
                 }),
             ),
         ).toThrow('Conflicting defaultValue and default-value values.');
+    });
+
+    it('uses the default Grid height and honors explicit uni-app template values', () => {
+        const engine = new CanvasEngine(
+            { canvas: { width: 200, height: 100 } } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        const grid = (props: Record<string, unknown>) =>
+            compileVueChildren(
+                h(Grid, { columns: 1, width: 100, ...props }, () => [
+                    h(GridItem, { key: 'first' }, () => h(Text, { text: 'First' })),
+                    h(GridItem, { key: 'second' }, () => h(Text, { text: 'Second' })),
+                ]),
+            );
+        for (const [props, height] of [
+            [{}, 50],
+            [{ cellHeight: 30 }, 30],
+            [{ 'cell-height': 40 }, 40],
+        ] as const) {
+            engine.update(grid(props));
+            const scene = engine.scene.children[0];
+            expect(scene.props._gridContentHeight).toBe(height * 2);
+            expect(scene.children[1].props.y).toBe(height);
+        }
+        expect(() => grid({ cellHeight: 30, 'cell-height': 40 })).toThrow(
+            'Conflicting cellHeight and cell-height values.',
+        );
+        engine.destroy();
     });
 
     it('compiles structural VNodes without vue isVNode', () => {

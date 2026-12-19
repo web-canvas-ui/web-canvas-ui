@@ -24,4 +24,7 @@ React Native uses the same modes, range, colors, and percentage display.
 <Progress value={65} showText />
 <Progress type="circle" value={65} width={120} strokeWidth={10} borderRadius={4} showText />
 ```
+
+Vue and uni-app templates can use kebab-case attributes, such as
+`<Progress :value="65" :border-radius="0" show-text />`.
 {% endraw %}

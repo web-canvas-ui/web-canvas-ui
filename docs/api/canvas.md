@@ -24,10 +24,26 @@ For web adapters, `staticCache` opts into caching unchanged consecutive top-leve
 | `ariaLabel`                                                  | `string`                                                                                       |       No |                                                                                            `"Canvas"` | Accessibility label for the Canvas element.                                                                                                      |
 | `accessibility`                                              | `boolean`                                                                                      |       No |                                                                                               `false` | Create DOM-backed accessibility controls for assistive technology.                                                                               |
 | `staticCache`                                                | `boolean`                                                                                      |       No |                                                                                               `false` | Opt into caching unchanged static subtrees during partial scene updates.                                                                         |
+| `showGridGuides`                                             | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show an alignment grid with coordinate labels.                                                                                  |
+| `showComponentBounds`                                        | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show component outlines and logical dimensions.                                                                                 |
 | `onReady`                                                    | `() => void`                                                                                   |       No |                                                                                                     — | Web: called after the first Worker render. Uni-app x: called after Canvas engine initialization; remote media may still be loading.              |
 | `onFrame`                                                    | `(time: number, context: CanvasFrameContext) => void`                                          |       No |                                                                                                     — | Per-frame callback executed before rendering; `time` is the animation-frame timestamp and `context` provides `deltaTime` and keyed node helpers. |
 | `onEvent`                                                    | `(event: CanvasUIEvent) => void`                                                               |       No |                                                                                                     — | Unified event entry point for the Canvas, receiving `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, and `wheel`.            |
 | Children                                                     | React children / Vue and uni-app x default slot / Svelte children / Angular content projection |       No |                                                                                                     — | Canvas UI component tree.                                                                                                                        |
+
+Set `showGridGuides` for the grid and `showComponentBounds` for component outlines and size labels. The switches are independent and only take effect in development builds (React Native uses `__DEV__`, Angular uses `isDevMode()`, and the other adapters use `process.env.NODE_ENV === 'development'`). Guides are rendered in an overlay, not on the Canvas, and are excluded from Canvas exports.
+
+`Tooltip` and `Popover` wrappers have no size of their own and do not show bounds; their trigger and Canvas-drawn popup content can still show bounds.
+
+In React Native, layout containers such as `Stack` and `Flex` may be flattened during compilation and therefore may not have their own outlines.
+
+```tsx
+<Canvas width={400} height={300} showGridGuides showComponentBounds>
+    <Rect x={40} y={40} width={120} height={60} />
+</Canvas>
+```
+
+In Vue and uni-app x, use `:show-grid-guides="true"` and `:show-component-bounds="true"`; in Angular, use `[showGridGuides]="true"` and `[showComponentBounds]="true"`.
 
 The scene tree accepts Canvas UI components, not ordinary host DOM or framework wrapper components:
 

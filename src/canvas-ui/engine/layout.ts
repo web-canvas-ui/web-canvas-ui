@@ -14,6 +14,7 @@ import { setTreeVisibility } from './nodes';
 import {
     carouselItemOffset,
     createVirtualGridLayout,
+    DEFAULT_GRID_CELL_HEIGHT,
     layoutGridChildren,
     setVNodeVisibility,
     translateChildren,
@@ -508,7 +509,7 @@ export function prepare(
                           layout,
                           scrollTop,
                           number(props.height, 0),
-                          number(props.cellHeight, 0) + number(props.gap, 0),
+                          number(props.cellHeight, DEFAULT_GRID_CELL_HEIGHT) + number(props.gap, 0),
                       )
                     : layout.children.map((child) => ({
                           ...child,

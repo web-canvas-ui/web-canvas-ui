@@ -9,6 +9,7 @@ import {
     PopoverContent as VuePopoverContent,
 } from '../../vue/components';
 import { compileVueChildren } from '../../vue/compile';
+import { createHitSnapshot } from '../hit-test';
 import type {
     AccessibilitySnapshot,
     CanvasPointerEvent,
@@ -71,6 +72,39 @@ function setup() {
 afterEach(() => vi.useRealTimers());
 
 describe('Tooltip and Popover', () => {
+    it.each(['tooltip', 'popover'] as const)(
+        'omits the %s wrapper guide while retaining the trigger and visible content',
+        (type) => {
+            const { engine } = setup();
+            const trigger = node('button', { width: 90, height: 30, text: 'Open' });
+            const content = node('popoverContent', { width: 140, height: 70 });
+            engine.update([
+                node(type, { x: 30, y: 80, text: 'Help', defaultOpen: true }, [
+                    trigger,
+                    ...(type === 'popover' ? [content] : []),
+                ]),
+            ]);
+            const popup = engine.scene.children[0].children[1];
+            const guides = createHitSnapshot(engine.scene, true).componentGuides ?? [];
+            expect(guides.map((guide) => guide.kind)).toEqual(['button', 'popoverContent']);
+            expect(guides[0]).toMatchObject({
+                width: 90,
+                height: 30,
+                transform: [1, 0, 0, 1, 30, 80],
+            });
+            expect(guides[1]).toMatchObject({
+                width: popup.props.width,
+                height: popup.props.height,
+                transform: [1, 0, 0, 1, popup.props._popupX, popup.props._popupY],
+            });
+            popup.setProps({ visible: false });
+            expect(
+                createHitSnapshot(engine.scene, true).componentGuides?.map((guide) => guide.kind),
+            ).toEqual(['button']);
+            engine.destroy();
+        },
+    );
+
     it('compiles popup children in React and Vue', () => {
         const react = compileChildren(
             React.createElement(

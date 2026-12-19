@@ -138,7 +138,7 @@ renderCell: (_value, row) => ({
 
 每个列配置可设置 `headerAlign: 'left' | 'center' | 'right'`，仅控制表头文字对齐；默认为 `left`，不影响表体单元格。
 
-`headerHeight` 和 `rowHeight` 已移除；请改用 `compact` 选择表格密度。
+`headerHeight` 和 `rowHeight` 已从 API 移除；如果运行时动态传入会被忽略，请改用 `compact` 选择表格密度。
 
 表头复选框选择或取消选择传入表格的全部行，包括滚动视口外的行；其他页或被筛选掉的 key 会保留。没有数据时，该复选框禁用。
 

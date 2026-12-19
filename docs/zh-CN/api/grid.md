@@ -16,7 +16,7 @@ React Native 使用独立原生画布层支持滚动、虚拟化、跨行跨列�
 | `width`      | `number`                      |   否 |       — | Grid 总宽度。未传 `cellWidth` 时必需，扣除列间 gap 后平均分配给各列；传入 `cellWidth` 时也可省略，宽度按列数计算。 |
 | `height`     | `number`                      |   否 |       — | 固定可视高度。超出部分裁剪，并显示滚动条；可在 Grid 内滚轮滚动。                                                   |
 | `cellWidth`  | `number`                      |   否 |       — | 固定单元格逻辑宽度；传入时优先于 `width` 自动分配。必须为正数。                                                    |
-| `cellHeight` | `number`                      |   是 |       — | 单元格逻辑高度，必须为正数。                                                                                       |
+| `cellHeight` | `number`                      |   否 |    `50` | 单元格逻辑高度，必须为正数。                                                                                       |
 | `gap`        | `number`                      |   否 |     `0` | 行和列之间相同的间距，不能为负数。                                                                                 |
 | `virtual`    | `boolean`                     |   否 | `false` | 开启虚拟化，必须设置 `height`。                                                                                    |
 | `onScroll`   | `(scrollTop: number) => void` |   否 |       — | 滚动位置变化回调，单位为逻辑像素。                                                                                 |
@@ -34,6 +34,8 @@ React Native 使用独立原生画布层支持滚动、虚拟化、跨行跨列�
     <Rect width={80} height={40} color="#d5e5ff" />
 </Grid>
 ```
+
+Vue 和 uni-app 模板也支持 `:cell-height="50"`。
 
 Angular 使用 `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">`，并在对应组件中导入 `Grid`。
 

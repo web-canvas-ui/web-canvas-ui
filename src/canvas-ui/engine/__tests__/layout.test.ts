@@ -236,6 +236,26 @@ describe('prepare · text metrics', () => {
 // --- grid -------------------------------------------------------------------
 
 describe('prepare · grid', () => {
+    it('defaults the cell height for placement and spanning children', () => {
+        const out = prepare(
+            makeCore(),
+            new EngineState(),
+            [
+                vnode('grid', { columns: 1, width: 100 }, [
+                    vnode('gridItem', { rowSpan: 2 }),
+                    vnode('gridItem'),
+                ]),
+            ],
+            [1, 0, 0, 1, 0, 0],
+            true,
+            'root',
+            [],
+        );
+        expect(out[0].props._gridContentHeight).toBe(150);
+        expect(out[0].children[0].props._availableHeight).toBe(100);
+        expect(out[0].children[1].props.y).toBe(100);
+    });
+
     it('lays children into columns and records scroll metrics', () => {
         const state = new EngineState();
         const tree = [

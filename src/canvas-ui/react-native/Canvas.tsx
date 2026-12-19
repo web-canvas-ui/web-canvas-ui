@@ -65,6 +65,7 @@ import {
 import { nativeImageBounds } from './image';
 import { nativeAlphabeticTextTranslation, nativeWebTextBaselineOffset } from './text-baseline';
 import { NativeFrameScene } from './frame';
+import { NativeGuides } from './guides';
 import { hitNativeCanvas, NativeEventSequence } from './events';
 import {
     expandNativePagination,
@@ -90,7 +91,14 @@ import { nativeLocalPoint } from './transform';
 import type { CanvasRenderStats, Transform } from '../types';
 import type { CanvasHandle } from '../canvas-handle';
 
+declare const process: { env: { NODE_ENV?: string } };
+
 const TransformedLayerContext = React.createContext(false);
+const ComponentBoundsContext = React.createContext(false);
+
+function developmentGuidesAvailable(): boolean {
+    return typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV === 'development';
+}
 
 function layerTransform(layer: { x: number; y: number; transform?: Transform }): ViewStyle {
     if (!layer.transform) return {};
@@ -671,7 +679,8 @@ function textStyle(layer: NativeCanvasFrame['textLayers'][number]): TextStyle {
         fontWeight: layer.fontWeight,
         color: layer.color,
         textAlign: layer.textAlign,
-        textDecorationLine: layer.textDecoration,
+        // React Native Web also accepts the CSS overline combinations in the shared contract.
+        textDecorationLine: layer.textDecoration as TextStyle['textDecorationLine'],
         includeFontPadding: false,
         lineHeight: layer.lineHeight,
         transform:
@@ -953,7 +962,13 @@ function NativeInputOverlay({
 }
 
 export const Canvas = React.forwardRef<CanvasHandle, CanvasProps>(function Canvas(props, ref) {
-    return <CanvasImpl {...props} canvasHandleRef={ref} />;
+    return (
+        <ComponentBoundsContext.Provider
+            value={developmentGuidesAvailable() && props.showComponentBounds === true}
+        >
+            <CanvasImpl {...props} canvasHandleRef={ref} />
+        </ComponentBoundsContext.Provider>
+    );
 });
 
 function useReducedMotion(): boolean {
@@ -1001,6 +1016,8 @@ function CanvasImpl({
     ariaLabel = 'Canvas',
     accessibility = false,
     staticCache = false,
+    showGridGuides = false,
+    showComponentBounds = false,
     onReady,
     onFrame,
     onEvent,
@@ -1019,6 +1036,9 @@ function CanvasImpl({
 }): React.ReactElement {
     const { device } = useDevice();
     const inTransformedLayer = React.useContext(TransformedLayerContext);
+    const inheritedComponentBounds = React.useContext(ComponentBoundsContext);
+    const componentBoundsEnabled =
+        developmentGuidesAvailable() && (showComponentBounds || inheritedComponentBounds);
     const rootRef = useRef<View>(null);
     const canvasRef = useRef<CanvasRef>(null);
     const resourcesRef = useRef<GPUResources | null>(null);
@@ -2458,6 +2478,15 @@ function CanvasImpl({
                     accessibility={accessibility}
                 />
             ) : null}
+            <NativeGuides
+                width={layout.width}
+                height={layout.height}
+                grid={developmentGuidesAvailable() && showGridGuides}
+                bounds={componentBoundsEnabled}
+                nodes={dialog ? [] : nodes}
+                frame={frame}
+                mediaSizes={mediaSizes}
+            />
         </View>
     );
 }

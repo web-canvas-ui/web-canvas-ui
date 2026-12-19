@@ -215,6 +215,12 @@ describe('static layer cache', () => {
                 'null',
             ],
             [
+                vnode('grid', { columns: 1, cellHeight: null, width: 100 }),
+                'Grid',
+                'cellHeight',
+                'null',
+            ],
+            [
                 vnode('grid', { columns: 1, cellHeight: 20, width: 100, virtual: true }),
                 'Grid',
                 'height',

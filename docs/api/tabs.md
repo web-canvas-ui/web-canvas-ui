@@ -36,5 +36,8 @@ title: 'Tabs and TabItem'
 </Tabs>
 ```
 
+Vue and uni-app templates support kebab-case attributes, such as
+`<Tabs :width="320" :height="180" default-active-key="profile" :indicator-width="80">`.
+
 Angular counterparts are `<canvas-tabs>` and `<canvas-tab-item>`; selection changes use `(activeKeyChange)`.
 {% endraw %}

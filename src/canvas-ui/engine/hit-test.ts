@@ -2,6 +2,7 @@ import { sceneNodesByType, type SceneNode } from '../scene';
 import type { CanvasEventTarget, Transform } from '../types';
 import { IDENTITY_TRANSFORM } from '../types';
 import { number } from '../components/draw-utils';
+import { circleProgressGeometry } from '../components/Progress/logic';
 import { alertCloseBounds } from '../components/Alert';
 import { dropdownMetrics } from '../components/Dropdown';
 import { menuMetrics } from '../components/Menu/logic';
@@ -141,10 +142,22 @@ export interface HitSnapshotEntry {
     hitTestId?: number;
 }
 
+export interface ComponentGuideSnapshotEntry {
+    id: number;
+    kind: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    transform: Transform;
+    clipBounds: readonly [number, number, number, number];
+}
+
 export interface HitSnapshot {
     revision: number;
     entries: HitSnapshotEntry[];
     scrollRegions?: Array<readonly [number, number, number, number]>;
+    componentGuides?: ComponentGuideSnapshotEntry[];
 }
 
 const hitIndexes = new WeakMap<SceneNode, HitIndex>();
@@ -334,7 +347,200 @@ function hitCursor(node: SceneNode): HitSnapshotEntry['cursor'] {
     return null;
 }
 
-export function createHitSnapshot(scene: SceneNode): HitSnapshot {
+export function componentGuideSize(
+    node: SceneNode,
+): { x: number; y: number; width: number; height: number } | null {
+    const props = node.props;
+    switch (node.type) {
+        case 'root':
+        case 'group':
+        case 'form':
+        case 'formItem':
+        case 'tabItem':
+        case 'carouselItem':
+        case 'tooltip':
+        case 'popover':
+            return null;
+        case 'circle': {
+            const radius = number(props.radius, 10);
+            return { x: -radius, y: -radius, width: radius * 2, height: radius * 2 };
+        }
+        case 'rect':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props.width, 100),
+                height: number(props.height, 40),
+            };
+        case 'gridItem':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props._gridItemWidth, 0),
+                height: number(props._gridItemHeight, 0),
+            };
+        case 'grid':
+        case 'scrollView':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props._gridWidth, number(props.width, 0)),
+                height: number(props.height, 0),
+            };
+        case 'stack':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props._stackWidth, 0),
+                height: number(props._stackHeight, 0),
+            };
+        case 'flex':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props._flexWidth, 0),
+                height: number(props._flexHeight, 0),
+            };
+        case 'tabs':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props.width, 300),
+                height: number(props.height, 200),
+            };
+        case 'carousel':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props.width, 300),
+                height: number(props.height, 180),
+            };
+        case 'collapse':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props._collapseWidth, number(props.width, 300)),
+                height: node.children.reduce(
+                    (total, child) =>
+                        total +
+                        number(child.props._collapseHeaderHeight, 40) +
+                        (child.props._expanded === true
+                            ? number(
+                                  child.props._collapseBodyHeight,
+                                  number(child.props.height, 100),
+                              )
+                            : 0),
+                    0,
+                ),
+            };
+        case 'collapseItem':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props._collapseWidth, 0),
+                height:
+                    number(props._collapseHeaderHeight, 40) +
+                    (props._expanded === true
+                        ? number(props._collapseBodyHeight, number(props.height, 100))
+                        : 0),
+            };
+        case 'dialog':
+            return {
+                x: number(props._dialogPanelX, 0),
+                y: number(props._dialogPanelY, 0),
+                width: number(props.width, 420),
+                height: number(props.height, 240),
+            };
+        case 'popoverContent':
+            return {
+                x: 0,
+                y: 0,
+                width: number(props.width, 0),
+                height: number(props.height, 0),
+            };
+        case 'progress':
+            if (props.type === 'circle') {
+                const { width, height } = circleProgressGeometry(props);
+                return { x: 0, y: 0, width, height };
+            }
+            return {
+                x: 0,
+                y: 0,
+                width: number(props.width, 200),
+                height: number(props.height, 12),
+            };
+        default: {
+            const { width, height } = controlSize(node);
+            return { x: 0, y: 0, width, height };
+        }
+    }
+}
+
+function createComponentGuideSnapshot(scene: SceneNode): ComponentGuideSnapshotEntry[] {
+    const entries: ComponentGuideSnapshotEntry[] = [];
+    const modal = activeDialog(scene);
+    const visit = (node: SceneNode): void => {
+        if (node.props.visible === false || (node.type === 'dialog' && node.props.open !== true))
+            return;
+        const inModal = !modal || node === modal || isDescendantOf(node, modal);
+        const isModalAncestor = modal !== null && isDescendantOf(modal, node);
+        if (modal && !inModal && !isModalAncestor) return;
+        const size = inModal ? componentGuideSize(node) : null;
+        if (
+            size &&
+            [size.x, size.y, size.width, size.height].every(Number.isFinite) &&
+            size.width > 0 &&
+            size.height > 0
+        ) {
+            const transform = nodeTransform(node);
+            const candidate: HitCandidate = { node, transform, order: 0 };
+            let bounds = visibleCandidateBounds(
+                candidate,
+                transformBounds(transform, size.x, size.y, size.width, size.height),
+            );
+            for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+                const currentBounds = bounds;
+                if (!currentBounds) break;
+                if (ancestor.type === 'dialog') {
+                    const dialogBounds = transformBounds(
+                        nodeTransform(ancestor),
+                        number(ancestor.props._dialogPanelX, 0) + 12,
+                        number(ancestor.props._dialogPanelY, 0) + 56,
+                        Math.max(0, number(ancestor.props.width, 420) - 24),
+                        Math.max(0, number(ancestor.props.height, 240) - 112),
+                    );
+                    bounds = dialogBounds ? intersectBounds(currentBounds, dialogBounds) : null;
+                    break;
+                }
+                if (ancestor.type === 'popoverContent') {
+                    const popupBounds = transformBounds(
+                        nodeTransform(ancestor),
+                        0,
+                        0,
+                        number(ancestor.props.width, 0),
+                        number(ancestor.props.height, 0),
+                    );
+                    bounds = popupBounds ? intersectBounds(currentBounds, popupBounds) : null;
+                    break;
+                }
+            }
+            if (bounds) {
+                entries.push({
+                    id: entries.length,
+                    kind: node.type,
+                    ...size,
+                    transform,
+                    clipBounds: [bounds.left, bounds.top, bounds.right, bounds.bottom],
+                });
+            }
+        }
+        node.children.forEach(visit);
+    };
+    visit(scene);
+    return entries;
+}
+
+export function createHitSnapshot(scene: SceneNode, includeComponentGuides = false): HitSnapshot {
     const hitIndex = getHitIndex(scene);
     const entries: HitSnapshotEntry[] = [];
     const scrollRegions: Array<readonly [number, number, number, number]> = [];
@@ -396,7 +602,12 @@ export function createHitSnapshot(scene: SceneNode): HitSnapshot {
                 : {}),
         });
     }
-    return { revision: hitIndex.revision, entries, scrollRegions };
+    return {
+        revision: hitIndex.revision,
+        entries,
+        scrollRegions,
+        ...(includeComponentGuides ? { componentGuides: createComponentGuideSnapshot(scene) } : {}),
+    };
 }
 
 export function findHit(

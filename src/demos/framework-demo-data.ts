@@ -38,12 +38,33 @@ export const glassTabs = [
 export const glassRadioOptions = ['单选一', '单选二', '单选三'];
 export const glassCheckboxOptions = ['多选一', '多选二', '多选三'];
 export const tableColumns: TableColumn[] = [
-    { key: 'id', title: 'ID', width: 60 },
+    { key: 'id', title: 'ID', width: 60, headerAlign: 'center' },
     { key: 'name', title: 'Name', width: 180 },
     { key: 'email', title: 'Email', width: 220 },
-    { key: 'role', title: 'Role', width: 120 },
-    { key: 'status', title: 'Status', width: 100 },
+    { key: 'role', title: 'Role', width: 120, headerAlign: 'right' },
+    {
+        key: 'status',
+        title: 'Action',
+        width: 90,
+        renderCell: (value, row) => ({
+            type: 'group',
+            props: { x: 8, y: 4 },
+            children: [
+                {
+                    type: 'button',
+                    props: {
+                        width: 64,
+                        height: 32,
+                        text: value == null ? 'View' : String(value),
+                        ariaLabel: `View user ${String(row.id)}`,
+                        onClick: () => console.log('View user:', value, row),
+                    },
+                },
+            ],
+        }),
+    },
 ];
+export const tableWidth = tableColumns.reduce((width, column) => width + column.width, 56);
 export const menuItems: MenuItemData[] = [
     {
         key: 'docs',

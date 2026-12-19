@@ -35,6 +35,8 @@ The live preview above displays every `objectFit` mode side by side.
 
 `contain` shows the whole image, `cover` fills the box and crops overflow, `fill` stretches to the box, `none` keeps the source size and clips overflow, and `scale-down` uses the smaller of `none` and `contain`. With a source larger than the box, `scale-down` looks like `contain`; use a source smaller than the box to see that it does not enlarge it.
 
+Vue and uni-app templates also accept `object-fit="cover"` and `:object-position="{ x: 0 }"`.
+
 Worker rendering uses Canvas for same-origin or CORS-authorized images. If loading fails, it retries with a native image overlay without CORS; `onError` fires only if that retry also fails. The browser may still log the initial CORS failure. Carousel arrows and dots remain visible over overlay images. Overlay images are not included in Canvas exports, and their stacking and clipping can differ from other Canvas content.
 
 React Native uses a native image overlay. Its stacking, clipping, and appearance through glass effects can differ from Canvas-drawn content.

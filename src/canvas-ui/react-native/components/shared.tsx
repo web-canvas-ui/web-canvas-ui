@@ -1,6 +1,7 @@
 import React from 'react';
 import {
     createVirtualGridLayout,
+    DEFAULT_GRID_CELL_HEIGHT,
     layoutGridChildren,
     visibleGridChildren,
 } from '../../engine/vnodes';
@@ -700,7 +701,7 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
                       virtualWindow.layout,
                       virtualWindow.scrollTop,
                       virtualWindow.height,
-                      number(props.cellHeight, 0) + number(props.gap, 0),
+                      number(props.cellHeight, DEFAULT_GRID_CELL_HEIGHT) + number(props.gap, 0),
                   )
                 : 'children' in layout
                   ? layout.children

@@ -473,6 +473,54 @@ describe('createHitSnapshot', () => {
         });
     });
 
+    it('includes component dimensions and transformed clipping only when requested', () => {
+        const scene = root();
+        const grid = new SceneNode('grid', {
+            x: 10,
+            y: 20,
+            width: 30,
+            height: 30,
+        });
+        const button = new SceneNode('button', {
+            x: 25,
+            y: 15,
+            width: 20,
+            height: 20,
+        });
+        link(scene, grid);
+        link(grid, button);
+
+        expect(createHitSnapshot(scene).componentGuides).toBeUndefined();
+        const guides = createHitSnapshot(scene, true).componentGuides ?? [];
+        expect(guides).toHaveLength(2);
+        expect(guides).toMatchObject([
+            {
+                id: 0,
+                kind: 'grid',
+                x: 0,
+                y: 0,
+                width: 30,
+                height: 30,
+                transform: [1, 0, 0, 1, 10, 20],
+            },
+            {
+                id: 1,
+                kind: 'button',
+                x: 0,
+                y: 0,
+                width: 20,
+                height: 20,
+                transform: [1, 0, 0, 1, 35, 35],
+            },
+        ]);
+        guides[0].clipBounds.forEach((value, index) =>
+            expect(value).toBeCloseTo([10, 20, 40, 50][index]),
+        );
+        guides[1].clipBounds.forEach((value, index) =>
+            expect(value).toBeCloseTo([35, 35, 40, 50][index]),
+        );
+    });
+
     it('omits candidates hidden behind a modal dialog', () => {
         const scene = root();
         const button = new SceneNode('button', {

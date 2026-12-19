@@ -2,6 +2,8 @@ import type { VNode } from '../types';
 import { number } from '../components/draw-utils';
 import type { CarouselTransition } from './state';
 
+export const DEFAULT_GRID_CELL_HEIGHT = 50;
+
 function equivalentNode(left: VNode, right: VNode): boolean {
     if (left === right) return true;
     if (left.type !== right.type || left.key !== right.key) return false;
@@ -128,7 +130,8 @@ export function layoutGridChildren(vnode: VNode): {
     const columns = vnode.props.columns;
     const explicitCellWidth = vnode.props.cellWidth;
     const gridWidth = vnode.props.width;
-    const cellHeight = vnode.props.cellHeight;
+    const cellHeight =
+        vnode.props.cellHeight === undefined ? DEFAULT_GRID_CELL_HEIGHT : vnode.props.cellHeight;
     const gap = vnode.props.gap ?? 0;
     if (!Number.isInteger(columns) || (columns as number) < 1) {
         throw new RangeError('Grid columns must be a positive integer.');

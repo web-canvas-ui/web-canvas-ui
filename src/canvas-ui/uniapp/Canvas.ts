@@ -29,6 +29,8 @@ import { inputClearBounds } from '../components/Input/size';
 import { registerCanvasImageProvider } from '../image-assets';
 import { UniAppImageProvider } from './image-assets';
 import { nodeTransform } from '../engine/transform';
+import { createHitSnapshot, type ComponentGuideSnapshotEntry } from '../engine/hit-test';
+import { renderUniAppGuides } from './guides';
 import { reuseVirtualGrids } from '../engine/vnodes';
 import {
     bindCarouselController,
@@ -59,6 +61,7 @@ import {
 } from './message';
 
 declare const uni: UniAppRuntime;
+declare const process: { env: { NODE_ENV?: string } };
 
 let nextCanvasId = 1;
 
@@ -129,6 +132,8 @@ export interface UniAppCanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
+    showGridGuides?: boolean;
+    showComponentBounds?: boolean;
     inputBridge?: WebInputBridge<UniAppFile>;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
@@ -150,6 +155,8 @@ export const Canvas = defineComponent({
         ariaLabel: { type: String, default: 'Canvas' },
         accessibility: { type: Boolean, default: false },
         staticCache: { type: Boolean, default: false },
+        showGridGuides: { type: Boolean, default: false },
+        showComponentBounds: { type: Boolean, default: false },
         inputBridge: {
             type: Object as PropType<WebInputBridge<UniAppFile>>,
             default: undefined,
@@ -164,6 +171,8 @@ export const Canvas = defineComponent({
         const canvasId = `web-canvas-ui-${++nextCanvasId}`;
         const activePointers = new Set<number>();
         const inputRevision = ref(0);
+        const componentGuides = ref<ComponentGuideSnapshotEntry[]>([]);
+        let guideRevision = -1;
         const messageRevision = ref(0);
         const pressedControl = ref<string | null>(null);
         let activePressedControl: AccessibleControl | null = null;
@@ -570,7 +579,18 @@ export const Canvas = defineComponent({
             engine.update(renderedTree);
             engineTree = renderedTree;
             syncCarouselControllers(renderedTree);
-            engine.start();
+            engine.start(() => {
+                if (
+                    process.env.NODE_ENV !== 'development' ||
+                    !props.showComponentBounds ||
+                    !engine ||
+                    engine.scene.hitRevision === guideRevision
+                )
+                    return;
+                const snapshot = createHitSnapshot(engine.scene, true);
+                guideRevision = snapshot.revision;
+                componentGuides.value = snapshot.componentGuides ?? [];
+            });
             props.onReady?.();
         };
 
@@ -630,6 +650,15 @@ export const Canvas = defineComponent({
         watch(
             () => props.accessibility,
             (enabled) => engine?.setAccessibilityEnabled(enabled),
+            { flush: 'post' },
+        );
+        watch(
+            () => props.showComponentBounds,
+            (enabled) => {
+                guideRevision = -1;
+                if (enabled && process.env.NODE_ENV === 'development') engine?.requestRender();
+                else componentGuides.value = [];
+            },
             { flush: 'post' },
         );
         onBeforeUnmount(() => {
@@ -1013,6 +1042,17 @@ export const Canvas = defineComponent({
                     ...nativeVideos.filter(Boolean),
                     ...(dropdownPopups ?? []),
                     ...(accessibilityControls ?? []),
+                    ...(process.env.NODE_ENV === 'development' &&
+                    (props.showGridGuides || props.showComponentBounds)
+                        ? [
+                              renderUniAppGuides(
+                                  props.width,
+                                  props.height,
+                                  props.showGridGuides,
+                                  props.showComponentBounds ? componentGuides.value : [],
+                              ),
+                          ].filter((guide): guide is VueVNode => guide !== null)
+                        : []),
                 ],
             );
         };

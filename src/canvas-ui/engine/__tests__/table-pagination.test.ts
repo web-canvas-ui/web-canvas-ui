@@ -88,6 +88,29 @@ describe('table and pagination integration', () => {
         engine.destroy();
     });
 
+    it('keeps rendering when removed table height props are passed dynamically', () => {
+        const { engine } = setup();
+        engine.update([
+            vnode('table', {
+                width: 200,
+                height: 100,
+                columns: [{ key: 'name', title: 'Name', width: 120 }],
+                rows: [
+                    { key: 'a', name: 'Alice' },
+                    { key: 'b', name: 'Bob' },
+                ],
+                compact: true,
+                headerHeight: 48,
+                rowHeight: 52,
+            }),
+        ]);
+
+        const [header, body] = engine.scene.children[0].children;
+        expect(header.props.height).toBe(32);
+        expect(body.props).toMatchObject({ y: 32, contentHeight: 64 });
+        engine.destroy();
+    });
+
     it('updates header alignment when columns change', () => {
         const { engine } = setup();
         const props = {

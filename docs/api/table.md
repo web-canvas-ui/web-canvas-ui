@@ -138,7 +138,7 @@ renderCell: (_value, row) => ({
 
 `children` can contain multiple nested nodes. Child coordinates are relative to the parent; the top-level node's coordinates are relative to the cell. Columns without a renderer continue to display the row field as text.
 
-`headerHeight` and `rowHeight` have been removed; use `compact` to select the table density.
+`headerHeight` and `rowHeight` have been removed from the API. If passed dynamically, they are ignored; use `compact` to select the table density.
 
 The header checkbox selects or deselects all rows supplied to the table, including rows outside the scroll viewport. It preserves keys from other pages or filtered-out rows and is disabled when there are no rows.
 

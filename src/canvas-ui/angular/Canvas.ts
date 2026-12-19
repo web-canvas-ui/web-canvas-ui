@@ -1,4 +1,4 @@
-import { Component, ElementRef, Input, ViewChild } from '@angular/core';
+import { Component, ElementRef, Input, ViewChild, isDevMode } from '@angular/core';
 import type {
     AfterContentChecked,
     AfterViewInit,
@@ -68,6 +68,8 @@ export class Canvas
     @Input() ariaLabel = 'Canvas';
     @Input() accessibility = false;
     @Input() staticCache = false;
+    @Input() showGridGuides = false;
+    @Input() showComponentBounds = false;
     @Input() onReady?: () => void;
     @Input() onFrame?: CanvasFrameHandler;
     @Input() onEvent?: (event: CanvasUIEvent) => void;
@@ -92,6 +94,8 @@ export class Canvas
         if (changes['style'] && this.initialized) this.applyContainerStyle();
         if (changes['accessibility']) this.engine?.setAccessibilityEnabled(this.accessibility);
         if (changes['staticCache']) this.engine?.setStaticCacheEnabled(this.staticCache);
+        if (changes['showGridGuides']) this.engine?.setGridGuides(this.showGridGuides);
+        if (changes['showComponentBounds']) this.engine?.setComponentBounds(this.showComponentBounds);
         if (this.initialized && (changes['width'] || changes['height'])) {
             this.initializeEngine();
         }
@@ -198,6 +202,9 @@ export class Canvas
             height: this.height,
             pixelRatio: this.ratio,
             accessibility: this.accessibility,
+            development: isDevMode(),
+            showGridGuides: this.showGridGuides,
+            showComponentBounds: this.showComponentBounds,
             onReady: () => this.onReady?.(),
             onFrame: (time, frameContext) => this.onFrame?.(time, frameContext),
             onEvent: (event) => this.onEvent?.(event),

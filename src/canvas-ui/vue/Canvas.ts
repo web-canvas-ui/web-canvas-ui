@@ -30,6 +30,8 @@ export interface VueCanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
+    showGridGuides?: boolean;
+    showComponentBounds?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
@@ -45,6 +47,8 @@ export const Canvas = defineComponent({
         ariaLabel: { type: String, default: 'Canvas' },
         accessibility: { type: Boolean, default: false },
         staticCache: { type: Boolean, default: false },
+        showGridGuides: { type: Boolean, default: false },
+        showComponentBounds: { type: Boolean, default: false },
         onReady: { type: Function as PropType<() => void>, default: undefined },
         onFrame: { type: Function as PropType<CanvasFrameHandler>, default: undefined },
         onEvent: { type: Function as PropType<(event: CanvasUIEvent) => void>, default: undefined },
@@ -84,6 +88,8 @@ export const Canvas = defineComponent({
                 height: props.height,
                 pixelRatio,
                 accessibility: props.accessibility,
+                showGridGuides: props.showGridGuides,
+                showComponentBounds: props.showComponentBounds,
                 onReady: () => props.onReady?.(),
                 onFrame: (time, frameContext) => props.onFrame?.(time, frameContext),
                 onEvent: (event) => props.onEvent?.(event),
@@ -195,6 +201,16 @@ export const Canvas = defineComponent({
         watch(
             () => props.accessibility,
             (enabled) => engine?.setAccessibilityEnabled(enabled),
+            { flush: 'post' },
+        );
+        watch(
+            () => props.showGridGuides,
+            (enabled) => engine?.setGridGuides(enabled),
+            { flush: 'post' },
+        );
+        watch(
+            () => props.showComponentBounds,
+            (enabled) => engine?.setComponentBounds(enabled),
             { flush: 'post' },
         );
         onBeforeUnmount(() => {

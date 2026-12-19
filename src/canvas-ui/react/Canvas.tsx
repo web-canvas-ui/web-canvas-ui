@@ -24,6 +24,8 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         ariaLabel = 'Canvas',
         accessibility = false,
         staticCache = false,
+        showGridGuides = false,
+        showComponentBounds = false,
         onReady,
         onFrame,
         onEvent,
@@ -108,6 +110,8 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
                 height,
                 pixelRatio: ratio,
                 accessibility,
+                showGridGuides,
+                showComponentBounds,
                 onReady: () => onReadyRef.current?.(),
                 onFrame: (time, frameContext) => onFrameRef.current?.(time, frameContext),
                 onEvent: (event) => onEventRef.current?.(event),
@@ -163,6 +167,14 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     useEffect(() => {
         engineRef.current?.setAccessibilityEnabled(accessibility);
     }, [accessibility]);
+
+    useEffect(() => {
+        engineRef.current?.setGridGuides(showGridGuides);
+    }, [showGridGuides]);
+
+    useEffect(() => {
+        engineRef.current?.setComponentBounds(showComponentBounds);
+    }, [showComponentBounds]);
 
     return (
         <div

@@ -24,10 +24,26 @@ Web 适配器的 `staticCache` 可选择启用静态层缓存，其他子树变�
 | `ariaLabel`                                                   | `string`                                                                                   |   否 |                                                                                                `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
 | `accessibility`                                               | `boolean`                                                                                  |   否 |                                                                                                   `false` | 为辅助技术创建 DOM 无障碍控件。                                                                            |
 | `staticCache`                                                 | `boolean`                                                                                  |   否 |                                                                                                   `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
+| `showGridGuides`                                              | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示对齐网格和坐标刻度。                                                                       |
+| `showComponentBounds`                                         | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示组件边框和逻辑尺寸。                                                                       |
 | `onReady`                                                     | `() => void`                                                                               |   否 |                                                                                                         — | Web 在 Worker 首次绘制后调用；uni-app x 在 Canvas 引擎初始化后调用。远程媒体可能仍在加载。                 |
 | `onFrame`                                                     | `(time: number, context: CanvasFrameContext) => void`                                      |   否 |                                                                                                         — | 在每帧渲染前执行的回调；`time` 为动画帧时间戳，`context` 提供 `deltaTime` 与按 `key` 操作节点的方法。      |
 | `onEvent`                                                     | `(event: CanvasUIEvent) => void`                                                           |   否 |                                                                                                         — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                                        | React children / Vue 与 uni-app x 默认 slot / Svelte children / Angular content projection |   否 |                                                                                                         — | Canvas UI 组件树。                                                                                         |
+
+`showGridGuides` 控制对齐网格，`showComponentBounds` 控制组件边框及尺寸标注，两者可独立开启，仅在开发构建中生效（React Native 使用 `__DEV__`，Angular 使用 `isDevMode()`，其他适配器使用 `process.env.NODE_ENV === 'development'`）。辅助内容绘制在覆盖层而非 Canvas 上，不会进入 Canvas 导出图像。
+
+`Tooltip` 和 `Popover` 外层没有自身尺寸，不显示边界；触发控件及 Canvas 绘制的浮层内容仍可显示边界。
+
+React Native 编译时可能会展开 `Stack`、`Flex` 等布局容器，因此这些容器可能没有独立边框。
+
+```tsx
+<Canvas width={400} height={300} showGridGuides showComponentBounds>
+    <Rect x={40} y={40} width={120} height={60} />
+</Canvas>
+```
+
+Vue 和 uni-app x 使用 `:show-grid-guides="true"`、`:show-component-bounds="true"`；Angular 使用 `[showGridGuides]="true"`、`[showComponentBounds]="true"`。
 
 场景树只接受 Canvas UI 组件，不接受普通宿主 DOM 或框架包装组件：
 

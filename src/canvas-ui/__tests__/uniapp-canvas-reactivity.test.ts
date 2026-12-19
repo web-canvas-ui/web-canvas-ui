@@ -1,9 +1,11 @@
-import { createRenderer, h, nextTick, ref, type Component } from 'vue';
+import { createRenderer, h, nextTick, ref, type Component, type VNode as VueVNode } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas } from '../uniapp/Canvas';
 import { Button, Grid, GridItem, Text } from '../uniapp/components';
 import { getCanvasImage } from '../image-assets';
 import { drawImage } from '../components/Image/image';
+import { renderUniAppGuides } from '../uniapp/guides';
+import { SceneNode } from '../scene';
 import type { AccessibilitySnapshot, VNode, WebInputBridge } from '../types';
 
 const engine = vi.hoisted(() => ({
@@ -16,12 +18,15 @@ const engine = vi.hoisted(() => ({
     setPixelRatio: vi.fn(),
     requestRender: vi.fn(),
     bridge: null as WebInputBridge | null,
+    scene: null as SceneNode | null,
+    afterRender: null as (() => void) | null,
 }));
 vi.mock('../engine', () => ({
     CanvasEngine: class {
-        scene = { traverse: () => {} };
+        scene = new SceneNode('root');
         constructor(_context: unknown, bridge: WebInputBridge) {
             engine.bridge = bridge;
+            engine.scene = this.scene;
         }
         update = engine.update;
         wheel = engine.wheel;
@@ -32,7 +37,9 @@ vi.mock('../engine', () => ({
         setPixelRatio = engine.setPixelRatio;
         requestRender = engine.requestRender;
         setStaticCacheEnabled() {}
-        start() {}
+        start(afterRender?: () => void) {
+            engine.afterRender = afterRender ?? null;
+        }
         destroy() {}
     },
 }));
@@ -104,10 +111,143 @@ afterEach(() => {
     engine.setPixelRatio.mockReset();
     engine.requestRender.mockReset();
     engine.bridge = null;
+    engine.scene = null;
+    engine.afterRender = null;
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
 });
 
 describe('uni-app Canvas', () => {
+    it('toggles the development grid independently without blocking pointer events', async () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const showGridGuides = ref(false);
+        const root = node();
+        const app = renderer.createApp({
+            render: () =>
+                h(Canvas, { width: 250, height: 150, showGridGuides: showGridGuides.value }),
+        });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        expect(root.children[0].children).toHaveLength(1);
+        showGridGuides.value = true;
+        await nextTick();
+        const guide = root.children[0].children[1];
+        expect(guide.props.style).toMatchObject({ pointerEvents: 'none' });
+        expect(guide.children.length).toBeGreaterThan(0);
+        showGridGuides.value = false;
+        await nextTick();
+        expect(root.children[0].children).toHaveLength(1);
+        app.unmount();
+    });
+
+    it('renders clipped transformed component bounds separately from the grid', () => {
+        const overlay = renderUniAppGuides(200, 100, false, [
+            {
+                id: 1,
+                kind: 'rect',
+                x: 0,
+                y: 0,
+                width: 60,
+                height: 20,
+                transform: [1, 0.5, 0.25, 2, 15, 20],
+                clipBounds: [15, 20, 40, 40],
+            },
+        ]);
+        expect(overlay?.props?.style).toMatchObject({ pointerEvents: 'none' });
+        expect(overlay?.children).toHaveLength(1);
+        const clip = (overlay?.children as VueVNode[])[0];
+        expect(clip.props?.style).toMatchObject({
+            left: '15px',
+            top: '20px',
+            width: '25px',
+            height: '20px',
+            overflow: 'hidden',
+        });
+        const content = (clip.children as VueVNode[])[0];
+        const box = (content.children as VueVNode[])[0];
+        const transform = String(box.props?.style.transform);
+        const parts = transform.match(
+            /^translate\(([^p]+)px, ([^p]+)px\) rotate\(([^d]+)deg\) scaleX\(([^)]+)\) scaleY\(([^)]+)\) rotate\(([^d]+)deg\)$/,
+        );
+        expect(parts).not.toBeNull();
+        if (!parts) throw new Error('Invalid guide transform.');
+        const [, x, y, angle, scaleX, scaleY, angle2] = parts.map(Number);
+        expect(x).toBeCloseTo(15);
+        expect(y).toBeCloseTo(20);
+        const first = (angle * Math.PI) / 180;
+        const second = (angle2 * Math.PI) / 180;
+        expect(
+            Math.cos(first) * scaleX * Math.cos(second) - Math.sin(first) * scaleY * Math.sin(second),
+        ).toBeCloseTo(1);
+        expect(
+            Math.sin(first) * scaleX * Math.cos(second) + Math.cos(first) * scaleY * Math.sin(second),
+        ).toBeCloseTo(0.5);
+        expect(
+            -Math.cos(first) * scaleX * Math.sin(second) - Math.sin(first) * scaleY * Math.cos(second),
+        ).toBeCloseTo(0.25);
+        expect(
+            -Math.sin(first) * scaleX * Math.sin(second) + Math.cos(first) * scaleY * Math.cos(second),
+        ).toBeCloseTo(2);
+        expect(renderUniAppGuides(200, 100, false, [])).toBeNull();
+    });
+
+    it('updates component bounds after a render and hides them independently', async () => {
+        vi.stubEnv('NODE_ENV', 'development');
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const showComponentBounds = ref(false);
+        const root = node();
+        const app = renderer.createApp({
+            render: () =>
+                h(Canvas, {
+                    width: 200,
+                    height: 100,
+                    showComponentBounds: showComponentBounds.value,
+                }),
+        });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const scene = engine.scene;
+        expect(scene).not.toBeNull();
+        const rect = new SceneNode('rect', { x: 10, y: 20, width: 60, height: 20 });
+        rect.parent = scene;
+        scene?.children.push(rect);
+        showComponentBounds.value = true;
+        await nextTick();
+        expect(engine.requestRender).toHaveBeenCalled();
+        engine.afterRender?.();
+        await nextTick();
+        expect(root.children[0].children[1].props.style).toMatchObject({ pointerEvents: 'none' });
+        showComponentBounds.value = false;
+        await nextTick();
+        expect(root.children[0].children).toHaveLength(1);
+        app.unmount();
+    });
+
+    it('does not render either guide in production', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({
+            render: () =>
+                h(Canvas, {
+                    width: 200,
+                    height: 100,
+                    showGridGuides: true,
+                    showComponentBounds: true,
+                }),
+        });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        engine.afterRender?.();
+        await nextTick();
+        expect(root.children[0].children).toHaveLength(1);
+        app.unmount();
+    });
+
     it('uses the asynchronously acquired CanvasContext to create images', async () => {
         const image = {
             src: '',

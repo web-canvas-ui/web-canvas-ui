@@ -34,5 +34,8 @@ Headers use a soft tint of the selected theme color in light and dark modes. The
 </Collapse>
 ```
 
+Vue and uni-app templates support kebab-case attributes, such as
+`<Collapse :width="320" :default-active-keys="['details']" accordion>`.
+
 Angular counterparts are `<canvas-collapse>` and `<canvas-collapse-item>`; expansion changes use `(activeKeysChange)`.
 {% endraw %}

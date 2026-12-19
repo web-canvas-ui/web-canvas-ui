@@ -119,6 +119,21 @@ describe('Table', () => {
         expect(() => validateTableProps({ ...props, compact: true, height: 36 })).not.toThrow();
     });
 
+    it('ignores removed header and row height props at runtime', () => {
+        const legacyProps = {
+            ...props,
+            compact: true,
+            headerHeight: 48,
+            rowHeight: 52,
+        };
+        expect(() => validateTableProps(legacyProps)).not.toThrow();
+
+        const [header, body] = createTableChildren(legacyProps, [], vi.fn());
+        expect(header.props.height).toBe(32);
+        expect(body.props).toMatchObject({ y: 32, contentHeight: 96 });
+        expect(body.children.map((row) => row.props.y)).toEqual([0, 32, 64]);
+    });
+
     it('updates header, text and borders with the theme while retaining custom borders', () => {
         const [header, body] = createTableChildren(props, [], vi.fn());
         const background = header.children[0];
@@ -403,8 +418,6 @@ describe('Table', () => {
             [{ ...props, height: Infinity }, 'height'],
             [{ ...props, height: 40 }, 'height'],
             [{ ...props, compact: true, height: 32 }, 'height'],
-            [{ ...props, headerHeight: 40 }, 'headerHeight is no longer supported'],
-            [{ ...props, rowHeight: 40 }, 'rowHeight is no longer supported'],
             [{ ...props, columns: [{ key: 'x', title: 'X', width: -1 }] }, 'column width'],
             [
                 { ...props, columns: [{ key: 'x', title: 'X', width: 10, headerAlign: 'start' }] },

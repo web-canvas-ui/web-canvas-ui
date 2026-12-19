@@ -16,7 +16,7 @@ React Native supports scrolling, virtualization, spans and Grid transforms using
 | `width`      | `number`                      |       No |       — | Total Grid width. Required when `cellWidth` is not passed; distributed evenly across columns after subtracting inter-column gaps. Can be omitted when `cellWidth` is set — width is then derived from the column count. |
 | `height`     | `number`                      |       No |       — | Fixed visible height. Overflow is clipped and a scrollbar appears; wheel scrolling works inside the Grid.                                                                                                               |
 | `cellWidth`  | `number`                      |       No |       — | Fixed logical cell width; takes precedence over `width` auto-distribution. Must be positive.                                                                                                                            |
-| `cellHeight` | `number`                      |      Yes |       — | Logical cell height; must be positive.                                                                                                                                                                                  |
+| `cellHeight` | `number`                      |       No |    `50` | Logical cell height; must be positive.                                                                                                                                                                                  |
 | `gap`        | `number`                      |       No |     `0` | Equal row and column spacing; must not be negative.                                                                                                                                                                     |
 | `virtual`    | `boolean`                     |       No | `false` | Mount only items near the viewport; requires `height`.                                                                                                                                                                  |
 | `onScroll`   | `(scrollTop: number) => void` |       No |       — | Scroll position change callback, in logical pixels.                                                                                                                                                                     |
@@ -34,6 +34,8 @@ To split the total width evenly across columns, omit `cellWidth`:
     <Rect width={80} height={40} color="#d5e5ff" />
 </Grid>
 ```
+
+Vue and uni-app templates also accept `:cell-height="50"`.
 
 Angular uses `<canvas-grid [columns]="3" [width]="316" [cellHeight]="50" [gap]="8">` and imports `Grid` from the corresponding module.
 

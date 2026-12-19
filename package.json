@@ -1,7 +1,7 @@
 {
     "name": "web-canvas-ui",
     "private": true,
-    "version": "2.0.6",
+    "version": "2.1.0",
     "homepage": "https://web-canvas-ui.github.io/web-canvas-ui/",
     "type": "module",
     "workspaces": [

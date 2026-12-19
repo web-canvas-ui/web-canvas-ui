@@ -51,6 +51,7 @@ let canvasWidth = 0;
 let canvasHeight = 0;
 let pixelRatio = 1;
 let postedHitSnapshotRevision = -1;
+let componentGuidesEnabled = false;
 const mediaIds = new WeakMap<SceneNode, string>();
 const mediaNodes = new Map<string, SceneNode>();
 let nextMediaId = 1;
@@ -269,7 +270,7 @@ function postFormStates(): void {
 
 function postHitSnapshot(): void {
     if (!engine || engine.scene.hitRevision === postedHitSnapshotRevision) return;
-    const snapshot = createHitSnapshot(engine.scene);
+    const snapshot = createHitSnapshot(engine.scene, componentGuidesEnabled);
     postedHitSnapshotRevision = snapshot.revision;
     scope.postMessage({ type: 'hit-snapshot', snapshot });
 }
@@ -365,6 +366,7 @@ function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
     canvasWidth = request.width;
     canvasHeight = request.height;
     pixelRatio = request.pixelRatio;
+    componentGuidesEnabled = request.showComponentBounds === true;
     surface = request.canvas;
     const context = surface.getContext('2d', {
         alpha: true,
@@ -479,6 +481,7 @@ scope.onmessage = ({ data }) => {
             context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
             canvasTarget = createCanvasTarget(canvasWidth, canvasHeight, pixelRatio);
             engine.setPixelRatio(pixelRatio);
+            postedHitSnapshotRevision = -1;
             engine.requestRender();
         } else if (data.type === 'update') {
             try {
@@ -549,7 +552,11 @@ scope.onmessage = ({ data }) => {
                 else console.error('[canvas-ui] Image failed to load:', error);
             }
         } else if (data.type === 'set-static-cache') engine?.setStaticCacheEnabled(data.enabled);
-        else if (data.type === 'request-render') engine?.requestRender();
+        else if (data.type === 'set-component-guides') {
+            componentGuidesEnabled = data.enabled;
+            postedHitSnapshotRevision = -1;
+            postHitSnapshot();
+        } else if (data.type === 'request-render') engine?.requestRender();
         else if (data.type === 'carousel-command')
             engine?.controlCarousel(data.id, data.action, data.index);
         else if (data.type === 'set-transform') engine?.setNodeTransform(data.key, data.transform);

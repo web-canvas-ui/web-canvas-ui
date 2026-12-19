@@ -51,7 +51,7 @@ import {
     updatePopupPositions,
 } from './engine/popup';
 import { nodeTransform } from './engine/transform';
-import { visibleGridChildren } from './engine/vnodes';
+import { DEFAULT_GRID_CELL_HEIGHT, visibleGridChildren } from './engine/vnodes';
 import { paginationWidth } from './components/Pagination';
 import type { TextControlDescription } from './engine/state';
 import { EngineState } from './engine/state';
@@ -429,7 +429,7 @@ export class CanvasEngine {
             layout,
             number(grid.props._scrollTop, 0),
             number(grid.props.height, 0),
-            number(grid.props.cellHeight, 0) + number(grid.props.gap, 0),
+            number(grid.props.cellHeight, DEFAULT_GRID_CELL_HEIGHT) + number(grid.props.gap, 0),
         );
         const descriptions: TextControlDescription[] = [];
         const normalized = prepare(

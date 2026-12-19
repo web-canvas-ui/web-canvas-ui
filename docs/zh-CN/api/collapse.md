@@ -34,5 +34,8 @@ title: 'Collapse 和 CollapseItem'
 </Collapse>
 ```
 
+Vue 和 uni-app 模板支持短横线属性，例如
+`<Collapse :width="320" :default-active-keys="['details']" accordion>`。
+
 Angular 对应 `<canvas-collapse>` 和 `<canvas-collapse-item>`，展开项变化使用 `(activeKeysChange)`。
 {% endraw %}

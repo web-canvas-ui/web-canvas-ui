@@ -22,7 +22,7 @@ describe('Vue table cell components', () => {
 
         const [materializedTable] = materializeTableRenderers([table]);
         const rows = materializedTable.props.rows as Record<string, unknown>[];
-        const [group] = rows[0].action as {
+        const [group] = rows[0].status as {
             type: string;
             props: Record<string, unknown>;
             children: { type: string; props: Record<string, unknown> }[];
@@ -34,7 +34,7 @@ describe('Vue table cell components', () => {
             children: [
                 {
                     type: 'button',
-                    props: { width: 64, height: 32, text: 'View' },
+                    props: { width: 64, height: 32, text: 'Active' },
                 },
             ],
         });

@@ -56,6 +56,7 @@ export type WorkerRequest =
           pixelRatio: number;
           accessibility?: boolean;
           reducedMotion?: boolean;
+          showComponentBounds?: boolean;
           canvas: OffscreenCanvas;
           tree: WorkerVNode[];
       }
@@ -90,6 +91,7 @@ export type WorkerRequest =
       }
     | { type: 'set-theme-colors'; colors: Record<string, string> }
     | { type: 'set-static-cache'; enabled: boolean }
+    | { type: 'set-component-guides'; enabled: boolean }
     | { type: 'request-render' }
     | { type: 'set-transform'; key: string; transform: Record<string, unknown> }
     | { type: 'set-transforms'; updates: Record<string, Record<string, unknown>> }

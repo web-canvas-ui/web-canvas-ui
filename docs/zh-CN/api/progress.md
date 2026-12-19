@@ -24,4 +24,7 @@ React Native 使用相同的模式、范围、颜色和百分比显示规则。
 <Progress value={65} showText />
 <Progress type="circle" value={65} width={120} strokeWidth={10} borderRadius={4} showText />
 ```
+
+Vue 和 uni-app 模板支持短横线属性，例如
+`<Progress :value="65" :border-radius="0" show-text />`。
 {% endraw %}

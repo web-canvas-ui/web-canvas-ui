@@ -481,6 +481,8 @@ export interface CanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
+    showGridGuides?: boolean;
+    showComponentBounds?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;

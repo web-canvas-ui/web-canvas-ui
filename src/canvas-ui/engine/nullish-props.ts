@@ -137,9 +137,9 @@ export function nullishPropProblem(
             );
         case 'grid':
             return (
-                required(type, props, ['columns', 'cellHeight']) ??
+                required(type, props, ['columns']) ??
                 (props.virtual === true ? required(type, props, ['height']) : undefined) ??
-                optional(type, props, ['width', 'height', 'cellWidth']) ??
+                optional(type, props, ['width', 'height', 'cellWidth', 'cellHeight']) ??
                 (props.cellWidth === undefined && props.width === undefined
                     ? { component: type, property: 'cellWidth or width', value: undefined }
                     : undefined)

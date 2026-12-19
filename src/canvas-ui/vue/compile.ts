@@ -153,6 +153,30 @@ function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[
         ['default-value', 'defaultValue'],
         ['flex-grow', 'flexGrow'],
         ['flex-shrink', 'flexShrink'],
+        ['cell-height', 'cellHeight'],
+        ['object-fit', 'objectFit'],
+        ['object-position', 'objectPosition'],
+        ['stroke-width', 'strokeWidth'],
+        ['track-color', 'trackColor'],
+        ['text-color', 'textColor'],
+        ['border-radius', 'borderRadius'],
+        ['show-text', 'showText'],
+        ['active-keys', 'activeKeys'],
+        ['default-active-keys', 'defaultActiveKeys'],
+        ['background-color', 'backgroundColor'],
+        ['active-key', 'activeKey'],
+        ['default-active-key', 'defaultActiveKey'],
+        ['active-color', 'activeColor'],
+        ['indicator-color', 'indicatorColor'],
+        ['indicator-width', 'indicatorWidth'],
+        ['active-index', 'activeIndex'],
+        ['default-active-index', 'defaultActiveIndex'],
+        ['transition-duration', 'transitionDuration'],
+        ['show-arrows', 'showArrows'],
+        ['show-dots', 'showDots'],
+        ['arrow-color', 'arrowColor'],
+        ['dot-color', 'dotColor'],
+        ['active-dot-color', 'activeDotColor'],
         ['row-height', 'rowHeight'],
         ['header-height', 'headerHeight'],
         ['border-color', 'borderColor'],
@@ -172,6 +196,26 @@ function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[
                 throw new Error(`Conflicting ${camel} and ${kebab} values.`);
             props[camel] = props[kebab];
             delete props[kebab];
+        }
+    }
+    if (kind === 'progress' && (props.showText === '' || props.showText === 'show-text'))
+        props.showText = true;
+    if (kind === 'collapse' && (props.accordion === '' || props.accordion === 'accordion'))
+        props.accordion = true;
+    if (
+        (kind === 'collapseItem' || kind === 'tabItem') &&
+        (props.disabled === '' || props.disabled === 'disabled')
+    )
+        props.disabled = true;
+    if (kind === 'carousel') {
+        for (const [key, attribute] of [
+            ['autoplay', 'autoplay'],
+            ['vertical', 'vertical'],
+            ['loop', 'loop'],
+            ['showArrows', 'show-arrows'],
+            ['showDots', 'show-dots'],
+        ] as const) {
+            if (props[key] === '' || props[key] === attribute) props[key] = true;
         }
     }
     if (Object.hasOwn(props, 'form-item-control')) {

@@ -24,6 +24,46 @@ function item(index: number, keyed = true): VNode {
 }
 
 describe('virtual grid scrolling', () => {
+    it('uses the default cell height for virtual layout and scrolling overscan', () => {
+        const canvas = {
+            width: 100,
+            height: 100,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+        } as HTMLCanvasElement;
+        const bridge = {
+            setOverlayVisible: () => {},
+            destroy: () => {},
+        } as unknown as WebInputBridge;
+        const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+        engine.update([
+            {
+                type: 'grid',
+                key: 'grid',
+                props: { columns: 1, width: 100, height: 100, virtual: true },
+                children: Array.from({ length: 20 }, (_, i) => ({
+                    type: 'rect',
+                    key: String(i),
+                    props: { width: 20, height: 20 },
+                    children: [],
+                })),
+            },
+        ]);
+        const grid = engine.scene.children[0];
+        expect(grid.props._gridContentHeight).toBe(1000);
+        expect(grid.children.map((child) => child.props._gridVirtualIndex)).toEqual([0, 1, 2, 3]);
+        engine.wheel({
+            currentTarget: canvas,
+            clientX: 50,
+            clientY: 50,
+            deltaY: 250,
+            preventDefault: vi.fn(),
+        });
+        expect(grid.children.map((child) => child.props._gridVirtualIndex)).toEqual([
+            3, 4, 5, 6, 7, 8,
+        ]);
+        engine.destroy();
+    });
+
     it('reconciles simple virtual grid content without rebuilding unrelated scene nodes', () => {
         const canvas = {
             width: 400,

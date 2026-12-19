@@ -131,11 +131,6 @@ export function validateTableProps(
     if (cellHeight >= props.height) {
         throw new RangeError('Table height must be greater than its header height.');
     }
-    for (const name of ['rowHeight', 'headerHeight'] as const) {
-        if (props[name] !== undefined) {
-            throw new TypeError(`Table ${name} is no longer supported; use compact instead.`);
-        }
-    }
     for (const name of ['selectable', 'disabled', 'compact'] as const) {
         if (props[name] !== undefined && typeof props[name] !== 'boolean') {
             throw new TypeError(`Table ${name} must be a boolean.`);

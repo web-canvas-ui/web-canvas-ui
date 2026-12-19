@@ -67,9 +67,12 @@
     scrollbarTrackColor,
     tableColumns,
     tableRows,
+    tableWidth,
   } from "./framework-demo-data";
   import videoSrc from "../assets/test.mp4?url";
 
+  const GUIDE_SPACING = 50;
+  const imageFits = ["contain", "cover", "fill", "none", "scale-down"] as const;
   let count = $state(0);
   let volume = $state(40);
   let dark = $state(false);
@@ -80,6 +83,8 @@
   let paused = $state(true);
   let stackHorizontal = $state(false);
   let flexNarrow = $state(false);
+  let showGridGuides = $state(false);
+  let showComponentBounds = $state(false);
   let radioValue = $state("Medium");
   let checkboxValues = $state(["SMS"]);
   let selectedKeys = $state<string[]>([]);
@@ -94,13 +99,23 @@
 </script>
 
 <div style="font-family:sans-serif;padding:24px">
-  <h1 style="margin-bottom:4px">Canvas UI · Svelte Demo</h1>
+  <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+    <h1 style="margin-bottom:4px">Canvas UI · Svelte Demo</h1>
+    <label style="display:flex;align-items:center;gap:6px;color:#475569;font-size:12px;cursor:pointer">
+      <input type="checkbox" bind:checked={showGridGuides} />
+      显示对齐辅助线（每格 {GUIDE_SPACING}px）
+    </label>
+    <label style="display:flex;align-items:center;gap:6px;color:#475569;font-size:12px;cursor:pointer">
+      <input type="checkbox" bind:checked={showComponentBounds} />
+      显示组件边框和尺寸
+    </label>
+  </div>
   <p style="margin-top:0;color:#666">
     Everything below is rendered onto a single HTML5 &lt;canvas&gt; by the
     engine — try the button, slider, switch and input.
   </p>
   <p
-    style="margin-top:0;color:#333;font-size:12px;position:fixed;top:140px;left:50px;z-index:1000"
+    style="margin-top:0;color:#333;font-size:12px;position:fixed;top:140px;right:50px;z-index:1000"
   >
     Render: <span bind:this={performanceElement}>warming up…</span>
   </p>
@@ -110,8 +125,10 @@
     staticCache
     accessibility
     {onFrame}
+    {showGridGuides}
+    {showComponentBounds}
     ariaLabel="Svelte canvas demo"
-    class={dark ? "dark" : "theme-light"}
+    class={`${dark ? "dark" : "theme-light"} theme-purple`}
     style="border:1px solid #ddd;border-radius:12px"
   >
     <Group x={16} y={16}>
@@ -138,6 +155,9 @@
         color={muted}
         text={`Clicks: ${count}   ·   Volume: ${volume}`}
       />
+      <Text x={40} y={104} text="Underline" textDecoration="underline" />
+      <Text x={140} y={104} text="Strikethrough" textDecoration="line-through" />
+      <Text x={250} y={104} text="Overline" textDecoration="overline" />
       <Input
         x={40}
         y={130}
@@ -183,7 +203,7 @@
           onChange={(value) => (name = value)}
         />
       </Dialog>
-      <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile">
+      <Tabs x={16} y={424} width={320} height={180} defaultActiveKey="profile" indicatorWidth={80}>
         <TabItem id="profile" title="Profile"
           ><Text x={12} y={12} text="Profile content" /></TabItem
         >
@@ -270,14 +290,18 @@
     <Rect x={16} y={1120} width={1368} height={1100} color={dark ? "#242424" : "#ffffff"} radius={16} stroke={dark ? "#444" : "#e5e5e5"} />
     <Text x={44} y={1144} fontSize={18} color={fg} text="展示、轮播与滚动" />
     <Group x={-381} y={1120}>
-    <Progress x={425} y={50} value={56} borderRadius={6} showText />
-    <Image
-      x={881}
-      y={130}
-      src="https://picsum.photos/id/123/220/100"
-      width={220}
-      height={100}
-    />
+    <Progress x={425} y={50} value={56} borderRadius={0} showText />
+    <Progress x={425} y={90} value={56} width={120} borderRadius={0} showText type="circle" />
+    <Stack x={881} y={130} direction="horizontal" gap={12}>
+      {#each imageFits as objectFit (objectFit)}
+        <Image
+          src="https://picsum.photos/id/123/220/100"
+          width={100}
+          height={100}
+          {objectFit}
+        />
+      {/each}
+    </Stack>
     <Flex x={425} y={240} width={320} wrap>
       <Collapse width={320} defaultActiveKeys={["details"]} accordion>
         <CollapseItem id="details" title="Details" height={72}
@@ -324,6 +348,7 @@
       y={650}
       width={320}
       height={180}
+      vertical
       controller={carousel}
       autoplay={false}
       onChange={(index) => console.log("Active carousel index:", index)}
@@ -340,7 +365,7 @@
         ><Image
           width={320}
           height={180}
-          src="https://picsum.photos/id/11/400/300"
+          src="https://picsum.photos/id/11/200/300"
           objectFit="cover"
         /></CarouselItem
       >
@@ -528,14 +553,13 @@
     </Group>
     <Group x={-200} y={2360}>
     <Table
-      x={600}
+      x={570}
       y={1440}
-      width={736}
+      width={tableWidth}
       height={520}
       columns={tableColumns}
       rows={tableRows}
       selectable
-      compact
       selectedRowKeys={selectedKeys}
       onSelectionChange={(keys) => {
         selectedKeys = keys;
@@ -547,7 +571,7 @@
       showVerticalBorder
     />
     <Pagination
-      x={600}
+      x={570}
       y={1880}
       total={100}
       current={page}

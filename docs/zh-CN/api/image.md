@@ -35,6 +35,8 @@ title: 'Image'
 
 `contain` 显示完整图片，`cover` 填满区域并裁剪溢出部分，`fill` 拉伸至区域尺寸，`none` 保持原尺寸并裁剪溢出部分，`scale-down` 取 `none` 和 `contain` 中较小的缩放结果。原图大于区域时，`scale-down` 与 `contain` 效果相同；使用小于区域的原图可看到它不会放大图片。
 
+Vue 和 uni-app 模板也支持 `object-fit="cover"` 和 `:object-position="{ x: 0 }"`。
+
 Worker 对同源或允许跨域的图片使用 Canvas 渲染。加载失败时会尝试使用无 CORS 的原生图片覆盖层；仅重试也失败时调用 `onError`，浏览器仍可能输出首次 CORS 错误。轮播图的箭头和圆点仍会显示在覆盖层图片上方。覆盖层图片不包含在 Canvas 导出中，其层级和裁剪也可能与其他 Canvas 内容不同。
 
 React Native 使用原生图片覆盖层，其层级、裁剪和透过玻璃效果的显示可能与 Canvas 绘制内容不同。

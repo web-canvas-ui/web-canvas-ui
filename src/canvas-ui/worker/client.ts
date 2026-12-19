@@ -44,7 +44,13 @@ import type {
     WorkerVideoState,
     WorkerMediaLayout,
 } from './protocol';
-import type { HitSnapshot, HitSnapshotEntry } from '../engine/hit-test';
+import type {
+    ComponentGuideSnapshotEntry,
+    HitSnapshot,
+    HitSnapshotEntry,
+} from '../engine/hit-test';
+
+declare const process: { env: { NODE_ENV?: string } };
 
 interface WorkerCanvasOptions {
     canvas: HTMLCanvasElement;
@@ -53,6 +59,9 @@ interface WorkerCanvasOptions {
     height: number;
     pixelRatio: number;
     accessibility?: boolean;
+    development?: boolean;
+    showGridGuides?: boolean;
+    showComponentBounds?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
@@ -66,6 +75,14 @@ interface RegisteredCallback {
 type SerializableCallback = (...args: never[]) => unknown;
 const HIT_BUCKET_SIZE = 128;
 const MAX_HIT_BUCKETS_PER_ENTRY = 64;
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const GRID_LABEL_SPACING = 100;
+let nextAlignmentGuideId = 1;
+
+function formatGuideDimension(value: number): string {
+    const rounded = Math.round(value * 10) / 10;
+    return String(rounded);
+}
 
 interface HostVideo {
     managed: ManagedVideo;
@@ -140,6 +157,12 @@ export class WorkerCanvasEngine {
     private themeObserver: MutationObserver | null = null;
     private popupListenerDocument: Document | null = null;
     private readonly feedbackElement: HTMLDivElement;
+    private readonly guidesAvailable: boolean;
+    private alignmentGuidesEnabled: boolean;
+    private componentGuidesEnabled: boolean;
+    private alignmentGuidesSvg: SVGSVGElement | null = null;
+    private gridLabelsSvg: SVGSVGElement | null = null;
+    private readonly alignmentGuideId = `canvas-ui-guides-${nextAlignmentGuideId++}`;
     private readonly originalCursor: string;
     private hitSnapshot: HitSnapshot = { revision: -1, entries: [] };
     private hitBuckets = new Map<number, HitSnapshotEntry[]>();
@@ -158,6 +181,12 @@ export class WorkerCanvasEngine {
 
     constructor(options: WorkerCanvasOptions) {
         this.options = options;
+        this.guidesAvailable = options.development ?? process.env.NODE_ENV === 'development';
+        this.alignmentGuidesEnabled = this.guidesAvailable && options.showGridGuides === true;
+        this.componentGuidesEnabled = this.guidesAvailable && options.showComponentBounds === true;
+        options.overlay.classList.toggle('canvas-ui-alignment-guides', this.alignmentGuidesEnabled);
+        if (this.alignmentGuidesEnabled) this.renderGridLabels();
+        if (this.componentGuidesEnabled) this.ensureAlignmentGuidesSvg();
         this.motionPreference = options.canvas.ownerDocument.defaultView?.matchMedia?.(
             '(prefers-reduced-motion: reduce)',
         );
@@ -188,6 +217,7 @@ export class WorkerCanvasEngine {
                 pixelRatio: options.pixelRatio,
                 accessibility: options.accessibility ?? false,
                 reducedMotion: this.motionPreference?.matches === true,
+                showComponentBounds: this.componentGuidesEnabled,
                 canvas: surface,
                 tree: [],
             },
@@ -200,6 +230,30 @@ export class WorkerCanvasEngine {
 
     update(tree: VNode[]): void {
         this.enqueueUpdate(tree, false);
+    }
+
+    setGridGuides(enabled: boolean): void {
+        enabled = this.guidesAvailable && enabled;
+        if (this.alignmentGuidesEnabled === enabled) return;
+        this.alignmentGuidesEnabled = enabled;
+        this.options.overlay.classList.toggle('canvas-ui-alignment-guides', enabled);
+        if (enabled) this.renderGridLabels();
+        else {
+            this.gridLabelsSvg?.remove();
+            this.gridLabelsSvg = null;
+        }
+    }
+
+    setComponentBounds(enabled: boolean): void {
+        enabled = this.guidesAvailable && enabled;
+        if (this.componentGuidesEnabled === enabled) return;
+        this.componentGuidesEnabled = enabled;
+        if (enabled) this.ensureAlignmentGuidesSvg();
+        else {
+            this.alignmentGuidesSvg?.remove();
+            this.alignmentGuidesSvg = null;
+        }
+        this.post({ type: 'set-component-guides', enabled });
     }
 
     private enqueueUpdate(tree: VNode[], force: boolean, refreshId?: number): void {
@@ -255,6 +309,7 @@ export class WorkerCanvasEngine {
         this.options.width = width;
         this.options.height = height;
         this.options.pixelRatio = pixelRatio;
+        if (this.alignmentGuidesEnabled) this.renderGridLabels();
         this.syncMedia();
         this.post({ type: 'resize', width, height, pixelRatio });
         this.enqueueUpdate(this.currentTree, true);
@@ -349,6 +404,9 @@ export class WorkerCanvasEngine {
         this.inputBridge.destroy();
         this.inputRevisions.clear();
         this.feedbackElement.remove();
+        this.alignmentGuidesSvg?.remove();
+        this.gridLabelsSvg?.remove();
+        this.options.overlay.classList.remove('canvas-ui-alignment-guides');
         this.options.canvas.style.cursor = this.originalCursor;
         for (const id of this.videos.keys()) this.disposeVideo(id);
         for (const media of this.media.values()) media.wrapper.remove();
@@ -532,6 +590,125 @@ export class WorkerCanvasEngine {
             this.pressedPointerId = null;
         }
         this.updateInstantFeedback();
+        this.renderAlignmentGuides(snapshot.componentGuides ?? []);
+    }
+
+    private ensureAlignmentGuidesSvg(): SVGSVGElement {
+        if (this.alignmentGuidesSvg) return this.alignmentGuidesSvg;
+        const svg = this.options.overlay.ownerDocument.createElementNS(SVG_NAMESPACE, 'svg');
+        svg.setAttribute('aria-hidden', 'true');
+        Object.assign(svg.style, {
+            position: 'absolute',
+            inset: '0',
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+            zIndex: '1',
+        });
+        this.options.overlay.appendChild(svg);
+        this.alignmentGuidesSvg = svg;
+        return svg;
+    }
+
+    private renderGridLabels(): void {
+        const document = this.options.overlay.ownerDocument;
+        let svg = this.gridLabelsSvg;
+        if (!svg) {
+            svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.setAttribute('data-canvas-grid-labels', '');
+            Object.assign(svg.style, {
+                position: 'absolute',
+                inset: '0',
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: '1',
+            });
+            this.options.overlay.appendChild(svg);
+            this.gridLabelsSvg = svg;
+        }
+        svg.setAttribute('viewBox', `0 0 ${this.options.width} ${this.options.height}`);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.replaceChildren();
+        const label = (value: number, x: number, y: number) => {
+            const text = document.createElementNS(SVG_NAMESPACE, 'text');
+            text.setAttribute('x', String(x));
+            text.setAttribute('y', String(y));
+            text.setAttribute('font-family', 'sans-serif');
+            text.setAttribute('font-size', '10');
+            text.setAttribute('fill', '#334155');
+            text.setAttribute('stroke', 'rgba(255, 255, 255, 0.9)');
+            text.setAttribute('stroke-width', '3');
+            text.setAttribute('paint-order', 'stroke');
+            text.textContent = String(value);
+            svg.appendChild(text);
+        };
+        label(0, 3, 12);
+        for (let x = GRID_LABEL_SPACING; x < this.options.width; x += GRID_LABEL_SPACING)
+            label(x, x + 3, 12);
+        for (let y = GRID_LABEL_SPACING; y < this.options.height; y += GRID_LABEL_SPACING)
+            label(y, 3, y + 12);
+    }
+
+    private renderAlignmentGuides(entries: ComponentGuideSnapshotEntry[]): void {
+        if (!this.componentGuidesEnabled) return;
+        const svg = this.ensureAlignmentGuidesSvg();
+        svg.setAttribute('viewBox', `0 0 ${this.options.width} ${this.options.height}`);
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.replaceChildren();
+        const document = svg.ownerDocument;
+        const defs = document.createElementNS(SVG_NAMESPACE, 'defs');
+
+        for (const entry of entries) {
+            const clipId = `${this.alignmentGuideId}-clip-${entry.id}`;
+            const clipPath = document.createElementNS(SVG_NAMESPACE, 'clipPath');
+            clipPath.setAttribute('id', clipId);
+            clipPath.setAttribute('clipPathUnits', 'userSpaceOnUse');
+            const clipRect = document.createElementNS(SVG_NAMESPACE, 'rect');
+            clipRect.setAttribute('x', String(entry.clipBounds[0]));
+            clipRect.setAttribute('y', String(entry.clipBounds[1]));
+            clipRect.setAttribute(
+                'width',
+                String(Math.max(0, entry.clipBounds[2] - entry.clipBounds[0])),
+            );
+            clipRect.setAttribute(
+                'height',
+                String(Math.max(0, entry.clipBounds[3] - entry.clipBounds[1])),
+            );
+            clipPath.appendChild(clipRect);
+            defs.appendChild(clipPath);
+
+            const clippedGroup = document.createElementNS(SVG_NAMESPACE, 'g');
+            clippedGroup.setAttribute('clip-path', `url(#${clipId})`);
+            const componentGroup = document.createElementNS(SVG_NAMESPACE, 'g');
+            componentGroup.setAttribute('transform', `matrix(${entry.transform.join(' ')})`);
+            const rect = document.createElementNS(SVG_NAMESPACE, 'rect');
+            rect.setAttribute('x', String(entry.x));
+            rect.setAttribute('y', String(entry.y));
+            rect.setAttribute('width', String(entry.width));
+            rect.setAttribute('height', String(entry.height));
+            rect.setAttribute('fill', 'none');
+            rect.setAttribute('stroke', 'rgba(225, 29, 72, 0.78)');
+            rect.setAttribute('stroke-width', '1');
+            rect.setAttribute('vector-effect', 'non-scaling-stroke');
+            componentGroup.appendChild(rect);
+            clippedGroup.appendChild(componentGroup);
+
+            const label = document.createElementNS(SVG_NAMESPACE, 'text');
+            label.setAttribute('x', String(entry.clipBounds[0] + 3));
+            label.setAttribute('y', String(entry.clipBounds[1] + 12));
+            label.setAttribute('font-family', 'sans-serif');
+            label.setAttribute('font-size', '10');
+            label.setAttribute('fill', '#9f1239');
+            label.setAttribute('stroke', 'rgba(255, 255, 255, 0.9)');
+            label.setAttribute('stroke-width', '3');
+            label.setAttribute('paint-order', 'stroke');
+            label.textContent = `${formatGuideDimension(entry.width)} × ${formatGuideDimension(entry.height)}`;
+            clippedGroup.appendChild(label);
+            svg.appendChild(clippedGroup);
+        }
+        svg.prepend(defs);
     }
 
     private hitSnapshotAt(

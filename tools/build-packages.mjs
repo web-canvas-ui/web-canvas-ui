@@ -49,6 +49,7 @@ function stageSource(framework) {
         );
         writeFileSync(uniappComponents, uniappComponentSource);
         cpSync(join(source, 'vue', 'compile.ts'), join(target, 'uniapp', 'compile.ts'));
+        cpSync(join(source, 'vue', 'table-types.ts'), join(target, 'uniapp', 'table-types.ts'));
     }
     return target;
 }

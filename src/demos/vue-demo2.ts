@@ -68,6 +68,9 @@ import {
 import videoSrc from '../assets/test.mp4?url';
 import './index.css';
 
+const GUIDE_SPACING = 50;
+const imageFits = ['contain', 'cover', 'fill', 'none', 'scale-down'] as const;
+
 const DemoApp = defineComponent({
     name: 'VueCanvasDemo',
     setup() {
@@ -81,6 +84,8 @@ const DemoApp = defineComponent({
         const paused = ref(true);
         const stackHorizontal = ref(false);
         const flexNarrow = ref(false);
+        const showGridGuides = ref(false);
+        const showComponentBounds = ref(false);
         const radioValue = ref('Medium');
         const checkboxValues = ref(['SMS']);
         const selectedKeys = ref<string[]>([]);
@@ -165,7 +170,70 @@ const DemoApp = defineComponent({
                 count.value++;
             };
             return h('div', { style: { fontFamily: 'sans-serif', padding: '24px' } }, [
-                h('h1', { style: { marginBottom: '4px' } }, 'Canvas UI · Vue Demo'),
+                h(
+                    'div',
+                    {
+                        style: {
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '20px',
+                            flexWrap: 'wrap',
+                        },
+                    },
+                    [
+                        h('h1', { style: { marginBottom: '4px' } }, 'Canvas UI · Vue Demo'),
+                        h(
+                            'label',
+                            {
+                                style: {
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    color: '#475569',
+                                    fontSize: '12px',
+                                    cursor: 'pointer',
+                                },
+                            },
+                            [
+                                h('input', {
+                                    type: 'checkbox',
+                                    checked: showGridGuides.value,
+                                    onChange: (event: Event) => {
+                                        showGridGuides.value = (
+                                            event.target as HTMLInputElement
+                                        ).checked;
+                                    },
+                                }),
+                                `显示对齐辅助线（每格 ${GUIDE_SPACING}px）`,
+                            ],
+                        ),
+                        h(
+                            'label',
+                            {
+                                style: {
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    color: '#475569',
+                                    fontSize: '12px',
+                                    cursor: 'pointer',
+                                },
+                            },
+                            [
+                                h('input', {
+                                    type: 'checkbox',
+                                    checked: showComponentBounds.value,
+                                    onChange: (event: Event) => {
+                                        showComponentBounds.value = (
+                                            event.target as HTMLInputElement
+                                        ).checked;
+                                    },
+                                }),
+                                '显示组件边框和尺寸',
+                            ],
+                        ),
+                    ],
+                ),
                 h(
                     'p',
                     { style: { marginTop: 0, color: '#666' } },
@@ -180,7 +248,7 @@ const DemoApp = defineComponent({
                             fontSize: '12px',
                             position: 'fixed',
                             top: '140px',
-                            left: '50px',
+                            right: '50px',
                             zIndex: 1000,
                         },
                     },
@@ -194,7 +262,9 @@ const DemoApp = defineComponent({
                         staticCache: true,
                         accessibility: true,
                         ariaLabel: 'Vue canvas demo',
-                        class: dark.value ? 'dark' : 'theme-light',
+                        showGridGuides: showGridGuides.value,
+                        showComponentBounds: showComponentBounds.value,
+                        class: `${dark.value ? 'dark' : 'theme-light'} theme-purple`,
                         style: { border: '1px solid #ddd', borderRadius: '12px' },
                         onFrame,
                     },
@@ -227,6 +297,24 @@ const DemoApp = defineComponent({
                                             fontSize: 14,
                                             color: muted,
                                             text: `Clicks: ${count.value}   ·   Volume: ${volume.value}`,
+                                        }),
+                                        h(Text, {
+                                            x: 40,
+                                            y: 104,
+                                            text: 'Underline',
+                                            textDecoration: 'underline',
+                                        }),
+                                        h(Text, {
+                                            x: 140,
+                                            y: 104,
+                                            text: 'Strikethrough',
+                                            textDecoration: 'line-through',
+                                        }),
+                                        h(Text, {
+                                            x: 250,
+                                            y: 104,
+                                            text: 'Overline',
+                                            textDecoration: 'overline',
                                         }),
                                         h(Input, {
                                             x: 40,
@@ -317,6 +405,7 @@ const DemoApp = defineComponent({
                                                 width: 320,
                                                 height: 180,
                                                 defaultActiveKey: 'profile',
+                                                indicatorWidth: 80,
                                             },
                                             {
                                                 default: () => [
@@ -496,16 +585,34 @@ const DemoApp = defineComponent({
                                             x: 425,
                                             y: 50,
                                             value: 56,
-                                            borderRadius: 6,
+                                            borderRadius: 0,
                                             showText: true,
                                         }),
-                                        h(Image, {
-                                            x: 881,
-                                            y: 130,
-                                            src: 'https://picsum.photos/id/123/220/100',
-                                            width: 220,
-                                            height: 100,
+                                        h(Progress, {
+                                            x: 425,
+                                            y: 90,
+                                            value: 56,
+                                            width: 120,
+                                            borderRadius: 0,
+                                            showText: true,
+                                            type: 'circle',
                                         }),
+                                        h(
+                                            Stack,
+                                            { x: 881, y: 130, direction: 'horizontal', gap: 12 },
+                                            {
+                                                default: () =>
+                                                    imageFits.map((objectFit) =>
+                                                        h(Image, {
+                                                            key: objectFit,
+                                                            src: 'https://picsum.photos/id/123/220/100',
+                                                            width: 100,
+                                                            height: 100,
+                                                            objectFit,
+                                                        }),
+                                                    ),
+                                            },
+                                        ),
                                         h(
                                             Flex,
                                             { x: 425, y: 240, width: 320, wrap: true },
@@ -613,6 +720,7 @@ const DemoApp = defineComponent({
                                                 y: 650,
                                                 width: 320,
                                                 height: 180,
+                                                vertical: true,
                                                 controller: carousel,
                                                 autoplay: false,
                                                 onChange: (index: number) =>
@@ -642,7 +750,7 @@ const DemoApp = defineComponent({
                                                                 h(Image, {
                                                                     width: 320,
                                                                     height: 180,
-                                                                    src: 'https://picsum.photos/id/11/400/300',
+                                                                    src: 'https://picsum.photos/id/11/200/300',
                                                                     objectFit: 'cover',
                                                                 }),
                                                             ],
@@ -926,7 +1034,7 @@ const DemoApp = defineComponent({
                                 {
                                     default: () => [
                                         h(Table, {
-                                            x: 600,
+                                            x: 570,
                                             y: 1440,
                                             width: vueTableWidth,
                                             height: 520,
@@ -944,7 +1052,7 @@ const DemoApp = defineComponent({
                                             showVerticalBorder: true,
                                         }),
                                         h(Pagination, {
-                                            x: 600,
+                                            x: 570,
                                             y: 1880,
                                             total: 100,
                                             current: page.value,

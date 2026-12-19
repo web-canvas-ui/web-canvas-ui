@@ -36,6 +36,9 @@ title: 'Carousel and CarouselItem'
 </Carousel>
 ```
 
+Vue and uni-app templates support kebab-case attributes, such as
+`<Carousel :width="320" :height="180" :transition-duration="0" vertical>`.
+
 Angular uses `<canvas-carousel>` and `<canvas-carousel-item>`; controlled index changes use `(activeIndexChange)`.
 
 React Native respects the system reduced-motion setting and switches slides instantly when it is enabled.

@@ -36,6 +36,9 @@ title: 'Carousel 和 CarouselItem'
 </Carousel>
 ```
 
+Vue 和 uni-app 模板支持短横线属性，例如
+`<Carousel :width="320" :height="180" :transition-duration="0" vertical>`。
+
 Angular 使用 `<canvas-carousel>` 和 `<canvas-carousel-item>`，受控索引变化使用 `(activeIndexChange)`。
 
 React Native 会遵循系统的减少动态效果设置；启用后轮播项立即切换。

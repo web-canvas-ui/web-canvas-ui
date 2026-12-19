@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased — 2.0.6
+## Unreleased — 2.1.0
 
 ### Added
 
+- Added development-only `showGridGuides` and `showComponentBounds` Canvas options for independently displaying coordinate grids and component dimensions across React, Vue, Svelte, Angular, React Native, and uni-app x.
 - Added bilingual component overview pages with colorful glass-style cards and on-demand interactive demos.
 - Added `frosted` and `gradient` options to Glass components, with theme and documentation support.
 - Added vertical sliding to `Carousel`, with vertically arranged arrows and indicator dots.
@@ -27,12 +28,15 @@
 
 ### Fixed
 
+- Fixed reactive changes to Svelte's development guide options after Canvas initialization.
+- Fixed uni-app x package staging so its table type declarations are included.
 - Removed dark edge shadows from frosted glass surfaces.
 - Aligned the input clear icon, its hit area, and text spacing.
 - Handled percentage-based `rgb()` theme colors in glass rendering.
 
 ### Compatibility notes
 
+- React Native layout containers flattened during compilation may not have their own component bounds.
 - Table row hover is web-only. React Native currently applies custom GlassTabs, GlassSwitch, and GlassSlider gradients to the lens or thumb rather than the background or track.
 - `staticCache` remains opt-in; unsupported partial-rendering cases fall back to full drawing.
 

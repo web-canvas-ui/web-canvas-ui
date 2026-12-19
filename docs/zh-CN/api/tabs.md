@@ -36,5 +36,8 @@ title: 'Tabs 和 TabItem'
 </Tabs>
 ```
 
+Vue 和 uni-app 模板支持短横线属性，例如
+`<Tabs :width="320" :height="180" default-active-key="profile" :indicator-width="80">`。
+
 Angular 对应 `<canvas-tabs>` 和 `<canvas-tab-item>`，选中项变更使用 `(activeKeyChange)`。
 {% endraw %}

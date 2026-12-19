@@ -66,6 +66,7 @@ import {
     nativeScrollbarPaint,
 } from '../react-native/scroll-view';
 import { nativeImageBounds } from '../react-native/image';
+import { nativeGuideBounds } from '../react-native/guide-geometry';
 import {
     nativeAlphabeticTextTranslation,
     nativeWebTextBaselineOffset,
@@ -107,6 +108,51 @@ import {
 } from '../react-native/scene';
 
 describe('React Native WebGPU scene', () => {
+    it('reports visible component guide dimensions and preserves clipping and transforms', () => {
+        const clip = { x: 10, y: 20, width: 40, height: 30 };
+        const transform = [1, 0, 0, 1, 5, 6] as const;
+        const guides = nativeGuideBounds([
+            { type: 'rect', key: 'rect', props: { x: 12, y: 25, width: 80, height: 30 }, clip },
+            { type: 'circle', key: 'circle', props: { x: 50, y: 60, radius: 5 }, transform },
+            { type: 'rect', key: 'hidden', hidden: true, props: { width: 30, height: 30 } },
+            { type: 'group', key: 'nested', transformedGroup: true, props: {} },
+        ]);
+        expect(guides).toMatchObject([
+            { key: 'rect', x: 12, y: 25, width: 80, height: 30, clip },
+            { key: 'circle', x: 45, y: 55, width: 10, height: 10, transform },
+        ]);
+    });
+
+    it('uses the rendered native text and measured media dimensions for guides', () => {
+        const nodes = [
+            { type: 'text' as const, key: 'text', props: { x: 10, y: 20, text: 'Hello' } },
+            { type: 'video' as const, key: 'video', props: { x: 0, y: 0 } },
+        ];
+        const frame = {
+            textLayers: [
+                {
+                    key: 'text',
+                    text: 'Hello',
+                    x: 10,
+                    y: 20,
+                    width: 100,
+                    height: 40,
+                    fontSize: 16,
+                    fontFamily: 'sans-serif',
+                    color: '#000',
+                    textAlign: 'left' as const,
+                    fontWeight: 'normal' as const,
+                    button: false,
+                },
+            ],
+            images: [],
+        };
+        expect(nativeGuideBounds(nodes, frame, { video: { width: 240, height: 135 } })).toMatchObject([
+            { key: 'text', width: 100, height: 40 },
+            { key: 'video', width: 240, height: 135 },
+        ]);
+    });
+
     it('applies frosted to glass backgrounds rather than slider, switch and tabs thumbs', () => {
         const options = { frosted: true, gradient: { from: '#ff000080', to: '#0000ff80' } };
         const controls = [
@@ -962,6 +1008,21 @@ describe('React Native WebGPU scene', () => {
         ).toThrow(/Stack direction/);
     });
 
+    it('uses the default grid cell height for native children', () => {
+        const nodes = compileChildren(
+            React.createElement(
+                Grid,
+                { columns: 1, width: 100 },
+                React.createElement(Text, { key: 'first', text: 'First' }),
+                React.createElement(Text, { key: 'second', text: 'Second' }),
+            ),
+        );
+        expect(nodes).toMatchObject([
+            { type: 'text', props: { y: 0, _availableHeight: 50 } },
+            { type: 'text', props: { y: 50, _availableHeight: 50 } },
+        ]);
+    });
+
     it('lays out grid spans, backgrounds and child offsets using shared grid metrics', () => {
         const nodes = compileChildren(
             React.createElement(
@@ -1152,6 +1213,28 @@ describe('React Native WebGPU scene', () => {
         expect(first.length).toBeLessThan(20);
         expect(end.length).toBeLessThan(20);
         expect(end.some((node) => node.props.text === 'Item 99')).toBe(true);
+    });
+
+    it('uses the default cell height for native virtual grid overscan', () => {
+        const [grid] = compileChildren(
+            React.createElement(
+                Grid,
+                { columns: 1, width: 100, height: 100, virtual: true },
+                Array.from({ length: 20 }, (_, index) =>
+                    React.createElement(Text, { key: String(index), text: String(index) }),
+                ),
+            ),
+        );
+        expect(grid.props.contentHeight).toBe(1000);
+        if (!grid.scrollChildrenAt) throw new Error('Virtual grid did not create a scroll window.');
+        expect(compileChildren(grid.scrollChildrenAt(250)).map((node) => node.props.text)).toEqual([
+            '3',
+            '4',
+            '5',
+            '6',
+            '7',
+            '8',
+        ]);
     });
 
     it('reuses virtual grid layout only while its children, props and location are unchanged', () => {
