@@ -822,6 +822,12 @@ function collapsePaintBounds(
     return bounds;
 }
 
+function now(): number {
+    return typeof performance !== 'undefined' && typeof performance.now === 'function'
+        ? performance.now()
+        : Date.now();
+}
+
 export class CanvasRenderer {
     private gridCaches = new WeakMap<SceneNode, GridCache>();
     private dropdownSubtrees = new WeakMap<SceneNode, { revision: number; hasOpen: boolean }>();
@@ -855,7 +861,7 @@ export class CanvasRenderer {
     }
 
     render(context: CanvasRenderingContext2D, root: SceneNode, cacheEnabled = true): void {
-        const startedAt = performance.now();
+        const startedAt = now();
         this.drawCalls = 0;
         this.cacheEnabled = cacheEnabled;
         this.paintMetrics = new WeakMap();
@@ -927,7 +933,7 @@ export class CanvasRenderer {
         this.lastRenderStats = {
             renderId: ++this.renderId,
             mode: viewport ? 'partial' : 'full',
-            duration: performance.now() - startedAt,
+            duration: now() - startedAt,
             paintPixels: viewport
                 ? (viewport.right - viewport.left) * (viewport.bottom - viewport.top)
                 : canvas.width * canvas.height,

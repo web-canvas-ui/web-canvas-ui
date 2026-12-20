@@ -73,13 +73,20 @@ export interface UniAppRuntime {
     createSelectorQuery?(): UniSelectorQuery;
     getDeviceInfo?(): { devicePixelRatio?: number | string | null };
     getWindowInfo?(): { pixelRatio?: number | null };
-    getSystemInfoSync?(): { pixelRatio?: number | null };
+    getSystemInfoSync?(): { pixelRatio?: number | null; uniPlatform?: string };
     createVideoContext?(id: string, component?: unknown): UniVideoContext | null;
     chooseFile?(options: {
         count: number;
         type?: 'image' | 'video' | 'audio' | 'all';
         extension?: string[];
         success(result: { tempFiles: UniAppFile[] }): void;
+        fail(error: unknown): void;
+    }): void;
+    chooseImage?(options: {
+        count: number;
+        success(result: {
+            tempFiles: Array<{ path: string; size: number; name?: string; type?: string }>;
+        }): void;
         fail(error: unknown): void;
     }): void;
 }
@@ -294,19 +301,28 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
         multiple: boolean,
         onChange: (files: UniAppFile[]) => void,
     ): void {
-        let available: boolean;
-        try {
-            available = typeof uni.chooseFile === 'function';
-        } catch (error) {
-            if (!(error instanceof ReferenceError) || typeof uni !== 'undefined') throw error;
-            available = false;
+        const runtime = typeof uni === 'undefined' ? undefined : uni;
+        if (!runtime?.chooseFile && chooseFileType(accept) === 'image' && runtime?.chooseImage) {
+            runtime.chooseImage({
+                count: multiple ? 9 : 1,
+                success: ({ tempFiles }) => {
+                    onChange(tempFiles.map((file) => {
+                        const name = file.name || file.path.split(/[\\/]/).pop() || 'image';
+                        const extension = name.match(/\.([^.]+)$/)?.[1].toLowerCase();
+                        const subtype = extension === 'jpg' ? 'jpeg' : extension || 'unknown';
+                        return { path: file.path, size: file.size, name, type: file.type || `image/${subtype}` };
+                    }));
+                },
+                fail: (error) => console.error('[canvas-ui/uniapp] Failed to choose images.', error),
+            });
+            return;
         }
-        if (!available) {
+        if (!runtime?.chooseFile) {
             throw new Error(
                 'File selection is not configured for UniApp (runtime chooseFile is unavailable). Provide an inputBridge implementation.',
             );
         }
-        uni.chooseFile!({
+        runtime.chooseFile({
             count: multiple ? 100 : 1,
             type: chooseFileType(accept),
             extension: chooseFileExtensions(accept),
@@ -460,6 +476,11 @@ export function getUniPixelRatio(): number {
 
     console.warn('[canvas-ui/uniapp] Device pixel ratio is unavailable; using 1.');
     return 1;
+}
+
+export function isUniMiniProgram(): boolean {
+    if (typeof uni === 'undefined') return false;
+    return uni.getSystemInfoSync?.().uniPlatform?.startsWith('mp-') ?? false;
 }
 
 export function getTouchPoint(event: UniTouchEvent): UniTouchPoint | undefined {

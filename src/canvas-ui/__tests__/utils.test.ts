@@ -36,6 +36,19 @@ describe('rounded rectangle paths', () => {
         expect(context.arcTo).not.toHaveBeenCalled();
     });
 
+    it('retries native roundRect with a sequence radius when scalar radius throws TypeError', () => {
+        const context = fallbackContext();
+        context.roundRect = vi.fn((_x, _y, _w, _h, radii) => {
+            if (!Array.isArray(radii)) {
+                throw new TypeError('The provided value cannot be converted to a sequence.');
+            }
+        });
+        roundRectPath(context, 1, 2, 20, 10, 4);
+        expect(context.roundRect).toHaveBeenNthCalledWith(1, 1, 2, 20, 10, 4);
+        expect(context.roundRect).toHaveBeenNthCalledWith(2, 1, 2, 20, 10, [4]);
+        expect(context.arcTo).not.toHaveBeenCalled();
+    });
+
     describe('ellipse paths', () => {
         it('uses the native ellipse when available', () => {
             const context = { ellipse: vi.fn() } as unknown as CanvasRenderingContext2D;

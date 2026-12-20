@@ -1,4 +1,6 @@
+/** For mini programs, import WCanvas.uvue directly and provide nodes instead of slots. */
 export { Canvas } from './Canvas';
+export { default as WCanvas } from './WCanvas.uvue';
 export type { UniAppCanvasHandle, UniAppCanvasProps } from './Canvas';
 export * from './components';
 export * from './runtime';

@@ -11,8 +11,18 @@ export function roundRectPath(
     radius: number,
 ): void {
     if (typeof context.roundRect === 'function') {
-        context.roundRect(x, y, width, height, radius);
-        return;
+        try {
+            context.roundRect(x, y, width, height, radius);
+            return;
+        } catch (error) {
+            if (!(error instanceof TypeError)) throw error;
+            try {
+                context.roundRect(x, y, width, height, [radius]);
+                return;
+            } catch (sequenceError) {
+                if (!(sequenceError instanceof TypeError)) throw sequenceError;
+            }
+        }
     }
     if (![x, y, width, height, radius].every(Number.isFinite)) return;
     if (radius < 0) throw new RangeError('The corner radius must be non-negative.');

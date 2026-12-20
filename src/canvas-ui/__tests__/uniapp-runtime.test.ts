@@ -944,6 +944,19 @@ describe('UniApp runtime adapter', () => {
         );
     });
 
+    it('uses the native image chooser when file selection is unavailable', () => {
+        const chooseImage = vi.fn((options: {
+            success(result: { tempFiles: Array<{ path: string; size: number }> }): void;
+        }) => options.success({ tempFiles: [{ path: '/tmp/photo.jpg', size: 12 }] }));
+        vi.stubGlobal('uni', { chooseImage });
+        const selected = vi.fn();
+        new UniInputBridge().pickFiles('image/*', true, selected);
+        expect(chooseImage).toHaveBeenCalledWith(expect.objectContaining({ count: 9 }));
+        expect(selected).toHaveBeenCalledWith([
+            { path: '/tmp/photo.jpg', name: 'photo.jpg', size: 12, type: 'image/jpeg' },
+        ]);
+    });
+
     it('passes extension-only filters to uni.chooseFile', () => {
         const chooseFile = vi.fn();
         vi.stubGlobal('uni', { chooseFile });

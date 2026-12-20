@@ -43,6 +43,7 @@ import type { SceneNode } from '../scene';
 import {
     getTouchPoint,
     getUniPixelRatio,
+    isUniMiniProgram,
     touchCoordinates,
     UniInputBridge,
     type CanvasContext,
@@ -168,6 +169,7 @@ export const Canvas = defineComponent({
     setup(props, { slots, expose }) {
         const instance = getCurrentInstance();
         const canvasRef = ref<unknown>(null);
+        const miniProgramCanvas = isUniMiniProgram();
         const canvasId = `web-canvas-ui-${++nextCanvasId}`;
         const activePointers = new Set<number>();
         const inputRevision = ref(0);
@@ -609,7 +611,6 @@ export const Canvas = defineComponent({
                 },
             });
         };
-
         expose({
             getContext: () => context,
             requestRender: () => engine?.requestRender(),
@@ -617,6 +618,12 @@ export const Canvas = defineComponent({
 
         onMounted(() => {
             mounted = true;
+            if (miniProgramCanvas) {
+                console.error(
+                    '[canvas-ui/uniapp] Canvas is not supported on mini programs. Use WCanvas.uvue instead.',
+                );
+                return;
+            }
             unregisterMessageHost = registerUniAppMessageHost(canvasId, messageLimit(props.height));
             void nextTick(() => {
                 const canvasContext = resolveCanvasContext();
@@ -673,6 +680,7 @@ export const Canvas = defineComponent({
         });
 
         return (): VueVNode => {
+            if (miniProgramCanvas) return h('view');
             const messageEntries = uniAppMessages(canvasId);
             const messageWidth = Math.min(320, Math.max(1, props.width - 32));
             const visibleMessages = messageEntries.slice(-messageLimit(props.height));
@@ -1003,6 +1011,29 @@ export const Canvas = defineComponent({
                 }) ?? [];
             void inputRevision.value;
             void messageRevision.value;
+            const canvas = h('canvas', {
+                ref: canvasRef,
+                id: canvasId,
+                'canvas-id': canvasId,
+                type: '2d',
+                'aria-label': props.ariaLabel,
+                style: {
+                    display: 'block',
+                    width: `${props.width}px`,
+                    height: `${props.height}px`,
+                },
+                onTouchstart: touchStart,
+                onTouchmove: touchMove,
+                onTouchend: touchEnd,
+                onTouchcancel: touchCancel,
+                onPointerdown: pointerDown,
+                onPointermove: pointerMove,
+                onPointerup: pointerUp,
+                onPointercancel: pointerCancel,
+                onPointerleave: pointerLeave,
+                onWheel: wheel,
+                onReady: () => initializeCanvas(resolveCanvasContext()),
+            });
             return h(
                 'view',
                 {
@@ -1015,29 +1046,7 @@ export const Canvas = defineComponent({
                     },
                 },
                 [
-                    h('canvas', {
-                        ref: canvasRef,
-                        id: canvasId,
-                        'canvas-id': canvasId,
-                        type: '2d',
-                        'aria-label': props.ariaLabel,
-                        style: {
-                            display: 'block',
-                            width: `${props.width}px`,
-                            height: `${props.height}px`,
-                        },
-                        onTouchstart: touchStart,
-                        onTouchmove: touchMove,
-                        onTouchend: touchEnd,
-                        onTouchcancel: touchCancel,
-                        onPointerdown: pointerDown,
-                        onPointermove: pointerMove,
-                        onPointerup: pointerUp,
-                        onPointercancel: pointerCancel,
-                        onPointerleave: pointerLeave,
-                        onWheel: wheel,
-                        onReady: () => initializeCanvas(resolveCanvasContext()),
-                    }),
+                    canvas,
                     ...(nativeInputs ?? []),
                     ...nativeVideos.filter(Boolean),
                     ...(dropdownPopups ?? []),

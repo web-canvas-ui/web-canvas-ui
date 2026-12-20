@@ -296,6 +296,30 @@ describe('uni-app Canvas', () => {
         app.unmount();
     });
 
+    it('directs mini programs to the WCanvas entry instead of rendering the legacy Canvas', async () => {
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin' }),
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+        });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const root = node();
+        const onReady = vi.fn();
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, onReady }),
+        });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+
+        expect(root.children[0].children).toHaveLength(0);
+        expect(onReady).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith(
+            '[canvas-ui/uniapp] Canvas is not supported on mini programs. Use WCanvas.uvue instead.',
+        );
+        app.unmount();
+        log.mockRestore();
+    });
+
     it('falls back to the direct canvas when asynchronous acquisition fails', async () => {
         const error = new Error('unavailable');
         const log = vi.spyOn(console, 'error').mockImplementation(() => {});
