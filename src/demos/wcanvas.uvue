@@ -1,0 +1,327 @@
+<template>
+	<view class="wcanvas">
+		<text class="demo-description">点击或拖动画布中的组件，查看交互效果。</text>
+		<text class="section-title">基础组件</text>
+		<WCanvas canvas-id="demo-basic" :width="344" :height="1380" :nodes="basicNodes" />
+		<text class="section-title">布局与数据</text>
+		<WCanvas canvas-id="demo-data" :width="344" :height="860" :nodes="dataNodes" />
+		<text class="demo-description">Grid 和表格可拖动右侧滚动条查看全部数据；表格需先向右滑动。</text>
+		<text class="section-title">表格与分页（左右滑动）</text>
+		<scroll-view scroll-x style="width: 320px; height: 330px">
+			<WCanvas canvas-id="demo-table" :width="726" :height="330" :nodes="tableNodes" />
+		</scroll-view>
+		<text class="section-title">更多画布组件</text>
+		<WCanvas canvas-id="demo-more" :width="344" :height="1940" :nodes="moreNodes" />
+		<text class="section-title">玻璃态组件</text>
+		<WCanvas canvas-id="demo-glass" :width="344" :height="680" :nodes="glassNodes" />
+		<text class="demo-description">画布中的输入、日期、图片选择和视频复用 uni-app 原生能力。</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import WCanvas from '@/components/canvas-ui/uniapp/WCanvas.uvue';
+import type { ComponentKind, TableCellNode, TableCellValue, TableColumn, TableRow, VNode } from '@/components/canvas-ui/types';
+import type { UniAppFile } from '@/components/canvas-ui/uniapp/runtime';
+
+const count = ref(0);
+const volume = ref(40);
+const dark = ref(false);
+const radioValue = ref('Medium');
+const checkboxValues = ref<string[]>(['SMS']);
+const dropdownValue = ref('');
+const tabValue = ref('profile');
+const glassTabValue = ref('week');
+const glassRadioValue = ref('单选一');
+const glassCheckboxValues = ref<string[]>(['多选一']);
+const page = ref(1);
+const pageSize = ref(10);
+const canvasName = ref('canvas-ui');
+const quantity = ref<number | null>(2);
+const dateValue = ref('');
+const files = ref<UniAppFile[]>([]);
+const carouselIndex = ref(0);
+let initialVideoSrc = '/static/test.mp4';
+// #ifdef MP-WEIXIN
+initialVideoSrc = '';
+// #endif
+const videoSrc = ref(initialVideoSrc);
+const selectedMenu = ref('input');
+const selectedRows = ref<string[]>([]);
+const dialogOpen = ref(false);
+const popoverOpen = ref(false);
+const supportsGlass = typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined';
+const dropdownOptions = ['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini'];
+const radioOptions = ['Small', 'Medium', 'Large', 'Large2', 'Large3'];
+const checkboxOptions = ['Email', 'SMS', 'SMS2', 'SMS3'];
+const glassRadioOptions = ['单选一', '单选二', '单选三'];
+const glassCheckboxOptions = ['多选一', '多选二', '多选三'];
+const glassGradient = { from: '#80caff55', to: '#ff008866' };
+const gridData = Array.from({ length: 1000 }, (_, i) => ({ id: i, name: `Item ${i}` }));
+const roles = ['Admin', 'User', 'Editor', 'Viewer', 'Moderator'];
+const statuses = ['Active', 'Pending', 'Inactive', 'Banned'];
+const tableRows = Array.from({ length: 500 }, (_, i) => ({
+	key: String(i + 1),
+	id: i + 1,
+	name: `User ${i + 1}`,
+	email: `user${i + 1}@example.com`,
+	role: roles[i % roles.length],
+	status: statuses[i % statuses.length],
+}));
+const tableColumns: TableColumn[] = [
+	{ key: 'id', title: 'ID', width: 60, headerAlign: 'center' },
+	{ key: 'name', title: 'Name', width: 180 },
+	{ key: 'email', title: 'Email', width: 220 },
+	{ key: 'role', title: 'Role', width: 120, headerAlign: 'right' },
+	{
+		key: 'status', title: 'Action', width: 90,
+		renderCell: (value: TableCellValue, row: TableRow): TableCellNode => ({
+			type: 'button',
+			props: {
+				width: 64, height: 32, text: value == null ? 'View' : String(value),
+				ariaLabel: `View user ${String(row.id)}`,
+				onClick: () => console.log('View user:', value, row),
+			},
+		}),
+	},
+];
+const menuItems = [
+	{ key: 'docs', label: '文档', icon: 'folder', children: [
+		{ key: 'intro', label: '简介' },
+		{ key: 'components', label: '组件', children: [{ key: 'input', label: 'Input' }] },
+	] },
+	{ key: 'sub1', label: 'Navigation One', children: [
+		{ key: 'g1', label: 'Item 1', type: 'group', icon: 'folder', children: [{ key: '1', label: 'Option 1' }, { key: '2', label: 'Option 2' }] },
+		{ key: 'g2', label: 'Item 2', type: 'group', children: [{ key: '3', label: 'Option 3' }, { key: '4', label: 'Option 4' }] },
+	] },
+];
+
+function chooseVideo() {
+	uni.chooseVideo({
+		sourceType: ['album'],
+		success: (result) => {
+			if (!result.tempFilePath) {
+				console.error('[canvas-ui/demo] 选择视频未返回文件。');
+				return;
+			}
+			videoSrc.value = result.tempFilePath;
+		},
+		fail: (error) => { console.error('[canvas-ui/demo] 选择视频失败', error); },
+	});
+}
+
+function node(type: ComponentKind, props: Record<string, unknown>, children: VNode[] = []): VNode {
+	return { type, key: null, props, children };
+}
+
+const gridItems: VNode[] = [
+	node('gridItem', { columnSpan: 2, backgroundColor: '#ccc' }, [
+		node('rect', { width: (288 - 8 * 2) / 3 * 2 + 8, height: 40, color: 'red' }),
+		node('text', { y: 6, text: '跨两列的内容组' }),
+		node('text', { y: 24, text: '跨两列的内容组' }),
+	]),
+	node('gridItem', { backgroundColor: '#ddd' }, [
+		node('rect', { width: 80, height: 40, color: '#d5e5ff' }),
+		node('text', { y: 6, text: '1列的内容组1列的内容组1列的内容组' }),
+	]),
+	...gridData.map((item) => ({
+		...node('gridItem', { backgroundColor: '#ddd' }, [
+			node('rect', { width: 80, height: 40, color: '#d5e5ff' }),
+			node('text', { y: 6, text: item.name }),
+		]),
+		key: String(item.id),
+	})),
+];
+
+const basicNodes = computed<VNode[]>(() => [
+	node('rect', { width: 344, height: 1380, color: dark.value ? '#242424' : '#fafafa', radius: 12 }),
+	node('text', { x: 16, y: 18, fontSize: 18, color: dark.value ? '#fff' : '#222', text: 'Button / Slider / Switch' }),
+	node('text', { x: 16, y: 48, color: dark.value ? '#fff' : '#333', text: `点击次数：${count.value}` }),
+	node('button', { x: 16, y: 76, width: 120, text: '点击测试', onClick: () => { count.value++; } }),
+	node('text', { x: 16, y: 132, color: dark.value ? '#fff' : '#333', text: `音量：${volume.value}` }),
+	node('slider', { x: 16, y: 164, width: 280, min: 0, max: 100, value: volume.value, onChange: (value: number) => { volume.value = value; } }),
+	node('switch', { x: 16, y: 214, checked: dark.value, onChange: (value: boolean) => { dark.value = value; } }),
+	node('text', { x: 74, y: 218, color: dark.value ? '#fff' : '#333', text: '深色背景' }),
+	node('circle', { x: 42, y: 290, radius: 22, color: '#1677ff' }),
+	node('icon', { x: 86, y: 278, size: 24, name: 'home', color: '#1677ff' }),
+	node('text', { x: 16, y: 328, color: dark.value ? '#fff' : '#333', text: 'Progress' }),
+	node('progress', { x: 16, y: 352, width: 280, value: volume.value, showText: true }),
+	node('text', { x: 16, y: 400, color: dark.value ? '#fff' : '#333', text: 'Radio / Checkbox' }),
+	node('radio', { x: 16, y: 430, direction: 'vertical', gap: 2, optionHeight: 24, options: radioOptions, value: radioValue.value, onChange: (value: string) => { radioValue.value = value; } }),
+	node('checkbox', { x: 160, y: 430, direction: 'vertical', gap: 2, optionHeight: 24, options: checkboxOptions, value: checkboxValues.value, onChange: (value: string[]) => { checkboxValues.value = value; } }),
+	node('alert', { x: 16, y: 580, width: 288, title: '保存成功', type: 'success' }),
+	node('text', { x: 16, y: 638, color: dark.value ? '#fff' : '#333', text: '画布输入框' }),
+	node('input', { x: 16, y: 668, width: 280, placeholder: 'Type a name…', clearable: true, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
+	node('text', { x: 16, y: 723, color: dark.value ? '#fff' : '#333', text: 'Textarea' }),
+	node('textarea', { x: 16, y: 753, width: 280, rows: 2, fontSize: 24, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
+	node('text', { x: 16, y: 848, color: dark.value ? '#fff' : '#333', text: `InputNumber：${quantity.value ?? '未填写'}` }),
+	node('inputNumber', { x: 16, y: 878, width: 200, min: 0, max: 10, step: 0.5, value: quantity.value, onChange: (value: number | null) => { quantity.value = value; } }),
+	node('text', { x: 16, y: 933, color: dark.value ? '#fff' : '#333', text: 'DatePicker' }),
+	node('datePicker', { x: 16, y: 963, width: 200, placeholder: '选择日期', value: dateValue.value, onChange: (value: string) => { dateValue.value = value; } }),
+	node('text', { x: 16, y: 1018, color: dark.value ? '#fff' : '#333', text: 'Upload' }),
+	node('upload', { x: 16, y: 1048, width: 160, text: '上传', icon: 'search', accept: 'image/*', multiple: true, value: files.value, onChange: (value: UniAppFile[]) => { files.value = value; } }),
+]);
+
+const dataNodes = computed<VNode[]>(() => [
+	node('rect', { width: 344, height: 860, color: '#fafafa', radius: 12 }),
+	node('text', { x: 16, y: 18, fontSize: 18, text: 'Tabs' }),
+	node('tabs', { x: 16, y: 46, width: 288, height: 130, activeKey: tabValue.value, onChange: (value: string) => { tabValue.value = value; } }, [
+		node('tabItem', { id: 'profile', title: 'Profile' }, [
+			node('text', { x: 12, y: 12, text: 'Profile content' }),
+		]),
+		node('tabItem', { id: 'settings', title: 'Settings' }, [
+			node('text', { x: 12, y: 12, text: 'Settings content' }),
+		]),
+	]),
+	node('text', { x: 16, y: 190, fontSize: 18, text: 'Collapse' }),
+	node('collapse', { x: 16, y: 218, width: 288, defaultActiveKeys: ['details'], accordion: true }, [
+		node('collapseItem', { id: 'details', title: 'Details', height: 48 }, [
+			node('text', { x: 12, y: 10, text: 'Panel content' }),
+		]),
+		node('collapseItem', { id: 'more', title: 'More', height: 48 }, [
+			node('text', { x: 12, y: 10, text: 'More content' }),
+		]),
+	]),
+	node('text', { x: 16, y: 390, fontSize: 18, text: 'Dropdown' }),
+	node('dropdown', { x: 16, y: 418, width: 220, options: dropdownOptions, clearable: true, maxVisibleOptions: 4, value: dropdownValue.value, onChange: (value: string) => { dropdownValue.value = value; } }),
+	node('text', { x: 16, y: 542, text: '表格与分页在下方，可左右滑动。' }),
+	node('text', { x: 16, y: 632, fontSize: 18, text: 'Grid / GridItem' }),
+	node('grid', { x: 16, y: 662, width: 288, height: 168, columns: 3, cellHeight: 150, gap: 8, virtual: true }, gridItems),
+]);
+
+const tableNodes = computed<VNode[]>(() => [
+	node('rect', { width: 726, height: 330, color: '#fafafa', radius: 12 }),
+	node('table', {
+		x: 0, y: 0, width: 726, height: 260, columns: tableColumns, rows: tableRows,
+		selectable: true, selectedRowKeys: selectedRows.value, emptyText: 'No matching users',
+		borderColor: '#e5e7eb', borderWidth: 1, showRowBorder: false, showVerticalBorder: true,
+		onSelectionChange: (keys: string[]) => { selectedRows.value = keys; },
+	}),
+	node('pagination', {
+		x: 0, y: 280, total: 500, current: page.value, pageSize: pageSize.value,
+		onChange: (value: number) => { page.value = value; },
+		onPageSizeChange: (value: number) => { pageSize.value = value; },
+	}),
+]);
+
+const moreNodes = computed<VNode[]>(() => [
+	node('rect', { width: 344, height: 1940, color: '#fafafa', radius: 12 }),
+	node('text', { x: 16, y: 18, fontSize: 18, text: 'Group / Stack / Flex' }),
+	node('group', { x: 16, y: 52 }, [
+		node('stack', { direction: 'horizontal', gap: 8 }, [
+			node('button', { width: 74, text: 'Stack 1' }),
+			node('button', { width: 74, text: 'Stack 2' }),
+		]),
+		node('flex', { y: 52, width: 288, gap: 8, wrap: true }, [
+			node('button', { width: 74, text: 'Flex 1' }),
+			node('button', { width: 74, text: 'Flex 2' }),
+			node('button', { width: 74, text: 'Flex 3' }),
+		]),
+	]),
+	node('text', { x: 16, y: 164, fontSize: 18, text: `Menu：${selectedMenu.value}` }),
+	node('menu', {
+		x: 16, y: 194, width: 288, height: 160,
+		items: menuItems, defaultExpandedKeys: ['docs', 'components'], selectedKey: selectedMenu.value,
+		onSelect: (key: string) => { selectedMenu.value = key; },
+	}),
+	node('text', { x: 16, y: 574, fontSize: 18, text: 'Carousel' }),
+	node('carousel', { x: 16, y: 604, width: 288, height: 130, vertical: true, autoplay: false, activeIndex: carouselIndex.value, transitionDuration: 0, onChange: (value: number) => { carouselIndex.value = value; } }, [
+		node('carouselItem', {}, [
+			node('rect', { width: 288, height: 130, color: '#95baff' }),
+			node('image', { width: 288, height: 130, src: 'https://picsum.photos/id/1/200/300', objectFit: 'cover' }),
+			node('text', { x: 90, y: 45, fontSize: 20, text: '轮播一' }),
+		]),
+		node('carouselItem', {}, [
+			node('rect', { width: 288, height: 130, color: '#85e1ce' }),
+			node('image', { width: 288, height: 130, src: 'https://picsum.photos/id/11/200/300', objectFit: 'cover' }),
+			node('text', { x: 90, y: 45, fontSize: 20, text: '轮播二' }),
+		]),
+	]),
+	node('button', { x: 16, y: 746, width: 90, text: '上一张', onClick: () => { carouselIndex.value = (carouselIndex.value + 1) % 2; } }),
+	node('button', { x: 116, y: 746, width: 90, text: '下一张', onClick: () => { carouselIndex.value = (carouselIndex.value + 1) % 2; } }),
+	node('button', { x: 16, y: 804, width: 120, text: '打开 Dialog', onClick: () => { dialogOpen.value = true; } }),
+	node('dialog', {
+		open: dialogOpen.value, title: '确认操作', width: 288, height: 200,
+		onConfirm: () => { dialogOpen.value = false; }, onCancel: () => { dialogOpen.value = false; },
+	}, [node('text', { text: '这是画布弹窗示例' })]),
+	node('text', { x: 16, y: 998, fontSize: 18, text: 'ScrollView' }),
+	node('scrollView', { x: 16, y: 1028, width: 288, height: 110, contentHeight: 240 }, [
+		node('rect', { width: 288, height: 240, color: '#eef5ff' }),
+		node('text', { x: 12, y: 12, text: '拖动查看滚动内容' }),
+		node('text', { x: 12, y: 100, text: '中间内容' }),
+		node('text', { x: 12, y: 200, text: '底部内容' }),
+	]),
+	node('text', { x: 16, y: 1158, fontSize: 18, text: 'Image / CustomDraw' }),
+	node('image', { x: 16, y: 1190, width: 72, height: 72, src: 'https://picsum.photos/id/123/220/100', objectFit: 'contain' }),
+	node('customDraw', {
+		x: 120, y: 1190, width: 150, height: 72,
+		draw: (ctx: CanvasRenderingContext2D, size: { width: number; height: number }) => {
+			ctx.strokeStyle = '#1677ff';
+			ctx.lineWidth = 3;
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.lineTo(size.width, size.height);
+			ctx.stroke();
+		},
+	}),
+	node('text', { x: 16, y: 1300, fontSize: 18, text: 'Popover / Tooltip' }),
+	node('popover', { x: 16, y: 1360, trigger: 'click', open: popoverOpen.value, onOpenChange: (open: boolean) => { popoverOpen.value = open; } }, [
+		node('button', { width: 120, text: '点击弹出' }),
+		node('popoverContent', { width: 160, height: 60 }, [
+			node('text', { x: 12, y: 18, text: '弹出内容' }),
+		]),
+	]),
+	node('tooltip', { x: 160, y: 1360, text: '提示内容', defaultOpen: true }, [
+		node('button', { width: 120, text: '提示' }),
+	]),
+	node('text', { x: 16, y: 1460, fontSize: 18, text: 'Video' }),
+	node('button', { x: 16, y: 1490, width: 160, text: '选择本地视频', onClick: chooseVideo }),
+	node('text', { x: 16, y: 1535, text: videoSrc.value ? '已选择视频' : '请先选择视频' }),
+	node('video', { x: 16, y: 1560, width: 288, height: 162, src: videoSrc.value, controls: true, muted: false, loop: true }),
+	node('video', { x: 16, y: 1750, width: 288, height: 162, src: videoSrc.value, controls: true, muted: true, loop: true }),
+]);
+
+const glassNodes = computed<VNode[]>(() => supportsGlass ? [
+	node('rect', { width: 344, height: 680, color: '#eaf2ff', radius: 12 }),
+	node('circle', { x: 75, y: 100, radius: 45, color: '#95baff' }),
+	node('circle', { x: 150, y: 125, radius: 40, color: '#85e1ce' }),
+	node('text', { x: 16, y: 18, fontSize: 18, text: 'Glass Button / Slider' }),
+	node('glassButton', { x: 16, y: 52, width: 140, text: '点击测试', onClick: () => { count.value++; } }),
+	node('text', { x: 16, y: 150, text: `点击次数：${count.value}` }),
+	node('glassSlider', { x: 16, y: 180, width: 280, min: 0, max: 100, value: volume.value, onChange: (value: number) => { volume.value = value; } }),
+	node('glassSwitch', { x: 16, y: 230, checked: dark.value, onChange: (value: boolean) => { dark.value = value; } }),
+	node('text', { x: 16, y: 285, fontSize: 18, text: 'Glass Tabs / Choice' }),
+	node('glassTabs', { x: 16, y: 315, width: 240, value: glassTabValue.value, options: [{ label: '日', value: 'day' }, { label: '周', value: 'week' }, { label: '月', value: 'month' }], onChange: (value: string) => { glassTabValue.value = value; } }),
+	node('glassRadio', { x: 16, y: 380, options: glassRadioOptions, gradient: glassGradient, value: glassRadioValue.value, onChange: (value: string) => { glassRadioValue.value = value; } }),
+	node('glassCheckbox', { x: 16, y: 430, options: glassCheckboxOptions, gradient: glassGradient, value: glassCheckboxValues.value, onChange: (value: string[]) => { glassCheckboxValues.value = value; } }),
+	node('glassCard', { x: 16, y: 480, width: 200, height: 80 }, [
+		node('text', { x: 16, y: 18, fontSize: 18, text: '玻璃卡片' }),
+	]),
+	node('text', { x: 16, y: 575, fontSize: 18, text: 'Glass Input' }),
+	node('glassInput', { x: 16, y: 605, width: 280, placeholder: '玻璃输入框', borderRadius: 16, clearable: true, gradient: glassGradient, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
+] : [
+	node('rect', { width: 344, height: 680, color: '#f5f5f5', radius: 12 }),
+	node('text', { x: 16, y: 24, fontSize: 16, text: '当前环境缺少离屏画布，' }),
+	node('text', { x: 16, y: 52, fontSize: 16, text: '暂无法显示玻璃态组件。' }),
+]);
+</script>
+
+<style>
+.wcanvas {
+	padding: 0 0 0 24px;
+}
+
+.section-title {
+	display: block;
+	margin: 16px 0 8px;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.demo-description {
+	display: block;
+	margin-bottom: 16px;
+	color: #666;
+}
+
+</style>
