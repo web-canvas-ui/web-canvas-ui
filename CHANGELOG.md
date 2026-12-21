@@ -33,6 +33,7 @@
 - Removed dark edge shadows from frosted glass surfaces.
 - Aligned the input clear icon, its hit area, and text spacing.
 - Handled percentage-based `rgb()` theme colors in glass rendering.
+- Angular Optimize performance.
 
 ### Compatibility notes
 

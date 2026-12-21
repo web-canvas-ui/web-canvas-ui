@@ -1,7 +1,9 @@
 import { createRenderer, h, nextTick, ref, type Component, type VNode as VueVNode } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas } from '../uniapp/Canvas';
-import { Button, Grid, GridItem, Text } from '../uniapp/components';
+import { Button, Grid, GridItem, Table, Text } from '../uniapp/components';
+import { compileVueChildren } from '../uniapp/compile';
+import type { TableColumn } from '../vue/table-types';
 import { getCanvasImage } from '../image-assets';
 import { drawImage } from '../components/Image/image';
 import { renderUniAppGuides } from '../uniapp/guides';

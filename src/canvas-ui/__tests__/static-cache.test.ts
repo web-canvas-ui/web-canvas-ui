@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { h } from 'vue';
 import { CanvasEngine } from '../engine';
 import { CanvasRenderer } from '../renderer';
 import { SceneNode } from '../scene';
@@ -6,6 +7,8 @@ import { advanceVideos, syncVideos } from '../engine/videos';
 import { nodeTransform } from '../engine/transform';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { EngineState } from '../engine/state';
+import { Slider, Table } from '../uniapp/components';
+import { compileVueChildren } from '../uniapp/compile';
 import type { EngineCore } from '../engine/state';
 import type {
     AccessibilitySnapshot,
@@ -107,6 +110,76 @@ function measureInk(text: string): TextMetrics {
 }
 
 describe('static layer cache', () => {
+    it.each([
+        { secondY: 850, scale: 1, expectedRegions: 2, maxPixels: 24000 },
+        { secondY: 50, scale: 1, expectedRegions: 1, maxPixels: 24000 },
+        { secondY: 200, scale: 1.2, expectedRegions: 1, maxPixels: 60000 },
+    ])(
+        'repaints separated or overlapping controls with safe clipping',
+        ({ secondY, scale, expectedRegions, maxPixels }) => {
+            const { context } = makeContext();
+            context.canvas.width = 800;
+            context.canvas.height = 1000;
+            const root = new SceneNode('root');
+            root.syncChildren(
+                [
+                    {
+                        type: 'slider',
+                        key: 'first',
+                        props: { x: 20, y: 40, width: 200, value: 40, scaleX: scale },
+                        children: [],
+                    },
+                    {
+                        type: 'slider',
+                        key: 'second',
+                        props: { x: 20, y: secondY, width: 200, value: 40 },
+                        children: [],
+                    },
+                ],
+                () => {},
+            );
+            const renderer = new CanvasRenderer();
+            renderer.setStaticCacheEnabled(true);
+            renderer.render(context, root);
+            const clearRect = vi.mocked(context.clearRect);
+            clearRect.mockClear();
+            root.children[0].setProps({ value: 41 });
+            root.children[1].setProps({ value: 41 });
+            renderer.render(context, root);
+            expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(renderer.getLastRenderStats()!.paintPixels).toBeLessThan(maxPixels);
+            expect(clearRect).toHaveBeenCalledTimes(expectedRegions);
+        },
+    );
+
+    it('keeps unrelated control updates partial beside a custom-rendered uni-app table', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const columns = [{ key: 'name', title: 'Name', width: 120, renderCell: () => 'View' }];
+        const rows = [{ key: '1', name: 'User' }];
+        const tree = (value: number) =>
+            compileVueChildren([
+                h(Slider, { x: 20, y: 20, width: 200, value }),
+                h(Table, { x: 20, y: 200, width: 200, height: 100, columns, rows }),
+            ]);
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree(40));
+        engine.render();
+        engine.update(tree(41));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(800 * 800 * 0.02);
+        engine.destroy();
+    });
+
     it('repaints only affected table rows when the mouse hover changes', () => {
         const { context } = makeContext();
         context.lineWidth = 1;
@@ -1992,6 +2065,121 @@ describe('static layer cache', () => {
         engine.render();
         expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
         engine.destroy();
+    });
+
+    it('retains paint-only changes after stack layout is restored during reconciliation', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        context.lineWidth = 1;
+        context.measureText = measureInk;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const tree = (value: number, width = 280): VNode[] => [
+            {
+                type: 'stack',
+                key: 'stack',
+                props: { x: 100, y: 100, gap: 12 },
+                children: [
+                    { type: 'text', key: 'label', props: { text: 'Volume' }, children: [] },
+                    {
+                        type: 'glassSlider',
+                        key: 'slider',
+                        props: { width, value },
+                        children: [],
+                    },
+                ],
+            },
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree(40));
+        engine.render();
+        const slider = engine.scene.children[0].children[1];
+        engine.update(tree(60));
+        expect(slider.paintOnlyDirty).toBe(true);
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(800 * 800 * 0.1);
+
+        engine.update(tree(60, 300));
+        expect(slider.paintOnlyDirty).toBe(false);
+        engine.destroy();
+    });
+
+    it.each([
+        {
+            type: 'inputNumber',
+            props: { x: 100, y: 100, width: 200, value: '1' },
+            nextProps: { value: '2' },
+            maxWidth: 210,
+            maxHeight: 50,
+        },
+        {
+            type: 'checkbox',
+            props: {
+                x: 100,
+                y: 100,
+                options: ['A very long first option label', 'A very long second option label'],
+                value: ['A very long first option label'],
+            },
+            nextProps: { value: ['A very long second option label'] },
+            maxWidth: 360,
+            maxHeight: 24,
+        },
+        {
+            type: 'radio',
+            props: {
+                x: 100,
+                y: 100,
+                options: ['A very long first option label', 'A very long second option label'],
+                value: 'A very long first option label',
+            },
+            nextProps: { value: 'A very long second option label' },
+            maxWidth: 360,
+            maxHeight: 24,
+        },
+        {
+            type: 'slider',
+            props: { x: 100, y: 100, width: 300, height: 32, value: 0 },
+            nextProps: { value: 100 },
+            maxWidth: 340,
+            maxHeight: 40,
+        },
+    ] as const)('keeps $type value changes inside tight local damage bounds', (testCase) => {
+        const { context } = makeContext();
+        context.canvas.width = 1200;
+        context.canvas.height = 900;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: testCase.type,
+                    key: 'control',
+                    props: testCase.props,
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps(testCase.nextProps);
+        renderer.render(context, root);
+
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(renderer.getLastRenderStats()!.paintPixels).toBeLessThan(
+            1200 * 900 * (testCase.type === 'slider' ? 0.015 : 0.01),
+        );
+        const [, , width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(width).toBeLessThan(testCase.maxWidth);
+        expect(height).toBeLessThan(testCase.maxHeight);
     });
 
     it('partially repaints ordinary button presses and switch changes', () => {

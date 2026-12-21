@@ -256,6 +256,7 @@ const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
     'circle',
 ]);
 const PARTIAL_RENDER_AREA_RATIO = 0.45;
+const MAX_PARTIAL_REGIONS = 8;
 const GLASS_BACKDROP_TYPES = new Set<SceneNode['type']>([
     'glassButton',
     'glassTabs',
@@ -280,7 +281,10 @@ interface LocalPaintBounds {
     height: number;
 }
 
-function sliderThumbBounds(props: Record<string, unknown>): LocalPaintBounds | null {
+function sliderThumbBounds(
+    props: Record<string, unknown>,
+    glassSlider: boolean,
+): LocalPaintBounds | null {
     const width = number(props.width, 160);
     const height = number(props.height, 32);
     const min = number(props.min, 0);
@@ -289,10 +293,12 @@ function sliderThumbBounds(props: Record<string, unknown>): LocalPaintBounds | n
     const radius = Math.max(0, Math.min(8, height / 3));
     const ratio = max <= min ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
     const x = radius + ratio * Math.max(0, width - radius * 2);
-    const dragScale = nodeTypeGlassSlider(props)
+    const dragScale = glassSlider
         ? 1 + 0.75 * Math.max(0, Math.min(1, number(props._dragProgress, 0)))
         : 1;
-    const extent = Math.max(radius * dragScale * 2 + 24, 48);
+    const extent = glassSlider
+        ? Math.max(radius * dragScale * 2 + 24, 48)
+        : Math.max(radius * 2, 6) + 4;
     return {
         x: x - extent / 2,
         y: height / 2 - extent / 2,
@@ -308,6 +314,7 @@ function nodeTypeGlassSlider(props: Record<string, unknown>): boolean {
 function choicePaintBounds(
     props: Record<string, unknown>,
     previous: Record<string, unknown>,
+    iconOnly = false,
 ): LocalPaintBounds | null {
     const options = choiceOptions(props.options);
     if (!options.length) return null;
@@ -319,16 +326,19 @@ function choicePaintBounds(
         previous._glassHoverIndex !== props._glassHoverIndex ||
         previous._hoverProgress !== props._hoverProgress ||
         previous._hoverVelocity !== props._hoverVelocity;
-    const changed = options.filter(
-        (option, index) =>
+    const changed = new Set<number>();
+    options.forEach((option, index) => {
+        if (
             previousSet.has(option.value) !== currentSet.has(option.value) ||
             (typeof previousValues === 'string' &&
                 typeof currentValues === 'string' &&
                 (previousValues === option.value || currentValues === option.value)) ||
             (hoverChanged &&
-                (index === previous._glassHoverIndex || index === props._glassHoverIndex)),
-    );
-    if (!changed.length) return null;
+                (index === previous._glassHoverIndex || index === props._glassHoverIndex))
+        )
+            changed.add(index);
+    });
+    if (!changed.size) return null;
     const horizontal = props.direction !== 'vertical';
     const gap = number(props.gap, 12);
     const fontSize = number(props.fontSize, 14);
@@ -341,23 +351,32 @@ function choicePaintBounds(
     let offsetY = 0;
     for (let index = 0; index < options.length; index++) {
         const option = options[index];
-        if (changed.includes(option)) {
+        if (changed.has(index)) {
             const x = horizontal ? offsetX : 0;
             const y = horizontal ? 0 : offsetY;
-            left = Math.min(left, x);
-            top = Math.min(top, y);
-            right = Math.max(
-                right,
-                horizontal
-                    ? x + 23 + optionLayoutWidth(option.label, fontSize)
-                    : 23 + optionLayoutWidth(option.label, fontSize),
-            );
-            bottom = Math.max(bottom, y + optionHeight);
+            if (iconOnly) {
+                const centerY = y + optionHeight / 2;
+                left = Math.min(left, x - 1);
+                top = Math.min(top, centerY - 10);
+                right = Math.max(right, x + 19);
+                bottom = Math.max(bottom, centerY + 10);
+            } else {
+                left = Math.min(left, x);
+                top = Math.min(top, y);
+                right = Math.max(
+                    right,
+                    horizontal
+                        ? x + 23 + optionLayoutWidth(option.label, fontSize)
+                        : 23 + optionLayoutWidth(option.label, fontSize),
+                );
+                bottom = Math.max(bottom, y + optionHeight);
+            }
         }
         if (horizontal) offsetX += optionLayoutWidth(option.label, fontSize) + gap;
         else offsetY += optionHeight + gap;
     }
     if (!Number.isFinite(left)) return null;
+    if (iconOnly) return { x: left, y: top, width: right - left, height: bottom - top };
     return { x: left - 8, y: top - 8, width: right - left + 16, height: bottom - top + 16 };
 }
 
@@ -372,8 +391,17 @@ function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
         };
     }
     if (node.type === 'glassSlider' || node.type === 'slider') {
-        const before = sliderThumbBounds(node.previousProps);
-        const after = sliderThumbBounds(node.props);
+        const glassSlider = node.type === 'glassSlider';
+        if (!glassSlider && node.previousProps.value !== node.props.value) {
+            return {
+                x: -2,
+                y: -2,
+                width: number(node.props.width, 160) + 4,
+                height: number(node.props.height, 32) + 4,
+            };
+        }
+        const before = sliderThumbBounds(node.previousProps, glassSlider);
+        const after = sliderThumbBounds(node.props, glassSlider);
         if (!before || !after) return null;
         const left = Math.min(before.x, after.x);
         const top = Math.min(before.y, after.y);
@@ -381,13 +409,21 @@ function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
         const bottom = Math.max(before.y + before.height, after.y + after.height);
         return { x: left, y: top, width: right - left, height: bottom - top };
     }
+    if (node.type === 'inputNumber') {
+        const { width, height } = controlSize(node);
+        return { x: -2, y: -2, width: width + 4, height: height + 4 };
+    }
     if (
         node.type === 'glassCheckbox' ||
         node.type === 'checkbox' ||
         node.type === 'glassRadio' ||
         node.type === 'radio'
     ) {
-        return choicePaintBounds(node.props, node.previousProps);
+        return choicePaintBounds(
+            node.props,
+            node.previousProps,
+            node.type === 'checkbox' || node.type === 'radio',
+        );
     }
     if (node.type === 'text') {
         const beforeWidth = number(node.previousProps._textWidth, controlSize(node).width);
@@ -867,40 +903,36 @@ export class CanvasRenderer {
         this.paintMetrics = new WeakMap();
         if (!cacheEnabled) this.invalidateGridCache();
         const canvas = context.canvas;
-        const viewport = this.partialRenderViewport(context, root);
+        const viewports = this.partialRenderViewport(context, root);
         context.save();
-        if (viewport) {
-            context.setTransform(1, 0, 0, 1, 0, 0);
-            context.clearRect(
-                viewport.left,
-                viewport.top,
-                viewport.right - viewport.left,
-                viewport.bottom - viewport.top,
-            );
-            context.beginPath();
-            context.rect(
-                viewport.left,
-                viewport.top,
-                viewport.right - viewport.left,
-                viewport.bottom - viewport.top,
-            );
-            context.clip();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        if (viewports) {
+            for (const viewport of viewports) {
+                context.clearRect(
+                    viewport.left,
+                    viewport.top,
+                    viewport.right - viewport.left,
+                    viewport.bottom - viewport.top,
+                );
+            }
         } else {
             context.setTransform(1, 0, 0, 1, 0, 0);
             context.clearRect(0, 0, canvas.width, canvas.height);
         }
         context.restore();
         context.save();
-        if (viewport) {
+        if (viewports) {
             const originalTransform = context.getTransform();
             context.setTransform(1, 0, 0, 1, 0, 0);
             context.beginPath();
-            context.rect(
-                viewport.left,
-                viewport.top,
-                viewport.right - viewport.left,
-                viewport.bottom - viewport.top,
-            );
+            for (const viewport of viewports) {
+                context.rect(
+                    viewport.left,
+                    viewport.top,
+                    viewport.right - viewport.left,
+                    viewport.bottom - viewport.top,
+                );
+            }
             context.clip();
             context.setTransform(
                 originalTransform.a,
@@ -911,12 +943,8 @@ export class CanvasRenderer {
                 originalTransform.f,
             );
         }
-        if (!viewport) {
-            if (!this.drawStaticLayers(context, root)) this.drawNode(context, root);
-        } else {
-            if (!this.drawStaticLayers(context, root, viewport))
-                this.drawNode(context, root, undefined, viewport);
-        }
+        if (!this.drawStaticLayers(context, root, viewports ?? undefined))
+            this.drawNode(context, root, undefined, viewports ?? undefined);
         this.drawDialogs(context, root);
         if (sceneNodesByType(root, 'dropdown').some((node) => node.props.open))
             this.drawDropdownOverlays(context, root);
@@ -932,10 +960,14 @@ export class CanvasRenderer {
         this.lastStructureRevision = root.structureRevision;
         this.lastRenderStats = {
             renderId: ++this.renderId,
-            mode: viewport ? 'partial' : 'full',
+            mode: viewports ? 'partial' : 'full',
             duration: now() - startedAt,
-            paintPixels: viewport
-                ? (viewport.right - viewport.left) * (viewport.bottom - viewport.top)
+            paintPixels: viewports
+                ? viewports.reduce(
+                      (sum, viewport) =>
+                          sum + (viewport.right - viewport.left) * (viewport.bottom - viewport.top),
+                      0,
+                  )
                 : canvas.width * canvas.height,
             canvasPixels: canvas.width * canvas.height,
             drawCalls: this.drawCalls,
@@ -945,7 +977,7 @@ export class CanvasRenderer {
     private partialRenderViewport(
         context: CanvasRenderingContext2D,
         root: SceneNode,
-    ): Bounds | null {
+    ): Bounds[] | null {
         if (
             !this.staticCacheEnabled ||
             typeof context.getTransform !== 'function' ||
@@ -1166,10 +1198,7 @@ export class CanvasRenderer {
         }
         const canvasTransform = contextTransform(context);
         if (!canvasTransform) return null;
-        let left = Infinity;
-        let top = Infinity;
-        let right = -Infinity;
-        let bottom = -Infinity;
+        const regions: Bounds[] = [];
         for (const node of repaintNodes) {
             if (node.type === 'collapse') {
                 const bounds = collapsePaintBounds(
@@ -1179,14 +1208,15 @@ export class CanvasRenderer {
                     this.paintMetrics,
                 );
                 if (!bounds) return null;
-                left = Math.min(left, bounds.left);
-                top = Math.min(top, bounds.top);
-                right = Math.max(right, bounds.right);
-                bottom = Math.max(bottom, bounds.bottom);
+                regions.push(bounds);
                 continue;
             }
             if (movedLayoutNodes.has(node)) {
                 if (!node.parent) return null;
+                let left = Infinity;
+                let top = Infinity;
+                let right = -Infinity;
+                let bottom = -Infinity;
                 const parentTransform = composeTransform(
                     canvasTransform,
                     nodeTransform(node.parent),
@@ -1207,6 +1237,7 @@ export class CanvasRenderer {
                     right = Math.max(right, result.bounds.right);
                     bottom = Math.max(bottom, result.bounds.bottom);
                 }
+                if (Number.isFinite(left)) regions.push({ left, top, right, bottom });
                 continue;
             }
             let boundsLocal: LocalPaintBounds | null = null;
@@ -1567,19 +1598,32 @@ export class CanvasRenderer {
                 boundsLocal.height,
             );
             if (!bounds) return null;
-            left = Math.min(left, bounds.left);
-            top = Math.min(top, bounds.top);
-            right = Math.max(right, bounds.right);
-            bottom = Math.max(bottom, bounds.bottom);
+            regions.push(bounds);
         }
-        const viewport = {
-            left: Math.max(0, Math.floor(left)),
-            top: Math.max(0, Math.floor(top)),
-            right: Math.min(context.canvas.width, Math.ceil(right)),
-            bottom: Math.min(context.canvas.height, Math.ceil(bottom)),
-        };
+        const viewports = regions
+            .map((bounds) => ({
+                left: Math.max(0, Math.floor(bounds.left)),
+                top: Math.max(0, Math.floor(bounds.top)),
+                right: Math.min(context.canvas.width, Math.ceil(bounds.right)),
+                bottom: Math.min(context.canvas.height, Math.ceil(bounds.bottom)),
+            }))
+            .filter((bounds) => bounds.right > bounds.left && bounds.bottom > bounds.top);
+        if (!viewports.length || viewports.length > MAX_PARTIAL_REGIONS) return null;
         const glassBounds: Bounds[] = [];
+        let transformed =
+            canvasTransform[0] !== 1 ||
+            canvasTransform[1] !== 0 ||
+            canvasTransform[2] !== 0 ||
+            canvasTransform[3] !== 1 ||
+            !Number.isInteger(canvasTransform[4]) ||
+            !Number.isInteger(canvasTransform[5]);
         root.traverse((node) => {
+            if (
+                number(node.props.rotation, 0) !== 0 ||
+                number(node.props.scaleX, 1) !== 1 ||
+                number(node.props.scaleY, 1) !== 1
+            )
+                transformed = true;
             if (!GLASS_BACKDROP_TYPES.has(node.type)) return;
             const { width, height } = controlSize(node);
             if (width <= 0 || height <= 0) return;
@@ -1593,51 +1637,85 @@ export class CanvasRenderer {
             );
             if (bounds) glassBounds.push(bounds);
         });
+        // Complex clips can rasterize transformed content differently from a full frame.
+        if (transformed && viewports.length > 1) {
+            const first = viewports[0];
+            for (const viewport of viewports.slice(1)) {
+                first.left = Math.min(first.left, viewport.left);
+                first.top = Math.min(first.top, viewport.top);
+                first.right = Math.max(first.right, viewport.right);
+                first.bottom = Math.max(first.bottom, viewport.bottom);
+            }
+            viewports.length = 1;
+        }
         // A glass surface must sample a fully repainted backdrop, not its previous frame.
         let expanded: boolean;
         do {
             expanded = false;
-            for (const bounds of glassBounds) {
-                if (
-                    bounds.right <= viewport.left ||
-                    bounds.left >= viewport.right ||
-                    bounds.bottom <= viewport.top ||
-                    bounds.top >= viewport.bottom
-                )
-                    continue;
-                const nextLeft = Math.max(0, Math.floor(bounds.left));
-                const nextTop = Math.max(0, Math.floor(bounds.top));
-                const nextRight = Math.min(context.canvas.width, Math.ceil(bounds.right));
-                const nextBottom = Math.min(context.canvas.height, Math.ceil(bounds.bottom));
-                if (
-                    nextLeft < viewport.left ||
-                    nextTop < viewport.top ||
-                    nextRight > viewport.right ||
-                    nextBottom > viewport.bottom
-                ) {
-                    viewport.left = Math.min(viewport.left, nextLeft);
-                    viewport.top = Math.min(viewport.top, nextTop);
-                    viewport.right = Math.max(viewport.right, nextRight);
-                    viewport.bottom = Math.max(viewport.bottom, nextBottom);
+            for (const viewport of viewports) {
+                for (const bounds of glassBounds) {
+                    if (
+                        bounds.right <= viewport.left ||
+                        bounds.left >= viewport.right ||
+                        bounds.bottom <= viewport.top ||
+                        bounds.top >= viewport.bottom
+                    )
+                        continue;
+                    const nextLeft = Math.max(0, Math.floor(bounds.left));
+                    const nextTop = Math.max(0, Math.floor(bounds.top));
+                    const nextRight = Math.min(context.canvas.width, Math.ceil(bounds.right));
+                    const nextBottom = Math.min(context.canvas.height, Math.ceil(bounds.bottom));
+                    if (
+                        nextLeft < viewport.left ||
+                        nextTop < viewport.top ||
+                        nextRight > viewport.right ||
+                        nextBottom > viewport.bottom
+                    ) {
+                        viewport.left = Math.min(viewport.left, nextLeft);
+                        viewport.top = Math.min(viewport.top, nextTop);
+                        viewport.right = Math.max(viewport.right, nextRight);
+                        viewport.bottom = Math.max(viewport.bottom, nextBottom);
+                        expanded = true;
+                    }
+                }
+            }
+            for (let i = 0; i < viewports.length; i++) {
+                for (let j = i + 1; j < viewports.length; j++) {
+                    const a = viewports[i];
+                    const b = viewports[j];
+                    if (
+                        a.right < b.left ||
+                        b.right < a.left ||
+                        a.bottom < b.top ||
+                        b.bottom < a.top
+                    )
+                        continue;
+                    a.left = Math.min(a.left, b.left);
+                    a.top = Math.min(a.top, b.top);
+                    a.right = Math.max(a.right, b.right);
+                    a.bottom = Math.max(a.bottom, b.bottom);
+                    viewports.splice(j--, 1);
                     expanded = true;
                 }
             }
         } while (expanded);
-        const area =
-            Math.max(0, viewport.right - viewport.left) *
-            Math.max(0, viewport.bottom - viewport.top);
+        const area = viewports.reduce(
+            (sum, viewport) =>
+                sum + (viewport.right - viewport.left) * (viewport.bottom - viewport.top),
+            0,
+        );
         if (
             !area ||
             area > context.canvas.width * context.canvas.height * PARTIAL_RENDER_AREA_RATIO
         )
             return null;
-        return viewport;
+        return viewports;
     }
 
     private drawStaticLayers(
         context: CanvasRenderingContext2D,
         root: SceneNode,
-        viewport?: Bounds,
+        viewport?: Bounds[],
     ): boolean {
         const canvas = context.canvas;
         const props = root.props;
@@ -1874,7 +1952,7 @@ export class CanvasRenderer {
         context: CanvasRenderingContext2D,
         node: SceneNode,
         parentTransform?: Transform,
-        viewport?: Bounds,
+        viewport?: Bounds[],
     ): void {
         if (node.props.visible === false) return;
         if (
@@ -1890,11 +1968,15 @@ export class CanvasRenderer {
             node.type === 'group' &&
             transform &&
             viewport &&
-            subtreeOutsideViewport(context, node, transform, viewport, this.paintMetrics)
+            viewport.every((bounds) =>
+                subtreeOutsideViewport(context, node, transform, bounds, this.paintMetrics),
+            )
         )
             return;
         const culled =
-            transform && viewport ? outsideViewport(context, node, transform, viewport) : false;
+            transform && viewport
+                ? viewport.every((bounds) => outsideViewport(context, node, transform, bounds))
+                : false;
         if (culled && node.children.length === 0) return;
         context.save();
         context.translate(number(node.props.x, 0), number(node.props.y, 0));
@@ -1949,7 +2031,7 @@ export class CanvasRenderer {
         context: CanvasRenderingContext2D,
         node: SceneNode,
         parentTransform?: Transform,
-        parentViewport?: Bounds,
+        parentViewport?: Bounds[],
     ): void {
         context.save();
         context.beginPath();
@@ -1973,13 +2055,15 @@ export class CanvasRenderer {
                 : null;
         const viewport =
             scrollViewport && parentViewport
-                ? {
-                      left: Math.max(scrollViewport.left, parentViewport.left),
-                      top: Math.max(scrollViewport.top, parentViewport.top),
-                      right: Math.min(scrollViewport.right, parentViewport.right),
-                      bottom: Math.min(scrollViewport.bottom, parentViewport.bottom),
-                  }
-                : (scrollViewport ?? parentViewport);
+                ? parentViewport
+                      .map((bounds) => ({
+                          left: Math.max(scrollViewport.left, bounds.left),
+                          top: Math.max(scrollViewport.top, bounds.top),
+                          right: Math.min(scrollViewport.right, bounds.right),
+                          bottom: Math.min(scrollViewport.bottom, bounds.bottom),
+                      }))
+                      .filter((bounds) => bounds.left < bounds.right && bounds.top < bounds.bottom)
+                : (scrollViewport ? [scrollViewport] : parentViewport);
         node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
         context.restore();
         drawGridScrollbar(context, node);

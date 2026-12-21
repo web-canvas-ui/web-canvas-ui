@@ -14,6 +14,8 @@ function makeContext() {
         fill: vi.fn(),
         clip: vi.fn(),
         moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        quadraticCurveTo: vi.fn(),
         closePath: vi.fn(),
         save: vi.fn(),
         restore: vi.fn(),
@@ -46,10 +48,9 @@ describe('circular progress', () => {
             showText: true,
         });
         expect(calls.arc).toHaveBeenNthCalledWith(1, 50, 70, 45, 0, Math.PI * 2);
-        expect(calls.arc).toHaveBeenNthCalledWith(4, 50, 70, 50, -Math.PI / 2, Math.PI / 2);
-        expect(calls.arc).toHaveBeenNthCalledWith(5, 50, 70, 40, Math.PI / 2, -Math.PI / 2, true);
-        expect(calls.roundRect).toHaveBeenCalledTimes(2);
-        expect(calls.roundRect).toHaveBeenCalledWith(-5, -5, 10, 10, 5);
+        expect(calls.arc).toHaveBeenNthCalledWith(2, 50, 70, 45, -Math.PI / 2, Math.PI / 2);
+        expect(calls.stroke).toHaveBeenCalledTimes(2);
+        expect(calls.clip).not.toHaveBeenCalled();
         expect(calls.lineWidth).toBe(10);
         expect(calls.lineCap).toBe('round');
         expect(calls.textAlign).toBe('center');
@@ -57,10 +58,9 @@ describe('circular progress', () => {
     });
 
     it.each([
-        { borderRadius: 0, count: 0, cap: 0 },
-        { borderRadius: 2, count: 2, cap: 2 },
-        { borderRadius: 100, count: 2, cap: 5 },
-    ])('uses borderRadius $borderRadius for arc ends', ({ borderRadius, count, cap }) => {
+        { borderRadius: 0, lineCap: 'butt' },
+        { borderRadius: 100, lineCap: 'round' },
+    ])('uses native $lineCap ends for borderRadius $borderRadius', ({ borderRadius, lineCap }) => {
         const { context, calls } = makeContext();
         drawProgress(context, {
             type: 'circle',
@@ -69,8 +69,25 @@ describe('circular progress', () => {
             borderRadius,
             value: 50,
         });
-        expect(calls.roundRect).toHaveBeenCalledTimes(count);
-        if (count) expect(calls.roundRect).toHaveBeenCalledWith(-cap, -5, cap * 2, 10, cap);
+        expect(calls.stroke).toHaveBeenCalledTimes(2);
+        expect(calls.lineCap).toBe(lineCap);
+        expect(calls.clip).not.toHaveBeenCalled();
+    });
+
+    it('draws custom rounded ends as part of the arc without clipping', () => {
+        const { context, calls } = makeContext();
+        drawProgress(context, {
+            type: 'circle',
+            width: 100,
+            strokeWidth: 10,
+            borderRadius: 2,
+            value: 50,
+        });
+        expect(calls.arc).toHaveBeenNthCalledWith(2, 50, 50, 50, -Math.PI / 2, Math.PI / 2);
+        expect(calls.arc).toHaveBeenNthCalledWith(3, 50, 50, 40, Math.PI / 2, -Math.PI / 2, true);
+        expect(calls.quadraticCurveTo).toHaveBeenCalledTimes(4);
+        expect(calls.fill).toHaveBeenCalledTimes(1);
+        expect(calls.clip).not.toHaveBeenCalled();
     });
 
     it.each([

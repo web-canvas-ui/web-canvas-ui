@@ -187,6 +187,34 @@ function sameSceneProp(
     return type === 'scrollView' && key === 'scrollbarTrackColor' && sameGradient(before, after);
 }
 
+function isPaintOnlyProp(type: SceneNode['type'], key: string): boolean {
+    return (
+        PAINT_ONLY_PROPS.has(key) ||
+        (type === 'dropdown' &&
+            (key === '_activeOption' || key === '_hoverOption' || key === 'value')) ||
+        (type === 'tabs' && (key === '_activeKey' || key === '_tabItems')) ||
+        (type === 'tooltip' && key === '_popupOpen') ||
+        (type === 'video' &&
+            (key === '_videoControlsVisible' ||
+                key === '_videoScrubRatio' ||
+                key === 'paused' ||
+                key === 'currentTime')) ||
+        (type === 'menu' &&
+            (key === '_menuHoveredKey' || key === '_menuSelectedKey' || key === '_menuScrollTop')) ||
+        ((isInputKind(type) ||
+            type === 'textarea' ||
+            type === 'inputNumber' ||
+            type === 'datePicker') &&
+            TEXT_CONTROL_PAINT_PROPS.has(key)) ||
+        (key === 'value' &&
+            (isSliderKind(type) ||
+                isSwitchKind(type) ||
+                isRadioKind(type) ||
+                isCheckboxKind(type) ||
+                type === 'glassTabs'))
+    );
+}
+
 export class SceneNode {
     readonly children: SceneNode[] = [];
     parent: SceneNode | null = null;
@@ -222,32 +250,7 @@ export class SceneNode {
         for (const key of keys) {
             if (!sameSceneProp(this.type, key, this.props[key], props[key])) {
                 changed = true;
-                const paintOnly =
-                    PAINT_ONLY_PROPS.has(key) ||
-                    (this.type === 'dropdown' &&
-                        (key === '_activeOption' || key === '_hoverOption' || key === 'value')) ||
-                    (this.type === 'tabs' && (key === '_activeKey' || key === '_tabItems')) ||
-                    (this.type === 'tooltip' && key === '_popupOpen') ||
-                    (this.type === 'video' &&
-                        (key === '_videoControlsVisible' ||
-                            key === '_videoScrubRatio' ||
-                            key === 'paused' ||
-                            key === 'currentTime')) ||
-                    (this.type === 'menu' &&
-                        (key === '_menuHoveredKey' ||
-                            key === '_menuSelectedKey' ||
-                            key === '_menuScrollTop')) ||
-                    ((isInputKind(this.type) ||
-                        this.type === 'textarea' ||
-                        this.type === 'inputNumber' ||
-                        this.type === 'datePicker') &&
-                        TEXT_CONTROL_PAINT_PROPS.has(key)) ||
-                    (key === 'value' &&
-                        (isSliderKind(this.type) ||
-                            isSwitchKind(this.type) ||
-                            isRadioKind(this.type) ||
-                            isCheckboxKind(this.type))) ||
-                    (key === 'value' && this.type === 'glassTabs');
+                const paintOnly = isPaintOnlyProp(this.type, key);
                 if (!paintOnly) hitChanged = true;
                 if (!paintOnly && !HIT_GEOMETRY_PROPS.has(key)) geometryOnly = false;
                 if (
@@ -553,14 +556,27 @@ export function discardTransientReconcileChanges(
             node.selfDirty &&
             node.previousProps !== null &&
             node.structureRevision === before.structureRevision &&
-            node.explicitDirtyRevision === before.explicitDirtyRevision &&
-            Object.keys({ ...before.props, ...node.props }).every((key) =>
-                sameSceneProp(node.type, key, before.props[key], node.props[key]),
-            )
+            node.explicitDirtyRevision === before.explicitDirtyRevision
         ) {
-            node.selfDirty = before.selfDirty;
-            node.previousProps = before.previousProps;
-            node.paintOnlyDirty = before.paintOnlyDirty;
+            const keys = Object.keys({ ...before.props, ...node.props });
+            if (
+                keys.every((key) =>
+                    sameSceneProp(node.type, key, before.props[key], node.props[key]),
+                )
+            ) {
+                node.selfDirty = before.selfDirty;
+                node.previousProps = before.previousProps;
+                node.paintOnlyDirty = before.paintOnlyDirty;
+            } else if (
+                (!before.selfDirty || before.paintOnlyDirty) &&
+                keys.every(
+                    (key) =>
+                        sameSceneProp(node.type, key, before.props[key], node.props[key]) ||
+                        isPaintOnlyProp(node.type, key),
+                )
+            ) {
+                node.paintOnlyDirty = true;
+            }
         }
         node.dirty = before.dirty || node.selfDirty || node.children.some((child) => child.dirty);
     };
