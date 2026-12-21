@@ -6,7 +6,7 @@
 		<text class="section-title">布局与数据</text>
 		<WCanvas canvas-id="demo-data" :width="344" :height="860" :nodes="dataNodes" />
 		<text class="demo-description">Grid 和表格可拖动右侧滚动条查看全部数据；表格需先向右滑动。</text>
-		<text class="section-title">表格与分页（左右滑动）</text>
+		<text class="section-title">表格与分页</text>
 		<scroll-view scroll-x style="width: 320px; height: 330px">
 			<WCanvas canvas-id="demo-table" :width="726" :height="330" :nodes="tableNodes" />
 		</scroll-view>
@@ -20,9 +20,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import WCanvas from '@/components/canvas-ui/uniapp/WCanvas.uvue';
-import type { ComponentKind, TableCellNode, TableCellValue, TableColumn, TableRow, VNode } from '@/components/canvas-ui/types';
-import type { UniAppFile } from '@/components/canvas-ui/uniapp/runtime';
+import WCanvas from '../canvas-ui/uniapp/WCanvas.uvue';
+import type { ComponentKind, TableCellNode, TableCellValue, TableColumn, TableRow, VNode } from '../canvas-ui/types';
+import type { UniAppFile } from '../canvas-ui/uniapp/runtime';
 
 const count = ref(0);
 const volume = ref(40);
@@ -41,7 +41,7 @@ const quantity = ref<number | null>(2);
 const dateValue = ref('');
 const files = ref<UniAppFile[]>([]);
 const carouselIndex = ref(0);
-let initialVideoSrc = '/static/test.mp4';
+let initialVideoSrc = '../assets/test.mp4?url';
 // #ifdef MP-WEIXIN
 initialVideoSrc = '';
 // #endif
@@ -70,8 +70,8 @@ const tableRows = Array.from({ length: 500 }, (_, i) => ({
 }));
 const tableColumns: TableColumn[] = [
 	{ key: 'id', title: 'ID', width: 60, headerAlign: 'center' },
-	{ key: 'name', title: 'Name', width: 180 },
-	{ key: 'email', title: 'Email', width: 220 },
+	{ key: 'name', title: 'Name', width: 80 },
+	{ key: 'email', title: 'Email', width: 80 },
 	{ key: 'role', title: 'Role', width: 120, headerAlign: 'right' },
 	{
 		key: 'status', title: 'Action', width: 90,

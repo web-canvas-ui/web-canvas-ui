@@ -16,6 +16,7 @@
 			@pointerup="onPointerUp"
 			@pointercancel="onPointerCancel"
 			@pointerleave="onPointerLeave"
+			@wheel="onWheel"
 		></canvas>
 		<!-- #endif -->
 		<!-- #ifndef WEB -->
@@ -48,19 +49,21 @@
 			:style="nativeInputStyle(entry)"
 			placeholder-style="color: transparent"
 			:adjust-position="true"
-			@input="onNativeInput(entry.id, $event)"
-			@focus="onNativeFocus(entry.id)"
-			@blur="onNativeBlur(entry.id)"
-			@compositionstart="onCompositionStart(entry.id)"
-			@compositionend="onCompositionEnd(entry.id, $event)"
-			@select="onNativeSelection(entry.id, $event)"
-			@keyup="onNativeSelection(entry.id, $event)"
-			@click="onNativeSelection(entry.id, $event)"
-			@scroll="onNativeScroll(entry.id, $event)"
+			@input="nativeEvents.input(entry.id, $event)"
+			@focus="nativeEvents.focus(entry.id, $event)"
+			@blur="nativeEvents.blur(entry.id)"
+			@compositionstart="nativeEvents.compositionStart(entry.id)"
+			@compositionend="nativeEvents.compositionEnd(entry.id, $event)"
+			@select="nativeEvents.selection(entry.id, $event)"
+			@keyup="nativeEvents.selection(entry.id, $event)"
+			@click="nativeEvents.selection(entry.id, $event)"
+			@scroll="nativeEvents.scroll(entry.id, $event)"
 		/>
 		<textarea
 			v-for="entry in nativeTextareas"
 			:key="entry.id"
+			class="canvas-ui-native-textarea"
+			:data-canvas-input-id="entry.id"
 			:value="entry.props.value ?? entry.props.defaultValue ?? ''"
 			:placeholder="entry.props.placeholder ?? ''"
 			:disabled="entry.props.disabled ?? false"
@@ -73,16 +76,25 @@
 			:style="nativeInputStyle(entry, true)"
 			placeholder-style="color: transparent"
 			:adjust-position="true"
-			@input="onNativeInput(entry.id, $event)"
-			@focus="onNativeFocus(entry.id)"
-			@blur="onNativeBlur(entry.id)"
-			@compositionstart="onCompositionStart(entry.id)"
-			@compositionend="onCompositionEnd(entry.id, $event)"
-			@select="onNativeSelection(entry.id, $event)"
-			@keyup="onNativeSelection(entry.id, $event)"
-			@click="onNativeSelection(entry.id, $event)"
-			@scroll="onNativeScroll(entry.id, $event)"
+			@input="nativeEvents.input(entry.id, $event)"
+			@focus="nativeEvents.focus(entry.id, $event)"
+			@blur="nativeEvents.blur(entry.id)"
+			@compositionstart="nativeEvents.compositionStart(entry.id)"
+			@compositionend="nativeEvents.compositionEnd(entry.id, $event)"
+			@select="nativeEvents.selection(entry.id, $event)"
+			@keyup="nativeEvents.selection(entry.id, $event)"
+			@click="nativeEvents.selection(entry.id, $event)"
+			@scroll="nativeEvents.scroll(entry.id, $event)"
 		/>
+		<view
+			v-for="control in nativeActionControls"
+			:key="control.id"
+			role="button"
+			:aria-label="control.label"
+			:aria-disabled="control.disabled"
+			:style="nativeActionControlStyle(control)"
+			@click="activateNativeActionControl(control)"
+		></view>
 		<NativeDatePicker
 			v-for="entry in nativeDates"
 			:key="entry.id"
@@ -92,9 +104,9 @@
 			:disabled="entry.props.disabled ?? false"
 			:aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Select date'"
 			:style="nativeDateStyle(entry)"
-			@open="onDateOpen(entry.id)"
-			@change="onDateChange(entry.id, $event)"
-			@cancel="onDateCancel(entry.id)"
+			@open="dateEvents.open(entry.id)"
+			@change="dateEvents.change(entry.id, $event)"
+			@cancel="dateEvents.cancel(entry.id)"
 		/>
 		<!-- #ifndef WEB -->
 		<video
@@ -108,12 +120,13 @@
 			:loop="item.loop"
 			:object-fit="item.objectFit"
 			:style="nativeVideoStyle(item)"
-			@play="onVideoPlayback(item, false)"
-			@pause="onVideoPlayback(item, true)"
-			@ended="onVideoEnded(item)"
-			@timeupdate="onVideoTime(item, $event)"
-			@loadedmetadata="onVideoMetadata(item, $event)"
-			@error="onVideoError(item, $event)"
+			@play="videoEvents.playback(item, false)"
+			@pause="videoEvents.playback(item, true)"
+			@ended="videoEvents.ended(item)"
+			@timeupdate="videoEvents.time(item, $event)"
+			@loadedmetadata="videoEvents.metadata(item, $event)"
+			@progress="videoEvents.progress(item)"
+			@error="videoEvents.error(item, $event)"
 		></video>
 		<!-- #endif -->
 	</view>
@@ -122,14 +135,18 @@
 <script setup lang="ts">
 import { getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { CanvasEngine } from '../engine';
+import { accessibilityId } from '../engine/accessibility';
 import { activeDialog, textControlLayout } from '../engine/nodes';
 import { nodeTransform } from '../engine/transform';
 import { registerCanvasImageProvider } from '../image-assets';
 import { overlayTextStyle } from '../input-bridge';
 import { inputClearBounds } from '../components/Input/size';
 import { NUMBER_BUTTON_WIDTH } from '../components/InputNumber/inputNumber';
-import { measureTextareaLayout } from '../components/Input/textarea-layout';
+import { isInputKind } from '../components/shared';
 import { UniAppImageProvider } from './image-assets';
+import { createUniCarouselBindings } from './carousel-bindings';
+import { createUniDateEvents, createUniNativeInputEvents, uniWebInputAlignment } from './input-events';
+import { createUniVideoEvents } from './video-events';
 import NativeDatePicker from './NativeDatePicker.uvue';
 import {
 	getTouchPoint,
@@ -143,6 +160,7 @@ import {
 	type UniVideoEntry,
 } from './runtime';
 import type {
+	AccessibleControl,
 	CanvasEventTarget,
 	CanvasFrameContext,
 	CanvasPointerEvent,
@@ -184,8 +202,10 @@ let disposed = false;
 let initializing = false;
 let context: CanvasRenderingContext2D | null = null;
 let engine: CanvasEngine | null = null;
+const carouselBindings = createUniCarouselBindings(resolvedCanvasId, () => engine);
 let inputBridge: UniInputBridge | null = null;
 let unregisterImageProvider: (() => void) | undefined;
+let stopWebScroll: (() => void) | undefined;
 let pixelRatio = 1;
 let canvasBounds: UniCanvasBounds = {
 	left: 0,
@@ -198,6 +218,7 @@ let pendingTouchEvents: Array<() => void> | null = null;
 const nativeInputs = ref<UniInputEntry[]>([]);
 const nativeTextareas = ref<UniInputEntry[]>([]);
 const nativeDates = ref<UniInputEntry[]>([]);
+const nativeActionControls = shallowRef<AccessibleControl[]>([]);
 interface NativeVideoOverlay {
 	id: string;
 	src: string;
@@ -212,22 +233,6 @@ interface NativeVideoOverlay {
 }
 const nativeVideos = shallowRef<NativeVideoOverlay[]>([]);
 let nativeVideoKey = '';
-const composingInputs = new Set<string>();
-
-interface NativeInputEvent {
-	detail?: { value?: string; cursor?: number; scrollTop?: number; scrollHeight?: number };
-	target?: {
-		value?: string;
-		selectionStart?: number | null;
-		selectionEnd?: number | null;
-		scrollLeft?: number;
-		scrollTop?: number;
-		scrollHeight?: number;
-		clientHeight?: number;
-		clientWidth?: number;
-		setSelectionRange?(start: number, end: number): void;
-	};
-}
 
 const syncNativeInputs = () => {
 	const entries = inputBridge?.entries() ?? [];
@@ -235,7 +240,38 @@ const syncNativeInputs = () => {
 		entry.id.startsWith('input:') || entry.id.startsWith('inputNumber:') || entry.id.startsWith('glassInput:'));
 	nativeTextareas.value = entries.filter((entry) => entry.id.startsWith('textarea:'));
 	nativeDates.value = entries.filter((entry) => entry.id.startsWith('datePicker:'));
+	const controlIds = new Set<string>();
+	engine?.scene.traverse((node) => {
+		if (node.type === 'inputNumber') {
+			const id = accessibilityId(node);
+			controlIds.add(`${id}:Increase`);
+			controlIds.add(`${id}:Decrease`);
+		} else if (isInputKind(node.type)) {
+			controlIds.add(`${accessibilityId(node)}:clear`);
+		}
+	});
+	nativeActionControls.value = (inputBridge?.accessibilitySnapshot().controls ?? [])
+		.filter((control) => controlIds.has(control.id));
 	if (inputBridge?.videoEntries().length) void nextTick(syncNativeVideos);
+};
+const nativeEvents = createUniNativeInputEvents(() => inputBridge, syncNativeInputs);
+const dateEvents = createUniDateEvents(() => inputBridge);
+const videoEvents = createUniVideoEvents(() => engine?.requestRender());
+
+const nativeActionControlStyle = (control: AccessibleControl) => ({
+	position: 'absolute',
+	left: '0',
+	top: '0',
+	width: `${control.layout.width}px`,
+	height: `${control.layout.height}px`,
+	transform: `matrix(${control.layout.transform.join(',')})`,
+	transformOrigin: '0 0',
+	clipPath: control.layout.clipPath,
+	zIndex: control.layout.popupLayer ?? 1,
+});
+
+const activateNativeActionControl = (control: AccessibleControl) => {
+	if (!control.disabled && control.layout.visible) control.activate?.();
 };
 
 const syncNativeVideos = () => {
@@ -259,7 +295,7 @@ const syncNativeVideos = () => {
 			id: entry.id, src: entry.src, entry, layout,
 			controls: node.props.controls === true,
 			autoplay: node.props.paused === false || node.props.autoplay === true,
-			muted: node.props.muted !== false,
+			muted: typeof node.props.muted === 'boolean' ? node.props.muted : true,
 			loop: node.props.loop === true,
 			objectFit: typeof node.props.objectFit === 'string' ? node.props.objectFit : 'contain',
 			onPausedChange: typeof node.props.onPausedChange === 'function'
@@ -289,53 +325,17 @@ const nativeVideoStyle = (item: NativeVideoOverlay) => ({
 	backgroundColor: '#000',
 });
 
-const onVideoPlayback = (item: NativeVideoOverlay, paused: boolean) => {
-	item.entry.state.update({ paused, ended: false, readyState: 4 });
-	if (!paused) item.entry.onLoad(null);
-	item.onPausedChange?.(paused);
-	engine?.requestRender();
-};
-
-const onVideoEnded = (item: NativeVideoOverlay) => {
-	item.entry.state.update({ paused: true, ended: true });
-	item.onPausedChange?.(true);
-	engine?.requestRender();
-};
-
-const onVideoTime = (item: NativeVideoOverlay, event: { detail?: { currentTime?: number; duration?: number } }) => {
-	const currentTime = event.detail?.currentTime;
-	const duration = event.detail?.duration;
-	if (typeof currentTime !== 'number' || typeof duration !== 'number') {
-		console.error('[canvas-ui/uniapp] Invalid video time update.', event);
-		return;
-	}
-	item.entry.state.update({ currentTime, duration });
-	item.entry.onTime(currentTime, duration);
-	engine?.requestRender();
-};
-
-const onVideoMetadata = (item: NativeVideoOverlay, event: { detail?: { width?: number; height?: number; duration?: number } }) => {
-	item.entry.state.update({
-		readyState: 2,
-		videoWidth: event.detail?.width ?? item.layout.width,
-		videoHeight: event.detail?.height ?? item.layout.height,
-		duration: event.detail?.duration ?? 0,
-	});
-	item.entry.onLoad(null);
-	engine?.requestRender();
-};
-
-const onVideoError = (item: NativeVideoOverlay, event: { detail?: { errMsg?: string } }) => {
-	item.entry.onLoad(new Error(event.detail?.errMsg ?? 'UniApp video playback failed.'), true);
-};
-
 const nativeInputStyle = (entry: UniInputEntry, multiline = false) => {
 	const control = entry.props;
 	const clearable = 'clearable' in control && control.clearable && control.value &&
 		!control.disabled && !('readOnly' in control && control.readOnly);
 	const width = entry.id.startsWith('inputNumber:')
-		? Math.max(0, entry.layout.width - NUMBER_BUTTON_WIDTH)
+		? Math.min(entry.layout.width, Math.max(0, (typeof control.width === 'number' ? control.width : 200) - NUMBER_BUTTON_WIDTH))
 		: clearable ? inputClearBounds(entry.layout.width).x : entry.layout.width;
+	let webAlignment: Record<string, string> = {};
+	// #ifdef WEB
+	if (entry.layout.visible) webAlignment = uniWebInputAlignment(multiline, control, true);
+	// #endif
 	return {
 		padding: '0',
 		...overlayTextStyle(control, multiline),
@@ -343,6 +343,7 @@ const nativeInputStyle = (entry: UniInputEntry, multiline = false) => {
 		left: '0',
 		top: '0',
 		display: entry.layout.visible ? 'block' : 'none',
+		...webAlignment,
 		width: `${width}px`,
 		height: `${entry.layout.height}px`,
 		transform: `matrix(${entry.layout.transform.join(',')})`,
@@ -372,94 +373,6 @@ const nativeDateStyle = (entry: UniInputEntry) => ({
 	clipPath: entry.layout.clipPath,
 	zIndex: entry.layout.popupLayer ?? 1,
 });
-
-const onDateOpen = (id: string) => {
-	const entry = inputBridge?.entry(id);
-	if (entry && !entry.props.disabled && entry.layout.visible && !entry.focus) inputBridge?.didFocus(id);
-};
-
-const onDateChange = (id: string, event: { detail?: { value?: unknown } }) => {
-	const entry = inputBridge?.entry(id);
-	if (!entry || entry.props.disabled || !entry.layout.visible) {
-		inputBridge?.didBlur(id);
-		return;
-	}
-	const value = event.detail?.value;
-	const match = typeof value === 'string' ? /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(value) : null;
-	if (!match) {
-		console.error('[canvas-ui/uniapp] Invalid date picker value.', event);
-		inputBridge?.didBlur(id);
-		return;
-	}
-	const date = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
-	inputBridge?.input(id, date, date.length);
-	inputBridge?.didBlur(id);
-};
-
-const onDateCancel = (id: string) => {
-	if (inputBridge?.entry(id)?.focus) inputBridge.didBlur(id);
-};
-
-const onNativeInput = (id: string, event: NativeInputEvent) => {
-	if (composingInputs.has(id)) return;
-	const value = event.detail?.value ?? event.target?.value;
-	if (typeof value !== 'string') {
-		console.error('[canvas-ui/uniapp] Invalid input value.', event);
-		return;
-	}
-	const cursor = event.detail?.cursor ?? event.target?.selectionStart ?? value.length;
-	const end = event.target?.selectionEnd ?? cursor;
-	inputBridge?.input(id, value, cursor);
-	inputBridge?.selection(id, cursor, end);
-	syncNativeInputs();
-	const target = event.target;
-	if (target?.setSelectionRange) void nextTick(() => target.setSelectionRange?.(cursor, end));
-};
-
-const onNativeSelection = (id: string, event: NativeInputEvent) => {
-	const target = event.target;
-	if (!target || typeof target.selectionStart !== 'number') return;
-	inputBridge?.selection(id, target.selectionStart, target.selectionEnd ?? target.selectionStart);
-};
-
-const onNativeFocus = (id: string) => {
-	inputBridge?.didFocus(id);
-	syncNativeInputs();
-};
-
-const onNativeBlur = (id: string) => inputBridge?.didBlur(id);
-const onCompositionStart = (id: string) => composingInputs.add(id);
-const onCompositionEnd = (id: string, event: NativeInputEvent) => {
-	composingInputs.delete(id);
-	onNativeInput(id, event);
-};
-
-const onNativeScroll = (id: string, event: NativeInputEvent) => {
-	const entry = inputBridge?.entry(id);
-	if (!entry) return;
-	const target = event.target;
-	inputBridge?.scroll(
-		id,
-		event.detail?.scrollTop ?? target?.scrollTop ?? 0,
-		event.detail?.scrollHeight ?? target?.scrollHeight ?? entry.layout.height,
-		target?.clientHeight ?? entry.layout.height,
-		target?.clientWidth ?? entry.layout.width,
-		target?.scrollLeft,
-	);
-	if (id.startsWith('textarea:')) {
-		const control = inputBridge?.entry(id)?.props ?? entry.props;
-		const value = String(target?.value ?? control.value ?? control.defaultValue ?? '');
-		const fontSize = typeof control.fontSize === 'number' ? control.fontSize : 14;
-		const fontFamily = 'fontFamily' in control && typeof control.fontFamily === 'string' ? control.fontFamily : 'sans-serif';
-		const padding = 'padding' in control && typeof control.padding === 'number' ? control.padding : 8;
-		const width = Math.max(1, (target?.clientWidth ?? entry.layout.width) - padding * 2);
-		const cursor = control.cursorPos ?? value.length;
-		const text = value || control.placeholder || '';
-		const font = `${fontSize}px ${fontFamily}`;
-		const layout = measureTextareaLayout(text, font, width, cursor);
-		if (layout) inputBridge?.textareaLayout(id, { text, font, width, cursor, layout });
-	}
-};
 
 const eventTarget: CanvasEventTarget = {
 	get width() {
@@ -547,6 +460,7 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 	);
 	engine.setStaticCacheEnabled(props.staticCache);
 	engine.update(props.nodes);
+	carouselBindings.sync(props.nodes);
 	syncNativeVideos();
 	engine.render();
 	engine.start();
@@ -685,12 +599,31 @@ const onPointerCancel = (event: PointerEvent) => {
 const onPointerLeave = (event: PointerEvent) => {
 	if (event.pointerType !== 'touch') engine?.pointerLeave(event.pointerType);
 };
+
+const onWheel = (event: WheelEvent) => {
+	if (!engine) return;
+	const target = event.currentTarget;
+	const bounds = target instanceof Element ? target.getBoundingClientRect() : null;
+	if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+		console.error('[canvas-ui/uniapp] Cannot determine canvas bounds for wheel event.');
+		return;
+	}
+	canvasBounds = { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
+	engine.wheel({
+		currentTarget: eventTarget,
+		clientX: event.clientX,
+		clientY: event.clientY,
+		deltaY: event.deltaY,
+		preventDefault: () => event.preventDefault(),
+	});
+};
 // #endif
 
 watch(
 	() => props.nodes,
 	(nextNodes) => {
 		engine?.update(nextNodes);
+		carouselBindings.sync(nextNodes);
 		syncNativeVideos();
 	},
 );
@@ -726,12 +659,17 @@ defineExpose({
 });
 
 onMounted(() => {
+	// #ifdef WEB
+	stopWebScroll = nativeEvents.observeWebScroll(instance?.proxy?.$el);
+	// #endif
 	void nextTick(() => initCanvas());
 });
 
 onBeforeUnmount(() => {
 	disposed = true;
 	pendingTouchEvents = null;
+	stopWebScroll?.();
+	carouselBindings.destroy();
 	engine?.destroy();
 	engine = null;
 	context = null;
@@ -741,3 +679,32 @@ onBeforeUnmount(() => {
 	inputBridge = null;
 });
 </script>
+
+<style>
+/* #ifdef WEB */
+:deep(.canvas-ui-native-textarea .uni-textarea-textarea) {
+	box-sizing: border-box;
+	padding: var(--canvas-ui-textarea-padding, 8px);
+}
+
+:deep(.canvas-ui-native-textarea .uni-textarea-textarea)::-webkit-scrollbar {
+	width: 5px;
+	background: transparent;
+}
+
+:deep(.canvas-ui-native-textarea .uni-textarea-textarea)::-webkit-scrollbar-button {
+	display: none;
+}
+
+:deep(.canvas-ui-native-textarea .uni-textarea-textarea)::-webkit-scrollbar-thumb {
+	min-height: 16px;
+	background: transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+	:deep(.canvas-ui-native-textarea .uni-textarea-textarea) {
+		scrollbar-color: auto;
+	}
+}
+/* #endif */
+</style>

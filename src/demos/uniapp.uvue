@@ -1,0 +1,433 @@
+<template>
+	<view class="demo-page">
+		<view class="demo-heading">
+			<text class="demo-title">Canvas UI · uniapp Demo</text>
+			<checkbox-group class="demo-guides" @change="handleGuideChange">
+				<label class="demo-guide"><checkbox value="grid" :checked="showGridGuides" /><text>显示对齐辅助线（每格 50px）</text></label>
+				<label class="demo-guide"><checkbox value="bounds" :checked="showComponentBounds" /><text>显示组件边框和尺寸</text></label>
+			</checkbox-group>
+			<text class="demo-description">Everything below is rendered onto a single canvas by the engine — try the
+				button, slider, switch and input.</text>
+			<text class="performance">Render: {{ performanceText }}</text>
+		</view>
+		<Canvas :width="1400" :height="6200" :static-cache="true" :accessibility="true"
+			:show-grid-guides="showGridGuides" :show-component-bounds="showComponentBounds"
+			:class="dark ? 'dark theme-purple' : 'theme-light theme-purple'" aria-label="Canvas UI Demo 2" @frame="handleFrame">
+			<Group :x="16" :y="16">
+				<Rect :width="1368" :height="6168" :color="dark ? '#1f1f1f' : '#fafafa'" :radius="12"
+					:stroke="dark ? '#444' : '#e5e5e5'" />
+				<Text :x="40" :y="44" :font-size="24" :width="250" :max-lines="1" :color="foreground"
+					:text="(name || 'world') + '!'" />
+				<Text :x="40" :y="82" :font-size="14" :color="muted" :text="`Clicks: ${count} · Volume: ${volume}`" />
+				<Text :x="40" :y="104" text="Underline" text-decoration="underline" />
+				<Text :x="140" :y="104" text="Strikethrough" text-decoration="line-through" />
+				<Text :x="250" :y="104" text="Overline" text-decoration="overline" />
+
+				<Input :x="40" :y="130" :width="280" placeholder="Type a name…" :value="name" @change="name = $event" :clearable="true"/>
+				<Button :x="360" :y="128" text="Click me" @click="count++" />
+				<Slider :x="40" :y="196" :width="280" :min="0" :max="100" :value="volume" @change="volume = $event" />
+				<Switch :x="40" :y="260" :checked="dark" @change="toggleDark" />
+				<Text :x="96" :y="264" :font-size="14" :color="foreground" text="Dark mode" />
+
+				<Circle :x="96" :y="364" :radius="30" color="#1677ff" />
+				<Button :x="150" :y="364" text="弹窗" @click="dialogOpen = !dialogOpen" />
+				<Dialog :open="dialogOpen" title="Delete item?" :width="320" :closeOnBackdrop="false"
+					@confirm="dialogOpen = false" @cancel="dialogOpen = false">
+					<Text :width="280" text="This action cannot be undone." />
+					<Input :y="60" :width="280" placeholder="Type a name…" :value="name" @change="name = $event" />
+				</Dialog>
+
+				<Tabs :x="16" :y="424" :width="320" :height="180" default-active-key="profile" :indicator-width="80" @change="onChange">
+					<TabItem id="profile" title="Profile">
+						<Text :x="12" :y="12" text="Profile content" />
+					</TabItem>
+					<TabItem id="settings" title="Settings">
+						<Text :x="12" :y="12" text="Settings content" />
+						<Input :x="12" :y="20" placeholder="姓名" />
+					</TabItem>
+				</Tabs>
+				<Textarea :x="16" :y="524" :font-size="24" :width="280" :rows="2" :value="name"
+					@change="name = $event" />
+				<Dropdown :x="16" :y="624" :options="dropdownOptions" :searchable="true" :clearable="true"
+					:maxVisibleOptions="4" />
+				<Popover :open="popoverOpen" :x="20" :y="680" trigger="click" @open-change="popoverOpen = $event">
+					<Button text="Popover" @click="popoverOpen = true" />
+					<PopoverContent :width="340" :height="120">
+						<Input :x="12" :y="12" :width="216" placeholder="姓名" />
+						<Button :x="12" :y="60" text="确认" @click="popoverOpen = false" />
+					</PopoverContent>
+				</Popover>
+				<DatePicker :x="150" :y="680" :visible="true" @change="onChange" />
+				<Tooltip :x="200" :y="740" text="保存当前修改" @open-change="onChange">
+					<Button text="Tooltip" />
+				</Tooltip>
+				<Alert :x="20" :y="800" title="信息提示" type="info" />
+				<Alert :x="20" :y="850" title="保存成功" type="success" :closable="true" close-label="关闭成功提示" @close="onChange" />
+				<Alert :x="20" :y="900" title="请注意" type="warning" />
+				<Alert :x="20" :y="950" title="保存失败" description="请检查输入后重试。" type="error" :closable="true"
+					close-label="关闭错误提示" />
+				<InputNumber :x="20" :y="1030" :width="200" aria-label="数量" :min="0" :max="10" :step="0.5"
+					:value="quantity" @change="quantity = $event" />
+				<Text :x="20" :y="1075" :color="foreground" :text="`数量：${quantity ?? '未填写'}`" />
+			</Group>
+
+			<Rect :x="16" :y="1120" :width="1368" :height="1100"
+				:color="dark ? '#242424' : '#ffffff'" :radius="16" :stroke="dark ? '#444' : '#e5e5e5'" />
+			<Text :x="44" :y="1144" :font-size="18" :color="foreground" text="展示、轮播与滚动" />
+			<Group :x="-381" :y="1120">
+			<Progress :x="425" :y="50" :value="56" :border-radius="0" :show-text="true" />
+			<Progress :x="425" :y="90" :width="120" :value="56" :border-radius="0" :show-text="true" type="circle" />
+			<Stack :x="881" :y="130" direction="horizontal" :gap="12">
+				<Image v-for="fit in imageFits" :key="fit" :object-fit="fit"
+					src="https://picsum.photos/id/123/220/100" :width="100" :height="100" />
+			</Stack>
+			<Flex :x="425" :y="240" :width="320" align="start" :wrap="true">
+				<Collapse :width="320" :defaultActiveKeys="['details']" :accordion="true">
+					<CollapseItem id="details" title="Details" :height="72">
+						<Text :x="12" :y="8" text="Panel content" />
+						<Input :x="12" :y="24" placeholder="姓名" />
+					</CollapseItem>
+					<CollapseItem id="more" title="More">
+						<Input :x="12" :y="8" placeholder="姓名" />
+					</CollapseItem>
+					<CollapseItem id="more2" title="More2" :height="72">
+						<Input :x="12" :y="8" placeholder="姓名2" />
+					</CollapseItem>
+				</Collapse>
+				<Radio :options="radioOptions" :value="radioValue" @change="radioValue = $event" />
+				<Checkbox :options="checkboxOptions" :value="checkboxValues"
+					@change="checkboxValues = $event" />
+			</Flex>
+
+			<Upload :x="881" :y="240" :height="60" accept="image/*" icon="search" text="上传" :multiple="true"
+				@change="handleFiles" />
+			<Carousel :x="425" :y="650" :width="320" :height="180" :vertical="true" :controller="carouselController" :autoplay="false"
+				@change="activeCarouselIndex = $event">
+				<CarouselItem>
+					<Image src="https://picsum.photos/id/1/200/300" :width="320" :height="180" object-fit="cover" />
+				</CarouselItem>
+				<CarouselItem>
+					<Image src="https://picsum.photos/id/11/200/300" :width="320" :height="180" object-fit="cover" />
+				</CarouselItem>
+			</Carousel>
+			<Button :x="425" :y="840" :width="72" text="上一张" @click="carouselPrevious" />
+			<Button :x="505" :y="840" :width="72" text="下一张" @click="carouselNext" />
+
+			<ScrollView :x="831" :y="650" :width="280" :height="380" :scrollbarWidth="10" scrollbarThumbColor="red"
+				v-bind="{
+					scrollbarTrackColor: {
+						type: 'linear',
+						direction: 'vertical',
+						stops: [
+							{ offset: 0, color: '#333' },
+							{ offset: 1, color: '#1677ff' }
+						]
+					}
+				}" :scrollbarRadius="5" :scrollbarThumbInset="2" @scroll="handleScroll">
+				<Text :x="12" :y="12" text="联系方式" />
+				<Input :x="12" :y="60" placeholder="姓名" />
+				<Input :x="12" :y="100" placeholder="邮箱" />
+				<Stack :x="12" :y="140" :gap="24">
+					<Input v-for="index in 500" :key="index" :placeholder="`邮箱${index}`" />
+				</Stack>
+			</ScrollView>
+			</Group>
+
+			<Rect :x="16" :y="2260" :width="1368" :height="1450"
+				:color="dark ? '#242424' : '#ffffff'" :radius="16" :stroke="dark ? '#444' : '#e5e5e5'" />
+			<Text :x="44" :y="2284" :font-size="18" :color="foreground" text="布局、绘制与媒体" />
+			<Group :x="-716" :y="2260">
+			<CustomDraw :x="825" :y="24" :width="160" :height="100" :draw="drawCustom" @click="handleCustomDraw" />
+			<Icon name="home" :x="825" :y="104" :size="24" variant="solid" color="#1677ff" />
+			<Icon name="heart" :x="945" :y="224" variant="solid" color="#e74c3c" />
+			<Grid v-memo="gridData" :x="760" :y="280"
+				v-bind="{ columns: 3, width: 395, height: 300, cellHeight: 150, gap: 8, virtual: true }">
+				<GridItem :columnSpan="2" backgroundColor="#ccc">
+					<Rect :width="span2Width" :height="40" color="red" />
+					<Text :y="6" :width="span2Width" text="跨两列的内容组" />
+					<Text :y="24" :width="span2Width" text="跨两列的内容组" textAlign="center" />
+				</GridItem>
+				<GridItem backgroundColor="#ddd">
+					<Rect :width="80" :height="40" color="#d5e5ff" />
+					<Text :y="6" text="单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组单列内容组" />
+				</GridItem>
+				<GridItem v-for="item in gridData" :key="item.id" backgroundColor="#ddd">
+					<Rect :width="80" :height="40" color="#d5e5ff" />
+					<Text :y="6" :text="item.name" />
+				</GridItem>
+			</Grid>
+			<Video :x="760" :y="590" :src="videoSrc" :width="320" :height="180" objectFit="cover" :paused="paused"
+				@paused-change="paused = $event" :controls="true" :muted="false" :controlsOnHover="true" :loop="true" />
+			<Button :x="1080" :y="590" :width="100" :text="paused ? '播放' : '暂停'" @click="paused = !paused" />
+			<Video :x="760" :y="790" :src="videoSrc" :width="320" :height="180" objectFit="cover" :loop="true" />
+
+			<Stack :x="1100" :y="1020" :direction="stackHorizontal ? 'horizontal' : 'vertical'" :gap="12" align="center">
+				<Text :color="foreground" text="Stack 自动排列" />
+				<Input :width="180" placeholder="在 Stack 中输入" />
+				<Button :text="stackHorizontal ? '切换纵向' : '切换横向'" @click="stackHorizontal = !stackHorizontal" />
+			</Stack>
+			<Button :x="1100" :y="1190" :width="160" :text="flexNarrow ? '加宽 Flex' : '缩窄 Flex'"
+				@click="flexNarrow = !flexNarrow" />
+			<Flex :x="1100" :y="1240" :width="flexNarrow ? 220 : 360" align="center" :gap="10" :wrap="true">
+				<Input :flex-grow="1" :flex-shrink="1" placeholder="Flex 搜索" />
+				<Button :width="80" text="搜索" @click="showMessage('搜索')" />
+				<Button :width="80" text="筛选" @click="showMessage('筛选')" />
+				<Flex :width="360" :gap="10" align="center" :wrap="true">
+					<Input :width="100" :flex-grow="1" :flex-shrink="1" placeholder="Flex 搜索2" />
+					<Button :width="80" text="搜索2" @click="showMessage('搜索2')" />
+					<Button :width="80" text="筛选2" />
+				</Flex>
+			</Flex>
+			</Group>
+
+			<Rect :x="16" :y="3740" :width="1368" :height="1020"
+				:color="dark ? '#242424' : '#ffffff'" :radius="16" :stroke="dark ? '#444' : '#e5e5e5'" />
+			<Text :x="44" :y="3764" :font-size="18" :color="foreground" text="导航与数据" />
+			<Menu :x="44" :y="3800" :width="240" :height="320" :items="menuItems"
+				v-bind="{ defaultExpandedKeys: ['docs', 'components'], defaultSelectedKey: 'input' }"
+				@select="handleMenuSelect" @expandedChange="onExpandedChange" />
+			<Table :x="370" :y="3800" :width="726" :height="520" :columns="tableColumns" :rows="tableRows"
+				:selectable="true" :selected-row-keys="selectedKeys" @selection-change="handleSelectionChange"
+				:row-height="44" :header-height="44" empty-text="No matching users" border-color="#e5e7eb"
+				:border-width="1" :show-row-border="false" :show-vertical-border="true" />
+			<Pagination :x="370" :y="4240" :total="100" :current="page" :page-size="pageSize" @change="page = $event"
+				@page-size-change="pageSize = $event" />
+
+			<Rect :x="16" :y="4800" :width="1368" :height="900"
+				:color="dark ? '#242424' : '#ffffff'" :radius="16" :stroke="dark ? '#444' : '#e5e5e5'" />
+			<Group :x="28" :y="3320">
+			<Circle :x="42" :y="1744" :radius="32" :color="dark ? '#32487a' : '#95baff'" />
+			<Circle :x="105" :y="1725" :radius="30" :color="dark ? '#265954' : '#85e1ce'" />
+			<Circle :x="42" :y="1944" :radius="32" :color="dark ? '#32487a' : '#95baff'" />
+			<Circle :x="205" :y="1944" :radius="30" :color="dark ? '#265954' : '#85e1ce'" />
+			<Circle :x="68" :y="2050" :radius="61" :color="dark ? '#32487a' : '#a9c4ff'" />
+			<Circle :x="155" :y="2072" :radius="59" :color="dark ? '#704870' : '#f5abd3'" />
+			<Circle :x="210" :y="2020" :radius="40" :color="dark ? '#265954' : '#88dece'" />
+			<Stack :x="16" :y="1480" :gap="24">
+				<Text :font-size="20" :color="foreground" text="Glass Components" />
+				<Text :font-size="14" :color="muted" text="玻璃态组件演示" />
+				<Circle :radius="30" color="red" />
+				<GlassInput :width="280" :value="name" placeholder="玻璃输入框" aria-label="玻璃输入框" :clearable="true"
+					:border-radius="16" :gradient="glassGradient" @change="name = $event" />
+				<GlassButton text="Click me" :frosted="true" @click="count++" />
+				<GlassSlider :width="280" :min="0" :max="100" :value="volume" aria-label="玻璃滑块"
+					@change="volume = $event" />
+				<GlassSwitch :checked="dark" aria-label="玻璃开关" @change="toggleDark" />
+				<Text :font-size="14" :color="foreground" text="Dark mode" />
+				<GlassTabs :width="240" default-value="week" :options="glassTabs" @change="onChange" />
+				<GlassCard :width="200" :height="132" :frosted="true">
+					<Text :x="18" :y="24" text="玻璃卡片" :font-size="18" :color="foreground" />
+					<GlassButton :x="18" :y="48" :width="130" text="试试点击" @click="showMessage('卡片按钮')" />
+				</GlassCard>
+				<GlassRadio :options="glassRadioOptions" default-value="单选一" :color="foreground" :gradient="glassGradient" aria-label="玻璃单选框"  @change="onChange" />
+				<GlassCheckbox :options="glassCheckboxOptions" :default-value="['多选一']" :color="foreground"
+					:gradient="glassGradient" aria-label="玻璃多选框"  @change="onChange" />
+			</Stack>
+			</Group>
+		</Canvas>
+	</view>
+</template>
+
+<script setup>
+	import { h } from 'vue';
+	import {
+		Canvas, Group, Stack, Flex, Input, InputNumber, Rect, Circle, Text, Slider, Textarea,
+		Switch, Button, Grid, GridItem, Collapse, CollapseItem, Tabs, TabItem, Progress,
+		Image, Video, DatePicker, Radio, Checkbox, Upload, Carousel, CarouselItem, CustomDraw,
+		Icon, Dialog, Dropdown, Popover, PopoverContent, Tooltip, Alert, Menu, Table,
+		ScrollView, Pagination, GlassButton, GlassTabs, GlassCard, GlassSlider,
+		GlassSwitch, GlassRadio, GlassCheckbox, GlassInput
+	} from '../canvas-ui/uniapp';
+	import { createCarouselController, message } from '../canvas-ui/uniapp/apis';
+	import videoSrc from '../assets/test.mp4?url';
+
+	const count = ref(0);
+	const volume = ref(40);
+	const dark = ref(false);
+	const showGridGuides = ref(false);
+	const showComponentBounds = ref(false);
+	const name = ref('canvas-ui');
+	const quantity = ref(2);
+	const dialogOpen = ref(false);
+	const popoverOpen = ref(false);
+	const stackHorizontal = ref(false);
+	const flexNarrow = ref(false);
+	const page = ref(1);
+	const pageSize = ref(10);
+	const activeCarouselIndex = ref(0);
+	const paused = ref(true);
+	const performanceText = ref('warming up…');
+	const selectedKeys = ref([]);
+	const radioValue = ref('Medium');
+	const checkboxValues = ref(['SMS']);
+	const carouselController = createCarouselController();
+
+	const foreground = computed(() => dark.value ? '#f5f5f5' : '#222');
+	const muted = computed(() => dark.value ? '#aaa' : '#666');
+
+	const dropdownOptions = ['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini'];
+	const imageFits = ['contain', 'cover', 'fill', 'none', 'scale-down'];
+	const glassGradient = { from: '#80caff55', to: '#ff008866' };
+	const radioOptions = ['Small', 'Medium', 'Large', 'Large2', 'Large3'];
+	const checkboxOptions = ['Email', 'SMS', 'SMS2', 'SMS3'];
+	const glassTabs = [{ label: '日', value: 'day' }, { label: '周', value: 'week' }, { label: '月', value: 'month' }];
+	const glassRadioOptions = ['单选一', '单选二', '单选三'];
+	const glassCheckboxOptions = ['多选一', '多选二', '多选三'];
+	const span2Width = ((395 - 8 * 2) / 3) * 2 + 8;
+	const gridData = Array.from({ length: 10000 }, (_, i) => ({ id: i, name: `Item ${i}` }));
+
+	const tableColumns = [
+		{ key: 'id', title: 'ID', width: 60, headerAlign: 'center' },
+		{ key: 'name', title: 'Name', width: 180 },
+		{ key: 'email', title: 'Email', width: 220 },
+		{ key: 'role', title: 'Role', width: 120, headerAlign: 'right' },
+		{
+			key: 'status', title: 'Action', width: 90,
+			renderCell: (value, row) => h(Group, { x: 8, y: 4 }, () =>
+				h(Button, {
+					width: 64, height: 32, text: value == null ? 'View' : String(value),
+					ariaLabel: `View user ${row.id}`,
+					onClick: () => console.log('View user:', value, row)
+				}))
+		}
+	];
+	const roles = ['Admin', 'User', 'Editor', 'Viewer', 'Moderator'];
+	const statuses = ['Active', 'Pending', 'Inactive', 'Banned'];
+	const tableRows = Array.from({ length: 500 }, (_, i) => ({
+		key: String(i + 1),
+		id: i + 1,
+		name: `User ${i + 1}`,
+		email: `user${i + 1}@example.com`,
+		role: roles[i % roles.length],
+		status: statuses[i % statuses.length]
+	}));
+
+	const menuItems = [
+		{
+
+			key: 'docs', label: '文档', icon: 'folder', children: [
+				{ key: 'intro', label: '简介' },
+				{ key: 'components', label: '组件', children: [{ key: 'input', label: 'Input' }] }
+			]
+
+		},
+		{
+
+			key: 'sub1', label: 'Navigation One', children: [
+				{ key: 'g1', label: 'Item 1', type: 'group', icon: 'folder', children: [{ key: '1', label: 'Option 1' }, { key: '2', label: 'Option 2' }] },
+				{ key: 'g2', label: 'Item 2', type: 'group', children: [{ key: '3', label: 'Option 3' }, { key: '4', label: 'Option 4' }] }
+			]
+
+		}
+	];
+
+	const toggleDark = (value) => {
+		dark.value = value;
+	};
+	const handleGuideChange = (event) => {
+		showGridGuides.value = event.detail.value.includes('grid');
+		showComponentBounds.value = event.detail.value.includes('bounds');
+	};
+	const carouselPrevious = () => carouselController.previous();
+	const carouselNext = () => carouselController.next();
+	const handleFiles = (files) => console.log('Selected files:', files);
+	const handleCustomDraw = (event) => console.log('Canvas event:', event);
+	const drawCustom = (ctx, size) => {
+		ctx.strokeStyle = '#1668dc';
+		ctx.lineWidth = 3;
+		ctx.beginPath();
+		ctx.moveTo(0, 0);
+		ctx.lineTo(size.width, size.height);
+		ctx.stroke();
+	};
+	const handleMenuSelect = (key, item) => console.log('Menu selected:', key, item);
+	const onExpandedChange = (keys) => console.log('Menu Expanded:', keys);
+	const handleSelectionChange = (keys) => { selectedKeys.value = keys; };
+	const showMessage = (text) => message.info(text);
+	const handleScroll = (top) => console.log('ScrollView top:', top);
+
+	let lastPerformanceReport = 0;
+	let lastRenderId = 0;
+	let durations = [];
+	let paintRatios = [];
+	let partialFrames = 0;
+	let totalFrames = 0;
+	const handleFrame = (time, context) => {
+		const stats = context.renderStats;
+		if (stats?.renderId !== undefined && stats.renderId !== lastRenderId) {
+			lastRenderId = stats.renderId;
+			durations.push(stats.duration);
+			paintRatios.push(stats.canvasPixels ? stats.paintPixels / stats.canvasPixels : 0);
+			partialFrames += stats.mode === 'partial' ? 1 : 0;
+			totalFrames++;
+		}
+		if (time - lastPerformanceReport < 500) return;
+		if (!totalFrames) {
+			performanceText.value = 'idle · 0 renders';
+			lastPerformanceReport = time;
+			return;
+		}
+		durations.sort((a, b) => a - b);
+		const averageDuration =
+			durations.reduce((sum, value) => sum + value, 0) / durations.length;
+		const p95 = durations[Math.ceil(durations.length * 0.95) - 1];
+		const averageRatio =
+			paintRatios.reduce((sum, value) => sum + value, 0) / paintRatios.length;
+		performanceText.value =
+			`${totalFrames} renders · avg ${averageDuration.toFixed(2)}ms · P95 ${p95.toFixed(2)}ms · partial ${Math.round((partialFrames / totalFrames) * 100)}% · paint ${Math.round(averageRatio * 100)}%`;
+		lastPerformanceReport = time;
+		durations = [];
+		paintRatios = [];
+		partialFrames = 0;
+		totalFrames = 0;
+	};
+	
+	const onChange = (e) => {
+		console.log(e)
+	}
+</script>
+
+<style lang="scss">
+	@import '@/components/canvas-ui/theme.css';
+
+	.demo-heading {
+		padding: 24px;
+		font-family: sans-serif;
+		color: #222;
+	}
+
+	.demo-title {
+		display: block;
+		margin-bottom: 4px;
+		font-size: 32px;
+		font-weight: 700;
+	}
+
+	.demo-guides {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 20px;
+		font-size: 12px;
+		color: #475569;
+	}
+
+	.demo-guide {
+		display: flex;
+		align-items: center;
+	}
+
+	.demo-description {
+		display: block;
+		color: #666;
+	}
+
+	.performance {
+		position: fixed;
+		top: 140px;
+		right: 50px;
+		z-index: 1000;
+		font-size: 12px;
+		color: #333;
+		pointer-events: none;
+	}
+</style>

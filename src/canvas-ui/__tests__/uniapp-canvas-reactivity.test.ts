@@ -118,6 +118,50 @@ afterEach(() => {
 });
 
 describe('uni-app Canvas', () => {
+    it('synchronizes the native input selection and horizontal scroll on web', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        vi.stubGlobal('document', {});
+        class NativeInput {
+            value = 'long text';
+            selectionStart = 4;
+            selectionEnd = 4;
+            scrollLeft = 24;
+            scrollTop = 0;
+            scrollHeight = 19;
+            clientHeight = 19;
+            clientWidth = 100;
+        }
+        vi.stubGlobal('HTMLInputElement', NativeInput);
+        vi.stubGlobal('HTMLTextAreaElement', class {});
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const events = {
+            input: vi.fn(),
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+            horizontalScroll: vi.fn(),
+        };
+        engine.bridge!.mount('input:test', { value: 'long text', ariaLabel: 'Name' }, {
+            width: 160, height: 35, transform: [1, 0, 0, 1, 0, 0], visible: true,
+        }, events);
+        await nextTick();
+        const input = root.children[0].children.find((child) => child.props['aria-label'] === 'Name');
+        if (!input) throw new Error('Native input was not rendered');
+        expect(input.props.style).toMatchObject({ display: 'flex', alignItems: 'center' });
+        (input.props.onKeyup as (event: unknown) => void)({
+            target: { querySelector: () => new NativeInput() },
+        });
+        await nextTick();
+        expect(events.selection).toHaveBeenLastCalledWith(4, 4);
+        expect(events.horizontalScroll).toHaveBeenLastCalledWith(24);
+        app.unmount();
+    });
+
     it('toggles the development grid independently without blocking pointer events', async () => {
         vi.stubEnv('NODE_ENV', 'development');
         vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
@@ -858,6 +902,50 @@ describe('uni-app Canvas', () => {
         (picker.props.onChange as (event: unknown) => void)({ detail: { value: '2026-04-13' } });
         expect(events.focus).toHaveBeenCalledTimes(3);
         expect(events.input).toHaveBeenCalledTimes(2);
+        app.unmount();
+    });
+
+    it('forwards native video events and reports playback changes', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const root = node();
+        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const onPausedChange = vi.fn();
+        const video = new SceneNode('video', {
+            _workerVideoId: 'video:test', width: 120, height: 80, onPausedChange,
+        });
+        video.parent = engine.scene;
+        engine.scene!.children.push(video);
+        const onLoad = vi.fn();
+        const onTime = vi.fn();
+        engine.bridge!.mountVideo!('video:test', 'test.mp4', onLoad, onTime, vi.fn());
+        for (const muted of [false, true]) {
+            const id = `video:${muted}`;
+            const explicitVideo = new SceneNode('video', { _workerVideoId: id, muted });
+            explicitVideo.parent = engine.scene;
+            engine.scene!.children.push(explicitVideo);
+            engine.bridge!.mountVideo!(id, 'test.mp4', vi.fn(), vi.fn(), vi.fn());
+        }
+        await nextTick();
+        const overlay = root.children[0].children.find((child) => child.props.id === 'video:test');
+        if (!overlay) throw new Error('Native video was not rendered');
+        expect(overlay.props.muted).toBe(true);
+        expect(
+            root.children[0].children.find((child) => child.props.id === 'video:false')?.props.muted,
+        ).toBe(false);
+        expect(
+            root.children[0].children.find((child) => child.props.id === 'video:true')?.props.muted,
+        ).toBe(true);
+        (overlay.props.onPlay as () => void)();
+        (overlay.props.onTimeupdate as (event: unknown) => void)({
+            detail: { currentTime: 3, duration: 10 },
+        });
+        (overlay.props.onPause as () => void)();
+        expect(onLoad).toHaveBeenCalledWith(null);
+        expect(onTime).toHaveBeenCalledWith(3, 10);
+        expect(onPausedChange.mock.calls).toEqual([[false], [true]]);
         app.unmount();
     });
 

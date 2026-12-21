@@ -27,6 +27,8 @@ import {
 import { compileVueChildren } from '../uniapp/compile';
 import { getCanvasImage, registerCanvasImageProvider, subscribeCanvasImage } from '../image-assets';
 import { UniAppImageProvider } from '../uniapp/image-assets';
+import { createUniCarouselBindings } from '../uniapp/carousel-bindings';
+import { createCarouselController } from '../components/Carousel/controller';
 import { drawImage } from '../components/Image/image';
 import { drawProgress } from '../components/Progress';
 import { drawTabs } from '../components/Tabs';
@@ -42,6 +44,62 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it.each(['input', 'glassInput'] as const)(
+        'exposes the %s clear action without accessibility mode',
+        (type) => {
+            const bridge = new UniInputBridge();
+            const engine = new CanvasEngine(
+                { canvas: { width: 300, height: 100 } } as CanvasRenderingContext2D,
+                bridge,
+            );
+            const onChange = vi.fn();
+            const input = (extra: Record<string, unknown> = {}) => ({
+                type,
+                key: null,
+                props: { placeholder: 'Name', defaultValue: 'Ada', clearable: true, onChange, ...extra },
+                children: [],
+            });
+            engine.update([input()]);
+            const id = bridge.entries()[0].id;
+            const clear = bridge.accessibilitySnapshot().controls.find((item) => item.label === 'Clear Name');
+            expect(clear).toBeDefined();
+            clear?.activate?.();
+            expect(onChange).toHaveBeenLastCalledWith('');
+            expect(bridge.entry(id)).toMatchObject({ props: { value: '' }, focus: true });
+            expect(bridge.accessibilitySnapshot().controls).toHaveLength(0);
+
+            bridge.entry(id)?.events.input('Grace', 5);
+            expect(bridge.accessibilitySnapshot().controls).toHaveLength(1);
+            engine.update([input({ readOnly: true })]);
+            expect(bridge.accessibilitySnapshot().controls).toHaveLength(0);
+            engine.update([input({ disabled: true })]);
+            expect(bridge.accessibilitySnapshot().controls).toHaveLength(0);
+            engine.destroy();
+        },
+    );
+
+    it('binds carousel controllers to the shared canvas engine and releases them', () => {
+        const controller = createCarouselController();
+        const onChange = vi.fn();
+        const nodes = compileVueChildren(
+            h(Carousel as Component, {
+                controller, autoplay: false, transitionDuration: 0, onChange,
+            }, () => [h(CarouselItem), h(CarouselItem)]),
+        );
+        const engine = new CanvasEngine(
+            { canvas: { width: 100, height: 100 } } as CanvasRenderingContext2D,
+            new UniInputBridge(),
+        );
+        engine.update(nodes);
+        const bindings = createUniCarouselBindings('test-canvas', () => engine);
+        bindings.sync(nodes);
+        controller.next();
+        expect(onChange).toHaveBeenLastCalledWith(1);
+        bindings.destroy();
+        expect(() => controller.next()).toThrow('not attached');
+        engine.destroy();
+    });
+
     it('applies Carousel template attributes and handles vertical controls', () => {
         const onChange = vi.fn();
         const nodes = compileVueChildren(

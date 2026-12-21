@@ -38,7 +38,7 @@ const renderer = Vue.createRenderer<HostNode, HostNode>({
 
 describe('WCanvas example gallery', () => {
     it('renders the example scenes and dispatches a button click', async () => {
-        const filename = resolve('pages/index/wcanvas.uvue');
+        const filename = resolve('src/demos/wcanvas.uvue');
         const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename });
         expect(errors).toEqual([]);
         const script = compileScript(descriptor, { id: 'gallery-test', inlineTemplate: true });
@@ -53,7 +53,7 @@ describe('WCanvas example gallery', () => {
         new Function('require', 'module', 'exports', js)(
             (name: string) => {
                 if (name === 'vue') return Vue;
-                if (name === '@/components/canvas-ui/uniapp/WCanvas.uvue') return wcanvas;
+                if (name === '../canvas-ui/uniapp/WCanvas.uvue') return wcanvas;
                 throw new Error(`Unexpected dependency: ${name}`);
             },
             componentModule,

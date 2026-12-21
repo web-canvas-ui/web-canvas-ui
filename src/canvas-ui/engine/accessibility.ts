@@ -87,8 +87,9 @@ export function accessibilitySnapshot(
     const alerts: NonNullable<AccessibilitySnapshot['alerts']> = [];
     const order: string[] = [];
     let currentNode: SceneNode | null = null;
-    const add = (control: AccessibleControl) => {
-        if (functionalOnly && control.kind !== 'search' && !control.pressedFeedback) return;
+    const add = (control: AccessibleControl, functional = false) => {
+        if (functionalOnly && control.kind !== 'search' && !control.pressedFeedback && !functional)
+            return;
         if (!control.layout.visible) return;
         const node = currentNode;
         const popup = node ? popupForNode(node) : null;
@@ -126,7 +127,7 @@ export function accessibilitySnapshot(
     sceneNodesByType(
         scene,
         ...(functionalOnly
-            ? (['dropdown', 'inputNumber'] as const)
+            ? (['dropdown', 'inputNumber', 'input', 'glassInput'] as const)
             : ([
                   'input',
                   'glassInput',
@@ -211,26 +212,29 @@ export function accessibilitySnapshot(
             ) {
                 const { width, height } = controlSize(node);
                 const clearBounds = inputClearBounds(width);
-                add({
-                    id: `${id}:clear`,
-                    kind: 'button',
-                    label: `Clear ${label(node, String(node.props.placeholder || 'input'))}`,
-                    disabled: false,
-                    pointerInteractive: true,
-                    layout: textControlLayout(
-                        node,
-                        {
-                            width: clearBounds.width,
-                            height,
-                            transform: multiplyTransform(nodeTransform(node), {
-                                x: clearBounds.x,
-                            }),
-                            visible: true,
-                        },
-                        modal,
-                    ),
-                    activate: action(() => state.textControls.get(inputId)?.clear()),
-                });
+                add(
+                    {
+                        id: `${id}:clear`,
+                        kind: 'button',
+                        label: `Clear ${label(node, String(node.props.placeholder || 'input'))}`,
+                        disabled: false,
+                        pointerInteractive: true,
+                        layout: textControlLayout(
+                            node,
+                            {
+                                width: clearBounds.width,
+                                height,
+                                transform: multiplyTransform(nodeTransform(node), {
+                                    x: clearBounds.x,
+                                }),
+                                visible: true,
+                            },
+                            modal,
+                        ),
+                        activate: action(() => state.textControls.get(inputId)?.clear()),
+                    },
+                    true,
+                );
             }
             return;
         }

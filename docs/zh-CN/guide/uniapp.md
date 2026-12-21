@@ -16,6 +16,9 @@ npm install @web-canvas-ui/uniapp
 图片优先通过所属画布的 `CanvasContext.createImage()` 加载；缺少该接口时使用原有加载方式。
 不同平台的其他 API 兼容性仍需单独验证。
 
+原生日期选择器触发取消事件时会清空已有日期。非 Web 平台的原生视频覆盖层默认静音；
+需要播放声音时请设置 `muted: false`。
+
 在 `.uvue` 页面中使用适配器组件：
 
 ```vue
