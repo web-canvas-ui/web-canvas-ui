@@ -54,9 +54,85 @@ function handleClick() {
 </template>
 ```
 
+The component-slot example above is not supported on mini programs. Use the `WCanvas.uvue` entry
+below for mini programs.
 Keep Canvas scene components from `@web-canvas-ui/uniapp` inside its `<Canvas>` component; do not
 mix components from the React, Vue, Svelte, or Angular entries into the same scene. For package
 utilities such as `message`, import from `@web-canvas-ui/uniapp/apis`; this adapter uses the shared
-Message overlay rendered by the first mounted Canvas. See the
+Message overlay rendered by the first mounted Canvas.
+
+## Mini program entry: WCanvas
+
+Mini programs use `WCanvas.uvue` with a node array instead of nested components. Install a version
+of `@web-canvas-ui/uniapp` that includes this entry, then use it in a `.uvue` page:
+
+```vue
+<template>
+    <WCanvas canvas-id="mini-demo" :width="320" :height="220" :nodes="nodes" />
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
+import type { VNode } from '@web-canvas-ui/uniapp';
+
+const name = ref('');
+const count = ref(0);
+const nodes = computed<VNode[]>(() => [
+    {
+        type: 'rect',
+        key: 'background',
+        props: { width: 320, height: 220, color: '#f5f8fc', radius: 12 },
+        children: [],
+    },
+    {
+        type: 'text',
+        key: 'title',
+        props: { x: 16, y: 20, text: `Hello, ${name.value || 'uni-app x'}!` },
+        children: [],
+    },
+    {
+        type: 'input',
+        key: 'name',
+        props: {
+            x: 16,
+            y: 60,
+            width: 280,
+            placeholder: 'Enter your name',
+            value: name.value,
+            onChange: (value: string) => {
+                name.value = value;
+            },
+        },
+        children: [],
+    },
+    {
+        type: 'button',
+        key: 'button',
+        props: {
+            x: 16,
+            y: 120,
+            width: 160,
+            text: `Clicks: ${count.value}`,
+            onClick: () => {
+                count.value++;
+            },
+        },
+        children: [],
+    },
+]);
+</script>
+```
+
+- `width`, `height`, and `nodes` are required. Each node has `type`, `key`, `props`, and `children`;
+  place component properties and callbacks in `props`, and nested nodes in `children`.
+- Use `computed` to derive nodes from reactive state. Give dynamic list nodes stable, unique keys.
+- `canvas-id` is optional; when supplied, use a different ID for each canvas on the page.
+  Listen for canvas events with `@ready`, `@frame`, and `@event`.
+- Import carousel and form controllers from `@web-canvas-ui/uniapp/apis`.
+- Input, date, file selection, and video use uni-app native APIs; verify support on each target
+  mini program platform.
+
+See the
 [API index](../api/index.html) and the [Canvas API](../api/canvas.html).
 {% endraw %}

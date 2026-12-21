@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { overlayTextStyle } from '../input-bridge';
 import { inputClearBounds } from '../components/Input/size';
 import { isInputKind } from '../components/shared';
-import { UniInputBridge } from '../uniapp/runtime';
+import { createWCanvasId, UniInputBridge } from '../uniapp/runtime';
 import * as inputEvents from '../uniapp/input-events';
 import * as carouselBindings from '../uniapp/carousel-bindings';
 import * as videoEvents from '../uniapp/video-events';
@@ -189,7 +189,7 @@ describe('WCanvas browser pointer events', () => {
                     onCancel: () => emit('cancel'),
                 }),
             }),
-            './runtime': { UniInputBridge, getUniPixelRatio: () => 1 },
+            './runtime': { createWCanvasId, UniInputBridge, getUniPixelRatio: () => 1 },
         };
         const componentModule = { exports: {} as { default?: Vue.Component } };
         new Function('require', 'module', 'exports', js)(
@@ -386,6 +386,28 @@ describe('WCanvas browser pointer events', () => {
         });
         app.unmount();
         expect(() => carouselController.next()).toThrow('not attached');
+
+        const firstRoot = new HostNode('root');
+        const secondRoot = new HostNode('root');
+        const canvasProps = { width: 320, height: 180, nodes: [] };
+        const firstApp = renderer.createApp(componentModule.exports.default, canvasProps);
+        const secondApp = renderer.createApp(componentModule.exports.default, canvasProps);
+        firstApp.mount(firstRoot);
+        secondApp.mount(secondRoot);
+        const firstCanvas = firstRoot.children[0].children.find((node) => node.type === 'canvas');
+        const secondCanvas = secondRoot.children[0].children.find((node) => node.type === 'canvas');
+        expect(firstCanvas?.props.id).toBeTruthy();
+        expect(secondCanvas?.props.id).not.toBe(firstCanvas?.props.id);
+        firstApp.unmount();
+        secondApp.unmount();
+        const customRoot = new HostNode('root');
+        const customApp = renderer.createApp(componentModule.exports.default, {
+            ...canvasProps, canvasId: 'custom-canvas',
+        });
+        customApp.mount(customRoot);
+        const customCanvas = customRoot.children[0].children.find((node) => node.type === 'canvas');
+        expect(customCanvas?.props.id).toBe('custom-canvas');
+        customApp.unmount();
     });
 
     it('forwards mouse gestures with measured bounds without duplicating touch events', async () => {
@@ -437,6 +459,7 @@ describe('WCanvas browser pointer events', () => {
             './video-events': videoEvents,
             './NativeDatePicker.uvue': Vue.defineComponent({}),
             './runtime': {
+                createWCanvasId,
                 getTouchPoint: (event: { touches?: unknown[] }) => event.touches?.[0],
                 touchCoordinates: (point: { clientX: number; clientY: number }) => ({
                     x: point.clientX,

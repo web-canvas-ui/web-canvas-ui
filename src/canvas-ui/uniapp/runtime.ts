@@ -9,6 +9,12 @@ import type {
 } from '../types';
 import type { UploadFileInfo } from '../components/Upload/upload';
 
+let nextWCanvasId = 1;
+
+export function createWCanvasId(): string {
+    return `web-canvas-ui-mp-${++nextWCanvasId}`;
+}
+
 /** Web returns File objects; native platforms return uni.chooseFile temp-file objects. */
 export type UniAppFile = File | UploadFileInfo;
 

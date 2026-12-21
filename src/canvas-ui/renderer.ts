@@ -307,10 +307,6 @@ function sliderThumbBounds(
     };
 }
 
-function nodeTypeGlassSlider(props: Record<string, unknown>): boolean {
-    return '_dragProgress' in props || '_dragging' in props;
-}
-
 function choicePaintBounds(
     props: Record<string, unknown>,
     previous: Record<string, unknown>,

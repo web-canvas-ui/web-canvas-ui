@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext, Script } from 'node:vm';
-import { build } from 'vite';
+import { compileScript, parse } from '@vue/compiler-sfc';
+import ts from 'typescript';
+import { build, transformWithOxc } from 'vite';
 import { dirname } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -69,6 +71,18 @@ for (const framework of frameworks) {
     if (framework === 'uniapp') {
         assert.deepEqual(manifest.peerDependencies, { vue: '>=3.0.0' });
         assert(manifest.keywords.includes('uni-app-x'), 'uniapp: missing uni-app-x keyword');
+        for (const file of [
+            'uniapp/WCanvas.uvue',
+            'uniapp/NativeDatePicker.uvue',
+            'uniapp/runtime.js',
+            'uniapp/runtime.d.ts',
+            'types/uniapp/WCanvas.uvue.d.ts',
+            'types/uniapp/apis.d.ts',
+        ]) {
+            assert(files.has(file), `uniapp: missing ${file}`);
+        }
+        assert.equal(manifest.exports['./WCanvas.uvue'].default, './uniapp/WCanvas.uvue');
+        assert.equal(manifest.exports['./WCanvas.uvue'].types, './types/uniapp/WCanvas.uvue.d.ts');
         assert(
             !files.has('worker/client.js') && !files.has('types/worker/client.d.ts'),
             'uniapp: includes browser Worker adapter files',
@@ -115,7 +129,10 @@ for (const framework of frameworks) {
         assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
         assert.match(entry, /new Blob\(/, `${framework}: missing inline Worker`);
     } else if (framework === 'uniapp') {
-        const entry = readFileSync(join(directory, 'index.js'), 'utf8');
+        const entry = [...files]
+            .filter((file) => file.endsWith('.js'))
+            .map((file) => readFileSync(join(directory, file), 'utf8'))
+            .join('\n');
         for (const api of [
             'getDeviceInfo',
             'getWindowInfo',
@@ -123,7 +140,6 @@ for (const framework of frameworks) {
             'getElementById',
             'createSelectorQuery',
             'createCanvasContextAsync',
-            'chooseFile',
             'createVideoContext',
         ]) {
             assert.match(
@@ -132,6 +148,7 @@ for (const framework of frameworks) {
                 `uniapp: ${api} cannot be injected`,
             );
         }
+        assert.match(entry, /\.chooseFile\s*\(/, 'uniapp: chooseFile cannot be injected');
         assert.doesNotMatch(entry, /\bimport\s*\.\s*meta\b/, `${framework}: contains import.meta`);
         assert.doesNotMatch(
             entry,
@@ -150,7 +167,7 @@ for (const framework of frameworks) {
     for (const file of files) {
         if (!file.endsWith('.js')) continue;
         const source = readFileSync(join(directory, file), 'utf8');
-        for (const match of source.matchAll(/(?:from\s*|import\s*)["'](\.\/[^"']+)["']/g)) {
+        for (const match of source.matchAll(/(?:from\s*|import\s*)["'](\.{1,2}\/[^"']+)["']/g)) {
             const specifier = match[1];
             const target = join(dirname(file), specifier).replaceAll('\\', '/');
             const resolved = [target, `${target}.js`, `${target}/index.js`].find((candidate) =>
@@ -243,25 +260,118 @@ assert(
     'react-native: missing react-native-webgpu peer dependency',
 );
 
-const uniappEntry = join(root, 'dist', 'packages', 'uniapp', 'index.js');
-const uniappTestEntry = join(dirname(uniappEntry), 'index.node-test.mjs');
-const uniappEntrySource = readFileSync(uniappEntry, 'utf8');
-const nodeCompatibleUniappEntry = uniappEntrySource.replace(
-    /^import ([\w$]+) from ["']\.\/uniapp\/NativeDatePicker\.uvue["'];$/m,
-    'const $1 = {};',
+const uniappDirectory = join(root, 'dist', 'packages', 'uniapp');
+const uniappPath = (path) => JSON.stringify(join(uniappDirectory, path).replaceAll('\\', '/'));
+const uniappTypeProbe = join(uniappDirectory, '__consumer__.ts').replaceAll('\\', '/');
+const uniappTypeSource = `
+    import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
+    import { WCanvas as rootWCanvas } from '@web-canvas-ui/uniapp';
+    import type { VNode } from '@web-canvas-ui/uniapp';
+    import { createCarouselController } from '@web-canvas-ui/uniapp/apis';
+    const nodes: VNode[] = [];
+    void [WCanvas, rootWCanvas, nodes, createCarouselController];
+`;
+const uniappTypeOptions = {
+    noEmit: true,
+    strict: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    paths: {
+        '@web-canvas-ui/uniapp': [join(uniappDirectory, 'types/uniapp/index.d.ts')],
+        '@web-canvas-ui/uniapp/WCanvas.uvue': [
+            join(uniappDirectory, 'types/uniapp/WCanvas.uvue.d.ts'),
+        ],
+        '@web-canvas-ui/uniapp/apis': [join(uniappDirectory, 'types/uniapp/apis.d.ts')],
+    },
+};
+const uniappTypeHost = ts.createCompilerHost(uniappTypeOptions);
+const readTypeFile = uniappTypeHost.readFile.bind(uniappTypeHost);
+const typeFileExists = uniappTypeHost.fileExists.bind(uniappTypeHost);
+uniappTypeHost.readFile = (path) =>
+    path.replaceAll('\\', '/') === uniappTypeProbe ? uniappTypeSource : readTypeFile(path);
+uniappTypeHost.fileExists = (path) =>
+    path.replaceAll('\\', '/') === uniappTypeProbe || typeFileExists(path);
+const uniappTypeDiagnostics = ts.getPreEmitDiagnostics(
+    ts.createProgram([uniappTypeProbe], uniappTypeOptions, uniappTypeHost),
 );
-assert.notEqual(
-    nodeCompatibleUniappEntry,
-    uniappEntrySource,
-    'uniapp: missing native picker import',
+assert.equal(
+    uniappTypeDiagnostics.length,
+    0,
+    ts.formatDiagnosticsWithColorAndContext(uniappTypeDiagnostics, {
+        getCanonicalFileName: (file) => file,
+        getCurrentDirectory: () => root,
+        getNewLine: () => '\n',
+    }),
 );
-writeFileSync(uniappTestEntry, nodeCompatibleUniappEntry);
-let uniappExports;
-try {
-    uniappExports = await import(pathToFileURL(uniappTestEntry).href);
-} finally {
-    rmSync(uniappTestEntry, { force: true });
-}
+const uniappSmokeId = 'virtual:uniapp-package-smoke';
+const uniappResolvedSmokeId = `\0${uniappSmokeId}`;
+const uniappResult = await build({
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [
+        {
+            name: 'uniapp-package-smoke',
+            resolveId(id) {
+                if (id === uniappSmokeId) return uniappResolvedSmokeId;
+            },
+            load(id) {
+                if (id !== uniappResolvedSmokeId) return;
+                return `
+                    export * from ${uniappPath('index.js')};
+                    import WCanvas from ${uniappPath('uniapp/WCanvas.uvue')};
+                    import { WCanvas as rootWCanvas } from ${uniappPath('index.js')};
+                    import { createCarouselController, createFormController, message } from ${uniappPath('apis.js')};
+                    import { uniAppMessage } from ${uniappPath('uniapp/message.js')};
+                    import { bindCarouselController, isCarouselController } from ${uniappPath('components/Carousel/controller.js')};
+                    import { bindFormController } from ${uniappPath('components/Form/controller.js')};
+                    export function checkWCanvas() {
+                        if (WCanvas !== rootWCanvas) throw new Error('WCanvas exports differ');
+                        if (message !== uniAppMessage) throw new Error('uniapp message API is not shared');
+                        const carousel = createCarouselController();
+                        if (!isCarouselController(carousel)) throw new Error('Carousel controller is not shared');
+                        let called = false;
+                        bindCarouselController(carousel, { owner: 'test', previous() {}, next() { called = true; }, goTo() {} });
+                        carousel.next();
+                        if (!called) throw new Error('Carousel controller did not dispatch');
+                        const form = createFormController();
+                        bindFormController(form, {
+                            owner: {}, getValues: () => ({ name: 'test' }),
+                            getFieldValue: () => 'test', setFieldValue() {},
+                        });
+                        if (form.getFieldValue('name') !== 'test') throw new Error('Form controller is not shared');
+                    }
+                `;
+            },
+        },
+        {
+            name: 'compile-uniapp-components',
+            async transform(source, id) {
+                if (!id.endsWith('.uvue')) return;
+                const { descriptor, errors } = parse(source, { filename: id });
+                assert.deepEqual(errors, [], `uniapp: invalid ${id}`);
+                const script = compileScript(descriptor, { id, inlineTemplate: true });
+                return transformWithOxc(script.content, id, { lang: 'ts' });
+            },
+        },
+    ],
+    build: {
+        write: false,
+        lib: { entry: uniappSmokeId, formats: ['cjs'], fileName: () => 'index.cjs' },
+        rollupOptions: { input: uniappSmokeId, external: ['vue'] },
+    },
+});
+const uniappOutput = Array.isArray(uniappResult) ? uniappResult[0].output : uniappResult.output;
+const uniappChunk = uniappOutput.find((item) => item.type === 'chunk');
+assert(uniappChunk, 'uniapp: missing consumer output');
+const uniappModule = { exports: {} };
+new Function('module', 'exports', 'require', uniappChunk.code)(
+    uniappModule,
+    uniappModule.exports,
+    createRequire(join(root, 'package.json')),
+);
+const uniappExports = uniappModule.exports;
+uniappExports.checkWCanvas();
 assert(uniappExports.Canvas && uniappExports.Video, 'uniapp: missing core public exports');
 for (const glassComponent of glassComponents) {
     assert(uniappExports[glassComponent], `uniapp: missing ${glassComponent} export`);

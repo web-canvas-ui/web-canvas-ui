@@ -1,6 +1,6 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { basename, resolve, join } from 'node:path';
+import { basename, resolve, join, relative } from 'node:path';
 import process from 'node:process';
 import { build } from 'vite';
 
@@ -74,7 +74,10 @@ function writeConfig(path, framework, angular = false) {
             {
                 compilerOptions,
                 ...(angular ? { angularCompilerOptions: { compilationMode: 'partial' } } : {}),
-                files: [`./${framework}/index.ts`, './apis.ts'],
+                files: [
+                    `./${framework}/index.ts`,
+                    framework === 'uniapp' ? './uniapp/apis.ts' : './apis.ts',
+                ],
             },
             null,
             4,
@@ -127,9 +130,21 @@ function manifest(framework) {
                   }
                 : { types: './types/' + framework + '/index.d.ts', import: './index.js' },
             './apis': {
-                types: svelte ? './apis.d.ts' : './types/apis.d.ts',
+                types: svelte
+                    ? './apis.d.ts'
+                    : framework === 'uniapp'
+                      ? './types/uniapp/apis.d.ts'
+                      : './types/apis.d.ts',
                 import: './apis.js',
             },
+            ...(framework === 'uniapp'
+                ? {
+                      './WCanvas.uvue': {
+                          types: './types/uniapp/WCanvas.uvue.d.ts',
+                          default: './uniapp/WCanvas.uvue',
+                      },
+                  }
+                : {}),
             './theme.css': './theme.css',
             './package.json': './package.json',
         },
@@ -143,13 +158,28 @@ function manifest(framework) {
             ...(svelte
                 ? ['svelte', 'components', 'glass-components', 'engine', 'worker', '*.d.ts']
                 : ['assets']),
-            ...(framework === 'uniapp' ? ['uniapp/*.uvue'] : []),
+            ...(framework === 'uniapp'
+                ? ['uniapp', 'components', 'glass-components', 'engine', '*.d.ts']
+                : []),
         ],
         sideEffects: ['*.css'],
         peerDependencies: peers[framework],
         ...(framework === 'angular' ? { dependencies: { tslib: '^2.3.0' } } : {}),
         publishConfig: { access: 'public', registry: 'https://registry.npmjs.org/' },
     };
+}
+
+function uniappEntries(directory, rootDirectory = directory) {
+    return Object.fromEntries(
+        readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+            const path = join(directory, entry.name);
+            if (entry.isDirectory()) return Object.entries(uniappEntries(path, rootDirectory));
+            if (!entry.name.endsWith('.ts') || entry.name.endsWith('.d.ts')) return [];
+            return [
+                [relative(rootDirectory, path).replaceAll('\\', '/').replace(/\.ts$/, ''), path],
+            ];
+        }),
+    );
 }
 
 mkdirSync(output, { recursive: true });
@@ -216,15 +246,18 @@ try {
                         clientSource.replace(worker, 'new CanvasWorker()'),
                 );
             }
-            const entry = angular
-                ? {
-                      index: join(compiled, 'angular', 'index.js'),
-                      apis: join(compiled, 'apis.js'),
-                  }
-                : {
-                      index: join(input, framework, 'index.ts'),
-                      apis: join(input, 'apis.ts'),
-                  };
+            const entry =
+                framework === 'uniapp'
+                    ? uniappEntries(input)
+                    : angular
+                      ? {
+                            index: join(compiled, 'angular', 'index.js'),
+                            apis: join(compiled, 'apis.js'),
+                        }
+                      : {
+                            index: join(input, framework, 'index.ts'),
+                            apis: join(input, 'apis.ts'),
+                        };
             if (angular) {
                 for (const name of ['runtime.ts', 'input-bridge.ts']) {
                     cpSync(join(source, 'worker', name), join(compiled, 'worker', name));
@@ -250,15 +283,30 @@ try {
                             id.startsWith('@angular/') ||
                             id === 'tslib' ||
                             (framework === 'uniapp' && id.endsWith('.uvue')),
+                        ...(framework === 'uniapp'
+                            ? {
+                                  output: {
+                                      preserveModules: true,
+                                      preserveModulesRoot: input,
+                                      entryFileNames: '[name].js',
+                                  },
+                              }
+                            : {}),
                     },
                 },
             });
             if (framework === 'uniapp') {
                 mkdirSync(join(out, 'uniapp'), { recursive: true });
-                cpSync(
-                    join(source, 'uniapp', 'NativeDatePicker.uvue'),
-                    join(out, 'uniapp', 'NativeDatePicker.uvue'),
-                );
+                for (const name of ['NativeDatePicker.uvue', 'WCanvas.uvue']) {
+                    cpSync(join(input, 'uniapp', name), join(out, 'uniapp', name));
+                    cpSync(
+                        join(input, 'uniapp', `${name}.d.ts`),
+                        join(out, 'types', 'uniapp', `${name}.d.ts`),
+                    );
+                }
+                cpSync(join(out, 'types'), out, { recursive: true });
+                writeFileSync(join(out, 'index.js'), "export * from './uniapp/index.js';\n");
+                writeFileSync(join(out, 'apis.js'), "export * from './uniapp/apis.js';\n");
             }
             if (angular) {
                 cpSync(compiled, join(out, 'types'), {

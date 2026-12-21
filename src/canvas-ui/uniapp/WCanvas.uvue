@@ -149,6 +149,7 @@ import { createUniDateEvents, createUniNativeInputEvents, uniWebInputAlignment }
 import { createUniVideoEvents } from './video-events';
 import NativeDatePicker from './NativeDatePicker.uvue';
 import {
+	createWCanvasId,
 	getTouchPoint,
 	getUniPixelRatio,
 	touchCoordinates,
@@ -168,8 +169,6 @@ import type {
 	InputLayout,
 	VNode,
 } from '../types';
-
-let nextWCanvasId = 1;
 
 const props = withDefaults(
 	defineProps<{
@@ -196,7 +195,7 @@ const emit = defineEmits<{
 }>();
 
 const instance = getCurrentInstance();
-const resolvedCanvasId = props.canvasId ?? `web-canvas-ui-mp-${++nextWCanvasId}`;
+const resolvedCanvasId = props.canvasId ?? createWCanvasId();
 
 let disposed = false;
 let initializing = false;
