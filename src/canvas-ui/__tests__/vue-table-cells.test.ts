@@ -7,6 +7,17 @@ import type { TableColumn } from '../vue/table-types';
 import { vueTableColumns } from '../../demos/vue-table-columns';
 
 describe('Vue table cell components', () => {
+    it('preserves ordinary column references across recompiles and accepts new columns', () => {
+        const columns: TableColumn[] = [{ key: 'name', title: 'Name', width: 120 }];
+        const updatedColumns: TableColumn[] = [{ key: 'name', title: 'Name', width: 160 }];
+        const compile = (value: TableColumn[]) =>
+            compileVueChildren(h(Table, { width: 200, height: 100, columns: value, rows: [] }))[0];
+
+        expect(compile(columns).props.columns).toBe(columns);
+        expect(compile(columns).props.columns).toBe(columns);
+        expect(compile(updatedColumns).props.columns).toBe(updatedColumns);
+    });
+
     it('compiles the Vue demo h() cell renderers into Canvas nodes', () => {
         const row = {
             key: 'user-1',

@@ -5,7 +5,28 @@ import type { TableColumn } from './table-types';
 import { vueKindSymbol } from './components';
 
 const compiledGrids = new WeakMap<VueVNode, ComputedRef<VNode[]>>();
+const compiledTableColumns = new WeakMap<
+    TableColumn[],
+    Map<string, { snapshot: TableColumn[]; columns: TableColumn[] }>
+>();
 let nextGridCacheToken = 1;
+
+function sameTableColumns(left: TableColumn[], right: TableColumn[]): boolean {
+    return (
+        left.length === right.length &&
+        left.every((column, index) => {
+            const other = right[index];
+            if (column === other) return true;
+            if (!column || !other || typeof column !== 'object' || typeof other !== 'object')
+                return false;
+            const keys = Object.keys(column) as Array<keyof TableColumn>;
+            return (
+                keys.length === Object.keys(other).length &&
+                keys.every((key) => Object.hasOwn(other, key) && column[key] === other[key])
+            );
+        })
+    );
+}
 
 function isVueVNode(value: unknown): value is VueVNode {
     if (!value || typeof value !== 'object') return false;
@@ -294,40 +315,66 @@ function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[
     if (isButtonKind(kind) && props.text === undefined) {
         props.text = textContent(children);
     }
-    if (kind === 'table' && Array.isArray(props.columns)) {
-        props.columns = (props.columns as TableColumn[]).map((column) => {
-            if (
-                !column ||
-                typeof column !== 'object' ||
-                Array.isArray(column) ||
-                typeof column.renderCell !== 'function'
-            ) {
-                return column;
+    if (
+        kind === 'table' &&
+        Array.isArray(props.columns) &&
+        (props.columns as TableColumn[]).some(
+            (column) =>
+                column &&
+                typeof column === 'object' &&
+                !Array.isArray(column) &&
+                typeof column.renderCell === 'function',
+        )
+    ) {
+        const source = props.columns as TableColumn[];
+        const snapshot = source.map((column) =>
+            column && typeof column === 'object' && !Array.isArray(column) ? { ...column } : column,
+        );
+        let paths = compiledTableColumns.get(source);
+        const cached = paths?.get(path);
+        if (cached && sameTableColumns(cached.snapshot, snapshot)) {
+            props.columns = cached.columns;
+        } else {
+            const columns = snapshot.map((column) => {
+                if (
+                    !column ||
+                    typeof column !== 'object' ||
+                    Array.isArray(column) ||
+                    typeof column.renderCell !== 'function'
+                ) {
+                    return column;
+                }
+                const renderCell = column.renderCell;
+                return {
+                    ...column,
+                    renderCell: (value: TableCellValue, row: TableRow, rowIndex: number) => {
+                        const cell = renderCell(value, row, rowIndex);
+                        if (cell == null || typeof cell === 'string' || typeof cell === 'number') {
+                            return cell;
+                        }
+                        if (Array.isArray(cell)) {
+                            return cell.flatMap((item, index) =>
+                                isCanvasComponentVNode(item)
+                                    ? compileChild(
+                                          item,
+                                          `${path}.table.${column.key}[${rowIndex}].${index}`,
+                                      )
+                                    : [item],
+                            );
+                        }
+                        return isCanvasComponentVNode(cell)
+                            ? compileChild(cell, `${path}.table.${column.key}[${rowIndex}]`)
+                            : cell;
+                    },
+                };
+            });
+            if (!paths) {
+                paths = new Map();
+                compiledTableColumns.set(source, paths);
             }
-            const renderCell = column.renderCell;
-            return {
-                ...column,
-                renderCell: (value: TableCellValue, row: TableRow, rowIndex: number) => {
-                    const cell = renderCell(value, row, rowIndex);
-                    if (cell == null || typeof cell === 'string' || typeof cell === 'number') {
-                        return cell;
-                    }
-                    if (Array.isArray(cell)) {
-                        return cell.flatMap((item, index) =>
-                            isCanvasComponentVNode(item)
-                                ? compileChild(
-                                      item,
-                                      `${path}.table.${column.key}[${rowIndex}].${index}`,
-                                  )
-                                : [item],
-                        );
-                    }
-                    return isCanvasComponentVNode(cell)
-                        ? compileChild(cell, `${path}.table.${column.key}[${rowIndex}]`)
-                        : cell;
-                },
-            };
-        });
+            paths.set(path, { snapshot, columns });
+            props.columns = columns;
+        }
     }
 
     return [

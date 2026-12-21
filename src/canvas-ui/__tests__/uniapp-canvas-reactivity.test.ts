@@ -1,7 +1,9 @@
 import { createRenderer, h, nextTick, ref, type Component, type VNode as VueVNode } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas } from '../uniapp/Canvas';
-import { Button, Grid, GridItem, Text } from '../uniapp/components';
+import { Button, Grid, GridItem, Table, Text } from '../uniapp/components';
+import { compileVueChildren } from '../uniapp/compile';
+import type { TableColumn } from '../vue/table-types';
 import { getCanvasImage } from '../image-assets';
 import { drawImage } from '../components/Image/image';
 import { renderUniAppGuides } from '../uniapp/guides';
@@ -118,6 +120,28 @@ afterEach(() => {
 });
 
 describe('uni-app Canvas', () => {
+    it('reuses unchanged custom table columns and recompiles changes to their fields', () => {
+        const columns: TableColumn[] = [
+            { key: 'name', title: 'Name', width: 120 },
+            { key: 'action', title: 'Action', width: 80, renderCell: () => 'first' },
+        ];
+        const compile = () =>
+            compileVueChildren([h(Table, { width: 300, height: 100, columns, rows: [] })])[0]
+                .props.columns as TableColumn[];
+
+        const first = compile();
+        expect(compile()).toBe(first);
+        columns[0].width = 140;
+        const resized = compile();
+        expect(resized).not.toBe(first);
+        expect(resized[0].width).toBe(140);
+        expect(first[0].width).toBe(120);
+        columns[1].renderCell = () => 'second';
+        const changed = compile();
+        expect(changed).not.toBe(resized);
+        expect(changed[1].renderCell?.(null, { key: 'row' }, 0)).toBe('second');
+    });
+
     it('toggles the development grid independently without blocking pointer events', async () => {
         vi.stubEnv('NODE_ENV', 'development');
         vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });

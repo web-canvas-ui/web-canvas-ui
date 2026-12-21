@@ -45,9 +45,16 @@ export function drawProgress(context: CanvasRenderingContext2D, props: ProgressP
                 props.color,
                 themeColor(context, '--canvas-ui-progress-active', '#1677ff'),
             );
-            if (ratio === 1) {
+            if (ratio === 1 || capRadius === 0 || capRadius === strokeWidth / 2) {
                 context.beginPath();
-                context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                context.arc(
+                    centerX,
+                    centerY,
+                    radius,
+                    ratio === 1 ? 0 : -Math.PI / 2,
+                    ratio === 1 ? Math.PI * 2 : -Math.PI / 2 + ratio * Math.PI * 2,
+                );
+                context.lineCap = capRadius === 0 ? 'butt' : 'round';
                 context.strokeStyle = color;
                 context.stroke();
             } else {
@@ -55,38 +62,52 @@ export function drawProgress(context: CanvasRenderingContext2D, props: ProgressP
                 const end = start + ratio * Math.PI * 2;
                 const outerRadius = radius + strokeWidth / 2;
                 const innerRadius = radius - strokeWidth / 2;
-                context.save();
-                context.beginPath();
-                context.arc(centerX, centerY, outerRadius, 0, Math.PI * 2);
-                context.moveTo(centerX + innerRadius, centerY);
-                context.arc(centerX, centerY, innerRadius, 0, Math.PI * 2, true);
-                context.clip();
+                const point = (angle: number, radial: number, tangent = 0) => ({
+                    x: centerX + radial * Math.cos(angle) - tangent * Math.sin(angle),
+                    y: centerY + radial * Math.sin(angle) + tangent * Math.cos(angle),
+                });
+                const endOuterControl = point(end, outerRadius, capRadius);
+                const endOuter = point(end, outerRadius - capRadius, capRadius);
+                const endInner = point(end, innerRadius + capRadius, capRadius);
+                const endInnerControl = point(end, innerRadius, capRadius);
+                const endInnerEdge = point(end, innerRadius);
+                const startInnerControl = point(start, innerRadius, -capRadius);
+                const startInner = point(start, innerRadius + capRadius, -capRadius);
+                const startOuter = point(start, outerRadius - capRadius, -capRadius);
+                const startOuterControl = point(start, outerRadius, -capRadius);
+                const startOuterEdge = point(start, outerRadius);
                 context.beginPath();
                 context.arc(centerX, centerY, outerRadius, start, end);
+                context.quadraticCurveTo(
+                    endOuterControl.x,
+                    endOuterControl.y,
+                    endOuter.x,
+                    endOuter.y,
+                );
+                context.lineTo(endInner.x, endInner.y);
+                context.quadraticCurveTo(
+                    endInnerControl.x,
+                    endInnerControl.y,
+                    endInnerEdge.x,
+                    endInnerEdge.y,
+                );
                 context.arc(centerX, centerY, innerRadius, end, start, true);
+                context.quadraticCurveTo(
+                    startInnerControl.x,
+                    startInnerControl.y,
+                    startInner.x,
+                    startInner.y,
+                );
+                context.lineTo(startOuter.x, startOuter.y);
+                context.quadraticCurveTo(
+                    startOuterControl.x,
+                    startOuterControl.y,
+                    startOuterEdge.x,
+                    startOuterEdge.y,
+                );
                 context.closePath();
-                if (capRadius > 0) {
-                    for (const angle of [start, end]) {
-                        context.save();
-                        context.translate(
-                            centerX + radius * Math.cos(angle),
-                            centerY + radius * Math.sin(angle),
-                        );
-                        context.rotate(angle + Math.PI / 2);
-                        roundRectPath(
-                            context,
-                            -capRadius,
-                            -strokeWidth / 2,
-                            capRadius * 2,
-                            strokeWidth,
-                            capRadius,
-                        );
-                        context.restore();
-                    }
-                }
                 context.fillStyle = color;
                 context.fill();
-                context.restore();
             }
         }
         if (props.showText) {
