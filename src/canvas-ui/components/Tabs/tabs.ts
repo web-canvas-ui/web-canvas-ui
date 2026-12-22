@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { fitText, number, string, themeColor } from '../draw-utils';
+import { canvasFont, fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 import { tabIndicatorBounds } from './logic';
 import type { ComponentSize } from '../size';
@@ -51,7 +51,7 @@ export function drawTabs(context: CanvasRenderingContext2D, props: TabsDrawProps
         themeColor(context, '--canvas-ui-tabs-background', '#fff'),
     );
     context.fillRect(0, 0, width, headerHeight);
-    context.font = '14px sans-serif';
+    context.font = canvasFont(14);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     items.forEach((item, index) => {

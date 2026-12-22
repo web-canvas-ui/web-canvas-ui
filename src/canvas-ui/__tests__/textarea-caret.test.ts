@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { drawInput } from '../components/Input';
 import type { InputDrawProps } from '../components/Input';
 import * as textareaLayout from '../components/Input/textarea-layout';
+import { canvasFont } from '../components/draw-utils';
 
 // 5px per glyph keeps the wrapping arithmetic readable, and the recorded fillRect calls expose where
 // the caret was actually painted: the caret is the only 1px-wide rectangle in the drawing.
@@ -164,7 +165,7 @@ describe('textarea caret', () => {
             _nativeCaret: true,
             _textareaLayout: {
                 text: 'abc-defgh',
-                font: '10px sans-serif',
+                font: canvasFont(10),
                 width: 52,
                 cursor: 9,
                 layout,

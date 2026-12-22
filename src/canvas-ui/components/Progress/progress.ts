@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { roundRectPath, number, string, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 import { circleProgressGeometry, progressRatio } from './logic';
 
@@ -111,7 +111,7 @@ export function drawProgress(context: CanvasRenderingContext2D, props: ProgressP
             }
         }
         if (props.showText) {
-            context.font = `${fontSize}px sans-serif`;
+            context.font = canvasFont(fontSize);
             context.textAlign = 'center';
             context.textBaseline = 'middle';
             context.fillStyle = string(
@@ -148,7 +148,7 @@ export function drawProgress(context: CanvasRenderingContext2D, props: ProgressP
         context.restore();
     }
     if (props.showText) {
-        context.font = `${Math.max(10, height)}px sans-serif`;
+        context.font = canvasFont(Math.max(10, height));
         context.textBaseline = 'middle';
         context.fillStyle = string(
             props.textColor,

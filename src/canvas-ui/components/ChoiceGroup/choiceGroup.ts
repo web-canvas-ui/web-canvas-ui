@@ -1,6 +1,13 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { roundRectPath, measureTextWidth, number, string, themeColor } from '../draw-utils';
+import {
+    canvasFont,
+    roundRectPath,
+    measureTextWidth,
+    number,
+    string,
+    themeColor,
+} from '../draw-utils';
 
 export interface ChoiceOption {
     label: string;
@@ -57,7 +64,7 @@ export function drawChoiceGroup(
     const fontSize = number(props.fontSize, 14);
     const optionHeight = number(props.optionHeight, 28);
     const selected = props.value;
-    context.font = `${fontSize}px sans-serif`;
+    context.font = canvasFont(fontSize);
     context.textBaseline = 'middle';
     context.lineWidth = 1;
 
@@ -178,5 +185,5 @@ export function optionLayoutWidth(
     fontSize: number,
     measure: (text: string, font: string) => number = measureTextWidth,
 ): number {
-    return Math.max(24, measure(label, `${fontSize}px sans-serif`)) + 24;
+    return Math.max(24, measure(label, canvasFont(fontSize))) + 24;
 }

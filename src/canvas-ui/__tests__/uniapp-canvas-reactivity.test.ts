@@ -48,7 +48,7 @@ vi.mock('../uniapp/NativeDatePicker.uvue', async () => {
     const { defineComponent, h } = await import('vue');
     return {
         default: defineComponent({
-            props: ['value', 'start', 'end', 'disabled'],
+            props: ['value', 'start', 'end', 'disabled', 'height'],
             emits: ['open', 'change', 'cancel'],
             setup:
                 (props, { attrs, emit }) =>
@@ -59,6 +59,98 @@ vi.mock('../uniapp/NativeDatePicker.uvue', async () => {
                         onOpen: () => emit('open'),
                         onChange: (event: unknown) => emit('change', event),
                         onCancel: () => emit('cancel'),
+                    }),
+        }),
+    };
+});
+
+vi.mock('../uniapp/NativeTextControl.uvue', async () => {
+    const { defineComponent, h } = await import('vue');
+    return {
+        default: defineComponent({
+            props: ['entry', 'multiline', 'disabled', 'overlayStyle'],
+            emits: [
+                'input',
+                'focus',
+                'blur',
+                'compositionstart',
+                'compositionend',
+                'select',
+                'keyup',
+                'click',
+                'scroll',
+            ],
+            setup:
+                (props, { attrs, emit }) =>
+                () =>
+                    h(props.multiline ? 'textarea' : 'input', {
+                        ...attrs,
+                        value: props.entry.props.value ?? props.entry.props.defaultValue ?? '',
+                        disabled: props.disabled,
+                        'aria-label':
+                            props.entry.props.ariaLabel ||
+                            props.entry.props.placeholder ||
+                            (props.multiline ? 'Canvas textarea' : 'Canvas input'),
+                        class: props.multiline ? 'canvas-ui-native-textarea' : undefined,
+                        'data-canvas-input-id': props.multiline ? props.entry.id : undefined,
+                        style: props.overlayStyle,
+                        onInput: (event: unknown) => emit('input', event),
+                        onFocus: (event: unknown) => emit('focus', event),
+                        onBlur: () => emit('blur'),
+                        onCompositionstart: () => emit('compositionstart'),
+                        onCompositionend: (event: unknown) => emit('compositionend', event),
+                        onSelect: (event: unknown) => emit('select', event),
+                        onKeyup: (event: unknown) => emit('keyup', event),
+                        onClick: (event: unknown) => emit('click', event),
+                        onScroll: (event: unknown) => emit('scroll', event),
+                    }),
+        }),
+    };
+});
+
+vi.mock('../uniapp/NativeVideo.uvue', async () => {
+    const { defineComponent, h } = await import('vue');
+    return {
+        default: defineComponent({
+            props: [
+                'id',
+                'src',
+                'controls',
+                'autoplay',
+                'muted',
+                'loop',
+                'objectFit',
+                'overlayStyle',
+            ],
+            emits: [
+                'play',
+                'pause',
+                'ended',
+                'timeupdate',
+                'loadedmetadata',
+                'progress',
+                'error',
+            ],
+            setup:
+                (props, { attrs, emit }) =>
+                () =>
+                    h('video', {
+                        ...attrs,
+                        id: props.id,
+                        src: props.src,
+                        controls: props.controls,
+                        autoplay: props.autoplay,
+                        muted: props.muted,
+                        loop: props.loop,
+                        style: props.overlayStyle,
+                        'object-fit': props.objectFit,
+                        onPlay: () => emit('play'),
+                        onPause: () => emit('pause'),
+                        onEnded: () => emit('ended'),
+                        onTimeupdate: (event: unknown) => emit('timeupdate', event),
+                        onLoadedmetadata: (event: unknown) => emit('loadedmetadata', event),
+                        onProgress: () => emit('progress'),
+                        onError: (event: unknown) => emit('error', event),
                     }),
         }),
     };
@@ -862,7 +954,12 @@ describe('uni-app Canvas', () => {
             start: '2026-01-01',
             end: '2026-12-31',
             disabled: false,
-            style: { display: 'block', transform: 'matrix(1,0,0,1,10,20)' },
+            height: 36,
+            style: {
+                display: 'block',
+                transform: 'matrix(1,0,0,1,10,20)',
+                zIndex: 100,
+            },
         });
         (picker.props.onOpen as () => void)();
         (picker.props.onChange as (event: unknown) => void)({ detail: { value: '2026/4/12' } });

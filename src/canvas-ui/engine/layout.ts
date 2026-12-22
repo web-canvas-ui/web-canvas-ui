@@ -1,7 +1,7 @@
 import { descriptorKey } from '../scene';
 import type { SceneNode } from '../scene';
 import { IDENTITY_TRANSFORM, type TextControlProps, type Transform, type VNode } from '../types';
-import { measureLines, measureTextWidth, number } from '../components/draw-utils';
+import { canvasFont, measureLines, measureTextWidth, number } from '../components/draw-utils';
 import { validateStackProps } from './stack';
 import { measureTextBox } from '../components/Text';
 import { validateAlert } from '../components/Alert/alert';
@@ -386,11 +386,11 @@ export function prepare(
                 Math.min(
                     240,
                     core.context.canvas.width / core.pixelRatio,
-                    measureTextWidth(text, '14px sans-serif') + 16,
+                    measureTextWidth(text, canvasFont(14)) + 16,
                 ),
             );
             const tooltipLines = measureLines(
-                (value) => measureTextWidth(value, '14px sans-serif'),
+                (value) => measureTextWidth(value, canvasFont(14)),
                 text,
                 Math.max(1, tooltipWidth - 16),
                 Math.max(1, Math.floor((core.context.canvas.height / core.pixelRatio - 16) / 18)),

@@ -1,11 +1,13 @@
 import type { TransformProps } from '../../types';
 import {
     TEXT_LINE_HEIGHT,
+    canvasFont,
     measureLines,
     measureTextWidth,
     number,
     string,
     themeColor,
+    DEFAULT_FONT_FAMILY,
     type TextMeasurer,
 } from '../draw-utils';
 import { createComponent } from '../shared';
@@ -58,7 +60,11 @@ const DEFAULT_FONT_SIZE = 16;
 export const Text = createComponent<TextProps>('text');
 
 function textFont(props: TextDrawProps, fontSize: number): string {
-    return `${props.fontWeight === 'bold' ? 'bold ' : ''}${fontSize}px ${string(props.fontFamily, 'sans-serif')}`;
+    return canvasFont(
+        fontSize,
+        string(props.fontFamily, DEFAULT_FONT_FAMILY),
+        props.fontWeight === 'bold' ? 'bold' : undefined,
+    );
 }
 
 /**

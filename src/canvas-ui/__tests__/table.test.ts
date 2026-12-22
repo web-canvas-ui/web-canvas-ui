@@ -7,7 +7,7 @@ import {
 } from '../components/Table/table';
 import type { TableCellNode, TableProps } from '../components/Table';
 import { kindSymbol } from '../components/shared';
-import { setWorkerThemeColors } from '../components/draw-utils';
+import { canvasFont, setWorkerThemeColors } from '../components/draw-utils';
 import { drawRect } from '../components/Rect/rect';
 import { drawText, measureTextBox } from '../components/Text';
 import { nativePalette } from '../react-native/theme';
@@ -247,10 +247,10 @@ describe('Table', () => {
         expect(title.props.fontWeight).toBe('bold');
         if (title.props.fontWeight !== 'bold') throw new Error('Header is not bold');
         drawText(context, { ...title.props, fontWeight: title.props.fontWeight });
-        expect(context.font).toBe('bold 14px sans-serif');
+        expect(context.font).toBe(canvasFont(14, undefined, 'bold'));
         expect(cell.props.fontWeight).toBeUndefined();
         drawText(context, cell.props);
-        expect(context.font).toBe('14px sans-serif');
+        expect(context.font).toBe(canvasFont(14));
         expect(measureTextBox({ text: 'AA', fontSize: 8, fontWeight: 'bold' }).width).toBeCloseTo(
             measureTextBox({ text: 'AA', fontSize: 8 }).width,
         );

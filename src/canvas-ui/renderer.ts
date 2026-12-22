@@ -29,7 +29,7 @@ import {
 import { drawMenu } from './components/Menu';
 import { drawImage } from './components/Image';
 import { drawProgress } from './components/Progress';
-import { circleProgressGeometry } from './components/Progress/logic';
+import { circleProgressGeometry, progressRatio } from './components/Progress/logic';
 import { drawPopupContent } from './components/Popup';
 import { drawInput } from './components/Input';
 import { drawInputNumber } from './components/InputNumber';
@@ -85,6 +85,8 @@ import type { TabsDrawProps } from './components/Tabs';
 import type { CollapseItemDrawProps } from './components/Collapse';
 import {
     roundRectPath,
+    canvasFont,
+    DEFAULT_FONT_FAMILY,
     fitText,
     measureTextWidth,
     paint,
@@ -250,6 +252,7 @@ const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
     'button',
     'switch',
     'slider',
+    'progress',
     'radio',
     'checkbox',
     'menu',
@@ -588,7 +591,11 @@ function subtreePaintBounds(
         if (item.type === 'text') {
             const size = number(props.fontSize, 16);
             if (size <= 0 || !Number.isFinite(size)) return false;
-            const font = `${props.fontWeight === 'bold' ? 'bold ' : ''}${size}px ${typeof props.fontFamily === 'string' ? props.fontFamily : 'sans-serif'}`;
+            const font = canvasFont(
+                size,
+                typeof props.fontFamily === 'string' ? props.fontFamily : DEFAULT_FONT_FAMILY,
+                props.fontWeight === 'bold' ? 'bold' : undefined,
+            );
             const align =
                 props.textAlign === 'center' || props.textAlign === 'right'
                     ? props.textAlign
@@ -623,7 +630,7 @@ function subtreePaintBounds(
                     !add(transformBounds(transform, x - 1, centerY - 10, 20, 20)) ||
                     !addText(
                         option.label,
-                        `${fontSize}px sans-serif`,
+                        canvasFont(fontSize),
                         context.textAlign || 'start',
                         'middle',
                         transform,
@@ -805,22 +812,14 @@ function collapsePaintBounds(
             )
                 return null;
             context.save();
-            context.font = '14px sans-serif';
+            context.font = canvasFont(14);
             const { textX, textWidth } = collapseHeaderLayout(width, height);
             const title =
                 textWidth > 0 ? fitText(context, String(props.title ?? ''), textWidth) : '';
             context.restore();
             if (
                 title &&
-                !addText(
-                    title,
-                    '14px sans-serif',
-                    'left',
-                    'middle',
-                    itemTransform,
-                    textX,
-                    height / 2,
-                )
+                !addText(title, canvasFont(14), 'left', 'middle', itemTransform, textX, height / 2)
             )
                 return null;
             if (props._expanded) {
@@ -1399,7 +1398,7 @@ export class CanvasRenderer {
                     const label =
                         selected?.label ??
                         (typeof props.placeholder === 'string' ? props.placeholder : 'Select...');
-                    const font = `${number(props.fontSize, 14)}px sans-serif`;
+                    const font = canvasFont(number(props.fontSize, 14));
                     context.save();
                     context.font = font;
                     const text = fitText(
@@ -1490,7 +1489,7 @@ export class CanvasRenderer {
                         const metrics = cachedPaintMetrics(
                             context,
                             line,
-                            '14px sans-serif',
+                            canvasFont(14),
                             context.textAlign || 'start',
                             'middle',
                             this.paintMetrics,
@@ -1525,6 +1524,63 @@ export class CanvasRenderer {
                     height: textBottom - textTop + 4,
                 };
                 transform = canvasTransform;
+            } else if (node.type === 'progress') {
+                if (
+                    node.props.type === 'circle' ||
+                    node.previousProps?.type === 'circle' ||
+                    context.globalCompositeOperation !== 'source-over' ||
+                    context.filter !== 'none' ||
+                    context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+                    context.shadowBlur !== 0 ||
+                    context.shadowOffsetX !== 0 ||
+                    context.shadowOffsetY !== 0
+                )
+                    return null;
+                const width = number(node.props.width, 200);
+                const height = number(node.props.height, 12);
+                if (width <= 0 || height <= 0) return null;
+                let left = 0;
+                let top = 0;
+                let right = width;
+                let bottom = height;
+                if (node.props.showText) {
+                    for (const props of [node.previousProps ?? node.props, node.props]) {
+                        const text = `${Math.round(progressRatio(props.value, props.min, props.max) * 100)}%`;
+                        const metrics = cachedPaintMetrics(
+                            context,
+                            text,
+                            canvasFont(Math.max(10, height)),
+                            context.textAlign || 'start',
+                            'middle',
+                            this.paintMetrics,
+                        );
+                        const {
+                            actualBoundingBoxLeft,
+                            actualBoundingBoxRight,
+                            actualBoundingBoxAscent,
+                            actualBoundingBoxDescent,
+                        } = metrics;
+                        if (
+                            ![
+                                actualBoundingBoxLeft,
+                                actualBoundingBoxRight,
+                                actualBoundingBoxAscent,
+                                actualBoundingBoxDescent,
+                            ].every(Number.isFinite)
+                        )
+                            return null;
+                        left = Math.min(left, width + 8 - actualBoundingBoxLeft);
+                        top = Math.min(top, height / 2 - actualBoundingBoxAscent);
+                        right = Math.max(right, width + 8 + actualBoundingBoxRight);
+                        bottom = Math.max(bottom, height / 2 + actualBoundingBoxDescent);
+                    }
+                }
+                boundsLocal = {
+                    x: left - 2,
+                    y: top - 2,
+                    width: right - left + 4,
+                    height: bottom - top + 4,
+                };
             } else if (node.type === 'datePicker') {
                 const { width, height } = controlSize(node);
                 const padding = Math.max(48, width * 0.2, height * 0.25);
@@ -1547,7 +1603,7 @@ export class CanvasRenderer {
                     const metrics = cachedPaintMetrics(
                         context,
                         text,
-                        `${number(props.fontSize, 14)}px sans-serif`,
+                        canvasFont(number(props.fontSize, 14)),
                         context.textAlign || 'start',
                         'middle',
                         this.paintMetrics,
@@ -2437,7 +2493,8 @@ function nodeOutsideViewport(
         )
             return false;
         const fontSize = number(props.fontSize, 16);
-        const fontFamily = typeof props.fontFamily === 'string' ? props.fontFamily : 'sans-serif';
+        const fontFamily =
+            typeof props.fontFamily === 'string' ? props.fontFamily : DEFAULT_FONT_FAMILY;
         if (fontSize <= 0) return false;
         return textOutsideViewport(
             context,
@@ -2477,7 +2534,7 @@ function nodeOutsideViewport(
         )
             return false;
         if (typeof context.measureText !== 'function') return false;
-        const font = `${fontSize}px sans-serif`;
+        const font = canvasFont(fontSize);
         const label = String(props.text ?? '');
         const maxWidth = Math.max(0, width - 16);
         let text = label;
@@ -2569,7 +2626,7 @@ function nodeOutsideViewport(
                 transform,
                 viewport,
                 props.options[0],
-                '14px sans-serif',
+                canvasFont(14),
                 context.textAlign,
                 'middle',
                 23,

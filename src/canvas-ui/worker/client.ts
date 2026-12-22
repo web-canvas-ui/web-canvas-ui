@@ -18,6 +18,7 @@ import {
     getMediaFitGeometry,
     invalidateThemeColors,
     setThemeCanvasSource,
+    DEFAULT_FONT_FAMILY,
 } from '../components/draw-utils';
 import type {
     AccessibilitySnapshot,
@@ -635,7 +636,7 @@ export class WorkerCanvasEngine {
             const text = document.createElementNS(SVG_NAMESPACE, 'text');
             text.setAttribute('x', String(x));
             text.setAttribute('y', String(y));
-            text.setAttribute('font-family', 'sans-serif');
+            text.setAttribute('font-family', DEFAULT_FONT_FAMILY);
             text.setAttribute('font-size', '10');
             text.setAttribute('fill', '#334155');
             text.setAttribute('stroke', 'rgba(255, 255, 255, 0.9)');
@@ -698,7 +699,7 @@ export class WorkerCanvasEngine {
             const label = document.createElementNS(SVG_NAMESPACE, 'text');
             label.setAttribute('x', String(entry.clipBounds[0] + 3));
             label.setAttribute('y', String(entry.clipBounds[1] + 12));
-            label.setAttribute('font-family', 'sans-serif');
+            label.setAttribute('font-family', DEFAULT_FONT_FAMILY);
             label.setAttribute('font-size', '10');
             label.setAttribute('fill', '#9f1239');
             label.setAttribute('stroke', 'rgba(255, 255, 255, 0.9)');

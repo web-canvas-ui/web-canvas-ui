@@ -15,7 +15,7 @@ export function createWCanvasId(): string {
     return `web-canvas-ui-mp-${++nextWCanvasId}`;
 }
 
-/** Web returns File objects; native platforms return uni.chooseFile temp-file objects. */
+/** Web returns File objects; native platforms return local temp-file metadata. */
 export type UniAppFile = File | UploadFileInfo;
 
 export interface UniCanvasElement {
@@ -73,13 +73,26 @@ export interface UniTouchEvent {
     preventDefault?(): void;
 }
 
+export interface UniAppThemeInfo {
+    hostTheme?: string;
+    appTheme?: string;
+    theme?: string;
+}
+
 export interface UniAppRuntime {
     createCanvasContextAsync(options: UniCanvasContextOptions): void;
     getElementById?(id: string): UniCanvasElement | null;
     createSelectorQuery?(): UniSelectorQuery;
-    getDeviceInfo?(): { devicePixelRatio?: number | string | null };
+    getAppBaseInfo?(): UniAppThemeInfo;
+    getDeviceInfo?(): { devicePixelRatio?: number | string | null; osTheme?: string };
     getWindowInfo?(): { pixelRatio?: number | null };
     getSystemInfoSync?(): { pixelRatio?: number | null; uniPlatform?: string };
+    onHostThemeChange?(callback: (result: { hostTheme?: string }) => void): void;
+    offHostThemeChange?(callback: (result: { hostTheme?: string }) => void): void;
+    onAppThemeChange?(callback: (result: { appTheme?: string }) => void): void;
+    offAppThemeChange?(callback: (result: { appTheme?: string }) => void): void;
+    onOsThemeChange?(callback: (result: { osTheme?: string }) => void): void;
+    offOsThemeChange?(callback: (result: { osTheme?: string }) => void): void;
     createVideoContext?(id: string, component?: unknown): UniVideoContext | null;
     chooseFile?(options: {
         count: number;
@@ -138,6 +151,7 @@ export interface UniInputEntry {
     layout: InputLayout;
     events: InputEvents;
     focus: boolean;
+    focusRequested: boolean;
 }
 
 export class UniInputBridge implements WebInputBridge<UniAppFile> {
@@ -162,7 +176,14 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
         layout: InputLayout,
         events: InputEvents,
     ): () => void {
-        this.mounted.set(id, { id, props, layout, events, focus: false });
+        this.mounted.set(id, {
+            id,
+            props,
+            layout,
+            events,
+            focus: false,
+            focusRequested: false,
+        });
         if (
             id.startsWith('input:') ||
             id.startsWith('glassInput:') ||
@@ -211,7 +232,7 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
     focus(id: string): void {
         const mounted = this.mounted.get(id);
         if (!mounted) return;
-        this.mounted.set(id, { ...mounted, focus: true });
+        this.mounted.set(id, { ...mounted, focus: true, focusRequested: true });
         this.onChange();
     }
 
@@ -297,7 +318,7 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
     didBlur(id: string): void {
         const mounted = this.mounted.get(id);
         if (!mounted) return;
-        this.mounted.set(id, { ...mounted, focus: false });
+        this.mounted.set(id, { ...mounted, focus: false, focusRequested: false });
         mounted.events.blur();
         this.onChange();
     }
@@ -308,18 +329,26 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
         onChange: (files: UniAppFile[]) => void,
     ): void {
         const runtime = typeof uni === 'undefined' ? undefined : uni;
-        if (!runtime?.chooseFile && chooseFileType(accept) === 'image' && runtime?.chooseImage) {
+        if (chooseFileType(accept) === 'image' && runtime?.chooseImage) {
             runtime.chooseImage({
                 count: multiple ? 9 : 1,
                 success: ({ tempFiles }) => {
-                    onChange(tempFiles.map((file) => {
-                        const name = file.name || file.path.split(/[\\/]/).pop() || 'image';
-                        const extension = name.match(/\.([^.]+)$/)?.[1].toLowerCase();
-                        const subtype = extension === 'jpg' ? 'jpeg' : extension || 'unknown';
-                        return { path: file.path, size: file.size, name, type: file.type || `image/${subtype}` };
-                    }));
+                    onChange(
+                        tempFiles.map((file) => {
+                            const name = file.name || file.path.split(/[\\/]/).pop() || 'image';
+                            const extension = name.match(/\.([^.]+)$/)?.[1].toLowerCase();
+                            const subtype = extension === 'jpg' ? 'jpeg' : extension || 'unknown';
+                            return {
+                                path: file.path,
+                                size: file.size,
+                                name,
+                                type: file.type || `image/${subtype}`,
+                            };
+                        }),
+                    );
                 },
-                fail: (error) => console.error('[canvas-ui/uniapp] Failed to choose images.', error),
+                fail: (error) =>
+                    console.error('[canvas-ui/uniapp] Failed to choose images.', error),
             });
             return;
         }

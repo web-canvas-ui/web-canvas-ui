@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 import { dropdownMetrics, normalizeDropdownOptions } from './logic';
 
@@ -53,7 +53,7 @@ export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownD
         props,
         Boolean(props.focused || props.open),
     );
-    context.font = `${number(props.fontSize, 14)}px sans-serif`;
+    context.font = canvasFont(number(props.fontSize, 14));
     context.textBaseline = 'middle';
     context.fillStyle = selected
         ? string(props.color, themeColor(context, '--canvas-ui-dropdown-color', '#333'))
@@ -87,7 +87,7 @@ export function drawDropdownOptions(
 ): void {
     const width = number(props.width, 200);
     const height = number(props.height, 36);
-    context.font = `${number(props.fontSize, 14)}px sans-serif`;
+    context.font = canvasFont(number(props.fontSize, 14));
     context.textBaseline = 'middle';
     const metrics = dropdownMetrics(props);
     const top = height + metrics.search;

@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { fitText, number, string, themeColor } from '../draw-utils';
+import { canvasFont, fitText, number, string, themeColor } from '../draw-utils';
 import { drawIcon, ICON_NAMES, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 import { menuMetrics, menuScrollbarMetrics, menuSelectedKeys } from './logic';
@@ -67,7 +67,7 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
     context.beginPath();
     context.rect(0, 0, metrics.width, metrics.height);
     context.clip();
-    context.font = `${fontSize}px sans-serif`;
+    context.font = canvasFont(fontSize);
     context.textBaseline = 'middle';
 
     const first = Math.max(0, Math.floor(metrics.scrollTop / metrics.itemHeight));

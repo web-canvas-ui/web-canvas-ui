@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface ButtonProps extends TransformProps {
@@ -61,7 +61,7 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
               );
         context.stroke();
     }
-    context.font = `${number(props.fontSize, 15)}px sans-serif`;
+    context.font = canvasFont(number(props.fontSize, 15));
     context.textBaseline = 'middle';
     context.textAlign = 'center';
     context.fillStyle = pagination

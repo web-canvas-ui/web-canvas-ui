@@ -1,0 +1,46 @@
+<template>
+    <video
+        :id="id"
+        :src="src"
+        :controls="controls"
+        :autoplay="autoplay"
+        :muted="muted"
+        :loop="loop"
+        :object-fit="objectFit"
+        :style="overlayStyle"
+        @play="emit('play')"
+        @pause="emit('pause')"
+        @ended="emit('ended')"
+        @timeupdate="emit('timeupdate', $event)"
+        @loadedmetadata="emit('loadedmetadata', $event)"
+        @progress="emit('progress')"
+        @error="emit('error', $event)"
+    ></video>
+</template>
+
+<script setup lang="ts">
+import type { StyleValue } from 'vue';
+
+type OverlayStyle = StyleValue | Record<string, string | number | undefined>;
+
+defineProps<{
+    id: string;
+    src: string;
+    controls: boolean;
+    autoplay: boolean;
+    muted: boolean;
+    loop: boolean;
+    objectFit: string;
+    overlayStyle?: OverlayStyle;
+}>();
+
+const emit = defineEmits<{
+    play: [];
+    pause: [];
+    ended: [];
+    timeupdate: [event: { detail?: { currentTime?: number; duration?: number } }];
+    loadedmetadata: [event: { detail?: { width?: number; height?: number; duration?: number } }];
+    progress: [];
+    error: [event: { detail?: { errMsg?: string } }];
+}>();
+</script>

@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { fitText, number, roundRectPath, string, themeColor } from '../draw-utils';
+import { canvasFont, fitText, number, roundRectPath, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 import { collapseHeaderLayout } from './logic';
 
@@ -62,7 +62,7 @@ export function drawCollapseItem(
     );
     context.lineWidth = 1;
     context.stroke();
-    context.font = '14px sans-serif';
+    context.font = canvasFont(14);
     context.textAlign = 'left';
     context.textBaseline = 'middle';
     context.fillStyle = color;

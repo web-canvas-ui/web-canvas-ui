@@ -32,23 +32,15 @@
 			@touchcancel="onTouchCancel"
 		></canvas>
 		<!-- #endif -->
-		<input
+		<NativeTextControl
 			v-for="entry in nativeInputs"
 			:key="entry.id"
-			:value="entry.props.value ?? entry.props.defaultValue ?? ''"
-			:placeholder="entry.props.placeholder ?? ''"
-			:password="'type' in entry.props && entry.props.type === 'password'"
-			:type="entry.id.startsWith('inputNumber:') ? 'digit' : 'text'"
+			:entry="entry"
+			:multiline="false"
 			:disabled="entry.props.disabled || ('readOnly' in entry.props && entry.props.readOnly === true)"
-			:maxlength="'maxLength' in entry.props ? entry.props.maxLength : -1"
-			:focus="entry.focus"
-			:cursor="entry.props.cursorPos ?? -1"
-			:selection-start="entry.props.cursorPos ?? -1"
-			:selection-end="entry.props._selectionEnd ?? entry.props.cursorPos ?? -1"
-			:aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Canvas input'"
-			:style="nativeInputStyle(entry)"
-			placeholder-style="color: transparent"
-			:adjust-position="true"
+			:cursor-color="entry.props.color ?? '#333'"
+			:type="entry.id.startsWith('inputNumber:') ? 'digit' : 'text'"
+			:overlay-style="nativeInputStyle(entry)"
 			@input="nativeEvents.input(entry.id, $event)"
 			@focus="nativeEvents.focus(entry.id, $event)"
 			@blur="nativeEvents.blur(entry.id)"
@@ -59,23 +51,14 @@
 			@click="nativeEvents.selection(entry.id, $event)"
 			@scroll="nativeEvents.scroll(entry.id, $event)"
 		/>
-		<textarea
+		<NativeTextControl
 			v-for="entry in nativeTextareas"
 			:key="entry.id"
-			class="canvas-ui-native-textarea"
-			:data-canvas-input-id="entry.id"
-			:value="entry.props.value ?? entry.props.defaultValue ?? ''"
-			:placeholder="entry.props.placeholder ?? ''"
+			:entry="entry"
+			:multiline="true"
 			:disabled="entry.props.disabled ?? false"
-			:maxlength="'maxLength' in entry.props ? entry.props.maxLength : -1"
-			:focus="entry.focus"
-			:cursor="entry.props.cursorPos ?? -1"
-			:selection-start="entry.props.cursorPos ?? -1"
-			:selection-end="entry.props._selectionEnd ?? entry.props.cursorPos ?? -1"
-			:aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Canvas textarea'"
-			:style="nativeInputStyle(entry, true)"
-			placeholder-style="color: transparent"
-			:adjust-position="true"
+			:cursor-color="entry.props.color ?? '#333'"
+			:overlay-style="nativeInputStyle(entry, true)"
 			@input="nativeEvents.input(entry.id, $event)"
 			@focus="nativeEvents.focus(entry.id, $event)"
 			@blur="nativeEvents.blur(entry.id)"
@@ -93,6 +76,13 @@
 			:aria-label="control.label"
 			:aria-disabled="control.disabled"
 			:style="nativeActionControlStyle(control)"
+			@pointerdown="startNativeActionPress(control)"
+			@pointerup="endNativeActionPress(control)"
+			@pointercancel="endNativeActionPress(control)"
+			@pointerleave="endNativeActionPress(control)"
+			@touchstart="startNativeActionPress(control)"
+			@touchend="endNativeActionPress(control)"
+			@touchcancel="endNativeActionPress(control)"
 			@click="activateNativeActionControl(control)"
 		></view>
 		<NativeDatePicker
@@ -102,6 +92,7 @@
 			:start="'minDate' in entry.props ? entry.props.minDate : undefined"
 			:end="'maxDate' in entry.props ? entry.props.maxDate : undefined"
 			:disabled="entry.props.disabled ?? false"
+			:height="entry.layout.height"
 			:aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Select date'"
 			:style="nativeDateStyle(entry)"
 			@open="dateEvents.open(entry.id)"
@@ -109,7 +100,7 @@
 			@cancel="dateEvents.cancel(entry.id)"
 		/>
 		<!-- #ifndef WEB -->
-		<video
+		<NativeVideo
 			v-for="item in nativeVideos"
 			:key="item.id"
 			:id="item.id"
@@ -119,7 +110,7 @@
 			:muted="item.muted"
 			:loop="item.loop"
 			:object-fit="item.objectFit"
-			:style="nativeVideoStyle(item)"
+			:overlay-style="nativeVideoStyle(item)"
 			@play="videoEvents.playback(item, false)"
 			@pause="videoEvents.playback(item, true)"
 			@ended="videoEvents.ended(item)"
@@ -127,14 +118,18 @@
 			@loadedmetadata="videoEvents.metadata(item, $event)"
 			@progress="videoEvents.progress(item)"
 			@error="videoEvents.error(item, $event)"
-		></video>
+		/>
 		<!-- #endif -->
 	</view>
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useAttrs, watch } from 'vue';
 import { CanvasEngine } from '../engine';
+import { setCanvasThemeColors } from '../components/draw-utils';
+import NativeDatePicker from './NativeDatePicker.uvue';
+import NativeTextControl from './NativeTextControl.uvue';
+import NativeVideo from './NativeVideo.uvue';
 import { accessibilityId } from '../engine/accessibility';
 import { activeDialog, textControlLayout } from '../engine/nodes';
 import { nodeTransform } from '../engine/transform';
@@ -146,12 +141,14 @@ import { isInputKind } from '../components/shared';
 import { UniAppImageProvider } from './image-assets';
 import { createUniCarouselBindings } from './carousel-bindings';
 import { createUniDateEvents, createUniNativeInputEvents, uniWebInputAlignment } from './input-events';
+import { withMiniProgramInputFontFamily } from './input-font';
 import { createUniVideoEvents } from './video-events';
-import NativeDatePicker from './NativeDatePicker.uvue';
+import { resolveUniThemePalette, subscribeUniThemeChange } from './theme';
 import {
 	createWCanvasId,
 	getTouchPoint,
 	getUniPixelRatio,
+	isUniMiniProgram,
 	touchCoordinates,
 	UniInputBridge,
 	type CanvasContext,
@@ -195,6 +192,8 @@ const emit = defineEmits<{
 }>();
 
 const instance = getCurrentInstance();
+const attrs = useAttrs();
+const miniProgramCanvas = isUniMiniProgram();
 const resolvedCanvasId = props.canvasId ?? createWCanvasId();
 
 let disposed = false;
@@ -205,6 +204,7 @@ const carouselBindings = createUniCarouselBindings(resolvedCanvasId, () => engin
 let inputBridge: UniInputBridge | null = null;
 let unregisterImageProvider: (() => void) | undefined;
 let stopWebScroll: (() => void) | undefined;
+let stopThemeWatch: (() => void) | undefined;
 let pixelRatio = 1;
 let canvasBounds: UniCanvasBounds = {
 	left: 0,
@@ -218,6 +218,7 @@ const nativeInputs = ref<UniInputEntry[]>([]);
 const nativeTextareas = ref<UniInputEntry[]>([]);
 const nativeDates = ref<UniInputEntry[]>([]);
 const nativeActionControls = shallowRef<AccessibleControl[]>([]);
+const pressedNativeAction = ref<string | null>(null);
 interface NativeVideoOverlay {
 	id: string;
 	src: string;
@@ -267,7 +268,20 @@ const nativeActionControlStyle = (control: AccessibleControl) => ({
 	transformOrigin: '0 0',
 	clipPath: control.layout.clipPath,
 	zIndex: control.layout.popupLayer ?? 1,
+	display: control.layout.visible ? 'block' : 'none',
+	background: control.pressedFeedback && !control.disabled && pressedNativeAction.value === control.id
+		? 'rgba(22, 119, 255, 0.18)' : 'transparent',
 });
+
+const startNativeActionPress = (control: AccessibleControl) => {
+	if (control.pressedFeedback && !control.disabled && control.layout.visible) {
+		pressedNativeAction.value = control.id;
+	}
+};
+
+const endNativeActionPress = (control: AccessibleControl) => {
+	if (pressedNativeAction.value === control.id) pressedNativeAction.value = null;
+};
 
 const activateNativeActionControl = (control: AccessibleControl) => {
 	if (!control.disabled && control.layout.visible) control.activate?.();
@@ -370,7 +384,7 @@ const nativeDateStyle = (entry: UniInputEntry) => ({
 	transform: `matrix(${entry.layout.transform.join(',')})`,
 	transformOrigin: '0 0',
 	clipPath: entry.layout.clipPath,
-	zIndex: entry.layout.popupLayer ?? 1,
+	zIndex: 100 + (entry.layout.popupLayer ?? 0),
 });
 
 const eventTarget: CanvasEventTarget = {
@@ -458,8 +472,10 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 		},
 	);
 	engine.setStaticCacheEnabled(props.staticCache);
-	engine.update(props.nodes);
-	carouselBindings.sync(props.nodes);
+	setCanvasThemeColors(ctx.canvas, resolveUniThemePalette(attrs.class));
+	const nodes = miniProgramCanvas ? withMiniProgramInputFontFamily(props.nodes) : props.nodes;
+	engine.update(nodes);
+	carouselBindings.sync(nodes);
 	syncNativeVideos();
 	engine.render();
 	engine.start();
@@ -618,11 +634,24 @@ const onWheel = (event: WheelEvent) => {
 };
 // #endif
 
+const syncTheme = () => {
+	if (!context) return;
+	setCanvasThemeColors(context.canvas, resolveUniThemePalette(attrs.class));
+	engine?.requestRender();
+};
+
+watch(
+	() => attrs.class,
+	() => syncTheme(),
+	{ deep: true },
+);
+
 watch(
 	() => props.nodes,
 	(nextNodes) => {
-		engine?.update(nextNodes);
-		carouselBindings.sync(nextNodes);
+		const nodes = miniProgramCanvas ? withMiniProgramInputFontFamily(nextNodes) : nextNodes;
+		engine?.update(nodes);
+		carouselBindings.sync(nodes);
 		syncNativeVideos();
 	},
 );
@@ -661,6 +690,7 @@ onMounted(() => {
 	// #ifdef WEB
 	stopWebScroll = nativeEvents.observeWebScroll(instance?.proxy?.$el);
 	// #endif
+	stopThemeWatch = subscribeUniThemeChange(syncTheme);
 	void nextTick(() => initCanvas());
 });
 
@@ -668,7 +698,10 @@ onBeforeUnmount(() => {
 	disposed = true;
 	pendingTouchEvents = null;
 	stopWebScroll?.();
+	stopThemeWatch?.();
+	stopThemeWatch = undefined;
 	carouselBindings.destroy();
+	if (context) setCanvasThemeColors(context.canvas, null);
 	engine?.destroy();
 	engine = null;
 	context = null;

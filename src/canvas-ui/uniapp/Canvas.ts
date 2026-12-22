@@ -12,7 +12,10 @@ import {
     type VNode as VueVNode,
 } from 'vue';
 import { CanvasEngine } from '../engine';
+import { DEFAULT_FONT_FAMILY, setCanvasThemeColors } from '../components/draw-utils';
 import NativeDatePicker from './NativeDatePicker.uvue';
+import NativeTextControl from './NativeTextControl.uvue';
+import NativeVideo from './NativeVideo.uvue';
 import type {
     AccessibleControl,
     CanvasEventTarget,
@@ -38,6 +41,7 @@ import { createHitSnapshot, type ComponentGuideSnapshotEntry } from '../engine/h
 import { renderUniAppGuides } from './guides';
 import { reuseVirtualGrids } from '../engine/vnodes';
 import { createUniCarouselBindings } from './carousel-bindings';
+import { resolveUniThemePalette, subscribeUniThemeChange } from './theme';
 import { createUniVideoEvents } from './video-events';
 import type { VNode } from '../types';
 import type { SceneNode } from '../scene';
@@ -171,6 +175,7 @@ export const Canvas = defineComponent({
         const instance = getCurrentInstance();
         const canvasRef = ref<unknown>(null);
         let stopWebScroll: (() => void) | undefined;
+        let stopThemeWatch: (() => void) | undefined;
         const miniProgramCanvas = isUniMiniProgram();
         const canvasId = `web-canvas-ui-${++nextCanvasId}`;
         const activePointers = new Set<number>();
@@ -444,6 +449,7 @@ export const Canvas = defineComponent({
         };
 
         const destroyEngine = () => {
+            if (context) setCanvasThemeColors(context.canvas, null);
             engine?.destroy();
             engine = null;
             unregisterImageProvider?.();
@@ -546,6 +552,7 @@ export const Canvas = defineComponent({
                 },
             );
             engine.setStaticCacheEnabled(props.staticCache);
+            setCanvasThemeColors(canvas, resolveUniThemePalette(props.class));
             engine.update(renderedTree);
             engineTree = renderedTree;
             carouselBindings.sync(renderedTree);
@@ -584,8 +591,15 @@ export const Canvas = defineComponent({
             requestRender: () => engine?.requestRender(),
         } satisfies UniAppCanvasHandle);
 
+        const syncTheme = () => {
+            if (!context) return;
+            setCanvasThemeColors(context.canvas, resolveUniThemePalette(props.class));
+            engine?.requestRender();
+        };
+
         onMounted(() => {
             stopWebScroll = nativeEvents.observeWebScroll(instance?.proxy?.$el);
+            stopThemeWatch = subscribeUniThemeChange(syncTheme);
             mounted = true;
             if (miniProgramCanvas) {
                 console.error(
@@ -619,6 +633,11 @@ export const Canvas = defineComponent({
             { flush: 'post' },
         );
         watch(
+            () => props.class,
+            () => syncTheme(),
+            { flush: 'post' },
+        );
+        watch(
             () => props.staticCache,
             (enabled) => engine?.setStaticCacheEnabled(enabled),
             { flush: 'post' },
@@ -639,6 +658,8 @@ export const Canvas = defineComponent({
         );
         onBeforeUnmount(() => {
             stopWebScroll?.();
+            stopThemeWatch?.();
+            stopThemeWatch = undefined;
             mounted = false;
             unregisterMessageHost?.();
             unregisterMessageHost = undefined;
@@ -740,7 +761,7 @@ export const Canvas = defineComponent({
                                   backgroundColor: '#fff',
                                   color: '#333',
                                   fontSize: '14px',
-                                  fontFamily: 'sans-serif',
+                                  fontFamily: DEFAULT_FONT_FAMILY,
                                   boxShadow: 'inset 0 -1px #e3e7ed',
                                   boxSizing: 'border-box',
                                   zIndex: (control.layout.popupLayer ?? 0) + 1,
@@ -918,7 +939,7 @@ export const Canvas = defineComponent({
                             ? props.onPausedChange as (paused: boolean) => void
                             : undefined,
                     };
-                    return h('video', {
+                    return h(NativeVideo, {
                         key: entry.id,
                         id: entry.id,
                         src: entry.src,
@@ -926,8 +947,9 @@ export const Canvas = defineComponent({
                         autoplay: props.paused === false || props.autoplay === true,
                         muted: typeof props.muted === 'boolean' ? props.muted : true,
                         loop: props.loop === true,
-                        'object-fit': props.objectFit ?? 'contain',
-                        style: {
+                        objectFit:
+                            typeof props.objectFit === 'string' ? props.objectFit : 'contain',
+                        overlayStyle: {
                             position: 'absolute',
                             left: '0',
                             top: '0',
@@ -943,16 +965,13 @@ export const Canvas = defineComponent({
                         onEnded: () => videoEvents.ended(video),
                         onTimeupdate: (event: {
                             detail?: { currentTime?: number; duration?: number };
-                        }) => {
-                            videoEvents.time(video, event);
-                        },
+                        }) => videoEvents.time(video, event),
                         onLoadedmetadata: (event: {
                             detail?: { width?: number; height?: number; duration?: number };
                         }) => videoEvents.metadata(video, event),
                         onProgress: () => videoEvents.progress(video),
-                        onError: (event: { detail?: { errMsg?: string } }) => {
-                            videoEvents.error(video, event);
-                        },
+                        onError: (event: { detail?: { errMsg?: string } }) =>
+                            videoEvents.error(video, event),
                     });
                 }) ?? [];
             void inputRevision.value;
@@ -1020,6 +1039,7 @@ export const Canvas = defineComponent({
                     start: 'minDate' in entry.props ? entry.props.minDate : undefined,
                     end: 'maxDate' in entry.props ? entry.props.maxDate : undefined,
                     disabled: entry.props.disabled ?? false,
+                    height: entry.layout.height,
                     'aria-label': entry.props.ariaLabel || entry.props.placeholder || 'Select date',
                     onOpen: () => dateEvents.open(entry.id),
                     onChange: (event: { detail?: { value?: unknown } }) =>
@@ -1034,7 +1054,7 @@ export const Canvas = defineComponent({
                         height: `${entry.layout.height}px`,
                         transform: `matrix(${entry.layout.transform.join(',')})`,
                         transformOrigin: '0 0',
-                        zIndex: entry.layout.popupLayer ?? 1,
+                        zIndex: 100 + (entry.layout.popupLayer ?? 0),
                     },
                 });
             }
@@ -1044,38 +1064,12 @@ export const Canvas = defineComponent({
                 _selectionEnd?: number;
                 readOnly?: boolean;
             };
-            const cursor = controlProps.cursorPos ?? -1;
-            const eventProps = {
-                value: entry.props.value ?? entry.props.defaultValue ?? '',
-                disabled: entry.props.disabled ?? false,
-                focus: entry.focus,
-                cursor,
-                selectionStart: cursor,
-                selectionEnd: controlProps._selectionEnd ?? cursor,
-                maxlength: 'maxLength' in entry.props ? entry.props.maxLength : -1,
-                password: 'type' in entry.props ? entry.props.type === 'password' : false,
-                'aria-label': entry.props.ariaLabel || entry.props.placeholder || 'Canvas input',
-                placeholder: entry.props.placeholder ?? '',
-                placeholderStyle: 'color: transparent',
-                onInput: (event: UniNativeInputEvent) => nativeEvents.input(entry.id, event),
-                onFocus: (event: UniNativeInputEvent) => nativeEvents.focus(entry.id, event),
-                onBlur: () => nativeEvents.blur(entry.id),
-                onCompositionstart: () => nativeEvents.compositionStart(entry.id),
-                onCompositionend: (event: UniNativeInputEvent) =>
-                    nativeEvents.compositionEnd(entry.id, event),
-                onClick: (event: UniNativeInputEvent) => nativeEvents.selection(entry.id, event),
-                onKeyup: (event: UniNativeInputEvent) => nativeEvents.selection(entry.id, event),
-                onSelect: (event: UniNativeInputEvent) => nativeEvents.selection(entry.id, event),
-                onScroll: (event: UniNativeInputEvent) => nativeEvents.scroll(entry.id, event),
-            };
-            return h(multiline ? 'textarea' : 'input', {
+            return h(NativeTextControl, {
                 key: entry.id,
-                class: multiline ? 'canvas-ui-native-textarea' : undefined,
-                'data-canvas-input-id': multiline ? entry.id : undefined,
-                ...eventProps,
+                entry,
+                multiline,
                 disabled: entry.props.disabled || controlProps.readOnly === true,
-                'adjust-position': true,
-                style: {
+                overlayStyle: {
                     // Keep this reset before overlayTextStyle; its inline padding is the
                     // Canvas measurement contract described by overlayTextStyle.
                     padding: '0',
@@ -1112,6 +1106,16 @@ export const Canvas = defineComponent({
                           }
                         : {}),
                 },
+                onInput: (event: UniNativeInputEvent) => nativeEvents.input(entry.id, event),
+                onFocus: (event: UniNativeInputEvent) => nativeEvents.focus(entry.id, event),
+                onBlur: () => nativeEvents.blur(entry.id),
+                onCompositionstart: () => nativeEvents.compositionStart(entry.id),
+                onCompositionend: (event: UniNativeInputEvent) =>
+                    nativeEvents.compositionEnd(entry.id, event),
+                onClick: (event: UniNativeInputEvent) => nativeEvents.selection(entry.id, event),
+                onKeyup: (event: UniNativeInputEvent) => nativeEvents.selection(entry.id, event),
+                onSelect: (event: UniNativeInputEvent) => nativeEvents.selection(entry.id, event),
+                onScroll: (event: UniNativeInputEvent) => nativeEvents.scroll(entry.id, event),
             });
         }
     },

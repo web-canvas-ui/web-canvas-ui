@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { roundRectPath, number, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, number, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export type PopupPlacement = 'top' | 'bottom' | 'left' | 'right';
@@ -49,7 +49,7 @@ export function drawPopupContent(
     context.fill();
     if (tooltip) {
         context.fillStyle = themeColor(context, '--canvas-ui-tooltip-color', '#fff');
-        context.font = '14px sans-serif';
+        context.font = canvasFont(14);
         context.textBaseline = 'middle';
         props._tooltipLines?.forEach((line, index) => {
             context.fillText(line, 8, 17 + index * 18);

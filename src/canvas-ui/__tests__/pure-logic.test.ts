@@ -5,6 +5,7 @@ import { dropdownOptionAt, normalizeDropdownOptions } from '../components/Dropdo
 import { carouselControlIndex, carouselIndex } from '../components/Carousel/logic';
 import { sliderValueAt } from '../components/Slider/logic';
 import { overlayTextStyle } from '../input-bridge';
+import { DEFAULT_FONT_FAMILY } from '../components/draw-utils';
 
 describe('toggleCollapseKeys', () => {
     it('adds a new key and toggles it off when already active', () => {
@@ -140,7 +141,7 @@ describe('overlayTextStyle', () => {
     it('falls back to the drawing defaults when nothing is declared', () => {
         const styles = overlayTextStyle({}, false);
         expect(styles.fontSize).toBe('14px');
-        expect(styles.fontFamily).toBe('sans-serif');
+        expect(styles.fontFamily).toBe(DEFAULT_FONT_FAMILY);
         expect(styles.paddingLeft).toBe('8px');
         // A single-line control is vertically centred by the element itself, like the Canvas middle baseline.
         expect(styles.paddingTop).toBeUndefined();
@@ -158,7 +159,7 @@ describe('overlayTextStyle', () => {
     it('tolerates a datePicker, which declares neither padding nor fontFamily', () => {
         expect(overlayTextStyle({ value: '2024-01-02' }, false)).toMatchObject({
             paddingLeft: '8px',
-            fontFamily: 'sans-serif',
+            fontFamily: DEFAULT_FONT_FAMILY,
         });
     });
 });

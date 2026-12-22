@@ -1,4 +1,12 @@
-import { Component, ElementRef, Input, ViewChild, isDevMode } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  Input,
+  NgZone,
+  ViewChild,
+  isDevMode,
+} from '@angular/core';
 import type {
   AfterContentChecked,
   AfterViewInit,
@@ -42,7 +50,6 @@ let nextGridCacheToken = 1;
         [style.width]="'100%'"
         [style.height]="'100%'"
         (pointerdown)="pointerDown($event)"
-        (pointermove)="pointerMove($event)"
         (pointerleave)="pointerLeave($event)"
         (pointerup)="pointerUp($event)"
         (pointercancel)="pointerCancel($event)"
@@ -88,10 +95,20 @@ export class Canvas
     { revision: number; nodes: VNode[] }
   >();
   private appliedStyleKeys = new Set<string>();
+  private readonly zone: NgZone;
+  private readonly changeDetector: ChangeDetectorRef;
+
+  constructor(zone: NgZone, changeDetector: ChangeDetectorRef) {
+    this.zone = zone;
+    this.changeDetector = changeDetector;
+  }
 
   ngAfterViewInit(): void {
     this.initialized = true;
     this.applyContainerStyle();
+    this.zone.runOutsideAngular(() => {
+      this.canvasRef?.nativeElement.addEventListener('pointermove', this.handlePointerMove);
+    });
     this.initializeEngine();
   }
 
@@ -112,6 +129,7 @@ export class Canvas
 
   ngOnDestroy(): void {
     this.initialized = false;
+    this.canvasRef?.nativeElement.removeEventListener('pointermove', this.handlePointerMove);
     this.disposeEngine();
   }
 
@@ -159,6 +177,17 @@ export class Canvas
     const normalized = this.normalizePointerEvent(event);
     if (normalized) this.engine?.pointerMove(normalized);
   }
+
+  private readonly handlePointerMove = (event: PointerEvent): void => {
+    if (event.buttons !== 0 || this.onEvent) {
+      this.zone.run(() => {
+        this.pointerMove(event);
+        this.changeDetector.markForCheck();
+      });
+    } else {
+      this.pointerMove(event);
+    }
+  };
 
   pointerLeave(event: PointerEvent): void {
     this.engine?.pointerLeave(event.pointerType);

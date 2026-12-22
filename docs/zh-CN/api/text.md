@@ -17,7 +17,7 @@ React Native 使用原生文字覆盖层，并采用相同的行距和容器行�
 | `width`          | `number`                                                          |               — | 最大行宽；超出后自动换行。中文等宽字符也会按测量宽度换行。                                          |
 | `height`         | `number`                                                          |               — | 未设置 `maxLines` 时，用于计算可显示的行数。                                                        |
 | `maxLines`       | `number`                                                          |               — | 最大显示行数；最后一行超出部分以省略号截断。                                                        |
-| `fontFamily`     | `string`                                                          |  `"sans-serif"` | 字体族。                                                                                            |
+| `fontFamily`     | `string`                                                          | 系统字体栈 | 字体族。默认优先使用 `system-ui`，并回退到平台字体。                                                  |
 | `fontWeight`     | `'normal' \| 'bold'`                                              |      `'normal'` | 字体粗细。                                                                                          |
 | `color`          | `string`                                                          | 主题 / `"#333"` | 字体颜色。                                                                                          |
 | `textDecoration` | `'none' \| 'underline' \| 'line-through' \| 'overline' \| 组合值` |        `'none'` | 文本装饰线：无、下划线、删除线、上划线或组合；组合时按 `underline overline line-through` 顺序填写。 |

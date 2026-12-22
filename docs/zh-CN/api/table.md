@@ -63,7 +63,7 @@ function Example() {
 | `width`、`height`        | `number`                                             | 必填，正的有限尺寸。                                                                                        |
 | `columns`                | `TableColumn[]`                                      | 必填；列 key 唯一，宽度为正的有限数；可选 `renderCell(value, row, rowIndex)` 返回文本或自定义 Canvas 组件。 |
 | `rows`                   | `{ key: string; [field: string]: TableCellValue }[]` | 必填；行 key 唯一且稳定，数字必须有限；普通单元格值可为空。                                                 |
-| `selectable`             | `boolean`                                            | 显示多选框，默认为 `false`。                                                                                |
+| `selectable`             | `boolean`                                            | 显示多选框，默认为 `false`。选择列固定宽 56 画布单位，计入表格宽度；复选框图形为 16 × 16 画布单位，尺寸不可通过属性调整。 |
 | `selectedRowKeys`        | `string[]`                                           | 受控选中值；保留当前数据中不存在的 key。                                                                    |
 | `defaultSelectedRowKeys` | `string[]`                                           | 非受控选中值的初始值。                                                                                      |
 | `onSelectionChange`      | `(keys: string[]) => void`                           | 返回新的选中 key 数组。                                                                                     |

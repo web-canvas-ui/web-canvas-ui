@@ -2,6 +2,7 @@ import type { CanvasVideoState, TransformProps } from '../../types';
 import { createComponent } from '../shared';
 import { acquireCanvasVideoElement, peekCanvasVideo } from '../../video-assets';
 import {
+    canvasFont,
     roundRectPath,
     drawFitMedia,
     measureTextWidth,
@@ -106,7 +107,7 @@ export function drawVideo(context: CanvasRenderingContext2D, props: VideoDrawPro
         context.fillStyle = '#f5f5f5';
         context.fillRect(0, 0, width, height);
         context.fillStyle = '#666';
-        context.font = '14px sans-serif';
+        context.font = canvasFont(14);
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         context.fillText('Video failed to load', width / 2, height / 2, Math.max(0, width - 16));

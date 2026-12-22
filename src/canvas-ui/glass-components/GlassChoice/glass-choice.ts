@@ -1,7 +1,7 @@
 import type { RadioProps } from '../../components/Radio';
 import type { CheckboxProps } from '../../components/Checkbox';
 import { choiceOptions, optionLayoutWidth } from '../../components/ChoiceGroup';
-import { number, string, themeColor } from '../../components/draw-utils';
+import { canvasFont, number, string, themeColor } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
 import type { GlassSurfaceProps } from '../glass-options';
@@ -29,7 +29,7 @@ function drawGlassChoice(
     let offsetX = 0;
     let offsetY = 0;
     context.save();
-    context.font = `${fontSize}px sans-serif`;
+    context.font = canvasFont(fontSize);
     context.textBaseline = 'middle';
     options.forEach((option, index) => {
         const selected = Array.isArray(props.value)

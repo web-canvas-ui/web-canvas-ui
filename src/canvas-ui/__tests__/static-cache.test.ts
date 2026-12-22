@@ -2325,6 +2325,118 @@ describe('static layer cache', () => {
         });
     });
 
+    it('repaints a linear progress update including its old and new labels', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        context.measureText = (text: string) => measureInk(text);
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'progress',
+                    key: 'progress',
+                    props: { x: 20, y: 200, width: 280, value: 100, showText: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ value: 9 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        const [left, top, width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(left).toBeLessThanOrEqual(20);
+        expect(top).toBeLessThanOrEqual(198);
+        expect(left + width).toBeGreaterThanOrEqual(20 + 280 + 8 + 32);
+        expect(top + height).toBeGreaterThanOrEqual(214);
+        expect(renderer.getLastRenderStats()!.paintPixels).toBeLessThan(800 * 800 * 0.02);
+
+        root.children[0].setProps({ width: 300 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
+    it('falls back for circular progress and unavailable label metrics', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 800;
+        const root = new SceneNode('root');
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        root.syncChildren(
+            [
+                {
+                    type: 'progress',
+                    key: 'progress',
+                    props: { value: 40, showText: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        renderer.render(context, root);
+        root.children[0].setProps({ value: 41 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+
+        root.children[0].setProps({ showText: false });
+        renderer.render(context, root);
+        root.children[0].setProps({ value: 42 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+
+        root.children[0].setProps({ type: 'circle' });
+        renderer.render(context, root);
+        root.children[0].setProps({ value: 43 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
+    it('repaints a slider, progress bar, and shared value text locally together', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 1400;
+        context.measureText = (text: string) => measureInk(text);
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'text',
+                    key: 'text',
+                    props: { x: 16, y: 132, text: 'Volume: 40', _textWidth: 80, _textHeight: 16 },
+                    children: [],
+                },
+                {
+                    type: 'slider',
+                    key: 'slider',
+                    props: { x: 16, y: 164, width: 280, value: 40 },
+                    children: [],
+                },
+                {
+                    type: 'progress',
+                    key: 'progress',
+                    props: { x: 16, y: 352, width: 280, value: 40, showText: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        root.children[0].setProps({ text: 'Volume: 41' });
+        root.children[1].setProps({ value: 41 });
+        root.children[2].setProps({ value: 41 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(renderer.getLastRenderStats()!.paintPixels).toBeLessThan(800 * 1400 * 0.05);
+    });
+
     it('keeps a slider and same-size text update in one partial frame', () => {
         const { context } = makeContext();
         context.canvas.width = 880;

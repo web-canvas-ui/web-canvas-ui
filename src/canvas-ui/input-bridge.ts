@@ -9,6 +9,7 @@ import type {
 import { parseNumberDraft } from './components/InputNumber/logic';
 import { measureTextareaLayout } from './components/Input/textarea-layout';
 import { inputClearBounds } from './components/Input/size';
+import { canvasFont, DEFAULT_FONT_FAMILY } from './components/draw-utils';
 
 interface MountedInput {
     element: HTMLInputElement | HTMLTextAreaElement;
@@ -48,12 +49,12 @@ export function overlayTextStyle(
     props: TextControlProps,
     multiline: boolean,
 ): Record<string, string> {
-    // DatePicker declares neither `padding` nor `fontFamily`; its drawing hard-codes 8px / sans-serif.
+    // DatePicker declares neither `padding` nor `fontFamily`; its drawing hard-codes 8px / default font.
     const padding = 'padding' in props && typeof props.padding === 'number' ? props.padding : 8;
     const fontSize = typeof props.fontSize === 'number' ? props.fontSize : 14;
     const declaredFont =
         'fontFamily' in props && typeof props.fontFamily === 'string' ? props.fontFamily : '';
-    const fontFamily = declaredFont || 'sans-serif';
+    const fontFamily = declaredFont || DEFAULT_FONT_FAMILY;
     return {
         fontFamily,
         fontSize: `${fontSize}px`,
@@ -706,7 +707,7 @@ export class WebInputBridge implements WebInputBridgeContract {
                             ? 'inset 0 -2px #91baff'
                             : 'inset 0 -1px #e3e7ed',
                     padding: '0 8px',
-                    font: '14px sans-serif',
+                    font: canvasFont(14),
                 });
             }
             if (control.kind === 'radio')

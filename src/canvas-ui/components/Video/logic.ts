@@ -4,12 +4,12 @@
  * what the user clicks.
  */
 
-import { number } from '../draw-utils';
+import { canvasFont, number } from '../draw-utils';
 import type { CanvasVideoState } from '../../types';
 
 /** Font of the controls bar's time text; every pass that measures it must share this string so
  *  the text width (and therefore the seek track extent) is identical in draw and hit-test. */
-export const VIDEO_CONTROLS_FONT = '11px sans-serif';
+export const VIDEO_CONTROLS_FONT = canvasFont(11);
 
 const BAR_HEIGHT_MIN = 24;
 const BAR_HEIGHT_MAX = 32;

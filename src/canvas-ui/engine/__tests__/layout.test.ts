@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SceneNode } from '../../scene';
 import type { VNode } from '../../types';
-import { TEXT_LINE_HEIGHT, measureTextWidth } from '../../components/draw-utils';
+import { canvasFont, TEXT_LINE_HEIGHT, measureTextWidth } from '../../components/draw-utils';
 import { prepare, activeCollapseKeys, layoutCollapseNodes } from '../layout';
 import { EngineState } from '../state';
 import { controlSize } from '../nodes';
@@ -228,7 +228,7 @@ describe('prepare · text metrics', () => {
             [],
         );
 
-        expect(out[0].props._textWidth).toBe(measureTextWidth('abc', '10px sans-serif'));
+        expect(out[0].props._textWidth).toBe(measureTextWidth('abc', canvasFont(10)));
         expect(out[0].props._textHeight).toBeCloseTo(10 * TEXT_LINE_HEIGHT);
     });
 });

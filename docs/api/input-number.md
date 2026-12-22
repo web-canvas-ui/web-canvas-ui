@@ -32,7 +32,7 @@ const [quantity, setQuantity] = useState<number | null>(2);
 | `width`                                                               | `number`                     | `200`                   | Width, greater than 24. Height is `fontSize * 1.35 + padding * 2`. |
 | `placeholder`, `ariaLabel`                                            | `string`                     | —                       | Placeholder and accessible input name.                             |
 | `disabled`, `readOnly`                                                | `boolean`                    | `false`                 | Disable the control or prevent editing and stepping.               |
-| `fontSize`, `fontFamily`, `padding`                                   | `number`, `string`, `number` | `14`, `sans-serif`, `8` | Text metrics.                                                      |
+| `fontSize`, `fontFamily`, `padding`                                   | `number`, `string`, `number` | `14`, system font stack, `8` | Text metrics; the default font prioritizes `system-ui` and falls back to platform fonts. |
 | `color`, `bgColor`, `borderColor`, `focusBorderColor`, `borderRadius` | `string` / `number`          | Input theme             | Styling, shared with Input.                                        |
 | `onChange`                                                            | `(value) => void`            | —                       | Called with a number or `null` when the value changes.             |
 | `onFocus`, `onBlur`                                                   | `() => void`                 | —                       | Focus callbacks; normalization precedes `onBlur`.                  |

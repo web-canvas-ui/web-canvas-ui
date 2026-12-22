@@ -2,6 +2,17 @@ export function number(value: unknown, fallback: number): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+export const DEFAULT_FONT_FAMILY =
+    'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, "Noto Sans CJK SC", sans-serif';
+
+export function canvasFont(
+    fontSize: number,
+    fontFamily = DEFAULT_FONT_FAMILY,
+    fontWeight?: number | 'bold',
+): string {
+    return `${fontWeight ? `${fontWeight} ` : ''}${fontSize}px ${fontFamily}`;
+}
+
 export function roundRectPath(
     context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     x: number,
@@ -499,11 +510,22 @@ interface CachedThemeColor {
 let themeGeneration = 0;
 const themeColorCache = new WeakMap<object, Map<string, CachedThemeColor>>();
 const themeCanvasSources = new WeakMap<object, object>();
+const canvasThemeColors = new WeakMap<object, Record<string, string>>();
 const workerThemeColors = new Map<string, string>();
 
 export function setWorkerThemeColors(colors: Record<string, string>): void {
     workerThemeColors.clear();
     for (const [token, value] of Object.entries(colors)) workerThemeColors.set(token, value);
+    invalidateThemeColors();
+}
+
+export function setCanvasThemeColors(canvas: object, colors: Record<string, string> | null): void {
+    const target = themeCanvasSources.get(canvas) ?? canvas;
+    if (colors) {
+        canvasThemeColors.set(target, colors);
+    } else {
+        canvasThemeColors.delete(target);
+    }
     invalidateThemeColors();
 }
 
@@ -529,9 +551,10 @@ export function themeColor(
 ): string {
     const workerColor = workerThemeColors.get(token);
     if (workerColor !== undefined) return workerColor;
-    if (typeof getComputedStyle !== 'function' || !('ownerDocument' in context.canvas))
-        return fallback;
     const canvas = themeCanvasSources.get(context.canvas) ?? context.canvas;
+    const canvasFallback = canvasThemeColors.get(canvas)?.[token] ?? fallback;
+    if (typeof getComputedStyle !== 'function' || !('ownerDocument' in canvas))
+        return canvasFallback;
     let byToken = themeColorCache.get(canvas);
     if (!byToken) {
         byToken = new Map();
@@ -542,7 +565,7 @@ export function themeColor(
     const value =
         getComputedStyle(canvas as Element)
             .getPropertyValue(token)
-            .trim() || fallback;
+            .trim() || canvasFallback;
     byToken.set(token, { generation: themeGeneration, value });
     return value;
 }

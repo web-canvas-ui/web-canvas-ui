@@ -1,5 +1,11 @@
 import type { ButtonProps } from '../../components/Button';
-import { roundRectPath, fitText, number, themeColor } from '../../components/draw-utils';
+import {
+    canvasFont,
+    roundRectPath,
+    fitText,
+    number,
+    themeColor,
+} from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { prepareGlassSurface, refractBackdrop } from './logic';
 import { glassGradient, type GlassSurfaceProps } from '../glass-options';
@@ -203,7 +209,7 @@ export function drawGlassButton(
     }
 
     if (props.text !== undefined && props.text !== '') {
-        context.font = `600 ${number(props.fontSize, 15)}px sans-serif`;
+        context.font = canvasFont(number(props.fontSize, 15), undefined, 600);
         context.textBaseline = 'middle';
         context.textAlign = 'center';
         context.fillStyle = themeColor(destination, '--canvas-ui-text-color', '#1e293b');

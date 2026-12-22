@@ -16,7 +16,7 @@ title: 'Input'
 | `placeholder`      | `string`                                                                    |               `""` | 占位文本。                                         |
 | `type`             | `"text" \| "password" \| "number" \| "email" \| "tel" \| "url" \| "search"` |           `"text"` | 原生输入类型；密码在 Canvas 上显示为圆点。         |
 | `fontSize`         | `number`                                                                    |               `14` | 字号。                                             |
-| `fontFamily`       | `string`                                                                    |     `"sans-serif"` | 字体族。                                           |
+| `fontFamily`       | `string`                                                                    |    系统字体栈 | 字体族。默认优先使用 `system-ui`，并回退到平台字体。 |
 | `color`            | `string`                                                                    |    主题 / `"#333"` | 输入文字颜色。                                     |
 | `bgColor`          | `string`                                                                    |    主题 / `"#fff"` | 背景颜色。                                         |
 | `borderColor`      | `string`                                                                    | 主题 / `"#d9d9d9"` | 普通边框颜色。                                     |

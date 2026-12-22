@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { roundRectPath, fitText, number, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, fitText, number, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface DialogProps extends TransformProps {
@@ -34,7 +34,7 @@ export function drawDialog(context: CanvasRenderingContext2D, props: DialogDrawP
     roundRectPath(context, x, y, width, height, 8);
     context.fill();
     context.fillStyle = themeColor(context, '--canvas-ui-dialog-title-color', '#1f1f1f');
-    context.font = '600 16px sans-serif';
+    context.font = canvasFont(16, undefined, 600);
     context.textBaseline = 'middle';
     context.fillText(
         fitText(context, String(props.title ?? 'Confirm'), Math.max(0, width - 48)),
@@ -90,7 +90,7 @@ function drawDialogButton(
     context.fillStyle = primary
         ? themeColor(context, '--canvas-ui-dialog-confirm-color', '#fff')
         : themeColor(context, '--canvas-ui-dialog-cancel-color', '#333');
-    context.font = '14px sans-serif';
+    context.font = canvasFont(14);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillText(

@@ -32,7 +32,7 @@ const [quantity, setQuantity] = useState<number | null>(2);
 | `width`                                                               | `number`                     | `200`                   | 宽度，须大于 24；高度为 `fontSize * 1.35 + padding * 2`。 |
 | `placeholder`、`ariaLabel`                                            | `string`                     | —                       | 占位文本和无障碍名称。                                    |
 | `disabled`、`readOnly`                                                | `boolean`                    | `false`                 | 禁用控件，或禁止编辑和步进。                              |
-| `fontSize`、`fontFamily`、`padding`                                   | `number`、`string`、`number` | `14`、`sans-serif`、`8` | 字体和内边距。                                            |
+| `fontSize`、`fontFamily`、`padding`                                   | `number`、`string`、`number` | `14`、系统字体栈、`8` | 默认优先使用 `system-ui`，并回退到平台字体。             |
 | `color`、`bgColor`、`borderColor`、`focusBorderColor`、`borderRadius` | `string` / `number`          | Input 主题              | 与 Input 相同的样式属性。                                 |
 | `onChange`                                                            | `(value) => void`            | —                       | 数值变化时调用，传入数字或 `null`。                       |
 | `onFocus`、`onBlur`                                                   | `() => void`                 | —                       | 焦点回调；失焦修正先于 `onBlur`。                         |

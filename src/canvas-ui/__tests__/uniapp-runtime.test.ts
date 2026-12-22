@@ -28,6 +28,8 @@ import { compileVueChildren } from '../uniapp/compile';
 import { getCanvasImage, registerCanvasImageProvider, subscribeCanvasImage } from '../image-assets';
 import { UniAppImageProvider } from '../uniapp/image-assets';
 import { createUniCarouselBindings } from '../uniapp/carousel-bindings';
+import { createUniNativeInputEvents } from '../uniapp/input-events';
+import { withMiniProgramInputFontFamily } from '../uniapp/input-font';
 import { createCarouselController } from '../components/Carousel/controller';
 import { drawImage } from '../components/Image/image';
 import { drawProgress } from '../components/Progress';
@@ -35,7 +37,13 @@ import { drawTabs } from '../components/Tabs';
 import { advanceCarousels } from '../engine/carousel';
 import { EngineState } from '../engine/state';
 import type { EngineCore } from '../engine/state';
-import type { CanvasPointerEvent, InputEvents, InputLayout, TextControlProps } from '../types';
+import type {
+    CanvasPointerEvent,
+    InputEvents,
+    InputLayout,
+    TextControlProps,
+    VNode,
+} from '../types';
 
 afterEach(() => {
     message.destroy();
@@ -1002,17 +1010,28 @@ describe('UniApp runtime adapter', () => {
         );
     });
 
-    it('uses the native image chooser when file selection is unavailable', () => {
+    it('prefers the native image chooser for image filters', () => {
         const chooseImage = vi.fn((options: {
             success(result: { tempFiles: Array<{ path: string; size: number }> }): void;
         }) => options.success({ tempFiles: [{ path: '/tmp/photo.jpg', size: 12 }] }));
-        vi.stubGlobal('uni', { chooseImage });
+        const chooseFile = vi.fn();
+        vi.stubGlobal('uni', { chooseFile, chooseImage });
         const selected = vi.fn();
         new UniInputBridge().pickFiles('image/*', true, selected);
         expect(chooseImage).toHaveBeenCalledWith(expect.objectContaining({ count: 9 }));
+        expect(chooseFile).not.toHaveBeenCalled();
         expect(selected).toHaveBeenCalledWith([
             { path: '/tmp/photo.jpg', name: 'photo.jpg', size: 12, type: 'image/jpeg' },
         ]);
+    });
+
+    it('falls back to chooseFile for image filters when chooseImage is unavailable', () => {
+        const chooseFile = vi.fn();
+        vi.stubGlobal('uni', { chooseFile });
+        new UniInputBridge().pickFiles('image/*', false, vi.fn());
+        expect(chooseFile).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'image', count: 1 }),
+        );
     });
 
     it('passes extension-only filters to uni.chooseFile', () => {
@@ -1157,10 +1176,98 @@ describe('UniApp runtime adapter', () => {
         expect(bridge.entries()[0]).toMatchObject({
             id: 'input:test',
             focus: true,
+            focusRequested: true,
             props: { value: 'updated' },
+        });
+        bridge.didBlur('input:test');
+        expect(bridge.entries()[0]).toMatchObject({
+            focus: false,
+            focusRequested: false,
         });
         expect(changes).toContainEqual({ value: 'after', cursor: 5 });
         dispose();
         expect(bridge.entries()).toEqual([]);
+    });
+
+    it('does not turn a native user focus into a programmatic focus request', () => {
+        const bridge = new UniInputBridge();
+        const layout = {
+            width: 120,
+            height: 32,
+            transform: [1, 0, 0, 1, 10, 20],
+            visible: true,
+        } as InputLayout;
+        bridge.mount('input:test', { value: 'text' } as TextControlProps, layout, {
+            input: () => {},
+            selection: () => {},
+            focus: () => {},
+            blur: () => {},
+            scroll: () => {},
+        });
+
+        bridge.didFocus('input:test');
+
+        expect(bridge.entry('input:test')).toMatchObject({
+            focus: true,
+            focusRequested: false,
+        });
+    });
+
+    it('falls back to a valid caret position when the native input reports an invalid cursor', () => {
+        const bridge = new UniInputBridge();
+        const layout = {
+            width: 120,
+            height: 32,
+            transform: [1, 0, 0, 1, 10, 20],
+            visible: true,
+        } as InputLayout;
+        bridge.mount('input:test', { value: '' } as TextControlProps, layout, {
+            input: () => {},
+            selection: () => {},
+            focus: () => {},
+            blur: () => {},
+            scroll: () => {},
+        });
+        const nativeEvents = createUniNativeInputEvents(() => bridge);
+
+        nativeEvents.input('input:test', {
+            detail: { value: '1', cursor: 0 },
+            target: { selectionStart: 0, selectionEnd: 0 },
+        });
+        expect(bridge.entry('input:test')?.props.cursorPos).toBe(1);
+        expect(bridge.entry('input:test')?.props._selectionEnd).toBe(1);
+
+        nativeEvents.input('input:test', { detail: { value: '1', cursor: -1 } });
+        expect(bridge.entry('input:test')?.props.cursorPos).toBe(1);
+
+        nativeEvents.input('input:test', {
+            detail: { value: '12', cursor: -1 },
+            target: { selectionStart: 1, selectionEnd: 1 },
+        });
+        expect(bridge.entry('input:test')?.props.cursorPos).toBe(1);
+
+        nativeEvents.input('input:test', { detail: { value: '123', cursor: 9 } });
+        expect(bridge.entry('input:test')?.props.cursorPos).toBe(3);
+    });
+
+    it('uses a shared Latin font for unconfigured Mini Program text inputs', () => {
+        const input: VNode = {
+            type: 'input',
+            key: null,
+            props: { value: '1' },
+            children: [],
+        };
+        const customInput: VNode = {
+            ...input,
+            type: 'textarea',
+            props: { fontFamily: 'A custom font' },
+        };
+        const text: VNode = { ...input, type: 'text', props: {}, children: [] };
+
+        expect(withMiniProgramInputFontFamily([input, customInput, text])).toEqual([
+            { ...input, props: { value: '1', fontFamily: 'Arial, sans-serif' } },
+            customInput,
+            text,
+        ]);
     });
 });

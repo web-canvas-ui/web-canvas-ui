@@ -1,6 +1,14 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { roundRectPath, number, string, themeColor, verticalScrollbarWidth } from '../draw-utils';
+import {
+    canvasFont,
+    DEFAULT_FONT_FAMILY,
+    roundRectPath,
+    number,
+    string,
+    themeColor,
+    verticalScrollbarWidth,
+} from '../draw-utils';
 import { createComponent } from '../shared';
 import { measureTextareaLayout, type TextareaLayoutSnapshot } from './textarea-layout';
 import { inputClearBounds, textInputHeight } from './size';
@@ -93,7 +101,7 @@ export function drawInput(
     );
     context.clip();
     const fontSize = number(props.fontSize, 14);
-    context.font = `${fontSize}px ${string(props.fontFamily, 'sans-serif')}`;
+    context.font = canvasFont(fontSize, string(props.fontFamily, DEFAULT_FONT_FAMILY));
     context.textBaseline = multiline ? 'top' : 'middle';
     context.fillStyle = value
         ? string(props.color, themeColor(context, '--canvas-ui-input-color', '#333'))

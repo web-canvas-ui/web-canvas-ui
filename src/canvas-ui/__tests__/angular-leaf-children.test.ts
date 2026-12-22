@@ -38,15 +38,100 @@ const canvasModule = loadAngularFile(canvasSource, {
     './node-directives': directives,
     '../components/shared': { isButtonKind },
 });
-const Canvas = canvasModule.Canvas as new () => {
+const Canvas = canvasModule.Canvas as new (
+    zone: Pick<angular.NgZone, 'run' | 'runOutsideAngular'>,
+    changeDetector: Pick<angular.ChangeDetectorRef, 'markForCheck'>,
+) => {
     compileFrom: (parent: ParentNode) => VNode[];
 };
+const zone = {
+    run: <T>(fn: () => T): T => fn(),
+    runOutsideAngular: <T>(fn: () => T): T => fn(),
+};
+const changeDetector = { markForCheck: vi.fn() };
 const { Button, Group, Rect, Text } = directives as Record<
     'Button' | 'Group' | 'Rect' | 'Text',
     new (ref: angular.ElementRef<HTMLElement>) => { text?: string }
 >;
 
+describe('Angular pointer movement', () => {
+    it('avoids change detection for hover while retaining drag and event callbacks', () => {
+        const run = vi.fn();
+        const runOutsideAngular = vi.fn();
+        const markForCheck = vi.fn();
+        const testZone = {
+            run: <T>(fn: () => T): T => {
+                run();
+                return fn();
+            },
+            runOutsideAngular: <T>(fn: () => T): T => {
+                runOutsideAngular();
+                return fn();
+            },
+        };
+        const canvas = new Canvas(testZone, { markForCheck }) as unknown as {
+            canvasRef: { nativeElement: EventTarget };
+            initializeEngine(): void;
+            disposeEngine(): void;
+            applyContainerStyle(): void;
+            pointerMove(event: Event): void;
+            onEvent?: () => void;
+            ngAfterViewInit(): void;
+            ngOnDestroy(): void;
+        };
+        const element = new EventTarget();
+        canvas.canvasRef = { nativeElement: element };
+        canvas.initializeEngine = vi.fn();
+        canvas.disposeEngine = vi.fn();
+        canvas.applyContainerStyle = vi.fn();
+        canvas.pointerMove = vi.fn();
+        canvas.ngAfterViewInit();
+        expect(runOutsideAngular).toHaveBeenCalledOnce();
+
+        const hover = Object.assign(new Event('pointermove'), { buttons: 0 });
+        element.dispatchEvent(hover);
+        expect(canvas.pointerMove).toHaveBeenCalledWith(hover);
+        expect(run).not.toHaveBeenCalled();
+        expect(markForCheck).not.toHaveBeenCalled();
+
+        const drag = Object.assign(new Event('pointermove'), { buttons: 1 });
+        element.dispatchEvent(drag);
+        expect(canvas.pointerMove).toHaveBeenCalledWith(drag);
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(markForCheck).toHaveBeenCalledTimes(1);
+
+        canvas.onEvent = vi.fn();
+        element.dispatchEvent(hover);
+        expect(run).toHaveBeenCalledTimes(2);
+        expect(markForCheck).toHaveBeenCalledTimes(2);
+
+        canvas.ngOnDestroy();
+        element.dispatchEvent(hover);
+        expect(canvas.pointerMove).toHaveBeenCalledTimes(3);
+    });
+});
+
 describe('Angular leaf click bindings', () => {
+    it('forwards assigned inputs, including falsy values and later updates', () => {
+        const Directive = directives.Rect as new (ref: angular.ElementRef<HTMLElement>) => {
+            key?: string | number;
+            width?: number;
+            visible?: boolean;
+            color?: string;
+            getProps(): Record<string, unknown>;
+        };
+        const rect = new Directive(new angular.ElementRef({} as HTMLElement));
+        rect.key = 0;
+        rect.width = 0;
+        rect.visible = false;
+        rect.color = '';
+        expect(rect.getProps()).toMatchObject({ key: '0', width: 0, visible: false, color: '' });
+        rect.width = 12;
+        rect.color = undefined;
+        expect(rect.getProps()).toMatchObject({ width: 12, visible: false });
+        expect(rect.getProps()).not.toHaveProperty('color');
+    });
+
     it('passes the Table compact input through to its props', () => {
         const Table = directives.Table as new (ref: angular.ElementRef<HTMLElement>) => {
             compact?: boolean;
@@ -91,6 +176,8 @@ interface TestNode {
     nodeType: number;
     nodeValue?: string;
     childNodes?: TestNode[];
+    parentNode?: TestNode;
+    readonly textContent?: string;
 }
 
 function text(value: string): TestNode {
@@ -102,7 +189,17 @@ function comment(): TestNode {
 }
 
 function element(...childNodes: TestNode[]): TestNode {
-    return { nodeType: 1, childNodes };
+    const node: TestNode = {
+        nodeType: 1,
+        childNodes,
+        get textContent() {
+            return this.childNodes
+                ?.map((child) => child.nodeValue ?? child.textContent ?? '')
+                .join('');
+        },
+    };
+    for (const child of childNodes) child.parentNode = node;
+    return node;
 }
 
 function attach<T>(node: TestNode, Directive: new (ref: angular.ElementRef<HTMLElement>) => T): T {
@@ -110,7 +207,7 @@ function attach<T>(node: TestNode, Directive: new (ref: angular.ElementRef<HTMLE
 }
 
 function compile(parent: TestNode): VNode[] {
-    return new Canvas().compileFrom(parent as unknown as ParentNode);
+    return new Canvas(zone, changeDetector).compileFrom(parent as unknown as ParentNode);
 }
 
 describe('Angular leaf children', () => {
@@ -122,6 +219,7 @@ describe('Angular leaf children', () => {
         const gridNode = element();
         const textNode = element();
         gridNode.childNodes = [textNode];
+        textNode.parentNode = gridNode;
         const Grid = directives.Grid as new (ref: angular.ElementRef<HTMLElement>) => {
             virtual: boolean;
         };
@@ -130,7 +228,7 @@ describe('Angular leaf children', () => {
         const label = attach(textNode, Text);
         label.text = 'first';
         const update = vi.fn();
-        const canvas = new Canvas() as unknown as {
+        const canvas = new Canvas(zone, changeDetector) as unknown as {
             engine: { update: typeof update };
             sourceRef: { nativeElement: TestNode };
             ngAfterContentChecked(): void;
@@ -142,6 +240,7 @@ describe('Angular leaf children', () => {
         canvas.ngAfterContentChecked();
         expect((update.mock.lastCall?.[0] as VNode[])[0]).toBe(first);
         label.text = 'second';
+        (label as typeof label & { ngOnChanges(): void }).ngOnChanges();
         canvas.ngAfterContentChecked();
         const changed = (update.mock.lastCall?.[0] as VNode[])[0];
         expect(changed.props._gridCacheToken).not.toBe(first.props._gridCacheToken);
@@ -562,8 +661,8 @@ describe('Angular leaf children', () => {
     it('recompiles dynamic text during content checks', () => {
         const dynamic = text('first');
         const node = element(dynamic);
-        attach(node, Button);
-        const canvas = new Canvas() as unknown as {
+        const button = attach(node, Button) as { ngDoCheck(): void };
+        const canvas = new Canvas(zone, changeDetector) as unknown as {
             sourceRef: angular.ElementRef<HTMLElement>;
             engine: { update: (children: VNode[]) => void };
             ngAfterContentChecked: () => void;
@@ -571,8 +670,10 @@ describe('Angular leaf children', () => {
         const update = vi.fn();
         canvas.sourceRef = new angular.ElementRef(element(node) as unknown as HTMLElement);
         canvas.engine = { update };
+        button.ngDoCheck();
         canvas.ngAfterContentChecked();
         dynamic.nodeValue = 'second';
+        button.ngDoCheck();
         canvas.ngAfterContentChecked();
         expect(update.mock.calls[0][0][0].props.text).toBe('first');
         expect(update.mock.calls[1][0][0].props.text).toBe('second');

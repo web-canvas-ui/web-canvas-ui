@@ -1,5 +1,6 @@
 import { nextTick } from 'vue';
 import { measureTextareaLayout } from '../components/Input/textarea-layout';
+import { DEFAULT_FONT_FAMILY } from '../components/draw-utils';
 import type { TextControlProps } from '../types';
 import type { UniInputBridge } from './runtime';
 
@@ -19,6 +20,11 @@ export interface UniNativeInputEvent {
     };
 }
 
+function validCursor(cursor: number | null | undefined, length: number): number | undefined {
+    if (typeof cursor !== 'number' || !Number.isFinite(cursor) || cursor < 0) return undefined;
+    return Math.min(Math.trunc(cursor), length);
+}
+
 export function createUniNativeInputEvents(
     getBridge: () => UniInputBridge | null,
     syncEntries: () => void = () => {},
@@ -32,8 +38,18 @@ export function createUniNativeInputEvents(
             return;
         }
         const bridge = getBridge();
-        const cursor = event.detail?.cursor ?? event.target?.selectionStart ?? value.length;
-        const end = event.target?.selectionEnd ?? cursor;
+        const reportedCursor =
+            validCursor(event.detail?.cursor, value.length) ??
+            validCursor(event.target?.selectionStart, value.length);
+        const previousValue = String(
+            bridge?.entry(id)?.props.value ?? bridge?.entry(id)?.props.defaultValue ?? '',
+        );
+        const insertedFirstText =
+            reportedCursor === 0 && previousValue.length === 0 && value.length > 0;
+        const cursor = insertedFirstText ? value.length : (reportedCursor ?? value.length);
+        const end = insertedFirstText
+            ? cursor
+            : (validCursor(event.target?.selectionEnd, value.length) ?? cursor);
         bridge?.input(id, value, cursor);
         bridge?.selection(id, cursor, end);
         syncEntries();
@@ -47,11 +63,18 @@ export function createUniNativeInputEvents(
             const bridge = getBridge();
             syncWebNativeInput(bridge, id, event);
             const target = event.target;
-            if (typeof target?.selectionStart === 'number')
+            const value = String(
+                target?.value ??
+                    bridge?.entry(id)?.props.value ??
+                    bridge?.entry(id)?.props.defaultValue ??
+                    '',
+            );
+            const cursor = validCursor(target?.selectionStart, value.length);
+            if (cursor !== undefined)
                 bridge?.selection(
                     id,
-                    target.selectionStart,
-                    target.selectionEnd ?? target.selectionStart,
+                    cursor,
+                    validCursor(target?.selectionEnd, value.length) ?? cursor,
                 );
         },
         focus: (id: string, event: UniNativeInputEvent = {}) => {
@@ -163,7 +186,7 @@ export function syncUniInputScroll(
     const fontFamily =
         'fontFamily' in control && typeof control.fontFamily === 'string'
             ? control.fontFamily
-            : 'sans-serif';
+            : DEFAULT_FONT_FAMILY;
     const padding =
         'padding' in control && typeof control.padding === 'number' ? control.padding : 8;
     const width = Math.max(1, clientWidth - padding * 2);

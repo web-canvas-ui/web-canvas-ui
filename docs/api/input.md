@@ -16,7 +16,7 @@ Single-line input. The control's appearance is painted onto the Canvas.
 | `placeholder`      | `string`                                                                    |                `""` | Placeholder text.                                                       |
 | `type`             | `"text" \| "password" \| "number" \| "email" \| "tel" \| "url" \| "search"` |            `"text"` | Native input type. Password content is shown as dots on the Canvas.     |
 | `fontSize`         | `number`                                                                    |                `14` | Font size.                                                              |
-| `fontFamily`       | `string`                                                                    |      `"sans-serif"` | Font family.                                                            |
+| `fontFamily`       | `string`                                                                    | system font stack | Font family. The default prioritizes `system-ui` and falls back to platform fonts. |
 | `color`            | `string`                                                                    |    theme / `"#333"` | Input text color.                                                       |
 | `bgColor`          | `string`                                                                    |    theme / `"#fff"` | Background color.                                                       |
 | `borderColor`      | `string`                                                                    | theme / `"#d9d9d9"` | Normal border color.                                                    |

@@ -1,6 +1,6 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
 import { drawIcon, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 
@@ -70,7 +70,7 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
     const iconSize = number(props.iconSize, Math.round(fontSize * 1.1));
     const gap = 6;
 
-    context.font = `${fontSize}px sans-serif`;
+    context.font = canvasFont(fontSize);
     context.textBaseline = 'middle';
     context.textAlign = 'left';
     const fittedLabel = fitText(context, label, Math.max(0, width - 12 - iconSize - gap));
@@ -91,7 +91,7 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
     context.fillText(fittedLabel, cursorX, centerY);
 
     const files = props.value ?? [];
-    context.font = '13px sans-serif';
+    context.font = canvasFont(13);
     context.textAlign = 'left';
     for (const [index, file] of files.entries()) {
         const rowY = height + index * UPLOAD_ROW_HEIGHT;

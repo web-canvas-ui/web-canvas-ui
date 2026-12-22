@@ -1,6 +1,13 @@
 import type { SceneNode } from '../../scene';
 import type { TransformProps } from '../../types';
-import { roundRectPath, fitText, measureLines, number, themeColor } from '../draw-utils';
+import {
+    canvasFont,
+    roundRectPath,
+    fitText,
+    measureLines,
+    number,
+    themeColor,
+} from '../draw-utils';
 import { drawIcon } from '../Icon';
 import { createComponent } from '../shared';
 
@@ -128,10 +135,10 @@ export function drawAlert(context: CanvasRenderingContext2D, props: AlertProps):
     context.fillStyle = themeColor(context, '--canvas-ui-alert-color', '#333333');
     context.textBaseline = 'top';
     context.textAlign = 'left';
-    context.font = '600 14px sans-serif';
+    context.font = canvasFont(14, undefined, 600);
     if (textWidth > 0) context.fillText(fitText(context, props.title, textWidth), 40, 13);
     if (props.description && textWidth > 0) {
-        context.font = '13px sans-serif';
+        context.font = canvasFont(13);
         const lines = Math.floor(Math.max(0, height - 38) / 17);
         if (lines > 0) {
             measureLines(

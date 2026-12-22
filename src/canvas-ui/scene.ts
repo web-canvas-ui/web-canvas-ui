@@ -211,6 +211,7 @@ function isPaintOnlyProp(type: SceneNode['type'], key: string): boolean {
                 isSwitchKind(type) ||
                 isRadioKind(type) ||
                 isCheckboxKind(type) ||
+                type === 'progress' ||
                 type === 'glassTabs'))
     );
 }

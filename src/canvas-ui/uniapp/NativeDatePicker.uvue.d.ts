@@ -5,6 +5,7 @@ declare const NativeDatePicker: DefineComponent<{
     start?: string;
     end?: string;
     disabled: boolean;
+    height: number;
 }>;
 
 export default NativeDatePicker;

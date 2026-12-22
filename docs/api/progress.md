@@ -9,6 +9,8 @@ title: 'Progress'
 Draws non-interactive linear or circular progress. `value` is clamped between `min` and `max`.
 React Native uses the same modes, range, colors, and percentage display.
 
+With Canvas `staticCache` enabled, linear progress value updates can repaint locally when safe. Circular progress and unsafe updates still fall back to a full canvas redraw.
+
 | Prop                                 | Type                 |                                    Default | Description                                                                                                                       |
 | ------------------------------------ | -------------------- | -----------------------------------------: | --------------------------------------------------------------------------------------------------------------------------------- |
 | `value`                              | `number`             |                                   Required | Current progress value.                                                                                                           |

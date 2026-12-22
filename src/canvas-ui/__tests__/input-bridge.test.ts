@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebInputBridge } from '../input-bridge';
 import * as textareaLayout from '../components/Input/textarea-layout';
+import { canvasFont } from '../components/draw-utils';
 import type { AccessibilitySnapshot, InputEvents } from '../types';
 
 class TestInput extends EventTarget {
@@ -349,7 +350,7 @@ describe('input bridge', () => {
             );
             expect(reported).toHaveBeenLastCalledWith({
                 text: 'abc-def',
-                font: '24px sans-serif',
+                font: canvasFont(24),
                 width: 184,
                 cursor: 0,
                 layout,
@@ -359,7 +360,7 @@ describe('input bridge', () => {
             element.dispatchEvent(new Event('input'));
             expect(reported).toHaveBeenLastCalledWith({
                 text: 'abc-def-ghi',
-                font: '24px sans-serif',
+                font: canvasFont(24),
                 width: 169,
                 cursor: 0,
                 layout,
