@@ -157,6 +157,7 @@ export interface HitSnapshot {
     revision: number;
     entries: HitSnapshotEntry[];
     scrollRegions?: Array<readonly [number, number, number, number]>;
+    touchSliderRegions?: Array<readonly [number, number, number, number]>;
     componentGuides?: ComponentGuideSnapshotEntry[];
 }
 
@@ -544,6 +545,7 @@ export function createHitSnapshot(scene: SceneNode, includeComponentGuides = fal
     const hitIndex = getHitIndex(scene);
     const entries: HitSnapshotEntry[] = [];
     const scrollRegions: Array<readonly [number, number, number, number]> = [];
+    const touchSliderRegions: Array<readonly [number, number, number, number]> = [];
     for (const candidate of hitIndex.byNode.values()) {
         if (
             hitIndex.modal &&
@@ -583,6 +585,8 @@ export function createHitSnapshot(scene: SceneNode, includeComponentGuides = fal
         }
         const key = candidate.node.props._key;
         const bounds = visibleCandidateBounds(candidate);
+        if (bounds && isSliderKind(candidate.node.type) && candidate.node.props.disabled !== true)
+            touchSliderRegions.push([bounds.left, bounds.top, bounds.right, bounds.bottom]);
         if (typeof key !== 'string' || !bounds) continue;
         const cursor = hitCursor(candidate.node);
         entries.push({
@@ -606,6 +610,7 @@ export function createHitSnapshot(scene: SceneNode, includeComponentGuides = fal
         revision: hitIndex.revision,
         entries,
         scrollRegions,
+        touchSliderRegions,
         ...(includeComponentGuides ? { componentGuides: createComponentGuideSnapshot(scene) } : {}),
     };
 }

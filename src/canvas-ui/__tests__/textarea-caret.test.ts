@@ -59,8 +59,25 @@ function caretOf(props: InputDrawProps): {
 const BASE: InputDrawProps = { width: 68, rows: 7, padding: 8, fontSize: 10 };
 // 68 - 2 * 8 = 52 of usable width, 5px per glyph -> ten characters per line.
 const LINE_HEIGHT = 10 * 1.35;
+const CARET_INSET = (LINE_HEIGHT - 10) / 2;
+const BASELINE_FROM_CARET = 8;
 
 describe('single-line input caret', () => {
+    it('aligns text and placeholder with the centered native input baseline', () => {
+        const { context, lines } = makeContext();
+        vi.spyOn(context, 'measureText').mockReturnValue({
+            width: 20,
+            fontBoundingBoxAscent: 24,
+            fontBoundingBoxDescent: 6,
+        } as TextMetrics);
+        drawInput(context, { fontSize: 24, padding: 8, value: 'text', _scrollLeft: 3 });
+        drawInput(context, { fontSize: 24, padding: 8, placeholder: 'placeholder' });
+        const baseline = (24 * 1.35 + 16) / 2 + (24 - 6) / 2;
+        expect(context.textBaseline).toBe('alphabetic');
+        expect(lines[0]).toEqual({ text: 'text', x: 5, y: baseline });
+        expect(lines[1]).toEqual({ text: 'placeholder', x: 8, y: baseline });
+    });
+
     it('draws the clear icon slightly inside the right edge', () => {
         const { context, lines } = makeContext();
         drawInput(context, { width: 200, value: 'Ada', clearable: true, borderRadius: 16 });
@@ -151,6 +168,19 @@ describe('single-line input caret', () => {
 });
 
 describe('textarea caret', () => {
+    it('aligns the text baseline with the native line box using font metrics', () => {
+        const { context, lines } = makeContext();
+        vi.spyOn(context, 'measureText').mockReturnValue({
+            width: 20,
+            fontBoundingBoxAscent: 24,
+            fontBoundingBoxDescent: 6,
+        } as TextMetrics);
+        drawInput(context, { fontSize: 24, padding: 8, value: 'first\nsecond' }, true);
+        expect(context.textBaseline).toBe('alphabetic');
+        expect(lines[0].y).toBeCloseTo(8 + (32.4 - 30) / 2 + 24);
+        expect(lines[1].y - lines[0].y).toBeCloseTo(32.4);
+    });
+
     it('uses the browser layout in a worker and rejects snapshots for outdated text or width', () => {
         const layout = {
             lines: [
@@ -235,7 +265,7 @@ describe('textarea caret', () => {
                 cursorPos: 12,
             });
             expect(lines.map((line) => line.text)).toEqual(['中文', 'english', '中文', 'english']);
-            expect(caret).toEqual([18, 48.25, 1, 10]);
+            expect(caret).toEqual([18, 48.25 + CARET_INSET, 1, 10]);
         } finally {
             layout.mockRestore();
         }
@@ -243,9 +273,11 @@ describe('textarea caret', () => {
 
     it('follows hard line breaks down the box', () => {
         const props = { ...BASE, value: 'aa\nbb\ncc' };
-        expect(caretOf({ ...props, cursorPos: 0 }).caret?.[1]).toBe(8);
-        expect(caretOf({ ...props, cursorPos: 3 }).caret?.[1]).toBe(8 + LINE_HEIGHT);
-        expect(caretOf({ ...props, cursorPos: 9 }).caret?.[1]).toBe(8 + 2 * LINE_HEIGHT);
+        expect(caretOf({ ...props, cursorPos: 0 }).caret?.[1]).toBe(8 + CARET_INSET);
+        expect(caretOf({ ...props, cursorPos: 3 }).caret?.[1]).toBe(8 + LINE_HEIGHT + CARET_INSET);
+        expect(caretOf({ ...props, cursorPos: 9 }).caret?.[1]).toBe(
+            8 + 2 * LINE_HEIGHT + CARET_INSET,
+        );
     });
 
     it('paints the caret on the line the text itself was wrapped onto', () => {
@@ -257,7 +289,7 @@ describe('textarea caret', () => {
             const charactersPerLine = 10;
             const row = Math.floor(cursorPos / charactersPerLine);
             expect(caret).toBeDefined();
-            expect(caret?.[1]).toBe(lines[row]?.y);
+            expect(caret?.[1]).toBeCloseTo(lines[row].y - BASELINE_FROM_CARET);
             expect(caret?.[0]).toBe(8 + (cursorPos % charactersPerLine) * 5);
         }
     });
@@ -272,8 +304,8 @@ describe('textarea caret', () => {
         };
         const { caret, lines } = caretOf(props);
         // Line 4 is the line the offset sits on, and both it and the caret carry the scroll offset.
-        expect(caret?.[1]).toBe(lines[4]?.y);
-        expect(caret?.[1]).toBe(8 + 4 * LINE_HEIGHT - 30);
+        expect(caret?.[1]).toBeCloseTo(lines[4].y - BASELINE_FROM_CARET);
+        expect(caret?.[1]).toBe(8 + 4 * LINE_HEIGHT - 30 + CARET_INSET);
     });
 
     it('keeps the caret off the box once it is scrolled out of view', () => {
@@ -290,16 +322,18 @@ describe('textarea caret', () => {
         const props = { ...BASE, value: 'aaa aaa aaaa' };
         const { caret, lines } = caretOf({ ...props, cursorPos: 10 });
         expect(lines.map((line) => line.text)).toEqual(['aaa aaa aa', 'aa']);
-        expect(caret?.[1]).toBe(lines[1]?.y);
+        expect(caret?.[1]).toBeCloseTo(lines[1].y - BASELINE_FROM_CARET);
         expect(caret?.[0]).toBe(8);
-        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[1]).toBe(lines[0]?.y);
+        expect(caretOf({ ...props, cursorPos: 8 }).caret?.[1]).toBeCloseTo(
+            lines[0].y - BASELINE_FROM_CARET,
+        );
         expect(caretOf({ ...props, cursorPos: 8 }).caret?.[0]).toBe(48);
     });
 
     it('uses the remaining space after a hyphen before wrapping', () => {
         const { lines, caret } = caretOf({ ...BASE, value: '12345-12345', cursorPos: 10 });
         expect(lines.map((line) => line.text)).toEqual(['12345-1234', '5']);
-        expect(caret?.[1]).toBe(lines[1]?.y);
+        expect(caret?.[1]).toBeCloseTo(lines[1].y - BASELINE_FROM_CARET);
         expect(caret?.[0]).toBe(8);
     });
 
@@ -320,19 +354,19 @@ describe('textarea caret', () => {
             'a'.repeat(8),
             'a'.repeat(4),
         ]);
-        expect(caret?.[1]).toBe(lines[1]?.y);
+        expect(caret?.[1]).toBeCloseTo(lines[1].y - BASELINE_FROM_CARET);
         expect(caret?.[0]).toBe(8 + 1 * 5);
     });
 
     it('places the caret around consecutive hard breaks on the right line', () => {
         const props = { ...BASE, value: 'a\n\nb' };
         // Before the first newline: end of line 1, not the empty line below it.
-        expect(caretOf({ ...props, cursorPos: 1 }).caret?.[1]).toBe(8);
+        expect(caretOf({ ...props, cursorPos: 1 }).caret?.[1]).toBe(8 + CARET_INSET);
         // Between the two newlines: the empty line.
-        expect(caretOf({ ...props, cursorPos: 2 }).caret?.[1]).toBe(8 + LINE_HEIGHT);
+        expect(caretOf({ ...props, cursorPos: 2 }).caret?.[1]).toBe(8 + LINE_HEIGHT + CARET_INSET);
         // After the second newline: start of line 3.
         const third = caretOf({ ...props, cursorPos: 3 });
-        expect(third.caret?.[1]).toBe(8 + 2 * LINE_HEIGHT);
+        expect(third.caret?.[1]).toBe(8 + 2 * LINE_HEIGHT + CARET_INSET);
         expect(third.caret?.[0]).toBe(8);
     });
 });

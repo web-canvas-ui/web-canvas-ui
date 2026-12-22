@@ -348,6 +348,23 @@ describe('findHit', () => {
 });
 
 describe('createHitSnapshot', () => {
+    it('exports touch regions for enabled sliders, including unkeyed sliders', () => {
+        const scene = root();
+        link(
+            scene,
+            new SceneNode('slider', { x: 10, y: 20, width: 100, height: 20 }),
+            new SceneNode('glassSlider', { x: 10, y: 50, width: 100, height: 20 }),
+            new SceneNode('slider', { x: 10, y: 80, width: 100, height: 20, disabled: true }),
+        );
+        const regions = createHitSnapshot(scene).touchSliderRegions ?? [];
+        expect(regions).toHaveLength(2);
+        expect(regions[0][0]).toBeCloseTo(10);
+        expect(regions[0][1]).toBeCloseTo(20);
+        expect(regions[0][2]).toBeCloseTo(110);
+        expect(regions[0][3]).toBeCloseTo(40);
+        expect(regions[1][1]).toBeCloseTo(50);
+    });
+
     it('exports scrollable dropdown popup bounds for synchronous wheel handling', () => {
         const scene = root();
         const dropdown = new SceneNode('dropdown', {

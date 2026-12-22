@@ -102,11 +102,16 @@ export function drawInput(
     context.clip();
     const fontSize = number(props.fontSize, 14);
     context.font = canvasFont(fontSize, string(props.fontFamily, DEFAULT_FONT_FAMILY));
-    context.textBaseline = multiline ? 'top' : 'middle';
+    context.textBaseline = 'alphabetic';
     context.fillStyle = value
         ? string(props.color, themeColor(context, '--canvas-ui-input-color', '#333'))
         : themeColor(context, '--canvas-ui-input-placeholder-color', '#999');
     const lineHeight = fontSize * 1.35;
+    const fontMetrics = context.measureText('Mg');
+    const fontAscent = fontMetrics.fontBoundingBoxAscent ?? fontSize * 0.8;
+    const fontDescent = fontMetrics.fontBoundingBoxDescent ?? fontSize * 0.2;
+    // Center the font box in the native control's line box before positioning its baseline.
+    const lineBaseline = (lineHeight - fontAscent - fontDescent) / 2 + fontAscent;
     // The text being drawn is really the transparent DOM element's text, and that element wraps at
     // its own content width: as soon as the value overflows, its vertical scrollbar takes room away
     // from the text. Wrapping a few pixels wider here breaks the same paragraph at other words, and
@@ -189,13 +194,17 @@ export function drawInput(
                     context.fillText(
                         segment.text,
                         padding + segment.x,
-                        padding + line.y - scrollTop,
+                        padding + line.y + lineBaseline - scrollTop,
                     );
                 });
             });
         } else {
             lines.forEach((line, index) => {
-                context.fillText(line, padding, padding + index * lineHeight - scrollTop);
+                context.fillText(
+                    line,
+                    padding,
+                    padding + index * lineHeight + lineBaseline - scrollTop,
+                );
             });
         }
         if (contentHeight > height + 4)
@@ -204,7 +213,7 @@ export function drawInput(
         context.fillText(
             text || placeholder,
             padding - Math.max(0, number(props._scrollLeft, 0)),
-            height / 2,
+            height / 2 + (fontAscent - fontDescent) / 2,
         );
     }
 
@@ -250,6 +259,7 @@ export function drawInput(
             cursorWidth = context.measureText(text.slice(0, cursorPosition)).width;
             cursorY = (height - fontSize) / 2;
         }
+        if (multiline) cursorY += (lineHeight - fontSize) / 2;
         context.fillStyle = string(
             props.color,
             themeColor(context, '--canvas-ui-input-color', '#333'),

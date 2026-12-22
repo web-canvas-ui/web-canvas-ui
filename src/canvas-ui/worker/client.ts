@@ -210,6 +210,7 @@ export class WorkerCanvasEngine {
         this.worker = new Worker(new URL('./runtime.ts', import.meta.url), { type: 'module' });
         this.worker.addEventListener('message', this.handleMessage);
         this.worker.addEventListener('error', this.handleError);
+        options.canvas.addEventListener('touchstart', this.handleTouchStart, { passive: false });
         this.post(
             {
                 type: 'init',
@@ -398,6 +399,7 @@ export class WorkerCanvasEngine {
         this.post({ type: 'dispose' });
         this.worker.removeEventListener('message', this.handleMessage);
         this.worker.removeEventListener('error', this.handleError);
+        this.options.canvas.removeEventListener('touchstart', this.handleTouchStart);
         this.themeObserver?.disconnect();
         this.themeObserver = null;
         this.syncPopupListeners(false);
@@ -426,6 +428,22 @@ export class WorkerCanvasEngine {
         this.activeVirtualGridIds.clear();
         this.pointerGestures.clear();
     }
+
+    private readonly handleTouchStart = (event: TouchEvent): void => {
+        if (!event.cancelable) return;
+        const touch = event.changedTouches[0];
+        if (!touch) return;
+        const point = this.canvasPoint(touch.clientX, touch.clientY);
+        if (!point) return;
+        if (
+            this.hitSnapshot.touchSliderRegions?.some(
+                ([left, top, right, bottom]) =>
+                    point.x >= left && point.x <= right && point.y >= top && point.y <= bottom,
+            )
+        ) {
+            event.preventDefault();
+        }
+    };
 
     private sendPointer(
         action: 'down' | 'move' | 'up' | 'cancel',

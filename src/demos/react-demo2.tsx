@@ -151,7 +151,7 @@ function DemoApp() {
     const border = dark ? '#444' : '#e5e5e5';
     const fg = dark ? '#f5f5f5' : '#222';
     const muted = dark ? '#aaa' : '#666';
-    const width = 1400;
+    const width = 1000;
     const height = 6200;
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);

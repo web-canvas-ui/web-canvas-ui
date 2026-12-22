@@ -520,6 +520,12 @@ const onTouchStart = (event: UniTouchEvent) => {
 	const pointer = toPointerEvent(event, false);
 	if (!pointer || !engine) return;
 	const down = () => engine?.pointerDown(pointer);
+	const bounds = event.currentTarget?.getBoundingClientRect?.();
+	if (bounds && bounds.width > 0 && bounds.height > 0) {
+		canvasBounds = { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
+		down();
+		return;
+	}
 	if (pendingTouchEvents) {
 		pendingTouchEvents.push(down);
 		return;

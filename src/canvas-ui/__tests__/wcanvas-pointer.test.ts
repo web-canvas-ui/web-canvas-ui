@@ -46,6 +46,37 @@ const renderer = Vue.createRenderer<HostNode, HostNode>({
     nextSibling: () => null,
 });
 
+const NativeTextControlStub = Vue.defineComponent({
+    props: ['entry', 'multiline', 'disabled', 'overlayStyle'],
+    setup:
+        (props, { attrs }) =>
+        () =>
+            Vue.h(props.multiline ? 'textarea' : 'input', {
+                ...attrs,
+                value: props.entry.props.value ?? props.entry.props.defaultValue ?? '',
+                disabled: props.disabled,
+                style: props.overlayStyle,
+            }),
+});
+
+const NativeVideoStub = Vue.defineComponent({
+    props: ['id', 'src', 'controls', 'autoplay', 'muted', 'loop', 'objectFit', 'overlayStyle'],
+    setup:
+        (props, { attrs }) =>
+        () =>
+            Vue.h('video', {
+                ...attrs,
+                id: props.id,
+                src: props.src,
+                controls: props.controls,
+                autoplay: props.autoplay,
+                muted: props.muted,
+                loop: props.loop,
+                'object-fit': props.objectFit,
+                style: props.overlayStyle,
+            }),
+});
+
 afterEach(() => {
     vi.unstubAllGlobals();
 });
@@ -256,7 +287,20 @@ describe('WCanvas browser pointer events', () => {
                             onCancel: () => emit('cancel'),
                         }),
             }),
-            './runtime': { createWCanvasId, UniInputBridge, getUniPixelRatio: () => 1 },
+            './NativeTextControl.uvue': NativeTextControlStub,
+            './NativeVideo.uvue': NativeVideoStub,
+            './input-font': { withMiniProgramInputFontFamily: (nodes: unknown[]) => nodes },
+            './runtime': {
+                createWCanvasId,
+                getTouchPoint: (event: { touches?: unknown[] }) => event.touches?.[0],
+                touchCoordinates: (point: { clientX: number; clientY: number }) => ({
+                    x: point.clientX,
+                    y: point.clientY,
+                }),
+                getUniPixelRatio: () => 1,
+                isUniMiniProgram: () => false,
+                UniInputBridge,
+            },
         };
         const componentModule = { exports: {} as { default?: Vue.Component } };
         new Function('require', 'module', 'exports', js)(
@@ -595,6 +639,9 @@ describe('WCanvas browser pointer events', () => {
                 subscribeUniThemeChange: () => () => {},
             },
             './NativeDatePicker.uvue': Vue.defineComponent({}),
+            './NativeTextControl.uvue': NativeTextControlStub,
+            './NativeVideo.uvue': NativeVideoStub,
+            './input-font': { withMiniProgramInputFontFamily: (nodes: unknown[]) => nodes },
             './runtime': {
                 createWCanvasId,
                 getTouchPoint: (event: { touches?: unknown[] }) => event.touches?.[0],
@@ -603,6 +650,7 @@ describe('WCanvas browser pointer events', () => {
                     y: point.clientY,
                 }),
                 getUniPixelRatio: () => 1,
+                isUniMiniProgram: () => false,
                 UniInputBridge: FakeInputBridge,
             },
         };
@@ -705,6 +753,30 @@ describe('WCanvas browser pointer events', () => {
         expect(pointerDown.mock.calls[1][0].currentTarget.getBoundingClientRect()).toEqual({
             left: 50,
             top: 60,
+            width: 320,
+            height: 180,
+        });
+        const webTouch = {
+            ...touch,
+            currentTarget: {
+                getBoundingClientRect: () =>
+                    Object.create({
+                        left: 100,
+                        top: 200,
+                        width: 320,
+                        height: 180,
+                    }),
+            },
+        };
+        (canvas.props.onTouchstart as (event: unknown) => void)(webTouch);
+        (canvas.props.onTouchmove as (event: unknown) => void)(webTouch);
+        (canvas.props.onTouchend as (event: unknown) => void)(webTouch);
+        expect(pointerDown).toHaveBeenCalledTimes(3);
+        expect(pointerMove).toHaveBeenCalledTimes(3);
+        expect(pointerUp).toHaveBeenCalledTimes(3);
+        expect(pointerDown.mock.calls[2][0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 100,
+            top: 200,
             width: 320,
             height: 180,
         });

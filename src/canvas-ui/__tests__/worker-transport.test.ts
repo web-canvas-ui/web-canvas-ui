@@ -223,7 +223,7 @@ function mediaFixture(
     });
     const overlay = Object.assign(new MockElement(), { ownerDocument: document });
     const surface = { width: 100, height: 100, getContext: () => ({ setTransform: vi.fn() }) };
-    const canvas = {
+    const canvas = Object.assign(new MockElement(), {
         width: 100,
         height: 100,
         style: { cursor: '' },
@@ -236,7 +236,7 @@ function mediaFixture(
         }),
         getContext: () => ({}),
         transferControlToOffscreen: () => surface,
-    };
+    });
     vi.stubGlobal('document', document);
     vi.stubGlobal('HTMLImageElement', MockImage);
     vi.stubGlobal(
@@ -1266,6 +1266,7 @@ describe('worker component transport', () => {
             scrollTop,
             maxScroll,
         });
+
         const wheel = (deltaY: number) => {
             const preventDefault = vi.fn();
             engine.wheel({
@@ -1307,6 +1308,35 @@ describe('worker component transport', () => {
         expect(wheel(10)).not.toHaveBeenCalled();
         expect(wheel(-10)).toHaveBeenCalledOnce();
         engine.destroy();
+    });
+
+    it('prevents native touch panning only when pressing an enabled slider', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        worker.emit({
+            type: 'hit-snapshot',
+            snapshot: {
+                revision: 1,
+                entries: [],
+                touchSliderRegions: [
+                    [10, 10, 40, 30],
+                    [10, 50, 40, 70],
+                ],
+            },
+        });
+        const touchStart = (clientX: number, clientY: number) => {
+            const event = new Event('touchstart', { cancelable: true });
+            Object.defineProperty(event, 'changedTouches', {
+                value: [{ clientX, clientY }],
+            });
+            canvas.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        expect(touchStart(20, 20)).toBe(true);
+        expect(touchStart(20, 60)).toBe(true);
+        expect(touchStart(60, 20)).toBe(false);
+        expect(touchStart(50, 50)).toBe(false);
+        engine.destroy();
+        expect(touchStart(20, 20)).toBe(false);
     });
 
     it('prevents page scrolling while the pointer is over a scrollable dropdown popup', () => {
@@ -1790,12 +1820,12 @@ describe('worker component transport', () => {
                     ? { width: 0, height: 0, getContext: () => context }
                     : new MockElement(),
         });
-        const canvas = {
+        const canvas = Object.assign(new MockElement(), {
             style: { cursor: '' },
             ownerDocument: document,
             getContext: () => ({}),
             transferControlToOffscreen: () => ({ getContext: getWorkerContext }),
-        };
+        });
         const overlay = Object.assign(new MockElement(), { ownerDocument: document });
         vi.stubGlobal('self', scope);
         vi.stubGlobal('ImageBitmap', MockBitmap);
