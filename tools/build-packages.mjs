@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, '..');
 const source = join(root, 'src', 'canvas-ui');
 const output = join(root, 'dist', 'packages');
 const angularTools = join(root, 'tools', 'angular-build');
-const stage = join(angularTools, '.stage');
+const stage = join(angularTools, `.stage-${process.pid}`);
 const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const frameworks = ['react', 'vue', 'svelte', 'angular', 'uniapp'];
 
@@ -33,6 +33,7 @@ function stageSource(framework) {
         'glass-components',
         'engine',
         ...(framework === 'uniapp' ? [] : ['worker']),
+        'web',
         framework,
     ]) {
         cpSync(join(source, name), join(target, name), {
@@ -156,10 +157,10 @@ function manifest(framework) {
             'README.md',
             'theme.css',
             ...(svelte
-                ? ['svelte', 'components', 'glass-components', 'engine', 'worker', '*.d.ts']
+                ? ['svelte', 'components', 'glass-components', 'engine', 'worker', 'web', '*.d.ts']
                 : ['assets']),
             ...(framework === 'uniapp'
-                ? ['uniapp', 'components', 'glass-components', 'engine', '*.d.ts']
+                ? ['uniapp', 'components', 'glass-components', 'engine', 'web', '*.d.ts']
                 : []),
         ],
         sideEffects: ['*.css'],
@@ -259,6 +260,7 @@ try {
                             apis: join(input, 'apis.ts'),
                         };
             if (angular) {
+                cpSync(join(input, 'web'), join(compiled, 'web'), { recursive: true });
                 for (const name of ['runtime.ts', 'input-bridge.ts']) {
                     cpSync(join(source, 'worker', name), join(compiled, 'worker', name));
                 }
@@ -297,7 +299,12 @@ try {
             });
             if (framework === 'uniapp') {
                 mkdirSync(join(out, 'uniapp'), { recursive: true });
-                for (const name of ['NativeDatePicker.uvue', 'WCanvas.uvue']) {
+                for (const name of [
+                    'NativeDatePicker.uvue',
+                    'NativeTextControl.uvue',
+                    'NativeVideo.uvue',
+                    'WCanvas.uvue',
+                ]) {
                     cpSync(join(input, 'uniapp', name), join(out, 'uniapp', name));
                     cpSync(
                         join(input, 'uniapp', `${name}.d.ts`),

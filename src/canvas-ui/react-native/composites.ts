@@ -572,6 +572,7 @@ export function expandNativeComposites(
                             textAlign: 'left',
                             _labelPadding: 11 + depth * indent + (icon ? 24 : 0),
                             _labelRightPadding: hasChildren ? 28 : 12,
+                            _textOffsetY: icon ? 1 : undefined,
                             width: metrics.width - 2,
                             height: Math.min(itemHeight, metrics.height - i * itemHeight) - 2,
                             fontSize: menu.fontSize ?? 14,

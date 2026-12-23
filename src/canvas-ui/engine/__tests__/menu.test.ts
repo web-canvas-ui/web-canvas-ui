@@ -225,7 +225,24 @@ describe('Menu recursive navigation', () => {
         });
 
         expect(context.translate).toHaveBeenNthCalledWith(1, 12, 10);
-        expect(context.fillText).toHaveBeenCalledWith('Home', 36, 18);
+        expect(context.fillText).toHaveBeenCalledWith('Home', 36, 19);
+    });
+
+    it('centers menu labels using their measured glyph bounds', () => {
+        const context = drawContext();
+        vi.spyOn(context, 'measureText').mockReturnValue({
+            width: 28,
+            actualBoundingBoxAscent: 10,
+            actualBoundingBoxDescent: 2,
+        } as TextMetrics);
+
+        drawMenu(context, {
+            items: [{ key: 'home', label: 'Home' }],
+            width: 160,
+            height: 36,
+        });
+
+        expect(context.fillText).toHaveBeenCalledWith('Home', 12, 22);
     });
 
     it('ignores unknown icon names without hiding the menu label', () => {

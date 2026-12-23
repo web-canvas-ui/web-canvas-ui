@@ -17,6 +17,13 @@ import {
     CarouselItem,
     Collapse,
     CollapseItem,
+    GlassButton,
+    GlassCard,
+    GlassCheckbox,
+    GlassInput,
+    GlassRadio,
+    GlassSlider,
+    GlassSwitch,
     GlassTabs,
     Grid,
     GridItem,
@@ -59,6 +66,83 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('renders every public glass component with the WeChat offscreen surface', () => {
+        const gradient = { addColorStop: vi.fn() };
+        const createContext = (canvas: { width: number; height: number }) => {
+            const methods = new Map<PropertyKey, ReturnType<typeof vi.fn>>();
+            const context = new Proxy(
+                {
+                    canvas,
+                    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+                    measureText: (text: string) => ({
+                        width: text.length * 8,
+                        actualBoundingBoxAscent: 8,
+                        actualBoundingBoxDescent: 2,
+                    }),
+                    createLinearGradient: () => gradient,
+                    createRadialGradient: () => gradient,
+                },
+                {
+                    get(target, property, receiver) {
+                        if (Reflect.has(target, property))
+                            return Reflect.get(target, property, receiver);
+                        if (!methods.has(property)) methods.set(property, vi.fn());
+                        return methods.get(property);
+                    },
+                },
+            );
+            return context as unknown as CanvasRenderingContext2D;
+        };
+        const createOffscreenCanvas = vi.fn(
+            ({ width, height }: { width: number; height: number }) => {
+                const contextRef: { current?: CanvasRenderingContext2D } = {};
+                const canvas = {
+                    width,
+                    height,
+                    getContext: () => contextRef.current,
+                };
+                contextRef.current = createContext(canvas);
+                return canvas;
+            },
+        );
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin', platform: 'ios' }),
+            createOffscreenCanvas,
+        });
+        vi.stubGlobal('OffscreenCanvas', undefined);
+
+        const context = createContext({ width: 800, height: 600 });
+        const unregister = registerUniGlassSurface(context);
+        const nodes = compileVueChildren([
+            h(GlassButton, { text: 'Button', width: 120, height: 40 }),
+            h(GlassCard, { width: 120, height: 80 }),
+            h(GlassInput, { width: 160, value: 'Input' }),
+            h(GlassSlider, { width: 160, value: 40 }),
+            h(GlassSwitch, { checked: true }),
+            h(GlassTabs, { options: ['Day', 'Week'], value: 'Day' }),
+            h(GlassRadio, { options: ['A', 'B'], value: 'A' }),
+            h(GlassCheckbox, { options: ['A', 'B'], value: ['A'] }),
+        ]);
+        const engine = new CanvasEngine(context, new UniInputBridge());
+        engine.update(nodes);
+
+        expect(engine.scene.children.map((node) => node.type)).toEqual([
+            'glassButton',
+            'glassCard',
+            'glassInput',
+            'glassSlider',
+            'glassSwitch',
+            'glassTabs',
+            'glassRadio',
+            'glassCheckbox',
+        ]);
+        expect(() => engine.renderer.render(context, engine.scene)).not.toThrow();
+        expect(createOffscreenCanvas).toHaveBeenCalledWith({ type: '2d', width: 1, height: 1 });
+
+        engine.destroy();
+        unregister?.();
+    });
+
     it('creates a WeChat offscreen 2D canvas at the requested size', () => {
         const canvas = { width: 17, height: 9 };
         const createOffscreenCanvas = vi.fn(() => canvas);

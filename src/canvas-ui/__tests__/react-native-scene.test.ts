@@ -3012,6 +3012,24 @@ describe('React Native WebGPU scene', () => {
         expect(onSelect).toHaveBeenCalledWith('leaf', leaf);
     });
 
+    it('lowers native menu labels slightly when an icon is present', () => {
+        const roots = compileChildren(
+            React.createElement(Menu, {
+                items: [
+                    { key: 'with-icon', label: 'With icon', icon: 'home' },
+                    { key: 'without-icon', label: 'Without icon' },
+                ],
+            }),
+        );
+        const nodes = expandNativeComposites(roots, new Map(), vi.fn()).nodes;
+        const frame = createNativeCanvasFrame(nodes, 300, 200);
+
+        expect(frame.textLayers.find((layer) => layer.text === 'With icon')?.textOffsetY).toBe(1);
+        expect(
+            frame.textLayers.find((layer) => layer.text === 'Without icon')?.textOffsetY,
+        ).toBeUndefined();
+    });
+
     it('uses the menu palette in native composites while preserving explicit colors', () => {
         const theme = { mode: 'dark', color: 'green' } as const;
         const palette = nativePalette(theme);

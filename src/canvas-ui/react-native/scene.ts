@@ -686,7 +686,12 @@ function createTextLayer(
         numberOfLines:
             lines !== undefined && lines > 0 ? Math.max(1, Math.round(lines)) : undefined,
         lineHeight: textLineHeight,
-        textOffsetY: textLineHeight === undefined ? undefined : -(textLineHeight - fontSize) / 2,
+        textOffsetY:
+            typeof props._textOffsetY === 'number' && Number.isFinite(props._textOffsetY)
+                ? props._textOffsetY
+                : textLineHeight === undefined
+                  ? undefined
+                  : -(textLineHeight - fontSize) / 2,
         ...(node.type === 'text' &&
         (baseline === 'top' ||
             baseline === 'hanging' ||

@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { canvasFont, fitText, number, string, themeColor } from '../draw-utils';
+import { canvasFont, fitText, glyphCenteredY, number, string, themeColor } from '../draw-utils';
 import { drawIcon, ICON_NAMES, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 import { menuMetrics, menuScrollbarMetrics, menuSelectedKeys } from './logic';
@@ -141,14 +141,15 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
             drawIcon(context, { name: iconName, size: 16, color });
             context.restore();
         }
+        const label = fitText(
+            context,
+            row.item.label,
+            Math.max(0, metrics.width - labelX - (row.hasChildren ? 28 : 12) - scrollbarWidth),
+        );
         context.fillText(
-            fitText(
-                context,
-                row.item.label,
-                Math.max(0, metrics.width - labelX - (row.hasChildren ? 28 : 12) - scrollbarWidth),
-            ),
+            label,
             labelX,
-            y + metrics.itemHeight / 2,
+            glyphCenteredY(context, label, y + metrics.itemHeight / 2 + (hasIcon ? 1 : 0)),
         );
     }
 
