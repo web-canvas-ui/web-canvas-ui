@@ -4,6 +4,8 @@ import { menuItemAt, menuSelectedKeys } from '../../components/Menu/logic';
 import { setWorkerThemeColors } from '../../components/draw-utils';
 import { nativePalette } from '../../react-native/theme';
 import { CanvasEngine } from '../../engine';
+import { createUniTouchScroll } from '../../uniapp/touch-scroll';
+import { uniScrollRegions } from '../../uniapp/scroll-regions';
 import { createHitSnapshot } from '../hit-test';
 import type {
     AccessibilitySnapshot,
@@ -196,14 +198,20 @@ describe('Menu recursive navigation', () => {
         });
         const before = createHitSnapshot(test.engine.scene);
         expect(before.scrollRegions).toEqual([]);
+        expect(uniScrollRegions(test.engine.scene)).toEqual([]);
         test.click(24, 18);
         const expanded = createHitSnapshot(test.engine.scene);
         expect(expanded.revision).toBeGreaterThan(before.revision);
         expect(expanded.scrollRegions).toHaveLength(1);
+        expect(uniScrollRegions(test.engine.scene)).toMatchObject([
+            { layout: { width: 240, height: 72 } },
+        ]);
+        expect(uniScrollRegions(test.engine.scene, false)).toHaveLength(0);
         test.click(24, 18);
         const collapsed = createHitSnapshot(test.engine.scene);
         expect(collapsed.revision).toBeGreaterThan(expanded.revision);
         expect(collapsed.scrollRegions).toEqual([]);
+        expect(uniScrollRegions(test.engine.scene)).toEqual([]);
         test.engine.destroy();
     });
 
@@ -365,6 +373,103 @@ describe('Menu recursive navigation', () => {
         test.engine.pointerUp(test.pointer(237, 63));
 
         expect(test.node().props._menuScrollTop).toBe(324);
+    });
+
+    it('supports mini-program content and scrollbar drags without selecting rows', () => {
+        const onSelect = vi.fn();
+        const test = setup({
+            width: 240,
+            height: 72,
+            items: Array.from({ length: 10 }, (_, index) => ({
+                key: `item-${index}`,
+                label: `Item ${index}`,
+            })),
+            onSelect,
+        });
+        const touch = createUniTouchScroll(() => test.engine);
+        const event = (x: number, y: number) => ({
+            ...test.pointer(x, y),
+            pointerType: 'touch',
+        });
+
+        touch.down(event(20, 60));
+        touch.move(event(20, 30));
+        touch.up(event(20, 30));
+        expect(test.node().props._menuScrollTop).toBe(30);
+        expect(onSelect).not.toHaveBeenCalled();
+
+        touch.down(event(237, 9));
+        touch.move(event(237, 63));
+        touch.up(event(237, 63));
+        expect(test.node().props._menuScrollTop).toBe(288);
+        expect(onSelect).not.toHaveBeenCalled();
+
+        touch.down(event(20, 18));
+        touch.up(event(20, 18), true);
+        expect(onSelect).not.toHaveBeenCalled();
+        touch.down(event(20, 18));
+        touch.up(event(20, 18));
+        expect(onSelect).toHaveBeenCalledOnce();
+    });
+
+    it('prevents disabled web touch drags while retaining menu taps', () => {
+        const onSelect = vi.fn();
+        const test = setup({
+            width: 240,
+            height: 72,
+            items: Array.from({ length: 10 }, (_, index) => ({
+                key: `item-${index}`,
+                label: `Item ${index}`,
+            })),
+            onSelect,
+        });
+        const touch = (x: number, y: number) => ({
+            ...test.pointer(x, y),
+            pointerType: 'touch',
+            touchDragEnabled: false,
+        });
+        test.engine.pointerDown(touch(20, 60));
+        test.engine.pointerMove(touch(20, 30));
+        test.engine.pointerUp(touch(20, 30));
+        expect(test.node().props._menuScrollTop).toBe(0);
+        expect(onSelect).not.toHaveBeenCalled();
+        test.engine.pointerDown(touch(20, 18));
+        test.engine.pointerUp(touch(20, 18));
+        expect(onSelect).toHaveBeenCalledOnce();
+    });
+
+    it('respects the uni-app touch switch for menu content and scrollbar', () => {
+        const onSelect = vi.fn();
+        const test = setup({
+            width: 240,
+            height: 72,
+            items: Array.from({ length: 10 }, (_, index) => ({
+                key: `item-${index}`,
+                label: `Item ${index}`,
+            })),
+            onSelect,
+        });
+        const touch = (x: number, y: number, enabled = false) => ({
+            ...test.pointer(x, y),
+            pointerType: 'touch',
+            touchMenuDragEnabled: enabled,
+        });
+        expect(uniScrollRegions(test.engine.scene, false)).toHaveLength(0);
+        expect(uniScrollRegions(test.engine.scene, true)).toHaveLength(1);
+        test.engine.pointerDown(touch(20, 60));
+        test.engine.pointerMove(touch(20, 30));
+        test.engine.pointerUp(touch(20, 30));
+        test.engine.pointerDown(touch(237, 60));
+        test.engine.pointerMove(touch(237, 30));
+        test.engine.pointerUp(touch(237, 30));
+        expect(test.node().props._menuScrollTop).toBe(0);
+        test.engine.pointerDown(touch(20, 18));
+        test.engine.pointerUp(touch(20, 18));
+        expect(onSelect).toHaveBeenCalledOnce();
+        test.engine.pointerDown(touch(20, 60, true));
+        test.engine.pointerMove(touch(20, 30, true));
+        test.engine.pointerUp(touch(20, 30, true));
+        expect(test.node().props._menuScrollTop).toBe(30);
     });
 
     it('rejects duplicate keys in nested menu data', () => {

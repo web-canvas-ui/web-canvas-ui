@@ -12,6 +12,7 @@ import {
     type VNode as VueVNode,
 } from 'vue';
 import { CanvasEngine } from '../engine';
+import { createWebTouch } from '../web/touch';
 import { DEFAULT_FONT_FAMILY, setCanvasThemeColors } from '../components/draw-utils';
 import NativeDatePicker from './NativeDatePicker.uvue';
 import NativeTextControl from './NativeTextControl.uvue';
@@ -49,6 +50,7 @@ import {
     getTouchPoint,
     getUniPixelRatio,
     isUniMiniProgram,
+    isUniNativeTextPlatform,
     touchCoordinates,
     UniInputBridge,
     type CanvasContext,
@@ -138,6 +140,7 @@ export interface UniAppCanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
+    touchEnabled?: boolean;
     showGridGuides?: boolean;
     showComponentBounds?: boolean;
     inputBridge?: WebInputBridge<UniAppFile>;
@@ -161,6 +164,7 @@ export const Canvas = defineComponent({
         ariaLabel: { type: String, default: 'Canvas' },
         accessibility: { type: Boolean, default: false },
         staticCache: { type: Boolean, default: false },
+        touchEnabled: { type: Boolean, default: false },
         showGridGuides: { type: Boolean, default: false },
         showComponentBounds: { type: Boolean, default: false },
         inputBridge: {
@@ -173,10 +177,12 @@ export const Canvas = defineComponent({
     },
     setup(props, { slots, expose }) {
         const instance = getCurrentInstance();
+        const webCanvas = typeof window !== 'undefined' && typeof document !== 'undefined';
         const canvasRef = ref<unknown>(null);
         let stopWebScroll: (() => void) | undefined;
         let stopThemeWatch: (() => void) | undefined;
         const miniProgramCanvas = isUniMiniProgram();
+        const nativeTextControls = isUniNativeTextPlatform();
         const canvasId = `web-canvas-ui-${++nextCanvasId}`;
         const activePointers = new Set<number>();
         const inputRevision = ref(0);
@@ -202,6 +208,8 @@ export const Canvas = defineComponent({
         let canvasBounds = { left: 0, top: 0, width: props.width, height: props.height };
         let context: CanvasRenderingContext2D | null = null;
         let engine: CanvasEngine | null = null;
+        let webTouch: ReturnType<typeof createWebTouch> | null = null;
+        const gesturePointers = new Set<number>();
         let unregisterImageProvider: (() => void) | undefined;
         let mounted = false;
         let renderedTree: ReturnType<typeof compileVueChildren> = [];
@@ -317,7 +325,17 @@ export const Canvas = defineComponent({
         const touchStart = (event: UniTouchEvent, overlay = false) => {
             const normalized = pointerEvent(event, 'touch', false, overlay);
             if (!normalized) return;
-            const down = () => engine?.pointerDown(normalized);
+            const enabled = props.touchEnabled;
+            const down = () => {
+                if (!engine) return;
+                if (webCanvas) normalized.touchDragEnabled = enabled;
+                else normalized.touchMenuDragEnabled = enabled;
+                if (enabled) {
+                    webTouch ??= createWebTouch(engine);
+                    gesturePointers.add(normalized.pointerId);
+                    webTouch.down(normalized);
+                } else engine.pointerDown(normalized);
+            };
             if (pendingTouchEvents) {
                 pendingTouchEvents.push(down);
                 return;
@@ -354,14 +372,30 @@ export const Canvas = defineComponent({
         const touchMove = (event: UniTouchEvent, overlay = false) => {
             const normalized = pointerEvent(event, 'touch', false, overlay);
             if (!normalized) return;
-            const move = () => engine?.pointerMove(normalized);
+            const move = () => {
+                if (webCanvas)
+                    normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
+                else normalized.touchMenuDragEnabled = gesturePointers.has(normalized.pointerId);
+                if (gesturePointers.has(normalized.pointerId)) webTouch?.move(normalized);
+                else engine?.pointerMove(normalized);
+            };
             if (pendingTouchEvents) pendingTouchEvents.push(move);
             else if (touchBoundsReady) move();
         };
         const touchEnd = (event: UniTouchEvent, overlay = false) => {
             const normalized = pointerEvent(event, 'touch', true, overlay);
             const end = () => {
-                if (normalized) engine?.pointerUp(normalized);
+                if (normalized) {
+                    if (webCanvas)
+                        normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
+                    else
+                        normalized.touchMenuDragEnabled = gesturePointers.has(normalized.pointerId);
+                    if (gesturePointers.delete(normalized.pointerId)) webTouch?.up(normalized);
+                    else engine?.pointerUp(normalized);
+                } else {
+                    webTouch?.clear();
+                    gesturePointers.clear();
+                }
                 activePointers.clear();
                 touchBoundsReady = false;
             };
@@ -371,7 +405,18 @@ export const Canvas = defineComponent({
         const touchCancel = (event: UniTouchEvent, overlay = false) => {
             const normalized = pointerEvent(event, 'touch', true, overlay);
             const cancel = () => {
-                if (normalized) engine?.pointerUp(normalized, true);
+                if (normalized) {
+                    if (webCanvas)
+                        normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
+                    else
+                        normalized.touchMenuDragEnabled = gesturePointers.has(normalized.pointerId);
+                    if (gesturePointers.delete(normalized.pointerId))
+                        webTouch?.up(normalized, true);
+                    else engine?.pointerUp(normalized, true);
+                } else {
+                    webTouch?.clear();
+                    gesturePointers.clear();
+                }
                 activePointers.clear();
                 touchBoundsReady = false;
             };
@@ -449,6 +494,9 @@ export const Canvas = defineComponent({
         };
 
         const destroyEngine = () => {
+            webTouch?.clear();
+            webTouch = null;
+            gesturePointers.clear();
             if (context) setCanvasThemeColors(context.canvas, null);
             engine?.destroy();
             engine = null;
@@ -592,6 +640,7 @@ export const Canvas = defineComponent({
         } satisfies UniAppCanvasHandle);
 
         const syncTheme = () => {
+            if (nativeTextControls) inputRevision.value++;
             if (!context) return;
             setCanvasThemeColors(context.canvas, resolveUniThemePalette(props.class));
             engine?.requestRender();
@@ -709,7 +758,7 @@ export const Canvas = defineComponent({
                               key: control.id,
                               value: String(control.value ?? ''),
                               placeholder: control.label,
-                              'aria-label': control.label,
+                              'aria-label': props.accessibility ? control.label : undefined,
                               disabled: control.disabled,
                               focus: true,
                               autofocus: true,
@@ -767,29 +816,40 @@ export const Canvas = defineComponent({
                                   zIndex: (control.layout.popupLayer ?? 0) + 1,
                               },
                           })
-                        : h('button', {
+                        : h(props.accessibility ? 'button' : 'view', {
                               key: control.id,
-                              'aria-label': control.label,
+                              'aria-label': props.accessibility ? control.label : undefined,
                               'aria-checked':
-                                  control.checked === undefined
+                                  !props.accessibility || control.checked === undefined
                                       ? undefined
                                       : String(control.checked),
-                              'aria-disabled': control.disabled ? 'true' : undefined,
-                              'aria-valuemin': control.kind === 'slider' ? control.min : undefined,
-                              'aria-valuemax': control.kind === 'slider' ? control.max : undefined,
+                              'aria-disabled':
+                                  props.accessibility && control.disabled ? 'true' : undefined,
+                              'aria-valuemin':
+                                  props.accessibility && control.kind === 'slider'
+                                      ? control.min
+                                      : undefined,
+                              'aria-valuemax':
+                                  props.accessibility && control.kind === 'slider'
+                                      ? control.max
+                                      : undefined,
                               'aria-valuenow':
-                                  control.kind === 'slider' ? control.value : undefined,
-                              'aria-orientation': control.vertical ? 'vertical' : undefined,
-                              role:
-                                  control.kind === 'switch'
+                                  props.accessibility && control.kind === 'slider'
+                                      ? control.value
+                                      : undefined,
+                              'aria-orientation':
+                                  props.accessibility && control.vertical ? 'vertical' : undefined,
+                              role: props.accessibility
+                                  ? control.kind === 'switch'
                                       ? 'switch'
                                       : control.kind === 'radio'
                                         ? 'radio'
                                         : control.kind === 'slider'
                                           ? 'slider'
-                                          : undefined,
-                              disabled: control.disabled,
-                              onClick: control.activate,
+                                          : undefined
+                                  : undefined,
+                              disabled: props.accessibility ? control.disabled : undefined,
+                              onClick: control.disabled ? undefined : control.activate,
                               onFocus: control.focus,
                               onBlur: () => {
                                   releasePressed(control.id);
@@ -898,7 +958,7 @@ export const Canvas = defineComponent({
                 .dropdownPopups?.map(({ id, layout }) =>
                     h('view', {
                         key: `${id}:popup`,
-                        'aria-hidden': 'true',
+                        'aria-hidden': props.accessibility ? 'true' : undefined,
                         style: {
                             position: 'absolute',
                             left: '0',
@@ -935,9 +995,10 @@ export const Canvas = defineComponent({
                     const video = {
                         entry,
                         layout: { width: videoWidth, height: videoHeight },
-                        onPausedChange: typeof props.onPausedChange === 'function'
-                            ? props.onPausedChange as (paused: boolean) => void
-                            : undefined,
+                        onPausedChange:
+                            typeof props.onPausedChange === 'function'
+                                ? (props.onPausedChange as (paused: boolean) => void)
+                                : undefined,
                     };
                     return h(NativeVideo, {
                         key: entry.id,
@@ -981,11 +1042,12 @@ export const Canvas = defineComponent({
                 id: canvasId,
                 'canvas-id': canvasId,
                 type: '2d',
-                'aria-label': props.ariaLabel,
+                'aria-label': props.accessibility ? props.ariaLabel : undefined,
                 style: {
                     display: 'block',
                     width: `${props.width}px`,
                     height: `${props.height}px`,
+                    touchAction: props.touchEnabled ? 'none' : undefined,
                 },
                 onTouchstart: touchStart,
                 onTouchmove: touchMove,
@@ -1040,7 +1102,9 @@ export const Canvas = defineComponent({
                     end: 'maxDate' in entry.props ? entry.props.maxDate : undefined,
                     disabled: entry.props.disabled ?? false,
                     height: entry.layout.height,
-                    'aria-label': entry.props.ariaLabel || entry.props.placeholder || 'Select date',
+                    'aria-label': props.accessibility
+                        ? entry.props.ariaLabel || entry.props.placeholder || 'Select date'
+                        : undefined,
                     onOpen: () => dateEvents.open(entry.id),
                     onChange: (event: { detail?: { value?: unknown } }) =>
                         dateEvents.change(entry.id, event),
@@ -1064,11 +1128,23 @@ export const Canvas = defineComponent({
                 _selectionEnd?: number;
                 readOnly?: boolean;
             };
+            const palette = nativeTextControls ? resolveUniThemePalette(props.class) : undefined;
+            const textColor = nativeTextControls
+                ? (entry.props.color ?? palette?.['--canvas-ui-input-color'] ?? '#333')
+                : 'transparent';
             return h(NativeTextControl, {
                 key: entry.id,
                 entry,
                 multiline,
+                accessibility: props.accessibility,
                 disabled: entry.props.disabled || controlProps.readOnly === true,
+                ...(nativeTextControls
+                    ? {
+                          cursorColor:
+                              entry.props.color ?? palette?.['--canvas-ui-input-color'] ?? '#333',
+                          placeholderStyle: `color: ${palette?.['--canvas-ui-input-placeholder-color'] ?? '#999'}`,
+                      }
+                    : {}),
                 overlayStyle: {
                     // Keep this reset before overlayTextStyle; its inline padding is the
                     // Canvas measurement contract described by overlayTextStyle.
@@ -1087,9 +1163,9 @@ export const Canvas = defineComponent({
                     border: '0',
                     outline: 'none',
                     backgroundColor: 'transparent',
-                    color: 'transparent',
+                    color: textColor,
                     caretColor: entry.props.color ?? 'var(--canvas-ui-input-color, #333)',
-                    textFillColor: 'transparent',
+                    textFillColor: textColor,
                     opacity: '1',
                     zIndex: entry.layout.popupLayer ?? 1,
                     pointerEvents: 'auto',

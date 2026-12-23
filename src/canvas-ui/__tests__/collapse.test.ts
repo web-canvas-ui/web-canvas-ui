@@ -29,6 +29,21 @@ function makeContext() {
 }
 
 describe('collapse header rendering', () => {
+    it('centers header glyphs without moving the indicator', () => {
+        const { context, calls } = makeContext();
+        context.measureText = vi.fn(
+            () =>
+                ({
+                    width: 40,
+                    actualBoundingBoxAscent: 6,
+                    actualBoundingBoxDescent: 2,
+                }) as TextMetrics,
+        );
+        drawCollapseItem(context, { id: 'one', title: 'Title', _collapseWidth: 120 });
+        expect(calls.fillText).toHaveBeenCalledWith('Title', 16, 22);
+        expect(calls.moveTo).toHaveBeenCalledWith(98, 16);
+    });
+
     it('uses the same default background and border as the native theme', () => {
         const { context, fills, strokes } = makeContext();
         drawCollapseItem(context, { id: 'one', title: 'Title' });

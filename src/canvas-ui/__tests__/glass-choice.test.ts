@@ -3,6 +3,7 @@ import { setWorkerThemeColors } from '../components/draw-utils';
 import { drawGlassRadio, drawGlassCheckbox } from '../glass-components/GlassChoice';
 import { drawGlassButton } from '../glass-components/GlassButton';
 import { drawGlassTabs } from '../glass-components/GlassTabs';
+import { drawChoiceGroup } from '../components/ChoiceGroup';
 
 vi.mock('../glass-components/GlassButton', () => ({ drawGlassButton: vi.fn() }));
 
@@ -12,6 +13,75 @@ afterEach(() => {
 });
 
 describe('glass choice drawing', () => {
+    it.each(['radio', 'checkbox'] as const)(
+        'centers %s labels against the control in both styles and orientations',
+        (kind) => {
+            const context = {
+                canvas: {},
+                save: vi.fn(),
+                restore: vi.fn(),
+                translate: vi.fn(),
+                scale: vi.fn(),
+                beginPath: vi.fn(),
+                roundRect: vi.fn(),
+                arc: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                fill: vi.fn(),
+                stroke: vi.fn(),
+                fillText: vi.fn(),
+                measureText: vi.fn(() => ({
+                    width: 10,
+                    actualBoundingBoxAscent: 6,
+                    actualBoundingBoxDescent: 2,
+                })),
+            } as unknown as CanvasRenderingContext2D;
+            const props = { options: ['A', 'B'], direction: 'vertical' as const };
+
+            drawChoiceGroup(context, props, kind);
+            expect(context.fillText).toHaveBeenNthCalledWith(1, 'A', 23, 16);
+            expect(context.fillText).toHaveBeenNthCalledWith(2, 'B', 23, 56);
+            vi.mocked(context.fillText).mockClear();
+            if (kind === 'radio') drawGlassRadio(context, props);
+            else drawGlassCheckbox(context, props);
+            expect(context.fillText).toHaveBeenNthCalledWith(1, 'A', 23, 16);
+            expect(context.fillText).toHaveBeenNthCalledWith(2, 'B', 23, 56);
+
+            vi.mocked(context.fillText).mockClear();
+            drawChoiceGroup(context, { options: ['A', 'B'] }, kind);
+            expect(context.fillText).toHaveBeenNthCalledWith(1, 'A', 23, 16);
+            expect(context.fillText).toHaveBeenNthCalledWith(2, 'B', expect.any(Number), 16);
+            vi.mocked(context.fillText).mockClear();
+            if (kind === 'radio') drawGlassRadio(context, { options: ['A', 'B'] });
+            else drawGlassCheckbox(context, { options: ['A', 'B'] });
+            expect(context.fillText).toHaveBeenNthCalledWith(1, 'A', 23, 16);
+            expect(context.fillText).toHaveBeenNthCalledWith(2, 'B', expect.any(Number), 16);
+
+            context.measureText = vi.fn(() => ({ width: 10 }) as TextMetrics);
+            vi.mocked(context.fillText).mockClear();
+            drawChoiceGroup(context, { options: ['A'] }, kind);
+            expect(context.fillText).toHaveBeenCalledWith('A', 23, 14);
+        },
+    );
+
+    it('centers glass tab glyphs', () => {
+        const context = {
+            canvas: {},
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({
+                width: 10,
+                actualBoundingBoxAscent: 6,
+                actualBoundingBoxDescent: 2,
+            })),
+        } as unknown as CanvasRenderingContext2D;
+        drawGlassTabs(context, { options: ['A', 'B'], value: 'A' });
+        expect(context.fillText).toHaveBeenNthCalledWith(1, 'A', 48, 22);
+        expect(context.fillText).toHaveBeenNthCalledWith(2, 'B', 144, 22);
+    });
+
     it('draws a glass background with the gradient, separate from the selected lens', () => {
         const context = {
             canvas: {},
@@ -98,6 +168,7 @@ describe('glass choice drawing', () => {
             moveTo: vi.fn(),
             lineTo: vi.fn(),
             fillText: vi.fn(),
+            measureText: vi.fn(() => ({ width: 10 })),
             fill: vi.fn(() => fills.push(target.fillStyle)),
             stroke: vi.fn(() => strokes.push(target.strokeStyle)),
         };
@@ -165,6 +236,7 @@ describe('glass choice drawing', () => {
                 moveTo: vi.fn(),
                 lineTo: vi.fn(),
                 fillText: vi.fn(),
+                measureText: vi.fn(() => ({ width: 10 })),
                 fill: vi.fn(() => colors.push(target.fillStyle)),
                 stroke: vi.fn(() => colors.push(target.strokeStyle)),
             };

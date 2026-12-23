@@ -3,6 +3,7 @@ import {
     canvasFont,
     roundRectPath,
     fitText,
+    glyphCenteredY,
     number,
     themeColor,
 } from '../../components/draw-utils';
@@ -216,10 +217,11 @@ export function drawGlassButton(
         context.shadowColor = 'rgba(255, 255, 255, 0.8)';
         context.shadowBlur = 1.5;
         context.shadowOffsetY = 1;
+        const text = fitText(context, String(props.text), Math.max(0, width - 16));
         context.fillText(
-            fitText(context, String(props.text), Math.max(0, width - 16)),
+            text,
             width / 2,
-            height / 2 + (pressed ? 1 : 0),
+            glyphCenteredY(context, text, height / 2) + (pressed ? 1 : 0),
         );
     }
     context.restore();

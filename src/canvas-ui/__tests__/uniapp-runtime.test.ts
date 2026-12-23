@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     getTouchPoint,
     getUniPixelRatio,
+    isUniWeixinGlassSupported,
+    registerUniGlassSurface,
     touchCoordinates,
     UniInputBridge,
     type UniTouchEvent,
@@ -35,6 +37,11 @@ import { drawImage } from '../components/Image/image';
 import { drawProgress } from '../components/Progress';
 import { drawTabs } from '../components/Tabs';
 import { advanceCarousels } from '../engine/carousel';
+import { prepareGlassSurface } from '../glass-components/GlassButton/logic';
+import {
+    createUniOffscreenCanvas,
+    isUniOffscreenCanvasSupported,
+} from '../uniapp/offscreen-canvas';
 import { EngineState } from '../engine/state';
 import type { EngineCore } from '../engine/state';
 import type {
@@ -52,6 +59,109 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('creates a WeChat offscreen 2D canvas at the requested size', () => {
+        const canvas = { width: 17, height: 9 };
+        const createOffscreenCanvas = vi.fn(() => canvas);
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin', platform: 'ios' }),
+            createOffscreenCanvas,
+        });
+
+        expect(isUniOffscreenCanvasSupported()).toBe(true);
+        expect(createUniOffscreenCanvas(17, 9)).toBe(canvas);
+        expect(createOffscreenCanvas).toHaveBeenCalledWith({ type: '2d', width: 17, height: 9 });
+    });
+
+    it('reports an unavailable or unsupported offscreen canvas', () => {
+        vi.stubGlobal('uni', undefined);
+        expect(isUniOffscreenCanvasSupported()).toBe(false);
+        expect(() => createUniOffscreenCanvas(1, 1)).toThrow('unavailable');
+
+        vi.stubGlobal('uni', { getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin' }) });
+        expect(isUniOffscreenCanvasSupported()).toBe(false);
+        expect(() => createUniOffscreenCanvas(1, 1)).toThrow('unavailable');
+
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-alipay' }),
+            createOffscreenCanvas: vi.fn(),
+        });
+        expect(isUniOffscreenCanvasSupported()).toBe(false);
+        expect(() => createUniOffscreenCanvas(1, 1)).toThrow('unavailable');
+    });
+
+    it('reports a missing 2D context in WeChat DevTools', () => {
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin', platform: 'devtools' }),
+            createOffscreenCanvas: () => ({ getContext: () => null }),
+        });
+        expect(() => createUniOffscreenCanvas(1, 1)).toThrow('2D context is unavailable');
+    });
+
+    it('uses the underlying 2D canvas for WeChat DevTools glass surfaces', () => {
+        const layer = { setTransform: vi.fn(), clearRect: vi.fn() };
+        const underlyingCanvas = {
+            width: 1,
+            height: 1,
+            getContext: vi.fn(() => layer),
+        };
+        const createOffscreenCanvas = vi.fn(() => ({
+            getContext: () => ({ canvas: underlyingCanvas }),
+        }));
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin', platform: 'devtools' }),
+            createOffscreenCanvas,
+        });
+        const context = {
+            canvas: {},
+            getTransform: () => ({ a: 1, b: 0, c: 0, d: 1 }),
+        } as CanvasRenderingContext2D;
+        const unregister = registerUniGlassSurface(context);
+        const surface = prepareGlassSurface(context, 120, 40);
+        expect(surface.canvas).toBe(underlyingCanvas);
+        expect(createOffscreenCanvas).toHaveBeenCalledWith({ type: '2d', width: 1, height: 1 });
+        expect(underlyingCanvas.getContext).toHaveBeenCalledWith('2d');
+        unregister?.();
+    });
+
+    it.each(['ios', 'android'])('uses the WeChat offscreen canvas on %s', (platform) => {
+        const layer = { setTransform: vi.fn(), clearRect: vi.fn() };
+        const createOffscreenCanvas = vi.fn(() => ({
+            width: 1,
+            height: 1,
+            getContext: () => layer,
+        }));
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin', platform }),
+            createOffscreenCanvas,
+        });
+        vi.stubGlobal('OffscreenCanvas', undefined);
+        const context = {
+            canvas: {},
+            getTransform: () => ({ a: 1, b: 0, c: 0, d: 1 }),
+        } as CanvasRenderingContext2D;
+        expect(isUniWeixinGlassSupported()).toBe(true);
+        const unregister = registerUniGlassSurface(context);
+        const surface = prepareGlassSurface(context, 120, 40);
+        expect(surface).toMatchObject({ width: 240, height: 80 });
+        expect(surface.canvas).toBe(createOffscreenCanvas.mock.results[0].value);
+        expect(createOffscreenCanvas).toHaveBeenCalledWith({ type: '2d', width: 1, height: 1 });
+        unregister?.();
+        expect(() => prepareGlassSurface(context, 120, 40)).toThrow('OffscreenCanvas');
+    });
+
+    it('does not use the WeChat glass surface factory on Web or other mini programs', () => {
+        const createOffscreenCanvas = vi.fn();
+        for (const uniPlatform of ['web', 'mp-alipay', 'app']) {
+            vi.stubGlobal('uni', {
+                getSystemInfoSync: () => ({ uniPlatform }),
+                createOffscreenCanvas,
+            });
+            expect(isUniWeixinGlassSupported()).toBe(false);
+            expect(registerUniGlassSurface({} as CanvasRenderingContext2D)).toBeUndefined();
+        }
+        expect(createOffscreenCanvas).not.toHaveBeenCalled();
+    });
+
     it.each(['input', 'glassInput'] as const)(
         'exposes the %s clear action without accessibility mode',
         (type) => {
@@ -1213,6 +1323,31 @@ describe('UniApp runtime adapter', () => {
         });
     });
 
+    it('notifies native overlays when an explicit text color is removed', () => {
+        const notify = vi.fn();
+        const bridge = new UniInputBridge(notify);
+        const layout: InputLayout = {
+            width: 120,
+            height: 32,
+            transform: [1, 0, 0, 1, 0, 0],
+            visible: true,
+        };
+        bridge.mount('textarea:test', { value: 'text', color: '#fff' }, layout, {
+            input: () => {},
+            selection: () => {},
+            focus: () => {},
+            blur: () => {},
+            scroll: () => {},
+        });
+        bridge.didFocus('textarea:test');
+        notify.mockClear();
+
+        bridge.update('textarea:test', { value: 'text' }, layout);
+
+        expect(notify).toHaveBeenCalledOnce();
+        expect(bridge.entry('textarea:test')?.props.color).toBeUndefined();
+    });
+
     it('falls back to a valid caret position when the native input reports an invalid cursor', () => {
         const bridge = new UniInputBridge();
         const layout = {
@@ -1270,4 +1405,39 @@ describe('UniApp runtime adapter', () => {
             text,
         ]);
     });
+
+    it.each(['mp-weixin', 'app', 'app-ios'])(
+        'renders input text natively on %s but not on the web',
+        (platform) => {
+            vi.stubGlobal('uni', { getSystemInfoSync: () => ({ uniPlatform: platform }) });
+            const mpBridge = new UniInputBridge();
+            const mpEngine = new CanvasEngine(
+                { canvas: { width: 300, height: 150 } } as CanvasRenderingContext2D,
+                mpBridge,
+            );
+            const controls: VNode[] = [
+                { type: 'textarea', key: null, props: { value: 'Hello world' }, children: [] },
+                { type: 'input', key: null, props: { value: 'hello' }, children: [] },
+                { type: 'glassInput', key: null, props: { value: 'hello' }, children: [] },
+                { type: 'inputNumber', key: null, props: { value: 12 }, children: [] },
+            ];
+            mpEngine.update(controls);
+            expect(mpEngine.scene.children.map((node) => node.props._nativeText)).toEqual([
+                true, true, true, true,
+            ]);
+            mpEngine.destroy();
+
+            vi.stubGlobal('uni', { getSystemInfoSync: () => ({ uniPlatform: 'web' }) });
+            const webBridge = new UniInputBridge();
+            const webEngine = new CanvasEngine(
+                { canvas: { width: 300, height: 150 } } as CanvasRenderingContext2D,
+                webBridge,
+            );
+            webEngine.update(controls);
+            expect(webEngine.scene.children.map((node) => node.props._nativeText)).toEqual([
+                false, false, false, false,
+            ]);
+            webEngine.destroy();
+        },
+    );
 });

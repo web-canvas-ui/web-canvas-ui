@@ -3,6 +3,11 @@ import { createCarouselController } from '../components/Carousel/controller';
 import { createNativeCarouselBindings, NativeCarouselMotion } from '../react-native/carousel';
 import { expandNativeComposites, type CompositeState } from '../react-native/composites';
 import { nativeClipScissor } from '../react-native/damage';
+import {
+    nativeCarouselTouchDelta,
+    nativeCarouselTouchDirection,
+    startNativeCarouselTouch,
+} from '../react-native/touch';
 import { expandNativePagination } from '../react-native/pagination';
 import {
     createNativeCanvasFrame,
@@ -41,6 +46,51 @@ function fixture(props: Record<string, unknown> = {}) {
 }
 
 describe('native carousel', () => {
+    it('collects swipe targets only when touch gestures are enabled', () => {
+        const { node, states, render } = fixture({ autoplay: false });
+        const update = (key: string, patch: CompositeState) =>
+            states.set(key, { ...states.get(key), ...patch });
+        expect(render().touchCarousels).toHaveLength(0);
+        const enabled = expandNativeComposites(
+            [node],
+            states,
+            update,
+            undefined,
+            undefined,
+            undefined,
+            true,
+        );
+        const touch = startNativeCarouselTouch(enabled.touchCarousels, 100, 50, 100, 50, '1');
+        if (!touch) throw new Error('Carousel touch target was not found.');
+        expect(nativeCarouselTouchDirection(touch, 90, 50)).toBeNull();
+        expect(nativeCarouselTouchDirection(touch, 50, 50)).toBe(1);
+        expect(nativeCarouselTouchDirection(touch, 50, 0)).toBeNull();
+        touch.region.step(1);
+        expect(states.get('carousel')?.index).toBe(1);
+    });
+
+    it('respects native carousel transforms, clips, and vertical swipes', () => {
+        const { node, states } = fixture({ vertical: true, autoplay: false });
+        node.transform = [2, 0, 0, 2, 0, 0];
+        node.clip = { x: 0, y: 0, width: 250, height: 200 };
+        const enabled = expandNativeComposites(
+            [node],
+            states,
+            () => {},
+            undefined,
+            undefined,
+            undefined,
+            true,
+        );
+        expect(
+            startNativeCarouselTouch(enabled.touchCarousels, 300, 100, 300, 100, '1'),
+        ).toBeNull();
+        const touch = startNativeCarouselTouch(enabled.touchCarousels, 100, 100, 100, 100, '1');
+        if (!touch) throw new Error('Carousel touch target was not found.');
+        expect(nativeCarouselTouchDelta(touch, 100, 20)).toEqual({ primary: -40, cross: 0 });
+        expect(nativeCarouselTouchDirection(touch, 100, 20)).toBe(1);
+    });
+
     it('slides vertical items along the carousel height', () => {
         const { node, states } = fixture({ vertical: true, height: 100, autoplay: false });
         node.children![0].hidden = false;

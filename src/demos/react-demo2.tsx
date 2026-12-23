@@ -364,6 +364,7 @@ function DemoApp() {
                 height={height}
                 staticCache
                 accessibility={true}
+                touchEnabled={false}
                 onFrame={(time, context) => {
                     const stats = context.renderStats;
                     const samples = performanceSamplesRef.current;

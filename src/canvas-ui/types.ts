@@ -363,6 +363,8 @@ export interface WebInputBridge<
 > {
     readonly deferImageErrors?: boolean;
     readonly nativeEmailCaret?: boolean;
+    readonly nativeTextareaWordWrap?: boolean;
+    readonly nativeTextControls?: boolean;
     readonly requiresFunctionalControls?: boolean;
     mount(
         id: string,
@@ -481,6 +483,7 @@ export interface CanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
+    touchEnabled?: boolean;
     showGridGuides?: boolean;
     showComponentBounds?: boolean;
     onReady?: () => void;
@@ -520,6 +523,8 @@ export interface CanvasPointerEvent {
     clientY: number;
     pointerId: number;
     pointerType?: string;
+    touchDragEnabled?: boolean;
+    touchMenuDragEnabled?: boolean;
     pressure?: number;
     isPrimary?: boolean;
     button?: number;

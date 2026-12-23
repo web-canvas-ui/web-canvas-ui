@@ -1,6 +1,14 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { canvasFont, roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
+import {
+    canvasFont,
+    roundRectPath,
+    fitText,
+    glyphCenteredY,
+    number,
+    string,
+    themeColor,
+} from '../draw-utils';
 import { createComponent } from '../shared';
 import { dropdownMetrics, normalizeDropdownOptions } from './logic';
 
@@ -58,15 +66,13 @@ export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownD
     context.fillStyle = selected
         ? string(props.color, themeColor(context, '--canvas-ui-dropdown-color', '#333'))
         : themeColor(context, '--canvas-ui-dropdown-placeholder-color', '#999');
-    context.fillText(
-        fitText(
-            context,
-            selected?.label ?? string(props.placeholder, 'Select...'),
-            Math.max(0, width - (props.clearable && props.value ? 56 : 34)),
-        ),
-        8,
-        height / 2,
+    const text = fitText(
+        context,
+        selected?.label ?? string(props.placeholder, 'Select...'),
+        Math.max(0, width - (props.clearable && props.value ? 56 : 34)),
     );
+    const textY = glyphCenteredY(context, text, height / 2);
+    context.fillText(text, 8, textY);
     context.fillStyle = string(
         props.color,
         themeColor(context, '--canvas-ui-dropdown-color', '#555'),
@@ -77,7 +83,7 @@ export function drawDropdown(context: CanvasRenderingContext2D, props: DropdownD
     context.lineTo(width - 6, height / 2 - 3);
     context.stroke();
     if (props.clearable && props.value) {
-        context.fillText('×', width - 38, height / 2);
+        context.fillText('×', width - 38, glyphCenteredY(context, '×', height / 2));
     }
 }
 
@@ -99,7 +105,7 @@ export function drawDropdownOptions(
         context.fillStyle = themeColor(context, '--canvas-ui-dropdown-option-background', '#fff');
         context.fillRect(0, top, width, metrics.listHeight);
         context.fillStyle = themeColor(context, '--canvas-ui-dropdown-placeholder-color', '#999');
-        context.fillText('No results', 8, top + height / 2);
+        context.fillText('No results', 8, glyphCenteredY(context, 'No results', top + height / 2));
     }
     const start = Math.floor(metrics.scroll / height);
     const end = Math.min(
@@ -122,11 +128,10 @@ export function drawDropdownOptions(
         context.fillStyle = option.disabled
             ? themeColor(context, '--canvas-ui-dropdown-disabled-color', '#aaa')
             : string(props.color, themeColor(context, '--canvas-ui-dropdown-color', '#333'));
-        context.fillText(
-            fitText(context, option.label, Math.max(0, width - 16)),
-            8,
-            y + height / 2,
-        );
+        const text = fitText(context, option.label, Math.max(0, width - 16));
+        const center = y + height / 2;
+        const textY = glyphCenteredY(context, text, center);
+        context.fillText(text, 8, textY);
     });
     if (metrics.maxScroll > 0) {
         const thumbHeight = Math.min(

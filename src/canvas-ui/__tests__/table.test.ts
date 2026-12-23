@@ -148,6 +148,7 @@ describe('Table', () => {
             roundRect: vi.fn(),
             fill: vi.fn(),
             fillText: vi.fn(),
+            measureText: vi.fn(() => ({ width: 10 })),
         } as unknown as CanvasRenderingContext2D;
         const light = nativePalette({ mode: 'light' });
         const dark = nativePalette({ mode: 'dark' });
@@ -243,6 +244,7 @@ describe('Table', () => {
         const context = {
             canvas: {},
             fillText: vi.fn(),
+            measureText: vi.fn(() => ({ width: 10 })),
         } as unknown as CanvasRenderingContext2D;
         expect(title.props.fontWeight).toBe('bold');
         if (title.props.fontWeight !== 'bold') throw new Error('Header is not bold');
@@ -254,6 +256,35 @@ describe('Table', () => {
         expect(measureTextBox({ text: 'AA', fontSize: 8, fontWeight: 'bold' }).width).toBeCloseTo(
             measureTextBox({ text: 'AA', fontSize: 8 }).width,
         );
+    });
+
+    it.each([false, true])('visually centers body text in compact=%s rows', (compact) => {
+        const [header, body] = createTableChildren({ ...props, compact }, [], vi.fn());
+        const title = header.children.find((child) => child.key === 'column:name');
+        const cell = body.children[0].children.find((child) => child.key === 'column:name');
+        if (!title || !cell) throw new Error('Missing table text');
+        const context = {
+            canvas: {},
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({
+                width: 30,
+                actualBoundingBoxAscent: -3,
+                actualBoundingBoxDescent: 11,
+            })),
+        } as unknown as CanvasRenderingContext2D;
+
+        drawText(context, cell.props);
+        const textY = vi.mocked(context.fillText).mock.lastCall?.[2];
+        if (typeof textY !== 'number' || typeof cell.props.y !== 'number') {
+            throw new Error('Missing cell text position');
+        }
+        expect(cell.props.y + textY + (3 + 11) / 2).toBeCloseTo(compact ? 16 : 20);
+        drawText(context, title.props);
+        expect(context.fillText).toHaveBeenLastCalledWith('Name', 0, 0);
+
+        context.measureText = vi.fn(() => ({ width: 30 }) as TextMetrics);
+        drawText(context, cell.props);
+        expect(context.fillText).toHaveBeenLastCalledWith('Alpha', 0, 0);
     });
 
     it('aligns each header independently without changing body cells', () => {

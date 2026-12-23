@@ -1,7 +1,13 @@
 import type { RadioProps } from '../../components/Radio';
 import type { CheckboxProps } from '../../components/Checkbox';
 import { choiceOptions, optionLayoutWidth } from '../../components/ChoiceGroup';
-import { canvasFont, number, string, themeColor } from '../../components/draw-utils';
+import {
+    canvasFont,
+    glyphCenteredY,
+    number,
+    string,
+    themeColor,
+} from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
 import type { GlassSurfaceProps } from '../glass-options';
@@ -85,7 +91,11 @@ function drawGlassChoice(
                   themeColor(context, '--canvas-ui-choice-disabled', '#bfbfbf'),
               )
             : string(props.color, themeColor(context, '--canvas-ui-choice-color', '#333'));
-        context.fillText(option.label, offsetX + 23, centerY);
+        context.fillText(
+            option.label,
+            offsetX + 23,
+            glyphCenteredY(context, option.label, centerY),
+        );
         if (horizontal) offsetX += optionLayoutWidth(option.label, fontSize) + gap;
         else offsetY += optionHeight + gap;
     });

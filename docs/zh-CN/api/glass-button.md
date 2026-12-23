@@ -40,4 +40,7 @@ import { Canvas, GlassButton, Rect } from '@web-canvas-ui/react';
 Vue 和 Svelte 从各自的包导出 `GlassButton`。Angular 导出同名指令，选择器为
 `canvas-glass-button`。请放在对应框架的 Canvas 中。阴影会超出按钮本身，请留出边距；
 Canvas 和裁剪容器仍会裁剪超出范围的内容。
+
+uni-app x 目前仅针对微信小程序适配了玻璃按钮的 2D 离屏画布，其他小程序暂未适配。
+实际效果及性能请在目标真机验证。
 {% endraw %}

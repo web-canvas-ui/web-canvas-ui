@@ -56,6 +56,7 @@ export function syncNumberControl(
         _numberValue: current.value,
         _numberInvalid: parseNumberDraft(current.draft) === undefined,
         _canvasInputId: id,
+        _nativeText: core.inputBridge.nativeTextControls === true,
     });
     const bridgeProps = () => node.props as unknown as TextControlProps;
     const mounted = state.textControls.get(id);

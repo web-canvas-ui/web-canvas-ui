@@ -8,6 +8,7 @@ import {
 } from '../components/Pagination';
 import { kindSymbol } from '../components/shared';
 import { drawButton } from '../components/Button';
+import { drawDropdown, drawDropdownOptions } from '../components/Dropdown';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import type { VNode } from '../types';
 
@@ -87,6 +88,76 @@ describe('Pagination', () => {
         expect(Pagination[kindSymbol]).toBe('pagination');
         expect(pageCount(0, 10)).toBe(1);
         expect(pageCount(21, 10)).toBe(3);
+    });
+
+    it('centers page number and navigation glyphs like ordinary buttons', () => {
+        const { nodes } = create({ total: 100 }, 3);
+        const context = {
+            canvas: {},
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(),
+            stroke: vi.fn(),
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({
+                width: 8,
+                actualBoundingBoxAscent: 6,
+                actualBoundingBoxDescent: 2,
+            })),
+        } as unknown as CanvasRenderingContext2D;
+
+        drawButton(context, node(nodes, 'page-3').props);
+        expect(context.fillText).toHaveBeenLastCalledWith('3', 21, 20);
+        drawButton(context, node(nodes, 'page-4').props);
+        expect(context.fillText).toHaveBeenLastCalledWith('4', 21, 20);
+        drawButton(context, node(nodes, 'next').props);
+        expect(context.fillText).toHaveBeenLastCalledWith('›', 18, 20);
+        drawButton(context, node(nodes, 'previous').props);
+        expect(context.fillText).toHaveBeenLastCalledWith('‹', 18, 20);
+        drawButton(context, { text: '4', width: 36, height: 36 });
+        expect(context.fillText).toHaveBeenLastCalledWith('4', 18, 20);
+
+        context.measureText = vi.fn(() => ({ width: 8 }) as TextMetrics);
+        drawButton(context, node(nodes, 'page-3').props);
+        expect(context.fillText).toHaveBeenLastCalledWith('3', 21, 18);
+    });
+
+    it('centers page size and ordinary dropdown labels and options', () => {
+        const { nodes } = create({ total: 100 }, 3);
+        const props = node(nodes, 'page-size').props;
+        if (!Array.isArray(props.options)) throw new Error('Missing page size options');
+        const dropdownProps = { ...props, options: props.options };
+        const context = {
+            canvas: {},
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            fill: vi.fn(),
+            stroke: vi.fn(),
+            moveTo: vi.fn(),
+            lineTo: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            fillRect: vi.fn(),
+            strokeRect: vi.fn(),
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({
+                width: 40,
+                actualBoundingBoxAscent: 6,
+                actualBoundingBoxDescent: 2,
+            })),
+        } as unknown as CanvasRenderingContext2D;
+
+        drawDropdown(context, dropdownProps);
+        expect(context.fillText).toHaveBeenLastCalledWith('10 / page', 8, 20);
+        drawDropdownOptions(context, dropdownProps);
+        expect(context.fillText).toHaveBeenCalledWith('10 / page', 8, 56);
+        drawDropdown(context, { options: ['First'], value: 'First', clearable: true });
+        expect(context.fillText).toHaveBeenCalledWith('First', 8, 20);
+        expect(context.fillText).toHaveBeenLastCalledWith('×', 162, 20);
+        drawDropdownOptions(context, { options: [], searchable: true });
+        expect(context.fillText).toHaveBeenLastCalledWith('No results', 8, 92);
     });
 
     it('clamps pages to the last page and disables navigation at bounds and when empty', () => {

@@ -2,6 +2,7 @@ import type { TransformProps } from '../../types';
 import {
     TEXT_LINE_HEIGHT,
     canvasFont,
+    glyphCenteredY,
     measureLines,
     measureTextWidth,
     number,
@@ -53,6 +54,7 @@ export type TextDrawProps = TextProps & {
     _availableWidth?: number;
     _availableHeight?: number;
     _formErrorText?: boolean;
+    _tableBodyCell?: boolean;
 };
 
 const DEFAULT_FONT_SIZE = 16;
@@ -118,7 +120,11 @@ export function drawText(context: CanvasRenderingContext2D, props: TextDrawProps
     const box = measureTextBox(props);
     const anchorX = textAlign === 'center' ? box.width / 2 : textAlign === 'right' ? box.width : 0;
     box.lines.forEach((line, index) => {
-        context.fillText(line, anchorX, index * fontSize * TEXT_LINE_HEIGHT);
+        const lineY = index * fontSize * TEXT_LINE_HEIGHT;
+        const textY = props._tableBodyCell
+            ? glyphCenteredY(context, line, lineY + (fontSize * TEXT_LINE_HEIGHT) / 2, lineY)
+            : lineY;
+        context.fillText(line, anchorX, textY);
     });
     const decorations = new Set(props.textDecoration?.split(' '));
     if (

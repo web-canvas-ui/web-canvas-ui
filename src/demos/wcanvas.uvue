@@ -4,14 +4,14 @@
 		<text class="section-title">基础组件</text>
 		<WCanvas canvas-id="demo-basic" :width="344" :height="1380" :nodes="basicNodes" />
 		<text class="section-title">布局与数据</text>
-		<WCanvas canvas-id="demo-data" :width="344" :height="860" :nodes="dataNodes" />
+		<WCanvas canvas-id="demo-data" :width="344" :height="860" :nodes="dataNodes" :touch-enabled="true" />
 		<text class="demo-description">Grid 和表格可拖动右侧滚动条查看全部数据；表格需先向右滑动。</text>
 		<text class="section-title">表格与分页</text>
 		<scroll-view scroll-x style="width: 320px; height: 330px">
-			<WCanvas canvas-id="demo-table" :width="726" :height="330" :nodes="tableNodes" />
+			<WCanvas canvas-id="demo-table" :width="726" :height="330" :nodes="tableNodes" :touch-enabled="true" />
 		</scroll-view>
 		<text class="section-title">更多画布组件</text>
-		<WCanvas canvas-id="demo-more" :width="344" :height="1940" :nodes="moreNodes" />
+		<WCanvas canvas-id="demo-more" :width="344" :height="1940" :nodes="moreNodes" :touch-enabled="true" />
 		<text class="section-title">玻璃态组件</text>
 		<WCanvas canvas-id="demo-glass" :width="344" :height="680" :nodes="glassNodes" />
 		<text class="demo-description">画布中的输入、日期、图片选择和视频复用 uni-app 原生能力。</text>
@@ -23,6 +23,7 @@ import { computed, ref } from 'vue';
 import WCanvas from '../canvas-ui/uniapp/WCanvas.uvue';
 import type { ComponentKind, TableCellNode, TableCellValue, TableColumn, TableRow, VNode } from '../canvas-ui/types';
 import type { UniAppFile } from '../canvas-ui/uniapp/runtime';
+import { isUniWeixinGlassSupported } from '../canvas-ui/uniapp/runtime';
 
 const count = ref(0);
 const volume = ref(40);
@@ -51,6 +52,7 @@ const selectedRows = ref<string[]>([]);
 const dialogOpen = ref(false);
 const popoverOpen = ref(false);
 const supportsGlass = typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined';
+const supportsWeixinGlass = isUniWeixinGlassSupported();
 const dropdownOptions = ['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini'];
 const radioOptions = ['Small', 'Medium', 'Large', 'Large2', 'Large3'];
 const checkboxOptions = ['Email', 'SMS', 'SMS2', 'SMS3'];
@@ -299,6 +301,13 @@ const glassNodes = computed<VNode[]>(() => supportsGlass ? [
 	]),
 	node('text', { x: 16, y: 575, fontSize: 18, text: 'Glass Input' }),
 	node('glassInput', { x: 16, y: 605, width: 280, placeholder: '玻璃输入框', borderRadius: 16, clearable: true, gradient: glassGradient, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
+] : supportsWeixinGlass ? [
+	node('rect', { width: 344, height: 680, color: '#eaf2ff', radius: 12 }),
+	node('circle', { x: 75, y: 100, radius: 45, color: '#95baff' }),
+	node('circle', { x: 150, y: 125, radius: 40, color: '#85e1ce' }),
+	node('text', { x: 16, y: 18, fontSize: 18, text: 'Glass Button' }),
+	node('glassButton', { x: 16, y: 52, width: 140, text: '点击测试', onClick: () => { count.value++; } }),
+	node('text', { x: 16, y: 150, text: `点击次数：${count.value}` }),
 ] : [
 	node('rect', { width: 344, height: 680, color: '#f5f5f5', radius: 12 }),
 	node('text', { x: 16, y: 24, fontSize: 16, text: '当前环境缺少离屏画布，' }),

@@ -14,6 +14,7 @@ import {
     textControlLayout,
 } from '../engine/nodes';
 import { sceneNodesByType, type SceneNode } from '../scene';
+import { createWebTouch } from '../web/touch';
 import type {
     CustomHitDescriptor,
     WorkerCallbackReference,
@@ -44,6 +45,9 @@ const pointerCaptures = new Set<number>();
 const hitResults = new Map<number, boolean>();
 const inputBridge = new WorkerInputBridge((message) => scope.postMessage(message));
 let engine: CanvasEngine | null = null;
+let touchEnabled = false;
+let webTouch: ReturnType<typeof createWebTouch> | null = null;
+const webTouchPointers = new Set<number>();
 let surface: OffscreenCanvas | null = null;
 let nextCallbackRequestId = 1;
 let canvasTarget: CanvasEventTarget | null = null;
@@ -168,7 +172,7 @@ function createCanvasTarget(width: number, height: number, ratio: number): Canva
     return target;
 }
 
-function pointerEvent(pointer: WorkerPointer): CanvasPointerEvent {
+function pointerEvent(pointer: WorkerPointer, touchDragEnabled?: boolean): CanvasPointerEvent {
     if (!canvasTarget) throw new Error('Worker Canvas target is not initialized.');
     return {
         currentTarget: canvasTarget,
@@ -176,6 +180,7 @@ function pointerEvent(pointer: WorkerPointer): CanvasPointerEvent {
         clientY: pointer.y,
         pointerId: pointer.pointerId,
         pointerType: pointer.pointerType,
+        touchDragEnabled,
         pressure: pointer.pressure,
         isPrimary: pointer.isPrimary,
         button: pointer.button,
@@ -270,7 +275,7 @@ function postFormStates(): void {
 
 function postHitSnapshot(): void {
     if (!engine || engine.scene.hitRevision === postedHitSnapshotRevision) return;
-    const snapshot = createHitSnapshot(engine.scene, componentGuidesEnabled);
+    const snapshot = createHitSnapshot(engine.scene, componentGuidesEnabled, touchEnabled);
     postedHitSnapshotRevision = snapshot.revision;
     scope.postMessage({ type: 'hit-snapshot', snapshot });
 }
@@ -363,6 +368,7 @@ function postMediaLayout(): void {
 }
 
 function initialize(request: Extract<WorkerRequest, { type: 'init' }>): void {
+    touchEnabled = request.touchEnabled === true;
     canvasWidth = request.width;
     canvasHeight = request.height;
     pixelRatio = request.pixelRatio;
@@ -418,10 +424,29 @@ function handlePointer(
 ): void {
     if (!engine) return;
     updateHitResults(pointer);
+    const dragEnabled =
+        pointer.pointerType === 'touch'
+            ? action === 'down'
+                ? touchEnabled
+                : webTouchPointers.has(pointer.pointerId)
+            : undefined;
     if (action === 'leave') engine.pointerLeave(pointer.pointerType ?? '');
-    else if (action === 'down') engine.pointerDown(pointerEvent(pointer));
-    else if (action === 'move') engine.pointerMove(pointerEvent(pointer));
-    else engine.pointerUp(pointerEvent(pointer), action === 'cancel');
+    else if (
+        pointer.pointerType === 'touch' &&
+        ((action === 'down' && touchEnabled) || webTouchPointers.has(pointer.pointerId))
+    ) {
+        if (action === 'down') {
+            webTouch ??= createWebTouch(engine);
+            webTouchPointers.add(pointer.pointerId);
+            webTouch.down(pointerEvent(pointer, dragEnabled));
+        } else if (action === 'move') webTouch?.move(pointerEvent(pointer, dragEnabled));
+        else {
+            webTouch?.up(pointerEvent(pointer, dragEnabled), action === 'cancel');
+            webTouchPointers.delete(pointer.pointerId);
+        }
+    } else if (action === 'down') engine.pointerDown(pointerEvent(pointer, dragEnabled));
+    else if (action === 'move') engine.pointerMove(pointerEvent(pointer, dragEnabled));
+    else engine.pointerUp(pointerEvent(pointer, dragEnabled), action === 'cancel');
 }
 
 function handlePopupEvent(
@@ -446,6 +471,10 @@ function handlePopupEvent(
 }
 
 function dispose(): void {
+    webTouch?.clear();
+    webTouch = null;
+    webTouchPointers.clear();
+    touchEnabled = false;
     engine?.destroy();
     engine = null;
     inputBridge.destroy();
@@ -469,7 +498,13 @@ scope.onmessage = ({ data }) => {
         else if (!engine && data.type !== 'dispose') return;
         else if (data.type === 'motion-preference') engine?.setReducedMotion(data.reduced);
         else if (data.type === 'set-accessibility') engine?.setAccessibilityEnabled(data.enabled);
-        else if (data.type === 'resize') {
+        else if (data.type === 'set-touch-enabled') {
+            if (touchEnabled !== data.enabled) {
+                touchEnabled = data.enabled;
+                postedHitSnapshotRevision = -1;
+                postHitSnapshot();
+            }
+        } else if (data.type === 'resize') {
             if (!surface || !engine) return;
             canvasWidth = data.width;
             canvasHeight = data.height;
@@ -504,7 +539,8 @@ scope.onmessage = ({ data }) => {
                         gestureId: data.gestureId,
                         pointerId: data.event.pointerId,
                         coalescible:
-                            engine?.isCoalesciblePointerDrag(data.event.pointerId) ?? false,
+                            webTouch?.hasPending(data.event.pointerId) === true ||
+                            (engine?.isCoalesciblePointerDrag(data.event.pointerId) ?? false),
                     });
                 } else if (data.gestureId !== undefined && data.action === 'move') {
                     const response: WorkerResponse = {

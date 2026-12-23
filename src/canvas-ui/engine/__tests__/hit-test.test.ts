@@ -363,6 +363,7 @@ describe('createHitSnapshot', () => {
         expect(regions[0][2]).toBeCloseTo(110);
         expect(regions[0][3]).toBeCloseTo(40);
         expect(regions[1][1]).toBeCloseTo(50);
+        expect(createHitSnapshot(scene, false, false).touchSliderRegions).toEqual([]);
     });
 
     it('exports scrollable dropdown popup bounds for synchronous wheel handling', () => {

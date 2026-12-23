@@ -17,6 +17,7 @@ const engine = vi.hoisted(() => ({
     pointerLeave: vi.fn(),
     setPixelRatio: vi.fn(),
     requestRender: vi.fn(),
+    setAccessibilityEnabled: vi.fn(),
     bridge: null as WebInputBridge | null,
     scene: null as SceneNode | null,
     afterRender: null as (() => void) | null,
@@ -36,6 +37,7 @@ vi.mock('../engine', () => ({
         pointerLeave = engine.pointerLeave;
         setPixelRatio = engine.setPixelRatio;
         requestRender = engine.requestRender;
+        setAccessibilityEnabled = engine.setAccessibilityEnabled;
         setStaticCacheEnabled() {}
         start(afterRender?: () => void) {
             engine.afterRender = afterRender ?? null;
@@ -68,7 +70,15 @@ vi.mock('../uniapp/NativeTextControl.uvue', async () => {
     const { defineComponent, h } = await import('vue');
     return {
         default: defineComponent({
-            props: ['entry', 'multiline', 'disabled', 'overlayStyle'],
+            props: [
+                'entry',
+                'multiline',
+                'disabled',
+                'accessibility',
+                'overlayStyle',
+                'placeholderStyle',
+                'cursorColor',
+            ],
             emits: [
                 'input',
                 'focus',
@@ -87,10 +97,13 @@ vi.mock('../uniapp/NativeTextControl.uvue', async () => {
                         ...attrs,
                         value: props.entry.props.value ?? props.entry.props.defaultValue ?? '',
                         disabled: props.disabled,
-                        'aria-label':
-                            props.entry.props.ariaLabel ||
-                            props.entry.props.placeholder ||
-                            (props.multiline ? 'Canvas textarea' : 'Canvas input'),
+                        'placeholder-style': props.placeholderStyle,
+                        'cursor-color': props.cursorColor,
+                        'aria-label': props.accessibility
+                            ? props.entry.props.ariaLabel ||
+                              props.entry.props.placeholder ||
+                              (props.multiline ? 'Canvas textarea' : 'Canvas input')
+                            : undefined,
                         class: props.multiline ? 'canvas-ui-native-textarea' : undefined,
                         'data-canvas-input-id': props.multiline ? props.entry.id : undefined,
                         style: props.overlayStyle,
@@ -122,15 +135,7 @@ vi.mock('../uniapp/NativeVideo.uvue', async () => {
                 'objectFit',
                 'overlayStyle',
             ],
-            emits: [
-                'play',
-                'pause',
-                'ended',
-                'timeupdate',
-                'loadedmetadata',
-                'progress',
-                'error',
-            ],
+            emits: ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'progress', 'error'],
             setup:
                 (props, { attrs, emit }) =>
                 () =>
@@ -157,14 +162,16 @@ vi.mock('../uniapp/NativeVideo.uvue', async () => {
 });
 
 interface HostNode {
+    type: string;
     parent: HostNode | null;
     children: HostNode[];
     props: Record<string, unknown>;
     getContext(): { canvas: { width: number; height: number }; scale(): void };
 }
 
-function node(): HostNode {
+function node(type = ''): HostNode {
     return {
+        type,
         parent: null,
         children: [],
         props: {},
@@ -173,9 +180,9 @@ function node(): HostNode {
 }
 
 const renderer = createRenderer<HostNode, HostNode>({
-    createElement: node,
-    createText: node,
-    createComment: node,
+    createElement: (type) => node(type),
+    createText: () => node('text'),
+    createComment: () => node('comment'),
     setText: () => {},
     setElementText: () => {},
     patchProp: (element, key, _old, value) => {
@@ -202,6 +209,7 @@ afterEach(() => {
     engine.pointerLeave.mockReset();
     engine.setPixelRatio.mockReset();
     engine.requestRender.mockReset();
+    engine.setAccessibilityEnabled.mockReset();
     engine.bridge = null;
     engine.scene = null;
     engine.afterRender = null;
@@ -210,6 +218,135 @@ afterEach(() => {
 });
 
 describe('uni-app Canvas', () => {
+    it('keeps functional native controls without accessibility semantics when disabled', async () => {
+        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        const accessibility = ref(false);
+        const root = node();
+        const app = renderer.createApp({
+            render: () =>
+                h(Canvas, { width: 200, height: 100, accessibility: accessibility.value }),
+        });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const onInput = vi.fn();
+        const step = vi.fn();
+        const search = vi.fn();
+        const events = {
+            input: onInput,
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+        };
+        const layout = {
+            width: 100,
+            height: 30,
+            transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+            visible: true,
+        };
+        engine.bridge!.mount('input:test', { value: '', ariaLabel: 'Name' }, layout, events);
+        engine.bridge!.mount('datePicker:test', { value: '', ariaLabel: 'Date' }, layout, events);
+        engine.bridge!.syncAccessibility!({
+            controls: [
+                {
+                    id: 'step',
+                    kind: 'button',
+                    label: 'Increase',
+                    disabled: false,
+                    layout,
+                    pressedFeedback: true,
+                    activate: step,
+                },
+                {
+                    id: 'search',
+                    kind: 'search',
+                    label: 'Search',
+                    disabled: false,
+                    layout,
+                    change: search,
+                },
+            ],
+            order: ['step', 'search'],
+        });
+        await nextTick();
+        const children = () => root.children[0].children;
+        const nativeInput = () =>
+            children().find((child) => child.type === 'input' && child.props.value === '');
+        const searchInput = () =>
+            children().find(
+                (child) => child.type === 'input' && child.props.placeholder === 'Search',
+            );
+        const picker = () => children().find((child) => child.type === 'picker');
+        const functionalButton = () =>
+            children().find((child) => child.type === (accessibility.value ? 'button' : 'view'));
+        expect(
+            children().find((child) => child.type === 'canvas')?.props['aria-label'],
+        ).toBeUndefined();
+        expect(nativeInput()?.props['aria-label']).toBeUndefined();
+        expect(picker()?.props['aria-label']).toBeUndefined();
+        expect(searchInput()?.props['aria-label']).toBeUndefined();
+        expect(functionalButton()?.props.role).toBeUndefined();
+        expect(functionalButton()?.props['aria-label']).toBeUndefined();
+        (functionalButton()!.props.onClick as () => void)();
+        (searchInput()!.props.onInput as (event: unknown) => void)({ detail: { value: 'abc' } });
+        expect(step).toHaveBeenCalledOnce();
+        expect(search).toHaveBeenCalledWith('abc');
+        accessibility.value = true;
+        await nextTick();
+        await nextTick();
+        expect(engine.setAccessibilityEnabled).toHaveBeenLastCalledWith(true);
+        expect(nativeInput()?.props['aria-label']).toBe('Name');
+        expect(picker()?.props['aria-label']).toBe('Date');
+        expect(searchInput()?.props['aria-label']).toBe('Search');
+        expect(functionalButton()?.props['aria-label']).toBe('Increase');
+        accessibility.value = false;
+        await nextTick();
+        await nextTick();
+        expect(engine.setAccessibilityEnabled).toHaveBeenLastCalledWith(false);
+        expect(nativeInput()?.props['aria-label']).toBeUndefined();
+        expect(functionalButton()?.props['aria-label']).toBeUndefined();
+        (functionalButton()!.props.onClick as () => void)();
+        expect(step).toHaveBeenCalledTimes(2);
+        app.unmount();
+    });
+
+    it('uses native text and themed placeholder colors on app platforms', async () => {
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+            getSystemInfoSync: () => ({ uniPlatform: 'app' }),
+        });
+        const root = node();
+        const app = renderer.createApp({
+            render: () =>
+                h(Canvas, { width: 200, height: 100, class: 'dark', accessibility: true }),
+        });
+        app.mount(root);
+        await nextTick();
+        await nextTick();
+        const events = {
+            input: vi.fn(),
+            selection: vi.fn(),
+            focus: vi.fn(),
+            blur: vi.fn(),
+            scroll: vi.fn(),
+        };
+        engine.bridge!.mount(
+            'textarea:test',
+            { value: 'Hello', ariaLabel: 'Notes' },
+            { width: 160, height: 60, transform: [1, 0, 0, 1, 0, 0], visible: true },
+            events,
+        );
+        await nextTick();
+        const textarea = root.children[0].children.find(
+            (child) => child.props['aria-label'] === 'Notes',
+        );
+        expect(textarea?.props.style).toMatchObject({ color: '#e6e6e6' });
+        expect(textarea?.props['placeholder-style']).toBe('color: #8c8c8c');
+        expect(textarea?.props['cursor-color']).toBe('#e6e6e6');
+        app.unmount();
+    });
+
     it('synchronizes the native input selection and horizontal scroll on web', async () => {
         vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
         vi.stubGlobal('document', {});
@@ -226,7 +363,9 @@ describe('uni-app Canvas', () => {
         vi.stubGlobal('HTMLInputElement', NativeInput);
         vi.stubGlobal('HTMLTextAreaElement', class {});
         const root = node();
-        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, accessibility: true }),
+        });
         app.mount(root);
         await nextTick();
         await nextTick();
@@ -238,11 +377,21 @@ describe('uni-app Canvas', () => {
             scroll: vi.fn(),
             horizontalScroll: vi.fn(),
         };
-        engine.bridge!.mount('input:test', { value: 'long text', ariaLabel: 'Name' }, {
-            width: 160, height: 35, transform: [1, 0, 0, 1, 0, 0], visible: true,
-        }, events);
+        engine.bridge!.mount(
+            'input:test',
+            { value: 'long text', ariaLabel: 'Name' },
+            {
+                width: 160,
+                height: 35,
+                transform: [1, 0, 0, 1, 0, 0],
+                visible: true,
+            },
+            events,
+        );
         await nextTick();
-        const input = root.children[0].children.find((child) => child.props['aria-label'] === 'Name');
+        const input = root.children[0].children.find(
+            (child) => child.props['aria-label'] === 'Name',
+        );
         if (!input) throw new Error('Native input was not rendered');
         expect(input.props.style).toMatchObject({ display: 'flex', alignItems: 'center' });
         (input.props.onKeyup as (event: unknown) => void)({
@@ -315,16 +464,20 @@ describe('uni-app Canvas', () => {
         const first = (angle * Math.PI) / 180;
         const second = (angle2 * Math.PI) / 180;
         expect(
-            Math.cos(first) * scaleX * Math.cos(second) - Math.sin(first) * scaleY * Math.sin(second),
+            Math.cos(first) * scaleX * Math.cos(second) -
+                Math.sin(first) * scaleY * Math.sin(second),
         ).toBeCloseTo(1);
         expect(
-            Math.sin(first) * scaleX * Math.cos(second) + Math.cos(first) * scaleY * Math.sin(second),
+            Math.sin(first) * scaleX * Math.cos(second) +
+                Math.cos(first) * scaleY * Math.sin(second),
         ).toBeCloseTo(0.5);
         expect(
-            -Math.cos(first) * scaleX * Math.sin(second) - Math.sin(first) * scaleY * Math.cos(second),
+            -Math.cos(first) * scaleX * Math.sin(second) -
+                Math.sin(first) * scaleY * Math.cos(second),
         ).toBeCloseTo(0.25);
         expect(
-            -Math.sin(first) * scaleX * Math.sin(second) + Math.cos(first) * scaleY * Math.cos(second),
+            -Math.sin(first) * scaleX * Math.sin(second) +
+                Math.cos(first) * scaleY * Math.cos(second),
         ).toBeCloseTo(2);
         expect(renderUniAppGuides(200, 100, false, [])).toBeNull();
     });
@@ -1011,7 +1164,10 @@ describe('uni-app Canvas', () => {
         await nextTick();
         const onPausedChange = vi.fn();
         const video = new SceneNode('video', {
-            _workerVideoId: 'video:test', width: 120, height: 80, onPausedChange,
+            _workerVideoId: 'video:test',
+            width: 120,
+            height: 80,
+            onPausedChange,
         });
         video.parent = engine.scene;
         engine.scene!.children.push(video);
@@ -1030,7 +1186,8 @@ describe('uni-app Canvas', () => {
         if (!overlay) throw new Error('Native video was not rendered');
         expect(overlay.props.muted).toBe(true);
         expect(
-            root.children[0].children.find((child) => child.props.id === 'video:false')?.props.muted,
+            root.children[0].children.find((child) => child.props.id === 'video:false')?.props
+                .muted,
         ).toBe(false);
         expect(
             root.children[0].children.find((child) => child.props.id === 'video:true')?.props.muted,
@@ -1225,7 +1382,9 @@ describe('uni-app Canvas', () => {
     it('lets slider pointer events reach the canvas and supports keyboard changes', async () => {
         vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
         const root = node();
-        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, accessibility: true }),
+        });
         app.mount(root);
         await nextTick();
         await nextTick();

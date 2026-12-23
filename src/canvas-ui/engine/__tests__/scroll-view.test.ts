@@ -5,6 +5,9 @@ import { CanvasEngine } from '../../engine';
 import { compileChildren, Rect, ScrollView } from '../../react/components';
 import { compileVueChildren } from '../../vue/compile';
 import { gridScrollbarMetrics } from '../vnodes';
+import { createUniTouchScroll } from '../../uniapp/touch-scroll';
+import { createWebTouch } from '../../web/touch';
+import { uniScrollRegions } from '../../uniapp/scroll-regions';
 import { paint } from '../../components/draw-utils';
 import { Rect as VueRect, ScrollView as VueScrollView } from '../../vue/components';
 import type {
@@ -92,6 +95,199 @@ function setup() {
 }
 
 describe('ScrollView', () => {
+    it('disables web touch scrollbar dragging without affecting mouse dragging', () => {
+        const { engine, pointer } = setup();
+        engine.update([node('scrollView', { width: 200, height: 100, contentHeight: 300 })]);
+        const touch = (y: number) => ({
+            ...pointer(197, y),
+            pointerType: 'touch',
+            touchDragEnabled: false,
+        });
+        engine.pointerDown(touch(10));
+        engine.pointerMove(touch(50));
+        engine.pointerUp(touch(50));
+        expect(engine.scene.children[0].props._scrollTop).toBe(0);
+
+        engine.pointerDown(pointer(197, 10));
+        engine.pointerMove(pointer(197, 50));
+        engine.pointerUp(pointer(197, 50));
+        expect(engine.scene.children[0].props._scrollTop).toBeGreaterThan(0);
+    });
+
+    it.each([
+        ['uni-app', (engine: CanvasEngine) => createUniTouchScroll(() => engine)],
+        ['web', (engine: CanvasEngine) => createWebTouch(engine)],
+    ])(
+        '%s touch-scrolls content without activating a button, while preserving taps',
+        (_platform, createTouch) => {
+            const { engine, pointer } = setup();
+            const onClick = vi.fn();
+            const onScroll = vi.fn();
+            engine.update([
+                node('scrollView', { width: 200, height: 100, contentHeight: 300, onScroll }, [
+                    node('button', { width: 120, height: 40, y: 30, text: 'Open', onClick }),
+                ]),
+            ]);
+            const touch = createTouch(engine);
+            const event = (x: number, y: number) => ({ ...pointer(x, y), pointerType: 'touch' });
+            touch.down(event(20, 60));
+            touch.move(event(20, 35));
+            touch.up(event(20, 35));
+            expect(engine.scene.children[0].props._scrollTop).toBe(25);
+            expect(onScroll).toHaveBeenCalledWith(25);
+            expect(onClick).not.toHaveBeenCalled();
+
+            touch.down(event(20, 25));
+            touch.up(event(20, 25));
+            expect(onClick).toHaveBeenCalledOnce();
+        },
+    );
+
+    it.each([
+        ['uni-app', (engine: CanvasEngine) => createUniTouchScroll(() => engine)],
+        ['web', (engine: CanvasEngine) => createWebTouch(engine)],
+    ])(
+        '%s keeps sliders and scrollbar drags responsive and cancels pending taps',
+        (_platform, createTouch) => {
+            const { engine, pointer } = setup();
+            const onChange = vi.fn();
+            const onClick = vi.fn();
+            engine.update([
+                node('scrollView', { width: 200, height: 100, contentHeight: 300 }, [
+                    node('slider', { x: 10, y: 10, width: 120, value: 0, onChange }),
+                    node('button', { x: 10, y: 55, width: 120, text: 'Open', onClick }),
+                ]),
+            ]);
+            const touch = createTouch(engine);
+            const event = (x: number, y: number) => ({ ...pointer(x, y), pointerType: 'touch' });
+            touch.down(event(25, 20));
+            touch.move(event(100, 20));
+            touch.up(event(100, 20));
+            expect(onChange).toHaveBeenCalled();
+            expect(engine.scene.children[0].props._scrollTop).toBe(0);
+
+            touch.down(event(20, 70));
+            touch.up(event(20, 70), true);
+            expect(onClick).not.toHaveBeenCalled();
+
+            touch.down(event(197, 10));
+            touch.move(event(197, 50));
+            touch.up(event(197, 50));
+            expect(engine.scene.children[0].props._scrollTop).toBeGreaterThan(0);
+        },
+    );
+
+    it.each([
+        ['uni-app', (engine: CanvasEngine) => createUniTouchScroll(() => engine)],
+        ['web', (engine: CanvasEngine) => createWebTouch(engine)],
+    ])(
+        '%s touch-scrolls virtual grids and hidden-scrollbar views, bubbling at nested bounds',
+        (_platform, createTouch) => {
+            const { engine, pointer } = setup();
+            engine.update([
+                node(
+                    'scrollView',
+                    { width: 200, height: 100, contentHeight: 300, showScrollbar: false },
+                    [node('scrollView', { width: 150, height: 80, contentHeight: 120 })],
+                ),
+            ]);
+            const touch = createTouch(engine);
+            const event = (x: number, y: number) => ({ ...pointer(x, y), pointerType: 'touch' });
+            touch.down(event(20, 70));
+            touch.move(event(20, 20));
+            expect(engine.scene.children[0].children[0].props._scrollTop).toBe(40);
+            touch.move(event(20, 0));
+            touch.up(event(20, 0));
+            expect(engine.scene.children[0].props._scrollTop).toBe(20);
+
+            engine.update([
+                node(
+                    'grid',
+                    { width: 200, height: 100, columns: 1, cellHeight: 40, virtual: true },
+                    [
+                        ...Array.from({ length: 20 }, (_, index) =>
+                            node('gridItem', { key: index }, [
+                                node('rect', { width: 20, height: 20 }),
+                            ]),
+                        ),
+                    ],
+                ),
+            ]);
+            touch.down(event(20, 70));
+            touch.move(event(20, 20));
+            touch.up(event(20, 20));
+            expect(engine.scene.children[0].props._scrollTop).toBe(50);
+        },
+    );
+
+    it('keeps the original scroll target when another scroll view moves under the finger', () => {
+        const { engine, pointer } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100, contentHeight: 300 }, [
+                node('scrollView', { y: 100, width: 150, height: 60, contentHeight: 180 }),
+            ]),
+        ]);
+        const touch = createUniTouchScroll(() => engine);
+        const event = (y: number) => ({ ...pointer(20, y), pointerType: 'touch' });
+        touch.down(event(70));
+        touch.move(event(30));
+        touch.move(event(10));
+        touch.up(event(10));
+        expect(engine.scene.children[0].props._scrollTop).toBe(60);
+        expect(engine.scene.children[0].children[0].props._scrollTop).toBe(0);
+    });
+
+    it('scrolls a multi-column virtual grid like the mini-program demo', () => {
+        const { engine, pointer } = setup();
+        const item = (index: number, columnSpan = 1): VNode => ({
+            ...node('gridItem', { columnSpan, backgroundColor: '#ddd' }, [
+                node('rect', { width: 80, height: 40 }),
+                node('text', { y: 6, text: `Item ${index}` }),
+            ]),
+            key: String(index),
+        });
+        engine.update([
+            node(
+                'grid',
+                {
+                    x: 16,
+                    y: 20,
+                    width: 288,
+                    height: 168,
+                    columns: 3,
+                    cellHeight: 150,
+                    gap: 8,
+                    virtual: true,
+                },
+                [item(0, 2), ...Array.from({ length: 1001 }, (_, index) => item(index + 1))],
+            ),
+        ]);
+        const touch = createUniTouchScroll(() => engine);
+        const event = (y: number) => ({ ...pointer(36, y), pointerType: 'touch' });
+        touch.down(event(150));
+        touch.move(event(120));
+        touch.move(event(70));
+        touch.up(event(70));
+        expect(engine.scene.children[0].props._scrollTop).toBe(80);
+        expect(uniScrollRegions(engine.scene)).toMatchObject([
+            { layout: { width: 288, height: 168, transform: [1, 0, 0, 1, 16, 20] } },
+        ]);
+    });
+
+    it('clips nested mini-program scroll regions and excludes non-scrollable views', () => {
+        const { engine } = setup();
+        engine.update([
+            node('scrollView', { x: 10, y: 20, width: 100, height: 100, contentHeight: 300 }, [
+                node('scrollView', { x: 20, y: 70, width: 80, height: 80, contentHeight: 200 }),
+                node('scrollView', { x: 0, y: 0, width: 20, height: 20, contentHeight: 20 }),
+            ]),
+        ]);
+        const regions = uniScrollRegions(engine.scene);
+        expect(regions).toHaveLength(2);
+        expect(regions[0].layout.transform).toEqual([1, 0, 0, 1, 10, 20]);
+        expect(regions[1].layout.clipPath).toBeTruthy();
+    });
+
     it('creates serializable scrollbar gradients from paint props', () => {
         const gradient = { addColorStop: vi.fn() };
         const context = {

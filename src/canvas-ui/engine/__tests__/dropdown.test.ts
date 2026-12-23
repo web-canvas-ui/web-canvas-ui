@@ -243,4 +243,26 @@ describe('Dropdown search, clearing and scrolling', () => {
         test.engine.pointerUp(test.pointer(10, 55, 'touch'));
         expect(changed).toHaveBeenCalledWith('B');
     });
+
+    it('disables web touch list dragging but preserves option taps', () => {
+        const changed = vi.fn();
+        const test = setup({
+            maxVisibleOptions: 2,
+            options: ['A', 'B', 'C', 'D'],
+            onChange: changed,
+        });
+        const touch = (y: number) => ({
+            ...test.pointer(10, y, 'touch'),
+            touchDragEnabled: false,
+        });
+        test.click(10, 10);
+        test.engine.pointerDown(touch(90));
+        test.engine.pointerMove(touch(40));
+        test.engine.pointerUp(touch(40));
+        expect(test.scroll()).toBe(0);
+        expect(changed).not.toHaveBeenCalled();
+        test.engine.pointerDown(touch(55));
+        test.engine.pointerUp(touch(55));
+        expect(changed).toHaveBeenCalledWith('A');
+    });
 });

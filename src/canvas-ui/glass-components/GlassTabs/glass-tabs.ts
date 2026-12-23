@@ -2,7 +2,13 @@ import type { TransformProps } from '../../types';
 import type { ChoiceOption } from '../../components/ChoiceGroup';
 import type { FormControlProps } from '../../components/Form/form';
 import { choiceOptions, radioSelection } from '../../components/ChoiceGroup';
-import { canvasFont, fitText, number, themeColor } from '../../components/draw-utils';
+import {
+    canvasFont,
+    fitText,
+    glyphCenteredY,
+    number,
+    themeColor,
+} from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
 import type { SceneNode } from '../../scene';
 import { drawGlassButton } from '../GlassButton';
@@ -120,10 +126,11 @@ export function drawGlassTabs(context: CanvasRenderingContext2D, props: GlassTab
         context.fillStyle = option.disabled
             ? themeColor(context, '--canvas-ui-choice-disabled', '#bfbfbf')
             : labelColor;
+        const text = fitText(context, option.label, Math.max(0, itemWidth - 16));
         context.fillText(
-            fitText(context, option.label, Math.max(0, itemWidth - 16)),
+            text,
             itemWidth * (index + 0.5),
-            height / 2,
+            glyphCenteredY(context, text, height / 2),
         );
     });
     context.restore();

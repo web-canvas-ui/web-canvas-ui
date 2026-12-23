@@ -8,6 +8,8 @@ import type {
     WebInputBridge,
 } from '../types';
 import type { UploadFileInfo } from '../components/Upload/upload';
+import { registerGlassSurfaceFactory } from '../glass-components/GlassButton/logic';
+import { createUniOffscreenCanvas, isUniOffscreenCanvasSupported } from './offscreen-canvas';
 
 let nextWCanvasId = 1;
 
@@ -86,7 +88,8 @@ export interface UniAppRuntime {
     getAppBaseInfo?(): UniAppThemeInfo;
     getDeviceInfo?(): { devicePixelRatio?: number | string | null; osTheme?: string };
     getWindowInfo?(): { pixelRatio?: number | null };
-    getSystemInfoSync?(): { pixelRatio?: number | null; uniPlatform?: string };
+    getSystemInfoSync?(): { pixelRatio?: number | null; uniPlatform?: string; platform?: string };
+    createOffscreenCanvas?(options: { type: '2d'; width: number; height: number }): OffscreenCanvas;
     onHostThemeChange?(callback: (result: { hostTheme?: string }) => void): void;
     offHostThemeChange?(callback: (result: { hostTheme?: string }) => void): void;
     onAppThemeChange?(callback: (result: { appTheme?: string }) => void): void;
@@ -158,6 +161,13 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
     readonly deferImageErrors = false;
     readonly nativeEmailCaret = true;
     readonly requiresFunctionalControls = true;
+
+    get nativeTextareaWordWrap(): boolean {
+        return isUniMiniProgram();
+    }
+    get nativeTextControls(): boolean {
+        return isUniNativeTextPlatform();
+    }
     private visible = true;
     private readonly mounted = new Map<string, UniInputEntry>();
     private readonly videos = new Map<string, UniVideoEntry>();
@@ -214,6 +224,14 @@ export class UniInputBridge implements WebInputBridge<UniAppFile> {
                 const previous = (mounted.props as unknown as Record<string, unknown>)[key];
                 const next = (props as unknown as Record<string, unknown>)[key];
                 return typeof next !== 'function' && previous !== next;
+            }) ||
+            Object.keys(mounted.props).some((key) => {
+                if (key === 'cursorPos' || key === '_selectionEnd') return false;
+                const previous = (mounted.props as unknown as Record<string, unknown>)[key];
+                return (
+                    typeof previous !== 'function' &&
+                    !Object.prototype.hasOwnProperty.call(props, key)
+                );
             });
         this.mounted.set(id, {
             ...mounted,
@@ -516,6 +534,23 @@ export function getUniPixelRatio(): number {
 export function isUniMiniProgram(): boolean {
     if (typeof uni === 'undefined') return false;
     return uni.getSystemInfoSync?.().uniPlatform?.startsWith('mp-') ?? false;
+}
+
+export function isUniWeixinGlassSupported(): boolean {
+    return isUniOffscreenCanvasSupported();
+}
+
+export function registerUniGlassSurface(
+    context: CanvasRenderingContext2D,
+): (() => void) | undefined {
+    if (!isUniWeixinGlassSupported()) return undefined;
+    return registerGlassSurfaceFactory(context, () => createUniOffscreenCanvas(1, 1));
+}
+
+export function isUniNativeTextPlatform(): boolean {
+    if (typeof uni === 'undefined') return false;
+    const platform = uni.getSystemInfoSync?.().uniPlatform;
+    return platform?.startsWith('mp-') === true || platform?.startsWith('app') === true;
 }
 
 export function getTouchPoint(event: UniTouchEvent): UniTouchPoint | undefined {

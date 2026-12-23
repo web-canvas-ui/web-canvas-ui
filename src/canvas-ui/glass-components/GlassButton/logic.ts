@@ -7,6 +7,7 @@ type Surface = {
 
 const surfaces = new WeakMap<CanvasRenderingContext2D, [Surface, Surface]>();
 const glassSurfaces = new WeakMap<CanvasRenderingContext2D, Surface>();
+const surfaceFactories = new WeakMap<CanvasRenderingContext2D, () => Surface['canvas']>();
 const GLASS_SURFACE_PIXEL_LIMIT = 4_000_000;
 const GLASS_SURFACE_DIMENSION_LIMIT = 8192;
 const REFRACTION_MAX_COLUMNS = 64;
@@ -16,7 +17,30 @@ const MOTION_REFRACTION_PIXELS_PER_SLICE = 8;
 const MOTION_REFRACTION_MAX_COLUMNS = 32;
 const MOTION_REFRACTION_MAX_ROWS = 16;
 
-function createSurface(source: HTMLCanvasElement): Surface {
+export function registerGlassSurfaceFactory(
+    context: CanvasRenderingContext2D,
+    factory: () => Surface['canvas'],
+): () => void {
+    surfaceFactories.set(context, factory);
+    surfaces.delete(context);
+    glassSurfaces.delete(context);
+    return () => {
+        if (surfaceFactories.get(context) !== factory) return;
+        surfaceFactories.delete(context);
+        surfaces.delete(context);
+        glassSurfaces.delete(context);
+    };
+}
+
+function createSurface(sourceContext: CanvasRenderingContext2D): Surface {
+    const factory = surfaceFactories.get(sourceContext);
+    if (factory) {
+        const canvas = factory();
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Glass rendering requires an offscreen Canvas 2D context.');
+        return { canvas, context, usedWidth: 0, usedHeight: 0 };
+    }
+    const source = sourceContext.canvas;
     if (source.ownerDocument) {
         const canvas = source.ownerDocument.createElement('canvas');
         canvas.width = 1;
@@ -67,7 +91,7 @@ export function prepareGlassSurface(
     const pixelHeight = Math.max(1, Math.floor(desiredHeight * limit));
     let surface = glassSurfaces.get(context);
     if (!surface) {
-        surface = createSurface(context.canvas);
+        surface = createSurface(context);
         glassSurfaces.set(context, surface);
     }
     if (
@@ -208,7 +232,7 @@ export function refractBackdrop(
     const pixelHeight = Math.max(1, Math.min(source.height, Math.ceil(height * Math.hypot(c, d))));
     let pair = surfaces.get(context);
     if (!pair) {
-        pair = [createSurface(source), createSurface(source)];
+        pair = [createSurface(context), createSurface(context)];
         surfaces.set(context, pair);
     }
     const [backdrop, horizontal] = pair;

@@ -77,6 +77,44 @@ function scrollView(children: VNode[], props: Record<string, unknown> = {}): VNo
 }
 
 describe('ScrollView culling', () => {
+    it('keeps offscreen checkboxes when centered labels extend into the viewport', () => {
+        const { ctx } = context();
+        ctx.measureText = () =>
+            ({
+                width: 10,
+                actualBoundingBoxLeft: 0,
+                actualBoundingBoxRight: 10,
+                actualBoundingBoxAscent: 50,
+                actualBoundingBoxDescent: 2,
+            }) as TextMetrics;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [scrollView([node('checkbox', { y: -30, options: ['Tall'] })])],
+            () => {},
+        );
+        new CanvasRenderer().render(ctx, root);
+        expect(ctx.fillText).toHaveBeenCalledWith('Tall', 23, 38);
+    });
+
+    it('keeps offscreen buttons when centered text extends into the viewport', () => {
+        const { ctx } = context();
+        ctx.measureText = () =>
+            ({
+                width: 10,
+                actualBoundingBoxLeft: 5,
+                actualBoundingBoxRight: 5,
+                actualBoundingBoxAscent: 50,
+                actualBoundingBoxDescent: 2,
+            }) as TextMetrics;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [scrollView([node('button', { y: -30, width: 60, height: 10, text: 'Tall' })])],
+            () => {},
+        );
+        new CanvasRenderer().render(ctx, root);
+        expect(ctx.fillText).toHaveBeenCalledWith('Tall', 30, 29);
+    });
+
     it('keeps circular progress visible when its default ring extends into the viewport', () => {
         const { ctx } = context();
         const root = new SceneNode('root');

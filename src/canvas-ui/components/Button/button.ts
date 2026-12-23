@@ -1,5 +1,13 @@
 import type { TransformProps } from '../../types';
-import { canvasFont, roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
+import {
+    canvasFont,
+    roundRectPath,
+    fitText,
+    glyphCenteredY,
+    number,
+    string,
+    themeColor,
+} from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface ButtonProps extends TransformProps {
@@ -69,10 +77,8 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
             ? themeColor(context, '--canvas-ui-button-color', '#fff')
             : themeColor(context, '--canvas-ui-text-color', '#333')
         : string(props.fontColor, themeColor(context, '--canvas-ui-button-color', '#fff'));
-    context.fillText(
-        fitText(context, String(props.text ?? ''), Math.max(0, width - 16)),
-        width / 2,
-        height / 2,
-    );
+    const text = fitText(context, String(props.text ?? ''), Math.max(0, width - 16));
+    const textY = glyphCenteredY(context, text, height / 2);
+    context.fillText(text, width / 2, textY);
     context.textAlign = 'left';
 }

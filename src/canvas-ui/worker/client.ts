@@ -63,6 +63,7 @@ interface WorkerCanvasOptions {
     development?: boolean;
     showGridGuides?: boolean;
     showComponentBounds?: boolean;
+    touchEnabled?: boolean;
     onReady?: () => void;
     onFrame?: CanvasFrameHandler;
     onEvent?: (event: CanvasUIEvent) => void;
@@ -165,6 +166,8 @@ export class WorkerCanvasEngine {
     private gridLabelsSvg: SVGSVGElement | null = null;
     private readonly alignmentGuideId = `canvas-ui-guides-${nextAlignmentGuideId++}`;
     private readonly originalCursor: string;
+    private readonly originalTouchAction: string;
+    private touchEnabled: boolean;
     private hitSnapshot: HitSnapshot = { revision: -1, entries: [] };
     private hitBuckets = new Map<number, HitSnapshotEntry[]>();
     private largeHitEntries: HitSnapshotEntry[] = [];
@@ -182,6 +185,9 @@ export class WorkerCanvasEngine {
 
     constructor(options: WorkerCanvasOptions) {
         this.options = options;
+        this.originalTouchAction = options.canvas.style.touchAction;
+        this.touchEnabled = options.touchEnabled === true;
+        if (this.touchEnabled) options.canvas.style.touchAction = 'none';
         this.guidesAvailable = options.development ?? process.env.NODE_ENV === 'development';
         this.alignmentGuidesEnabled = this.guidesAvailable && options.showGridGuides === true;
         this.componentGuidesEnabled = this.guidesAvailable && options.showComponentBounds === true;
@@ -210,7 +216,10 @@ export class WorkerCanvasEngine {
         this.worker = new Worker(new URL('./runtime.ts', import.meta.url), { type: 'module' });
         this.worker.addEventListener('message', this.handleMessage);
         this.worker.addEventListener('error', this.handleError);
-        options.canvas.addEventListener('touchstart', this.handleTouchStart, { passive: false });
+        if (this.touchEnabled)
+            options.canvas.addEventListener('touchstart', this.handleTouchStart, {
+                passive: false,
+            });
         this.post(
             {
                 type: 'init',
@@ -220,6 +229,7 @@ export class WorkerCanvasEngine {
                 accessibility: options.accessibility ?? false,
                 reducedMotion: this.motionPreference?.matches === true,
                 showComponentBounds: this.componentGuidesEnabled,
+                touchEnabled: this.touchEnabled,
                 canvas: surface,
                 tree: [],
             },
@@ -346,6 +356,18 @@ export class WorkerCanvasEngine {
         this.post({ type: 'set-accessibility', enabled });
     }
 
+    setTouchEnabled(enabled: boolean): void {
+        if (this.touchEnabled === enabled) return;
+        this.touchEnabled = enabled;
+        this.options.canvas.style.touchAction = enabled ? 'none' : this.originalTouchAction;
+        if (enabled)
+            this.options.canvas.addEventListener('touchstart', this.handleTouchStart, {
+                passive: false,
+            });
+        else this.options.canvas.removeEventListener('touchstart', this.handleTouchStart);
+        this.post({ type: 'set-touch-enabled', enabled });
+    }
+
     pointerDown(event: CanvasPointerEvent): void {
         this.sendPointer('down', event);
     }
@@ -411,6 +433,7 @@ export class WorkerCanvasEngine {
         this.gridLabelsSvg?.remove();
         this.options.overlay.classList.remove('canvas-ui-alignment-guides');
         this.options.canvas.style.cursor = this.originalCursor;
+        if (this.touchEnabled) this.options.canvas.style.touchAction = this.originalTouchAction;
         for (const id of this.videos.keys()) this.disposeVideo(id);
         for (const media of this.media.values()) media.wrapper.remove();
         this.media.clear();

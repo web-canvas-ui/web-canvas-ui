@@ -8,6 +8,7 @@ type Props = {
     entry: UniInputEntry;
     multiline: boolean;
     disabled: boolean;
+    accessibility?: boolean;
     cursorColor?: string;
     type?: string;
     overlayStyle?: OverlayStyle;

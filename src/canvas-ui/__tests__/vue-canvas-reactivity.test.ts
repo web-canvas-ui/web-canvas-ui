@@ -6,11 +6,17 @@ import { compileVueChildren } from '../vue/compile';
 
 const update = vi.hoisted(() => vi.fn());
 const setStaticCacheEnabled = vi.hoisted(() => vi.fn());
+const setTouchEnabled = vi.hoisted(() => vi.fn());
+const engineOptions = vi.hoisted(() => vi.fn());
 const resize = vi.hoisted(() => vi.fn());
 vi.mock('../worker/client', () => ({
     WorkerCanvasEngine: class {
+        constructor(options: unknown) {
+            engineOptions(options);
+        }
         update = update;
         setStaticCacheEnabled = setStaticCacheEnabled;
+        setTouchEnabled = setTouchEnabled;
         resize = resize;
         start() {}
         destroy() {}
@@ -60,11 +66,32 @@ const renderer = createRenderer<HostNode, HostNode>({
 afterEach(() => {
     update.mockClear();
     setStaticCacheEnabled.mockClear();
+    setTouchEnabled.mockClear();
+    engineOptions.mockClear();
     resize.mockClear();
     vi.unstubAllGlobals();
 });
 
 describe('Vue Canvas', () => {
+    it('supports enabling and disabling web touch gestures reactively', async () => {
+        vi.stubGlobal('window', { devicePixelRatio: 1 });
+        const enabled = ref(false);
+        const app = renderer.createApp({
+            setup: () => () => h(Canvas, { width: 400, height: 300, touchEnabled: enabled.value }),
+        });
+        app.mount(hostNode());
+        expect(engineOptions).toHaveBeenCalledWith(
+            expect.objectContaining({ touchEnabled: false }),
+        );
+        enabled.value = true;
+        await nextTick();
+        expect(setTouchEnabled).toHaveBeenLastCalledWith(true);
+        enabled.value = false;
+        await nextTick();
+        expect(setTouchEnabled).toHaveBeenLastCalledWith(false);
+        app.unmount();
+    });
+
     it('reuses virtual grids until a reactive grid child changes', () => {
         const label = ref('first');
         const slot = vi.fn(() => h(GridItem, {}, () => h(Text, { text: label.value })));

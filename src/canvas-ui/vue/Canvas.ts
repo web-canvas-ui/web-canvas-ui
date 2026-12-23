@@ -30,6 +30,7 @@ export interface VueCanvasProps {
     ariaLabel?: string;
     accessibility?: boolean;
     staticCache?: boolean;
+    touchEnabled?: boolean;
     showGridGuides?: boolean;
     showComponentBounds?: boolean;
     onReady?: () => void;
@@ -47,6 +48,7 @@ export const Canvas = defineComponent({
         ariaLabel: { type: String, default: 'Canvas' },
         accessibility: { type: Boolean, default: false },
         staticCache: { type: Boolean, default: false },
+        touchEnabled: { type: Boolean, default: false },
         showGridGuides: { type: Boolean, default: false },
         showComponentBounds: { type: Boolean, default: false },
         onReady: { type: Function as PropType<() => void>, default: undefined },
@@ -88,6 +90,7 @@ export const Canvas = defineComponent({
                 height: props.height,
                 pixelRatio,
                 accessibility: props.accessibility,
+                touchEnabled: props.touchEnabled,
                 showGridGuides: props.showGridGuides,
                 showComponentBounds: props.showComponentBounds,
                 onReady: () => props.onReady?.(),
@@ -201,6 +204,11 @@ export const Canvas = defineComponent({
         watch(
             () => props.accessibility,
             (enabled) => engine?.setAccessibilityEnabled(enabled),
+            { flush: 'post' },
+        );
+        watch(
+            () => props.touchEnabled,
+            (enabled) => engine?.setTouchEnabled(enabled),
             { flush: 'post' },
         );
         watch(

@@ -11,6 +11,9 @@ import { createWCanvasId, UniInputBridge } from '../uniapp/runtime';
 import * as inputEvents from '../uniapp/input-events';
 import * as carouselBindings from '../uniapp/carousel-bindings';
 import * as videoEvents from '../uniapp/video-events';
+import * as touchScroll from '../uniapp/touch-scroll';
+import * as webTouchModule from '../web/touch';
+import * as scrollRegions from '../uniapp/scroll-regions';
 import { createCarouselController } from '../components/Carousel/controller';
 import type { InputEvents, InputLayout, TextControlProps } from '../types';
 
@@ -47,7 +50,15 @@ const renderer = Vue.createRenderer<HostNode, HostNode>({
 });
 
 const NativeTextControlStub = Vue.defineComponent({
-    props: ['entry', 'multiline', 'disabled', 'overlayStyle'],
+    props: [
+        'entry',
+        'multiline',
+        'disabled',
+        'accessibility',
+        'overlayStyle',
+        'placeholderStyle',
+        'cursorColor',
+    ],
     setup:
         (props, { attrs }) =>
         () =>
@@ -55,6 +66,13 @@ const NativeTextControlStub = Vue.defineComponent({
                 ...attrs,
                 value: props.entry.props.value ?? props.entry.props.defaultValue ?? '',
                 disabled: props.disabled,
+                'placeholder-style': props.placeholderStyle,
+                'cursor-color': props.cursorColor,
+                'aria-label': props.accessibility
+                    ? props.entry.props.ariaLabel ||
+                      props.entry.props.placeholder ||
+                      (props.multiline ? 'Canvas textarea' : 'Canvas input')
+                    : null,
                 style: props.overlayStyle,
             }),
 });
@@ -82,6 +100,71 @@ afterEach(() => {
 });
 
 describe('WCanvas browser pointer events', () => {
+    it('updates native text labels with the accessibility setting', async () => {
+        const filename = resolve('src/canvas-ui/uniapp/NativeTextControl.uvue');
+        const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename });
+        expect(errors).toEqual([]);
+        const script = compileScript(descriptor, { id: 'native-text-a11y', inlineTemplate: true });
+        const js = ts.transpileModule(script.content, {
+            compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+        }).outputText;
+        const componentModule = { exports: {} as { default: Vue.Component } };
+        new Function('require', 'module', 'exports', js)(
+            (name: string) => {
+                if (name !== 'vue') throw new Error(`Unexpected dependency: ${name}`);
+                return Vue;
+            },
+            componentModule,
+            componentModule.exports,
+        );
+        const accessibility = Vue.ref(false);
+        const onInput = vi.fn();
+        const root = new HostNode('root');
+        const app = renderer.createApp({
+            render: () =>
+                Vue.h('view', [
+                    Vue.h(componentModule.exports.default, {
+                        entry: { id: 'input:test', props: { ariaLabel: 'Name' } },
+                        multiline: false,
+                        disabled: false,
+                        accessibility: accessibility.value,
+                        onInput,
+                    }),
+                    Vue.h(componentModule.exports.default, {
+                        entry: { id: 'textarea:test', props: { ariaLabel: 'Notes' } },
+                        multiline: true,
+                        disabled: false,
+                        accessibility: accessibility.value,
+                    }),
+                ]),
+        });
+        app.mount(root);
+        const input = root.children[0].children.find((child) => child.type === 'input')!;
+        const textarea = root.children[0].children.find((child) => child.type === 'textarea')!;
+        expect(input.props['aria-label']).toBeNull();
+        expect(textarea.props['aria-label']).toBeNull();
+        (input.props.onInput as (event: unknown) => void)({ detail: { value: 'test' } });
+        expect(onInput).toHaveBeenCalledOnce();
+        accessibility.value = true;
+        await Vue.nextTick();
+        expect(input.props['aria-label']).toBe('Name');
+        expect(textarea.props['aria-label']).toBe('Notes');
+        accessibility.value = false;
+        await Vue.nextTick();
+        expect(input.props['aria-label']).toBeNull();
+        expect(textarea.props['aria-label']).toBeNull();
+        app.unmount();
+    });
+
+    it('keeps the native canvas size style static while sizing its host dynamically', () => {
+        const source = readFileSync(resolve('src/canvas-ui/uniapp/WCanvas.uvue'), 'utf8');
+        const nativeCanvas = source.split('<!-- #ifndef WEB -->')[1]?.split('<!-- #endif -->')[0];
+        expect(nativeCanvas).toContain('style="display: block; width: 100%; height: 100%;"');
+        expect(nativeCanvas).not.toContain(':style=');
+        expect(source).toContain('width: `${width}px`, height: `${height}px`');
+        expect(source).toContain('@touchmove.stop="onTouchMove"');
+    });
+
     it('positions a native input over the canvas and forwards its input and focus', async () => {
         const events: InputEvents = {
             input: vi.fn(),
@@ -103,6 +186,7 @@ describe('WCanvas browser pointer events', () => {
         const videoLoad = vi.fn();
         const videoTime = vi.fn();
         const videoPausedChange = vi.fn();
+        const setAccessibilityEnabled = vi.fn();
         let frame: ((time: number, context: object) => void) | undefined;
         let videoX = 20;
         const inputProps: TextControlProps = {
@@ -228,6 +312,7 @@ describe('WCanvas browser pointer events', () => {
                 });
             }
             setStaticCacheEnabled() {}
+            setAccessibilityEnabled = setAccessibilityEnabled;
             requestRender() {}
             render() {}
             start() {}
@@ -243,6 +328,8 @@ describe('WCanvas browser pointer events', () => {
         const js = ts.transpileModule(script.content, {
             compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
         }).outputText;
+        let miniProgram = false;
+        let appPlatform = false;
         const modules: Record<string, unknown> = {
             vue: Vue,
             '../engine': { CanvasEngine: FakeEngine },
@@ -269,8 +356,14 @@ describe('WCanvas browser pointer events', () => {
             './input-events': inputEvents,
             './carousel-bindings': carouselBindings,
             './video-events': videoEvents,
+            './touch-scroll': touchScroll,
+            '../web/touch': webTouchModule,
+            './scroll-regions': { uniScrollRegions: () => [] },
             './theme': {
-                resolveUniThemePalette: () => ({}),
+                resolveUniThemePalette: () => ({
+                    '--canvas-ui-input-color': '#123456',
+                    '--canvas-ui-input-placeholder-color': '#abcdef',
+                }),
                 subscribeUniThemeChange: () => () => {},
             },
             './NativeDatePicker.uvue': Vue.defineComponent({
@@ -298,7 +391,9 @@ describe('WCanvas browser pointer events', () => {
                     y: point.clientY,
                 }),
                 getUniPixelRatio: () => 1,
-                isUniMiniProgram: () => false,
+                isUniMiniProgram: () => miniProgram,
+                isUniNativeTextPlatform: () => miniProgram || appPlatform,
+                registerUniGlassSurface: () => undefined,
                 UniInputBridge,
             },
         };
@@ -318,18 +413,26 @@ describe('WCanvas browser pointer events', () => {
             createVideoContext: () => null,
         });
         const root = new HostNode('root');
-        const app = renderer.createApp(componentModule.exports.default, {
-            width: 320,
-            height: 180,
-            nodes: [
-                {
-                    type: 'carousel',
-                    key: null,
-                    props: { controller: carouselController },
-                    children: [],
-                },
-            ],
+        const accessibility = Vue.ref(true);
+        const component = componentModule.exports.default;
+        const app = renderer.createApp({
+            render: () =>
+                Vue.h(component, {
+                    width: 320,
+                    height: 180,
+                    accessibility: accessibility.value,
+                    nodes: [
+                        {
+                            type: 'carousel',
+                            key: null,
+                            props: { controller: carouselController },
+                            children: [],
+                        },
+                    ],
+                }),
         });
+        const updates = vi.fn();
+        app.mixin({ updated: updates });
         app.mount(root);
         await Vue.nextTick();
         await Vue.nextTick();
@@ -514,6 +617,26 @@ describe('WCanvas browser pointer events', () => {
         const video = root.children[0].children.find((node) => node.type === 'video');
         if (!video) throw new Error('Native video was not mounted');
         expect(video.props.muted).toBe(true);
+        accessibility.value = false;
+        await Vue.nextTick();
+        expect(setAccessibilityEnabled).toHaveBeenLastCalledWith(false);
+        expect(input.props['aria-label']).toBeNull();
+        expect(textarea.props['aria-label']).toBeNull();
+        expect(picker.props['aria-label']).toBeNull();
+        expect(numberButtons[0].props.role).toBeNull();
+        expect(numberButtons[0].props['aria-label']).toBeNull();
+        (numberButtons[0].props.onClick as () => void)();
+        (clearButtons[0].props.onClick as () => void)();
+        expect(numberStep).toHaveBeenCalledTimes(2);
+        expect(clearInput).toHaveBeenCalledTimes(2);
+        accessibility.value = true;
+        await Vue.nextTick();
+        expect(setAccessibilityEnabled).toHaveBeenLastCalledWith(true);
+        expect(input.props['aria-label']).toBe('输入内容');
+        expect(textarea.props['aria-label']).toBe('Canvas textarea');
+        expect(picker.props['aria-label']).toBe('Select date');
+        expect(numberButtons[0].props.role).toBe('button');
+        expect(numberButtons[0].props['aria-label']).toBe('Increase number');
         expect(video.props.style).toMatchObject({
             width: '120px',
             height: '80px',
@@ -555,8 +678,60 @@ describe('WCanvas browser pointer events', () => {
             transform: 'matrix(1,0,0,1,32,60)',
             display: 'none',
         });
+        bridge.destroy();
+        await Vue.nextTick();
+        expect(root.children[0].children.some((node) => node.type === 'input')).toBe(false);
+        const updateCount = updates.mock.calls.length;
+        bridge.syncAccessibility({ controls: [], order: [] });
+        await Vue.nextTick();
+        expect(updates).toHaveBeenCalledTimes(updateCount);
         app.unmount();
         expect(() => carouselController.next()).toThrow('not attached');
+
+        miniProgram = true;
+        const miniRoot = new HostNode('root');
+        const miniApp = renderer.createApp(componentModule.exports.default, {
+            width: 320,
+            height: 180,
+            nodes: [],
+        });
+        miniApp.mount(miniRoot);
+        await Vue.nextTick();
+        await Vue.nextTick();
+        const miniInput = miniRoot.children[0].children.find((node) => node.type === 'input');
+        const miniTextarea = miniRoot.children[0].children.find((node) => node.type === 'textarea');
+        expect(miniInput?.props.style).toMatchObject({ color: '#123456' });
+        expect(miniTextarea?.props.style).toMatchObject({ color: '#123456' });
+        expect(miniTextarea?.props['placeholder-style']).toBe('color: #abcdef');
+        expect(miniInput?.props['cursor-color']).toBe('#123456');
+        if (!bridge) throw new Error('Mini-program input bridge was not mounted');
+        bridge.update(
+            'textarea:example',
+            { value: '', rows: 3, color: '#ffffff' },
+            { ...layout, height: 75 },
+        );
+        await Vue.nextTick();
+        expect(miniTextarea?.props.style).toMatchObject({ color: '#ffffff' });
+        bridge.update('textarea:example', { value: '', rows: 3 }, { ...layout, height: 75 });
+        await Vue.nextTick();
+        expect(miniTextarea?.props.style).toMatchObject({ color: '#123456' });
+        miniApp.unmount();
+        miniProgram = false;
+        appPlatform = true;
+        const appRoot = new HostNode('root');
+        const nativeApp = renderer.createApp(componentModule.exports.default, {
+            width: 320,
+            height: 180,
+            nodes: [],
+        });
+        nativeApp.mount(appRoot);
+        await Vue.nextTick();
+        await Vue.nextTick();
+        const appTextarea = appRoot.children[0].children.find((node) => node.type === 'textarea');
+        expect(appTextarea?.props.style).toMatchObject({ color: '#123456' });
+        expect(appTextarea?.props['placeholder-style']).toBe('color: #abcdef');
+        nativeApp.unmount();
+        appPlatform = false;
 
         const firstRoot = new HostNode('root');
         const secondRoot = new HostNode('root');
@@ -634,6 +809,9 @@ describe('WCanvas browser pointer events', () => {
             './input-events': inputEvents,
             './carousel-bindings': carouselBindings,
             './video-events': videoEvents,
+            './touch-scroll': touchScroll,
+            '../web/touch': webTouchModule,
+            './scroll-regions': scrollRegions,
             './theme': {
                 resolveUniThemePalette: () => ({}),
                 subscribeUniThemeChange: () => () => {},
@@ -651,6 +829,8 @@ describe('WCanvas browser pointer events', () => {
                 }),
                 getUniPixelRatio: () => 1,
                 isUniMiniProgram: () => false,
+                isUniNativeTextPlatform: () => false,
+                registerUniGlassSurface: () => undefined,
                 UniInputBridge: FakeInputBridge,
             },
         };
@@ -748,6 +928,7 @@ describe('WCanvas browser pointer events', () => {
         if (!boundsCallback) throw new Error('Touch bounds were not requested');
         boundsCallback({ left: 50, top: 60, width: 320, height: 180 });
         expect(pointerDown).toHaveBeenCalledTimes(2);
+        expect(pointerDown.mock.calls[1][0].touchDragEnabled).toBe(false);
         expect(pointerMove).toHaveBeenCalledTimes(2);
         expect(pointerUp).toHaveBeenCalledTimes(2);
         expect(pointerDown.mock.calls[1][0].currentTarget.getBoundingClientRect()).toEqual({
@@ -781,5 +962,99 @@ describe('WCanvas browser pointer events', () => {
             height: 180,
         });
         app.unmount();
+
+        const miniTouch = { down: vi.fn(), move: vi.fn(), up: vi.fn(), clear: vi.fn() };
+        modules['./touch-scroll'] = { createUniTouchScroll: () => miniTouch };
+        modules['./scroll-regions'] = {
+            uniScrollRegions: () => [
+                {
+                    id: 'grid',
+                    layout: {
+                        width: 100,
+                        height: 80,
+                        transform: [1, 0, 0, 1, 20, 30],
+                        visible: true,
+                    },
+                },
+            ],
+        };
+        modules['./runtime'] = {
+            ...(modules['./runtime'] as object),
+            isUniMiniProgram: () => true,
+            isUniNativeTextPlatform: () => true,
+        };
+        const miniModule = { exports: {} as { default?: Vue.Component } };
+        new Function('require', 'module', 'exports', js)(
+            loadModule,
+            miniModule,
+            miniModule.exports,
+        );
+        if (!miniModule.exports.default) throw new Error('Mini-program WCanvas did not compile');
+        const miniComponent = miniModule.exports.default;
+        const touchEnabled = Vue.ref(true);
+        const miniRoot = new HostNode('root');
+        const miniApp = renderer.createApp({
+            setup: () => () =>
+                Vue.h(miniComponent, {
+                    width: 320,
+                    height: 180,
+                    nodes: [],
+                    touchEnabled: touchEnabled.value,
+                }),
+        });
+        miniApp.mount(miniRoot);
+        await Vue.nextTick();
+        await Vue.nextTick();
+        const region = miniRoot.children[0].children.find(
+            (node) => node.type === 'view' && typeof node.props.onTouchmove === 'function',
+        );
+        if (!region) throw new Error('Mini-program scroll region was not mounted');
+        expect(region.props['aria-hidden']).toBeNull();
+        expect(region.props.style).toMatchObject({
+            width: '100px',
+            height: '80px',
+            transform: 'matrix(1,0,0,1,20,30)',
+        });
+        const stopPropagation = vi.fn();
+        const regionTouch = { ...touch, currentTarget: region, stopPropagation };
+        (region.props.onTouchstart as (event: unknown) => void)(regionTouch);
+        touchEnabled.value = false;
+        await Vue.nextTick();
+        (region.props.onTouchmove as (event: unknown) => void)(regionTouch);
+        (region.props.onTouchend as (event: unknown) => void)(regionTouch);
+        expect(stopPropagation).toHaveBeenCalledOnce();
+        if (!boundsCallback) throw new Error('Canvas bounds were not requested for the region');
+        boundsCallback({ left: 50, top: 60, width: 320, height: 180 });
+        expect(miniTouch.down).toHaveBeenCalledOnce();
+        expect(miniTouch.move).toHaveBeenCalledOnce();
+        expect(miniTouch.up).toHaveBeenCalledOnce();
+        expect(miniTouch.down.mock.calls[0][0].currentTarget.getBoundingClientRect()).toEqual({
+            left: 50,
+            top: 60,
+            width: 320,
+            height: 180,
+        });
+        expect(miniTouch.down.mock.calls[0][0].touchDragEnabled).toBeUndefined();
+        expect(miniTouch.down.mock.calls[0][0].touchMenuDragEnabled).toBe(true);
+        expect(miniTouch.move.mock.calls[0][0].touchMenuDragEnabled).toBe(true);
+        expect(miniTouch.up.mock.calls[0][0].touchMenuDragEnabled).toBe(true);
+        const miniCanvas = miniRoot.children[0].children.find((node) => node.type === 'canvas');
+        if (!miniCanvas) throw new Error('Mini-program Canvas was not mounted');
+        const directTouch = {
+            ...touch,
+            currentTarget: {
+                getBoundingClientRect: () => ({ left: 50, top: 60, width: 320, height: 180 }),
+            },
+        };
+        const downCount = pointerDown.mock.calls.length;
+        (miniCanvas.props.onTouchstart as (event: unknown) => void)(directTouch);
+        (miniCanvas.props.onTouchmove as (event: unknown) => void)(directTouch);
+        (miniCanvas.props.onTouchend as (event: unknown) => void)(directTouch);
+        expect(miniTouch.down).toHaveBeenCalledOnce();
+        expect(pointerDown).toHaveBeenCalledTimes(downCount + 1);
+        expect(pointerDown.mock.calls[downCount][0].touchMenuDragEnabled).toBe(false);
+        expect(pointerMove.mock.calls.at(-1)?.[0].touchMenuDragEnabled).toBe(false);
+        expect(pointerUp.mock.calls.at(-1)?.[0].touchMenuDragEnabled).toBe(false);
+        miniApp.unmount();
     });
 });

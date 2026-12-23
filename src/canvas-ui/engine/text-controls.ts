@@ -74,6 +74,10 @@ export function syncTextControls(
             _canvasInputId: description.id,
             _controlledValue: description.props.value !== undefined,
             _nativeEmailCaret: isInputKind(node.type) && core.inputBridge.nativeEmailCaret === true,
+            _wordWrap: node.type === 'textarea' && core.inputBridge.nativeTextareaWordWrap === true,
+            _nativeText:
+                (node.type === 'textarea' || isInputKind(node.type)) &&
+                core.inputBridge.nativeTextControls === true,
         });
 
         const mounted = state.textControls.get(description.id);

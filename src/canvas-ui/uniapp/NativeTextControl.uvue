@@ -8,14 +8,12 @@
         :disabled="disabled"
         :maxlength="'maxLength' in entry.props ? entry.props.maxLength : -1"
         :focus="entry.focusRequested"
-        :cursor="entry.props.cursorPos ?? -1"
         :cursor-color="cursorColor"
-        :selection-start="entry.props.cursorPos ?? -1"
-        :selection-end="entry.props._selectionEnd ?? entry.props.cursorPos ?? -1"
-        :aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Canvas textarea'"
+        :aria-label="accessibility ? (entry.props.ariaLabel || entry.props.placeholder || 'Canvas textarea') : null"
         :style="overlayStyle"
-        placeholder-style="color: transparent"
+        :placeholder-style="placeholderStyle ?? 'color: transparent'"
         :adjust-position="true"
+        :disable-default-padding="true"
         @input="emit('input', $event)"
         @focus="emit('focus', $event)"
         @blur="emit('blur')"
@@ -35,13 +33,10 @@
         :disabled="disabled"
         :maxlength="'maxLength' in entry.props ? entry.props.maxLength : -1"
         :focus="entry.focusRequested"
-        :cursor="entry.props.cursorPos ?? -1"
         :cursor-color="cursorColor"
-        :selection-start="entry.props.cursorPos ?? -1"
-        :selection-end="entry.props._selectionEnd ?? entry.props.cursorPos ?? -1"
-        :aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Canvas input'"
+        :aria-label="accessibility ? (entry.props.ariaLabel || entry.props.placeholder || 'Canvas input') : null"
         :style="overlayStyle"
-        placeholder-style="color: transparent"
+        :placeholder-style="placeholderStyle ?? 'color: transparent'"
         :adjust-position="true"
         @input="emit('input', $event)"
         @focus="emit('focus', $event)"
@@ -66,8 +61,10 @@ defineProps<{
     entry: UniInputEntry;
     multiline: boolean;
     disabled: boolean;
+    accessibility?: boolean;
     cursorColor?: string;
     type?: string;
+    placeholderStyle?: string;
     overlayStyle?: OverlayStyle;
 }>();
 

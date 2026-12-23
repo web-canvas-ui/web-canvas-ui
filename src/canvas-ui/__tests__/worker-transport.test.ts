@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
     update: vi.fn(),
     pointerDown: vi.fn(),
     pointerMove: vi.fn(),
+    pointerUp: vi.fn(),
+    pointerHitTest: vi.fn(),
+    pointerHitsControl: vi.fn(),
     isCoalesciblePointerDrag: vi.fn(),
     isSliderDragging: vi.fn(),
     isGlassTabsDragging: vi.fn(),
@@ -30,6 +33,9 @@ vi.mock('../engine', () => ({
         update = mocks.update;
         pointerDown = mocks.pointerDown;
         pointerMove = mocks.pointerMove;
+        pointerUp = mocks.pointerUp;
+        pointerHitTest = mocks.pointerHitTest;
+        pointerHitsControl = mocks.pointerHitsControl;
         isCoalesciblePointerDrag = mocks.isCoalesciblePointerDrag;
         isSliderDragging = mocks.isSliderDragging;
         isGlassTabsDragging = mocks.isGlassTabsDragging;
@@ -174,6 +180,7 @@ function mediaFixture(
         development?: boolean;
         showGridGuides?: boolean;
         showComponentBounds?: boolean;
+        touchEnabled?: boolean;
     } = {},
 ) {
     const worker = new MockWorker();
@@ -226,7 +233,7 @@ function mediaFixture(
     const canvas = Object.assign(new MockElement(), {
         width: 100,
         height: 100,
-        style: { cursor: '' },
+        style: { cursor: '', touchAction: '' },
         ownerDocument: document,
         getBoundingClientRect: () => ({
             left: 0,
@@ -278,7 +285,7 @@ function mediaLayout(type: 'image' | 'video', id: string, src: string): WorkerMe
     };
 }
 
-async function workerRuntimeFixture() {
+async function workerRuntimeFixture(touchEnabled = false) {
     const scope: {
         onmessage?: (event: { data: WorkerRequest }) => void;
         postMessage: ReturnType<typeof vi.fn>;
@@ -297,7 +304,7 @@ async function workerRuntimeFixture() {
             }
         },
     );
-    const fixture = mediaFixture();
+    const fixture = mediaFixture(undefined, false, { touchEnabled });
     await import('../worker/runtime');
     scope.onmessage?.({ data: fixture.worker.messages[0] });
     const update = async (tree: VNode[]) => {
@@ -326,6 +333,9 @@ afterEach(() => {
     mocks.update.mockReset();
     mocks.pointerDown.mockReset();
     mocks.pointerMove.mockReset();
+    mocks.pointerUp.mockReset();
+    mocks.pointerHitTest.mockReset();
+    mocks.pointerHitsControl.mockReset();
     mocks.isCoalesciblePointerDrag.mockReset();
     mocks.isSliderDragging.mockReset();
     mocks.isGlassTabsDragging.mockReset();
@@ -338,6 +348,101 @@ afterEach(() => {
 });
 
 describe('worker component transport', () => {
+    it('opts into web touch gestures and restores the original touch action', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        expect(canvas.style.touchAction).toBe('');
+        expect(worker.messages[0]).toMatchObject({ type: 'init', touchEnabled: false });
+
+        engine.setTouchEnabled(true);
+        expect(canvas.style.touchAction).toBe('none');
+        expect(worker.messages.at(-1)).toEqual({ type: 'set-touch-enabled', enabled: true });
+        const count = worker.messages.length;
+        engine.setTouchEnabled(true);
+        expect(worker.messages).toHaveLength(count);
+
+        engine.setTouchEnabled(false);
+        expect(canvas.style.touchAction).toBe('');
+        expect(worker.messages.at(-1)).toEqual({ type: 'set-touch-enabled', enabled: false });
+        engine.destroy();
+
+        const enabled = mediaFixture(undefined, false, { touchEnabled: true });
+        expect(enabled.canvas.style.touchAction).toBe('none');
+        expect(enabled.worker.messages[0]).toMatchObject({ type: 'init', touchEnabled: true });
+        enabled.engine.destroy();
+        expect(enabled.canvas.style.touchAction).toBe('');
+    });
+
+    it('routes only enabled touch pointers through the web gesture coordinator', async () => {
+        const { engine, scope } = await workerRuntimeFixture();
+        const send = (action: 'down' | 'move' | 'up' | 'cancel', pointerType: string) => {
+            scope.onmessage?.({
+                data: {
+                    type: 'pointer',
+                    action,
+                    event: { x: 20, y: 20, pointerId: 1, pointerType, customHitResults: {} },
+                },
+            });
+        };
+        send('down', 'touch');
+        send('up', 'touch');
+        expect(mocks.pointerHitTest).not.toHaveBeenCalled();
+
+        scope.onmessage?.({ data: { type: 'set-touch-enabled', enabled: true } });
+        send('down', 'mouse');
+        send('up', 'mouse');
+        expect(mocks.pointerHitTest).not.toHaveBeenCalled();
+        send('down', 'touch');
+        expect(mocks.pointerHitTest).toHaveBeenCalledOnce();
+        scope.onmessage?.({ data: { type: 'set-touch-enabled', enabled: false } });
+        send('move', 'touch');
+        send('up', 'touch');
+        send('down', 'touch');
+        send('up', 'touch');
+        expect(mocks.pointerHitTest).toHaveBeenCalledOnce();
+        expect(mocks.pointerDown).toHaveBeenCalledTimes(4);
+        expect(mocks.pointerUp).toHaveBeenCalledTimes(4);
+        expect(mocks.pointerDown.mock.calls.map(([event]) => event.touchDragEnabled)).toEqual([
+            false,
+            undefined,
+            true,
+            false,
+        ]);
+        expect(mocks.pointerMove.mock.lastCall?.[0].touchDragEnabled).toBe(true);
+        engine.destroy();
+    });
+
+    it('enables web gestures from the initial worker options', async () => {
+        const { engine, scope } = await workerRuntimeFixture(true);
+        scope.onmessage?.({
+            data: {
+                type: 'pointer',
+                action: 'down',
+                event: { x: 20, y: 20, pointerId: 1, pointerType: 'touch', customHitResults: {} },
+            },
+        });
+        expect(mocks.pointerHitTest).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
+    it('converts web touch coordinates using the canvas CSS bounds', () => {
+        const { worker, engine, canvas } = mediaFixture(undefined, false, { touchEnabled: true });
+        canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 200 });
+        engine.pointerDown({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 110,
+            clientY: 70,
+            pointerId: 1,
+            pointerType: 'touch',
+            preventDefault: vi.fn(),
+        });
+        expect(worker.messages.at(-1)).toMatchObject({
+            type: 'pointer',
+            action: 'down',
+            event: { x: 50, y: 25 },
+        });
+        engine.destroy();
+    });
+
     it('controls grid labels and component outlines independently in development', () => {
         vi.stubEnv('NODE_ENV', 'development');
         const { engine, worker, overlay } = mediaFixture();
@@ -1310,7 +1415,7 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
-    it('prevents native touch panning only when pressing an enabled slider', () => {
+    it('only installs the slider touch listener while touch dragging is enabled', () => {
         const { worker, engine, canvas } = mediaFixture();
         worker.emit({
             type: 'hit-snapshot',
@@ -1331,10 +1436,15 @@ describe('worker component transport', () => {
             canvas.dispatchEvent(event);
             return event.defaultPrevented;
         };
+        expect(touchStart(20, 20)).toBe(false);
+        engine.setTouchEnabled(true);
         expect(touchStart(20, 20)).toBe(true);
         expect(touchStart(20, 60)).toBe(true);
         expect(touchStart(60, 20)).toBe(false);
         expect(touchStart(50, 50)).toBe(false);
+        engine.setTouchEnabled(false);
+        expect(touchStart(20, 20)).toBe(false);
+        engine.setTouchEnabled(true);
         engine.destroy();
         expect(touchStart(20, 20)).toBe(false);
     });

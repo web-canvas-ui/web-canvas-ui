@@ -51,6 +51,8 @@ export type InputDrawProps = InputProps & {
     _scrollHeight?: number;
     _scrollClientWidth?: number;
     _textareaLayout?: TextareaLayoutSnapshot;
+    _wordWrap?: boolean;
+    _nativeText?: boolean;
     _transparentSurface?: boolean;
     rows?: number;
 };
@@ -143,16 +145,52 @@ export function drawInput(
         : null;
     const lines =
         multiline && !textareaLayout
-            ? wrapTextarea(context, text || placeholder, contentWidth)
+            ? wrapTextarea(context, text || placeholder, contentWidth, Boolean(props._wordWrap))
             : [];
     const lineCount = textareaLayout?.lines.length ?? lines.length;
     const contentHeight = multiline
         ? Math.max(number(props._scrollHeight, 0), lineCount * lineHeight + padding * 2)
         : 0;
+    let caretRow = 0;
+    let caretX = 0;
+    if (multiline && textareaLayout) {
+        caretX = value ? textareaLayout.caret.x : 0;
+    } else if (multiline) {
+        const starts: number[] = [];
+        let searchFrom = 0;
+        for (const line of lines) {
+            let start = text.indexOf(line, searchFrom);
+            if (start < 0) start = searchFrom;
+            if (starts.length > 0 && line === '' && text[start] === '\n') start += 1;
+            starts.push(start);
+            searchFrom = start + line.length;
+        }
+        for (let index = 1; index < starts.length; index++) {
+            if (cursorPosition < starts[index]) break;
+            caretRow = index;
+        }
+        caretX = context.measureText(text.slice(starts[caretRow] ?? 0, cursorPosition)).width;
+    }
+    const fallbackScrollTop =
+        multiline && nativeCaret && props._scrollTop === undefined && props.focused
+            ? Math.max(
+                  0,
+                  (textareaLayout
+                      ? (value ? textareaLayout.lines[textareaLayout.caret.row].y : 0) + lineHeight
+                      : (caretRow + 1) * lineHeight) +
+                      padding * 2 -
+                      height,
+              )
+            : 0;
     const scrollTop = multiline
-        ? Math.max(0, Math.min(contentHeight - height, number(props._scrollTop, 0)))
+        ? Math.max(0, Math.min(contentHeight - height, number(props._scrollTop, fallbackScrollTop)))
         : 0;
-    if (multiline && props._selectionActive && props._selectionEnd !== undefined) {
+    if (
+        multiline &&
+        !props._nativeText &&
+        props._selectionActive &&
+        props._selectionEnd !== undefined
+    ) {
         const selectionStart = Math.min(cursorPosition, props._selectionEnd);
         const selectionEnd = Math.max(cursorPosition, props._selectionEnd);
         let searchFrom = 0;
@@ -188,7 +226,7 @@ export function drawInput(
             : themeColor(context, '--canvas-ui-input-placeholder-color', '#999');
     }
     if (multiline) {
-        if (textareaLayout) {
+        if (!props._nativeText && textareaLayout) {
             textareaLayout.lines.forEach((line) => {
                 line.segments.forEach((segment) => {
                     context.fillText(
@@ -198,7 +236,7 @@ export function drawInput(
                     );
                 });
             });
-        } else {
+        } else if (!props._nativeText) {
             lines.forEach((line, index) => {
                 context.fillText(
                     line,
@@ -207,9 +245,9 @@ export function drawInput(
                 );
             });
         }
-        if (contentHeight > height + 4)
+        if (!props._nativeText && contentHeight > height + 4)
             drawTextareaScrollbar(context, width, height, contentHeight, scrollTop);
-    } else {
+    } else if (!props._nativeText) {
         context.fillText(
             text || placeholder,
             padding - Math.max(0, number(props._scrollLeft, 0)),
@@ -221,40 +259,21 @@ export function drawInput(
         props.focused &&
         !props.disabled &&
         !props.readOnly &&
+        !props._nativeText &&
         !nativeCaret &&
         !props._selectionActive
     ) {
         let cursorWidth: number;
         let cursorY: number;
         if (multiline && textareaLayout) {
-            cursorWidth = value ? textareaLayout.caret.x : 0;
+            cursorWidth = caretX;
             cursorY =
                 padding +
                 (value ? textareaLayout.lines[textareaLayout.caret.row].y : 0) -
                 scrollTop;
         } else if (multiline) {
-            // Resolve the caret against the very lines that were painted above. Re-wrapping the
-            // prefix instead diverges at soft breaks: a word the full wrapping moved to the next
-            // line still fits the previous one while only half typed, so the prefix wraps a line
-            // short and the caret lands a row above the glyph it belongs to.
-            const starts: number[] = [];
-            let searchFrom = 0;
-            for (const line of lines) {
-                let start = text.indexOf(line, searchFrom);
-                if (start < 0) start = searchFrom;
-                // An empty line from a hard break sits after the newline that ended the previous
-                // line, not on it: the caret before that newline still belongs to the line above.
-                if (starts.length > 0 && line === '' && text[start] === '\n') start += 1;
-                starts.push(start);
-                searchFrom = start + line.length;
-            }
-            let row = 0;
-            for (let index = 1; index < starts.length; index++) {
-                if (cursorPosition < starts[index]) break;
-                row = index;
-            }
-            cursorWidth = context.measureText(text.slice(starts[row] ?? 0, cursorPosition)).width;
-            cursorY = padding + row * lineHeight - scrollTop;
+            cursorWidth = caretX;
+            cursorY = padding + caretRow * lineHeight - scrollTop;
         } else {
             cursorWidth = context.measureText(text.slice(0, cursorPosition)).width;
             cursorY = (height - fontSize) / 2;
@@ -285,10 +304,49 @@ export function drawInput(
     }
 }
 
-function wrapTextarea(context: CanvasRenderingContext2D, text: string, width: number): string[] {
+function wrapTextarea(
+    context: CanvasRenderingContext2D,
+    text: string,
+    width: number,
+    wordWrap = false,
+): string[] {
     const lines: string[] = [];
     for (const paragraph of text.split('\n')) {
         let line = '';
+        if (wordWrap) {
+            const tokens =
+                paragraph.match(
+                    /[ \t]|[\u3400-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]|[^ \t\u3400-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]+/g,
+                ) ?? [];
+            for (const token of tokens) {
+                if (token === ' ' || token === '\t') {
+                    if (!line || context.measureText(line + token).width <= width) {
+                        line += token;
+                    } else {
+                        // Keep trailing whitespace on the current line so the wrapped word starts at x = 0.
+                        line += token;
+                    }
+                    continue;
+                }
+                if (line && context.measureText(line + token).width > width) {
+                    lines.push(line);
+                    line = '';
+                }
+                if (context.measureText(line + token).width <= width) {
+                    line += token;
+                    continue;
+                }
+                for (const character of token) {
+                    if (line && context.measureText(line + character).width > width) {
+                        lines.push(line);
+                        line = '';
+                    }
+                    line += character;
+                }
+            }
+            lines.push(line);
+            continue;
+        }
         for (const character of paragraph) {
             if (line && context.measureText(line + character).width > width) {
                 lines.push(line);

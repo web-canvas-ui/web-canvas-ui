@@ -7,6 +7,56 @@ import {
 import { drawGlassButton } from '../glass-components/GlassButton';
 
 describe('GlassButton backdrop lens', () => {
+    it('centers button text and retains its pressed offset', () => {
+        const gradient = { addColorStop: vi.fn() };
+        const layer = {
+            setTransform: vi.fn(),
+            clearRect: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            roundRect: vi.fn(),
+            clip: vi.fn(),
+            fillRect: vi.fn(),
+            fillText: vi.fn(),
+            stroke: vi.fn(),
+            measureText: vi.fn(() => ({
+                width: 40,
+                actualBoundingBoxAscent: 6,
+                actualBoundingBoxDescent: 2,
+            })),
+            createLinearGradient: () => gradient,
+            createRadialGradient: () => gradient,
+        };
+        const context = {
+            canvas: {
+                width: 0,
+                height: 0,
+                ownerDocument: {
+                    createElement: () => ({ width: 1, height: 1, getContext: () => layer }),
+                },
+            },
+            getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            scale: vi.fn(),
+            drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+
+        drawGlassButton(context, { text: 'Button', width: 120, height: 40 });
+        expect(layer.fillText).toHaveBeenLastCalledWith('Button', 60, 22);
+        drawGlassButton(context, { text: 'Button', width: 120, height: 40, pressed: true });
+        expect(layer.fillText).toHaveBeenLastCalledWith('Button', 60, 23);
+        layer.measureText.mockReturnValue({
+            width: 40,
+            actualBoundingBoxAscent: NaN,
+            actualBoundingBoxDescent: NaN,
+        });
+        drawGlassButton(context, { text: 'Button', width: 120, height: 40 });
+        expect(layer.fillText).toHaveBeenLastCalledWith('Button', 60, 20);
+    });
+
     it('removes dark edges and outer shadows from frosted glass surfaces', () => {
         const colors: string[] = [];
         const shadowAtDraw: Array<{ color: string; blur: number }> = [];

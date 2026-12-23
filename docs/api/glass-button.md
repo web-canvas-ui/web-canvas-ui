@@ -63,4 +63,8 @@ Vue and Svelte export `GlassButton` from their respective packages. Angular expo
 `GlassButton` directive with selector `canvas-glass-button`. All must be inside their
 matching framework's Canvas. Shadows extend beyond the button: leave space around it;
 the Canvas and clipping containers still clip their contents.
+
+The uni-app x integration currently uses a 2D offscreen canvas for GlassButton only in WeChat
+mini-programs. Other mini-programs are not yet adapted. Verify the appearance and performance
+on target devices.
 {% endraw %}

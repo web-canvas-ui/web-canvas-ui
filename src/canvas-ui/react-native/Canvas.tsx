@@ -52,6 +52,12 @@ import { Group } from './components/Group';
 import { applyNativeTheme, nativePalette, nativeThemeFromClassName } from './theme';
 import { expandNativeComposites, type CompositeState, type NativeAutoplay } from './composites';
 import { createNativeCarouselBindings, NativeCarouselMotion } from './carousel';
+import {
+    nativeCarouselTouchDelta,
+    nativeCarouselTouchDirection,
+    startNativeCarouselTouch,
+    type NativeCarouselTouch,
+} from './touch';
 import { glassRegions, nativeClipScissor, nativeFrameDamage, nativeVertexUpdates } from './damage';
 import { stepGlassHover } from '../glass-components/spring';
 import { advanceLenses, type LensSprings } from './lens-motion';
@@ -95,6 +101,7 @@ declare const process: { env: { NODE_ENV?: string } };
 
 const TransformedLayerContext = React.createContext(false);
 const ComponentBoundsContext = React.createContext(false);
+const TouchEnabledContext = React.createContext(false);
 
 function developmentGuidesAvailable(): boolean {
     return typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV === 'development';
@@ -963,11 +970,13 @@ function NativeInputOverlay({
 
 export const Canvas = React.forwardRef<CanvasHandle, CanvasProps>(function Canvas(props, ref) {
     return (
-        <ComponentBoundsContext.Provider
-            value={developmentGuidesAvailable() && props.showComponentBounds === true}
-        >
-            <CanvasImpl {...props} canvasHandleRef={ref} />
-        </ComponentBoundsContext.Provider>
+        <TouchEnabledContext.Provider value={props.touchEnabled === true}>
+            <ComponentBoundsContext.Provider
+                value={developmentGuidesAvailable() && props.showComponentBounds === true}
+            >
+                <CanvasImpl {...props} canvasHandleRef={ref} />
+            </ComponentBoundsContext.Provider>
+        </TouchEnabledContext.Provider>
     );
 });
 
@@ -1036,6 +1045,7 @@ function CanvasImpl({
 }): React.ReactElement {
     const { device } = useDevice();
     const inTransformedLayer = React.useContext(TransformedLayerContext);
+    const touchEnabled = React.useContext(TouchEnabledContext);
     const inheritedComponentBounds = React.useContext(ComponentBoundsContext);
     const componentBoundsEnabled =
         developmentGuidesAvailable() && (showComponentBounds || inheritedComponentBounds);
@@ -1076,6 +1086,7 @@ function CanvasImpl({
     const pressedControlRef = useRef<string | null>(null);
     const pressedChoiceRef = useRef<{ key: string; index: number; value: string } | null>(null);
     const glassTabsDragRef = useRef<NativeGlassTabsDrag | null>(null);
+    const carouselTouchRef = useRef<NativeCarouselTouch | null>(null);
     const activeSliderRef = useRef<string | null>(null);
     const lastSliderValueRef = useRef<number | null>(null);
     const closedAlertsRef = useRef(new Set<string>());
@@ -1155,6 +1166,7 @@ function CanvasImpl({
         carouselBindings,
         initialCarouselStates,
         carousels,
+        touchCarousels,
     } = useMemo(
         () =>
             expandNativeComposites(
@@ -1167,8 +1179,9 @@ function CanvasImpl({
                 nativePalette(theme),
                 carouselMotion.transitions,
                 (key, from, to, direction) => carouselMotion.request(key, from, to, direction),
+                touchEnabled,
             ),
-        [roots, compositeStates, theme, carouselMotion, carouselMotionVersion],
+        [roots, compositeStates, theme, carouselMotion, carouselMotionVersion, touchEnabled],
     );
     useLayoutEffect(() => {
         if (carouselMotion.sync(carousels, performance.now(), reducedMotion))
@@ -1674,6 +1687,7 @@ function CanvasImpl({
 
     const handleResponderGrant = useCallback(
         (event: GestureResponderEvent) => {
+            if (carouselTouchRef.current?.active) return;
             if (glassTabsDragRef.current?.moved) {
                 moveGlassTabs(event, true);
                 return;
@@ -1737,6 +1751,7 @@ function CanvasImpl({
 
     const handleResponderMove = useCallback(
         (event: GestureResponderEvent) => {
+            if (carouselTouchRef.current?.active) return;
             if (glassTabsDragRef.current) {
                 moveGlassTabs(event, true);
                 return;
@@ -1750,6 +1765,21 @@ function CanvasImpl({
 
     const handleResponderRelease = useCallback(
         (event: GestureResponderEvent) => {
+            const carouselTouch = carouselTouchRef.current;
+            if (carouselTouch?.active) {
+                if (carouselTouch.identifier !== event.nativeEvent.identifier) return;
+                carouselTouchRef.current = null;
+                const direction = nativeCarouselTouchDirection(
+                    carouselTouch,
+                    event.nativeEvent.pageX,
+                    event.nativeEvent.pageY,
+                );
+                const current = touchCarousels.find(
+                    (region) => region.key === carouselTouch.region.key,
+                );
+                if (direction && current) current.step(direction);
+                return;
+            }
             const drag = glassTabsDragRef.current;
             if (drag) {
                 if (drag.identifier !== event.nativeEvent.identifier) return;
@@ -1817,10 +1847,18 @@ function CanvasImpl({
             if (button?.key === pressedKeyAtStart) button.onClick?.();
             else if (toggle?.key === pressedKeyAtStart) handleSwitchChange(toggle);
         },
-        [frame, clearGlassTabs, handleChoiceChange, handleSwitchChange, updateSlider],
+        [
+            frame,
+            clearGlassTabs,
+            handleChoiceChange,
+            handleSwitchChange,
+            updateSlider,
+            touchCarousels,
+        ],
     );
 
     const clearPressedButton = useCallback(() => {
+        carouselTouchRef.current = null;
         clearGlassTabs();
         pressedControlRef.current = null;
         pressedChoiceRef.current = null;
@@ -1898,6 +1936,7 @@ function CanvasImpl({
             }}
             onPointerCancelCapture={(event) => {
                 handleNativePointer('pointercancel', event);
+                carouselTouchRef.current = null;
                 clearGlassTabs();
             }}
             onPointerMove={(event) => {
@@ -1915,6 +1954,40 @@ function CanvasImpl({
             }}
             onStartShouldSetResponderCapture={(event) => {
                 if (Platform.OS !== 'web') formTouch?.inside(event.nativeEvent, formFocus);
+                carouselTouchRef.current = null;
+                if (
+                    touchEnabled &&
+                    touchCarousels.length > 0 &&
+                    !dialog &&
+                    !passthrough &&
+                    (Platform.OS !== 'web' || (event.nativeEvent.touches?.length ?? 0) > 0)
+                ) {
+                    const {
+                        locationX: x,
+                        locationY: y,
+                        pageX,
+                        pageY,
+                        identifier,
+                    } = event.nativeEvent;
+                    if (
+                        !hitTestNativeButton(frame.buttons, x, y) &&
+                        !hitTestNativeSwitch(frame.switches, x, y) &&
+                        !hitTestNativeSlider(frame.sliders, x, y) &&
+                        !hitTestNativeChoice(frame.choices, x, y) &&
+                        !isInsideNativeInput(frame.inputs, x, y)
+                    ) {
+                        const hit = hitNativeCanvas(eventNodes, frame, x, y);
+                        if (!hit || ['carousel', 'text', 'image', 'icon'].includes(hit.target.type))
+                            carouselTouchRef.current = startNativeCarouselTouch(
+                                touchCarousels,
+                                x,
+                                y,
+                                pageX,
+                                pageY,
+                                identifier,
+                            );
+                    }
+                }
                 return false;
             }}
             onStartShouldSetResponder={(event) => {
@@ -1929,7 +2002,23 @@ function CanvasImpl({
                         hitTestNativeChoice(frame.choices, x, y) !== null)
                 );
             }}
-            onMoveShouldSetResponderCapture={(event) => moveGlassTabs(event, false)}
+            onMoveShouldSetResponderCapture={(event) => {
+                if (moveGlassTabs(event, false)) return true;
+                const touch = carouselTouchRef.current;
+                if (!touch || touch.identifier !== event.nativeEvent.identifier) return false;
+                const delta = nativeCarouselTouchDelta(
+                    touch,
+                    event.nativeEvent.pageX,
+                    event.nativeEvent.pageY,
+                );
+                if (!delta || Math.hypot(delta.primary, delta.cross) <= 5) return false;
+                if (Math.abs(delta.primary) <= Math.abs(delta.cross)) {
+                    carouselTouchRef.current = null;
+                    return false;
+                }
+                touch.active = true;
+                return true;
+            }}
             onResponderGrant={handleResponderGrant}
             onResponderMove={handleResponderMove}
             onResponderRelease={handleResponderRelease}

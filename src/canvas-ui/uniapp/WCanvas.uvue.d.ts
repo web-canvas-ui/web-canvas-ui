@@ -8,6 +8,7 @@ declare const WCanvas: DefineComponent<{
     canvasId?: string;
     ariaLabel?: string;
     staticCache?: boolean;
+    touchEnabled?: boolean;
     accessibility?: boolean;
     onReady?: () => void;
     onFrame?: (time: number, context: CanvasFrameContext) => void;

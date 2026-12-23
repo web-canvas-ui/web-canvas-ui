@@ -12,7 +12,9 @@ Install the UniApp X adapter in your uni-app x project:
 npm install @web-canvas-ui/uniapp
 ```
 
-The adapter uses the uni-app x Canvas and native input/runtime APIs. 
+The adapter uses the uni-app x Canvas and native input/runtime APIs.
+
+`accessibility` defaults to `false`. When disabled, the adapter does not provide custom accessibility labels or create accessibility-only controls. Native input, date picker, and touch controls needed for normal interaction remain present and may retain their platform-native semantics.
 
 Use the adapter components in a `.uvue` page:
 
@@ -123,8 +125,13 @@ const nodes = computed<VNode[]>(() => [
 - `canvas-id` is optional; when supplied, use a different ID for each canvas on the page.
   Listen for canvas events with `@ready`, `@frame`, and `@event`.
 - Import carousel and form controllers from `@web-canvas-ui/uniapp/apis`.
+- Set `:touch-enabled="true"` on `WCanvas` to drag ScrollView, Grid, table content and carousels.
+  Existing Menu touch scrolling and scrollbar dragging are unaffected. In WeChat, page scrolling
+  is blocked within draggable regions and remains available outside them.
 - Input, date, file selection, and video use uni-app native APIs; verify support on each target
   mini program platform.
+- On App and mini programs, native input controls render their own text, caret, and textarea scrollbar. Web keeps
+  Canvas text rendering and synchronizes selection and scrolling with the browser input.
 
 See the
 [API index](../api/index.html) and the [Canvas API](../api/canvas.html).

@@ -741,6 +741,21 @@ describe('video controls interaction', () => {
         expect(state.activeVideo).toBeNull();
     });
 
+    it('keeps a touch seek tap but ignores dragging when web touch dragging is disabled', () => {
+        const { video, state, core, node } = setup();
+        const canvas = makeCanvas(320, 180);
+        const touch = (x: number) => ({
+            ...makePointerEvent(canvas, x, 165, 'touch'),
+            touchDragEnabled: false,
+        });
+        pointerDown(core, state, touch(200));
+        const preview = node.props._videoScrubRatio;
+        pointerMove(core, state, touch(40));
+        expect(node.props._videoScrubRatio).toBe(preview);
+        pointerUp(core, state, touch(40));
+        expect(video.currentTime).toBeGreaterThan(90);
+    });
+
     it('drops the pending seek preview when the gesture is cancelled', () => {
         const { video, state, core, node } = setup();
         const onSeek = vi.fn();

@@ -36,11 +36,12 @@ import {
     pointerMove,
     pointerUp,
     refreshTableHover,
+    scrollNodeAt,
     wheel,
 } from './engine/interaction';
 import { invalidateThemeColors, number } from './components/draw-utils';
 import { accessibilityId, accessibilitySnapshot } from './engine/accessibility';
-import { activeDialog } from './engine/nodes';
+import { activeDialog, isDescendantOf } from './engine/nodes';
 import { updateScrollViews } from './engine/scroll-view';
 import { layoutStacks } from './engine/stack';
 import {
@@ -51,6 +52,12 @@ import {
     updatePopupPositions,
 } from './engine/popup';
 import { nodeTransform } from './engine/transform';
+import {
+    findCarouselControlHit,
+    findGridScrollbarHit,
+    findHit,
+    localPoint,
+} from './engine/hit-test';
 import { DEFAULT_GRID_CELL_HEIGHT, visibleGridChildren } from './engine/vnodes';
 import { paginationWidth } from './components/Pagination';
 import type { TextControlDescription } from './engine/state';
@@ -768,6 +775,33 @@ export class CanvasEngine {
 
     wheel(event: CanvasWheelEvent): void {
         wheel(this.core, this.state, event);
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
+    }
+
+    pointerHitTest(event: CanvasPointerEvent) {
+        return findHit(this.core, event.currentTarget, event.clientX, event.clientY);
+    }
+
+    pointerHitsControl(event: CanvasPointerEvent): boolean {
+        return Boolean(
+            findGridScrollbarHit(this.core, event.currentTarget, event.clientX, event.clientY) ||
+            findCarouselControlHit(this.core, event.currentTarget, event.clientX, event.clientY),
+        );
+    }
+
+    pointerLocalPoint(event: CanvasPointerEvent, node: SceneNode) {
+        return localPoint(this.core, event.currentTarget, event.clientX, event.clientY, node);
+    }
+
+    scrollNodeAt(event: CanvasWheelEvent, target: SceneNode): void {
+        scrollNodeAt(this.core, this.state, event, target);
+        if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
+    }
+
+    stepCarousel(node: SceneNode, direction: -1 | 1): void {
+        if (node.type !== 'carousel' || !isDescendantOf(node, this.scene))
+            throw new Error('Carousel is not mounted in this engine.');
+        changeCarousel(this.core, this.state, node, number(node.props._activeIndex, 0) + direction);
         if (this.scene.revision !== this.accessibilityRevision) this.syncAccessibility();
     }
 

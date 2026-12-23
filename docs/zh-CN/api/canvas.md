@@ -14,6 +14,10 @@ title: 'Canvas'
 
 Web 适配器的 `staticCache` 可选择启用静态层缓存，其他子树变化时复用连续、未变化的顶层子树，默认关闭。保留的离屏层 RGBA 像素合计最多 32 MiB，不包括临时缓冲和 GPU 额外开销。仅支持由 Group、Rect、Circle、Text、Button、Switch、Slider、Progress、Input、Checkbox 和 Radio 组成的场景；其他场景回退普通绘制。尺寸、字体、主题变化及显式 `requestRender()` 会使缓存失效，导出始终使用普通绘制。外部代码修改 Canvas 上下文（尤其是裁剪区域）时不要启用此功能。合成时可能产生轻微像素取整差异。符合条件的纯绘制更新、轮播切换和 ScrollView 滚动仅清空并重绘受影响区域；不安全或全局变化仍重绘整张画布。
 
+各适配器均可通过 `touchEnabled` 开启内容滚动和轮播的触摸拖动，默认关闭，原有触摸点击仍然可用。React Native 的原生 ScrollView 滚动不受此开关影响。React、Vue、Svelte、Angular 和 uni-app 的 Web 画布开启后，从画布上开始的浏览器页面拖动和双指缩放会被禁用（`touch-action: none`）；画布外的页面滚动不受影响。
+
+Web 端的滑块、滚动条、菜单、下拉列表、GlassTabs 和视频进度条的触摸拖动也由此开关控制；关闭后仍可触摸点选和使用鼠标拖动。uni-app 原生端的菜单触摸滚动同样受此开关控制，其他原有控件操作以及 React Native 控件操作不受影响。
+
 | 属性                                                          | 类型                                                                                       | 必需 |                                                                                                    默认值 | 说明                                                                                                       |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---: | --------------------------------------------------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------- |
 | `width`                                                       | `number`                                                                                   |   是 |                                                                                                         — | Canvas 逻辑宽度。                                                                                          |
@@ -24,6 +28,7 @@ Web 适配器的 `staticCache` 可选择启用静态层缓存，其他子树变�
 | `ariaLabel`                                                   | `string`                                                                                   |   否 |                                                                                                `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
 | `accessibility`                                               | `boolean`                                                                                  |   否 |                                                                                                   `false` | 为辅助技术创建 DOM 无障碍控件。                                                                            |
 | `staticCache`                                                 | `boolean`                                                                                  |   否 |                                                                                                   `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
+| `touchEnabled`                                                | `boolean`                                                                                  |   否 |                                                                                                   `false` | 开启内容滚动和轮播的触摸拖动。                                                                             |
 | `showGridGuides`                                              | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示对齐网格和坐标刻度。                                                                       |
 | `showComponentBounds`                                         | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示组件边框和逻辑尺寸。                                                                       |
 | `onReady`                                                     | `() => void`                                                                               |   否 |                                                                                                         — | Web 在 Worker 首次绘制后调用；uni-app x 在 Canvas 引擎初始化后调用。远程媒体可能仍在加载。                 |
@@ -44,6 +49,8 @@ React Native 编译时可能会展开 `Stack`、`Flex` 等布局容器，因此�
 ```
 
 Vue 和 uni-app x 使用 `:show-grid-guides="true"`、`:show-component-bounds="true"`；Angular 使用 `[showGridGuides]="true"`、`[showComponentBounds]="true"`。
+
+触摸拖动在 React、React Native、Svelte 中使用 `touchEnabled`，Vue 和 uni-app x 使用 `:touch-enabled="true"`，Angular 使用 `[touchEnabled]="true"`。
 
 场景树只接受 Canvas UI 组件，不接受普通宿主 DOM 或框架包装组件：
 

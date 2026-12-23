@@ -165,9 +165,62 @@ describe('single-line input caret', () => {
         drawInput(context, { type: 'text', focused: true, value: 'abc', _nativeCaret: true });
         expect(rects.some((rect) => rect[2] === 1)).toBe(false);
     });
+
+    it('leaves text and selection to the native input while keeping the clear button', () => {
+        const { context, lines, rects } = makeContext();
+        drawInput(context, {
+            value: 'abc',
+            focused: true,
+            clearable: true,
+            _nativeText: true,
+        });
+        expect(lines.map((line) => line.text)).toEqual(['×']);
+        expect(rects.some((rect) => rect[2] === 1)).toBe(false);
+    });
 });
 
 describe('textarea caret', () => {
+    it('does not draw a duplicate scrollbar over an overflowing native textarea', () => {
+        for (const nativeText of [false, true]) {
+            const { context, rects } = makeContext();
+            const roundRect = vi.spyOn(context, 'roundRect');
+            drawInput(
+                context,
+                {
+                    ...BASE,
+                    rows: 2,
+                    value: 'first\nsecond\nthird\nfourth',
+                    _nativeText: nativeText,
+                },
+                true,
+            );
+            expect(rects.some(([x, , width]) => x === 63 && width === 5)).toBe(!nativeText);
+            expect(roundRect.mock.calls.some((call) => call[2] === 3)).toBe(!nativeText);
+        }
+    });
+
+    it('does not paint text, placeholder, selection, or caret over a native textarea', () => {
+        for (const value of ['first\nsecond', '']) {
+            const { context, lines, rects } = makeContext();
+            drawInput(
+                context,
+                {
+                    ...BASE,
+                    value,
+                    placeholder: 'Placeholder',
+                    focused: true,
+                    cursorPos: 0,
+                    _selectionActive: true,
+                    _selectionEnd: 3,
+                    _nativeText: true,
+                },
+                true,
+            );
+            expect(lines).toEqual([]);
+            expect(rects).toEqual([]);
+        }
+    });
+
     it('aligns the text baseline with the native line box using font metrics', () => {
         const { context, lines } = makeContext();
         vi.spyOn(context, 'measureText').mockReturnValue({
@@ -368,5 +421,49 @@ describe('textarea caret', () => {
         const third = caretOf({ ...props, cursorPos: 3 });
         expect(third.caret?.[1]).toBe(8 + 2 * LINE_HEIGHT + CARET_INSET);
         expect(third.caret?.[0]).toBe(8);
+    });
+
+    it('wraps English words at word boundaries when _wordWrap is enabled', () => {
+        // 52px content width (10 chars at 5px/glyph): 'Hello world' wraps before 'world',
+        // CJK + English wraps before 'world', and an over-long word falls back to char wrapping.
+        expect(
+            caretOf({ ...BASE, value: 'Hello world', _wordWrap: true }).lines.map(
+                (line) => line.text,
+            ),
+        ).toEqual(['Hello ', 'world']);
+        expect(
+            caretOf({ ...BASE, value: '你好世界helloworld', _wordWrap: true }).lines.map(
+                (line) => line.text,
+            ),
+        ).toEqual(['你好世界', 'helloworld']);
+        expect(
+            caretOf({ ...BASE, value: 'abcdefghijkl', _wordWrap: true }).lines.map(
+                (line) => line.text,
+            ),
+        ).toEqual(['abcdefghij', 'kl']);
+    });
+
+    it('scrolls canvas text and scrollbar thumb with the caret when _scrollTop is not reported on nativeCaret', () => {
+        const overflow = Array.from({ length: 10 }, (_, index) => `line${index}`).join('\n');
+        const { context, lines } = makeContext();
+        const roundRect = vi.fn();
+        context.roundRect = roundRect;
+        drawInput(
+            context,
+            {
+                ...BASE,
+                rows: 2,
+                focused: true,
+                _nativeCaret: true,
+                value: overflow,
+                cursorPos: overflow.length,
+            },
+            true,
+        );
+        const thumbCall = roundRect.mock.calls.find((call) => call[2] === 3);
+        expect(thumbCall).toBeDefined();
+        expect(thumbCall![1]).toBeGreaterThan(0);
+        // The last line should be visible inside the 2-row box rather than stuck at scrollTop = 0.
+        expect(lines.at(-1)!.y).toBeLessThan(2 * LINE_HEIGHT + 16);
     });
 });

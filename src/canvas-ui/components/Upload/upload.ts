@@ -1,6 +1,14 @@
 import type { TransformProps } from '../../types';
 import type { FormControlProps } from '../Form/form';
-import { canvasFont, roundRectPath, fitText, number, string, themeColor } from '../draw-utils';
+import {
+    canvasFont,
+    roundRectPath,
+    fitText,
+    glyphCenteredMetricsY,
+    number,
+    string,
+    themeColor,
+} from '../draw-utils';
 import { drawIcon, type IconName } from '../Icon';
 import { createComponent } from '../shared';
 
@@ -76,7 +84,8 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
     const fittedLabel = fitText(context, label, Math.max(0, width - 12 - iconSize - gap));
     // A built-in glyph (defaults to the "upload" arrow; pass `icon` to customise) plus the
     // label, kept as one centred group that never spills outside the button box.
-    const textWidth = fittedLabel ? context.measureText(fittedLabel).width : 0;
+    const textMetrics = fittedLabel ? context.measureText(fittedLabel) : undefined;
+    const textWidth = textMetrics?.width ?? 0;
     const contentWidth = iconSize + (fittedLabel ? gap : 0) + textWidth;
     let cursorX = (width - contentWidth) / 2;
     const centerY = height / 2;
@@ -88,7 +97,11 @@ export function drawUpload(context: CanvasRenderingContext2D, props: UploadProps
     cursorX += iconSize + (fittedLabel ? gap : 0);
 
     context.fillStyle = color;
-    context.fillText(fittedLabel, cursorX, centerY);
+    context.fillText(
+        fittedLabel,
+        cursorX,
+        textMetrics ? glyphCenteredMetricsY(textMetrics, centerY) : centerY,
+    );
 
     const files = props.value ?? [];
     context.font = canvasFont(13);

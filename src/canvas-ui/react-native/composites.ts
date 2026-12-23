@@ -22,6 +22,7 @@ import {
     type NativeCarouselInfo,
     type NativeCarouselTransition,
 } from './carousel';
+import type { NativeCarouselTouchRegion } from './touch';
 import { carouselItemOffset } from '../engine/vnodes';
 import { nativeContentHeight } from './scroll-view';
 
@@ -70,12 +71,14 @@ export function expandNativeComposites(
     palette = nativePalette(),
     transitions: ReadonlyMap<string, NativeCarouselTransition> = new Map(),
     onCarouselRequest?: (key: string, from: number, to: number, direction: -1 | 1) => void,
+    collectTouchRegions = false,
 ) {
     const nodes: NativeCanvasNode[] = [];
     const autoplay: NativeAutoplay[] = [];
     const carouselBindings: NativeCarouselBinding[] = [];
     const initialCarouselStates = new Map<string, number>();
     const carousels: NativeCarouselInfo[] = [];
+    const touchCarousels: NativeCarouselTouchRegion[] = [];
     const present = new Set<string>();
     const accent = palette['--canvas-ui-tabs-active-color'];
     const foreground = palette['--canvas-ui-text-color'];
@@ -388,6 +391,22 @@ export function expandNativeComposites(
                     if (p.activeIndex === undefined) update(key, { index: next });
                     if (typeof p.onChange === 'function') p.onChange(next);
                 };
+                if (collectTouchRegions && !hidden && p.disabled !== true && count > 1) {
+                    touchCarousels.push({
+                        key,
+                        x,
+                        y,
+                        width,
+                        height,
+                        vertical: p.vertical === true,
+                        transform:
+                            node.transform && (dx || dy)
+                                ? translateNativeTransform(node.transform, dx, dy)
+                                : node.transform,
+                        clip: intersectNativeClip(clip, node.clip),
+                        step: (direction) => change(index + direction),
+                    });
+                }
                 if (p.controller !== undefined) {
                     carouselBindings.push({
                         key,
@@ -678,5 +697,13 @@ export function expandNativeComposites(
         present.add(key);
     }
     for (const root of roots) visit(root);
-    return { nodes, autoplay, present, carouselBindings, initialCarouselStates, carousels };
+    return {
+        nodes,
+        autoplay,
+        present,
+        carouselBindings,
+        initialCarouselStates,
+        carousels,
+        touchCarousels,
+    };
 }

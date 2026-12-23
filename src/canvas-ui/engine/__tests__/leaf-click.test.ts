@@ -125,6 +125,42 @@ describe.each([
 });
 
 describe.each(['slider', 'glassSlider'] as const)('%s controlled dragging', (type) => {
+    it('keeps touch taps but disables touch dragging when requested', () => {
+        const changed = vi.fn();
+        const { node, core, state, event } = setup(type, { value: 0, onChange: changed });
+        const touch = (x: number) => ({
+            ...event(x, 26),
+            pointerType: 'touch',
+            touchDragEnabled: false,
+        });
+        pointerDown(core, state, touch(58));
+        const value = node.props.value;
+        const calls = changed.mock.calls.length;
+        expect(calls).toBeGreaterThan(0);
+        expect(state.activeSlider).toBeNull();
+        pointerMove(core, state, touch(126));
+        pointerUp(core, state, touch(126));
+        expect(node.props.value).toBe(value);
+        expect(changed).toHaveBeenCalledTimes(calls);
+
+        pointerDown(core, state, {
+            ...event(58, 26),
+            pointerType: 'mouse',
+            touchDragEnabled: false,
+        });
+        pointerMove(core, state, {
+            ...event(126, 26),
+            pointerType: 'mouse',
+            touchDragEnabled: false,
+        });
+        pointerUp(core, state, {
+            ...event(126, 26),
+            pointerType: 'mouse',
+            touchDragEnabled: false,
+        });
+        expect(node.props.value).not.toBe(value);
+    });
+
     it('keeps the latest pointer value across stale updates and accepts updates after release', () => {
         const changed = vi.fn();
         const { root, node, core, state, event } = setup(type, { value: 0, onChange: changed });
@@ -156,6 +192,15 @@ describe.each(['slider', 'glassSlider'] as const)('%s controlled dragging', (typ
         update(20);
         expect(node.props.value).toBe(20);
         expect(changed.mock.calls.map(([value]) => value)).toEqual([50, 75]);
+    });
+
+    it('preserves button touch clicks when touch dragging is disabled', () => {
+        const onClick = vi.fn();
+        const { core, state, event } = setup('button', { width: 80, height: 40, onClick });
+        const touch = { ...event(20, 20), pointerType: 'touch', touchDragEnabled: false };
+        pointerDown(core, state, touch);
+        pointerUp(core, state, touch);
+        expect(onClick).toHaveBeenCalledOnce();
     });
 
     it('accepts changed range constraints and disabled updates during a drag', () => {
@@ -426,6 +471,30 @@ describe('GlassSlider interaction', () => {
 
 describe('GlassTabs selection', () => {
     const options = ['Day', 'Week', { label: 'Month', value: 'month', disabled: true }];
+    it('ignores a disabled web touch drag but still accepts a tap', () => {
+        const onChange = vi.fn();
+        const { node, core, state, event } = setup('glassTabs', {
+            width: 180,
+            height: 40,
+            options,
+            value: 'Day',
+            onChange,
+        });
+        const touch = (x: number) => ({
+            ...event(x, 20),
+            pointerType: 'touch',
+            touchDragEnabled: false,
+        });
+        pointerDown(core, state, touch(20));
+        pointerMove(core, state, touch(90));
+        pointerUp(core, state, touch(90));
+        expect(node.props.value).toBe('Day');
+        expect(onChange).not.toHaveBeenCalled();
+        pointerDown(core, state, touch(90));
+        pointerUp(core, state, touch(90));
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('Week');
+    });
+
     it('commits click and drag selections, but not disabled options or cancelled gestures', () => {
         const onChange = vi.fn();
         const { node, core, state, event } = setup('glassTabs', {

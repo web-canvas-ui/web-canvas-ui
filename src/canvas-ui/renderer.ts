@@ -88,6 +88,7 @@ import {
     canvasFont,
     DEFAULT_FONT_FAMILY,
     fitText,
+    glyphCenteredMetricsY,
     measureTextWidth,
     paint,
     setThemeCanvasSource,
@@ -551,6 +552,7 @@ function subtreePaintBounds(
         transform: Transform,
         x: number,
         y: number,
+        centeredLineHeight?: number,
     ): boolean => {
         const metrics = cachedPaintMetrics(context, text, font, align, baseline, cache);
         const {
@@ -559,13 +561,17 @@ function subtreePaintBounds(
             actualBoundingBoxAscent: ascent,
             actualBoundingBoxDescent: descent,
         } = metrics;
+        const textY =
+            centeredLineHeight === undefined
+                ? y
+                : glyphCenteredMetricsY(metrics, y + centeredLineHeight / 2, y);
         return (
             [left, right, ascent, descent].every(Number.isFinite) &&
             add(
                 transformBounds(
                     transform,
                     x - left - 2,
-                    y - ascent - 2,
+                    textY - ascent - 2,
                     left + right + 4,
                     ascent + descent + 4,
                 ),
@@ -613,6 +619,7 @@ function subtreePaintBounds(
                         transform,
                         anchorX,
                         index * size * TEXT_LINE_HEIGHT,
+                        props._tableBodyCell === true ? size * TEXT_LINE_HEIGHT : undefined,
                     )
                 )
                     return false;
@@ -636,6 +643,7 @@ function subtreePaintBounds(
                         transform,
                         x + 23,
                         centerY,
+                        0,
                     )
                 )
                     return false;
@@ -776,11 +784,12 @@ function collapsePaintBounds(
             actualBoundingBoxDescent: descent,
         } = metrics;
         if (![left, right, ascent, descent].every(Number.isFinite)) return false;
+        const textY = glyphCenteredMetricsY(metrics, y);
         return add(
             transformBounds(
                 transform,
                 x - left - 2,
-                y - ascent - 2,
+                textY - ascent - 2,
                 left + right + 4,
                 ascent + descent + 4,
             ),
@@ -1433,10 +1442,11 @@ export class CanvasRenderer {
                             ].every(Number.isFinite)
                         )
                             return null;
+                        const textY = glyphCenteredMetricsY(metrics, height / 2);
                         left = Math.min(left, label.x - actualBoundingBoxLeft - 2);
-                        top = Math.min(top, height / 2 - actualBoundingBoxAscent - 2);
+                        top = Math.min(top, textY - actualBoundingBoxAscent - 2);
                         right = Math.max(right, label.x + actualBoundingBoxRight + 2);
-                        bottom = Math.max(bottom, height / 2 + actualBoundingBoxDescent + 2);
+                        bottom = Math.max(bottom, textY + actualBoundingBoxDescent + 2);
                     }
                 }
                 boundsLocal = {
@@ -2115,7 +2125,9 @@ export class CanvasRenderer {
                           bottom: Math.min(scrollViewport.bottom, bounds.bottom),
                       }))
                       .filter((bounds) => bounds.left < bounds.right && bounds.top < bounds.bottom)
-                : (scrollViewport ? [scrollViewport] : parentViewport);
+                : scrollViewport
+                  ? [scrollViewport]
+                  : parentViewport;
         node.children.forEach((child) => this.drawNode(context, child, transform, viewport));
         context.restore();
         drawGridScrollbar(context, node);
@@ -2556,6 +2568,7 @@ function nodeOutsideViewport(
                 context.restore();
             }
         }
+        const metrics = cachedPaintMetrics(context, text, font, 'center', 'middle', cache);
         return textOutsideViewport(
             context,
             transform,
@@ -2565,7 +2578,7 @@ function nodeOutsideViewport(
             'center',
             'middle',
             width / 2,
-            height / 2,
+            glyphCenteredMetricsY(metrics, height / 2),
             cache,
         );
     }
@@ -2619,6 +2632,15 @@ function nodeOutsideViewport(
             props.fontSize !== undefined
         )
             return false;
+        if (typeof context.measureText !== 'function') return false;
+        const labelMetrics = cachedPaintMetrics(
+            context,
+            props.options[0],
+            canvasFont(14),
+            context.textAlign,
+            'middle',
+            cache,
+        );
         return (
             boundsOutsideViewport(viewport, transform, 0.5, 5.5, 17, 17) &&
             textOutsideViewport(
@@ -2630,7 +2652,7 @@ function nodeOutsideViewport(
                 context.textAlign,
                 'middle',
                 23,
-                14,
+                glyphCenteredMetricsY(labelMetrics, 14),
                 cache,
             )
         );

@@ -16,6 +16,7 @@
         ariaLabel?: string;
         accessibility?: boolean;
         staticCache?: boolean;
+        touchEnabled?: boolean;
         showGridGuides?: boolean;
         showComponentBounds?: boolean;
         onReady?: () => void;
@@ -33,6 +34,7 @@
         ariaLabel = 'Canvas',
         accessibility = false,
         staticCache = false,
+        touchEnabled = false,
         showGridGuides = false,
         showComponentBounds = false,
         onReady,
@@ -123,6 +125,7 @@
             height,
             pixelRatio: actualPixelRatio,
             accessibility,
+            touchEnabled,
             showGridGuides,
             showComponentBounds,
             onReady: () => onReady?.(),
@@ -172,6 +175,11 @@
 
     $effect(() => {
         engine?.setAccessibilityEnabled(accessibility);
+    });
+
+    $effect(() => {
+        const enabled = touchEnabled;
+        engine?.setTouchEnabled(enabled);
     });
 
     $effect(() => {

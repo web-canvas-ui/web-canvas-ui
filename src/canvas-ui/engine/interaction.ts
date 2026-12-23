@@ -134,8 +134,10 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     }
     if (scrollbar && specialNode === scrollbar.node) {
-        state.activeGridScroll = { ...scrollbar, pointerId: event.pointerId };
-        event.currentTarget.setPointerCapture(event.pointerId);
+        if (event.pointerType !== 'touch' || event.touchDragEnabled !== false) {
+            state.activeGridScroll = { ...scrollbar, pointerId: event.pointerId };
+            event.currentTarget.setPointerCapture(event.pointerId);
+        }
         event.preventDefault();
         return;
     }
@@ -156,6 +158,12 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     } else if (isSliderKind(node.type)) {
         if (state.activeSlider && state.activeSliderPointerId !== event.pointerId) return;
+        if (event.pointerType === 'touch' && event.touchDragEnabled === false) {
+            updateSlider(node, x);
+            event.currentTarget.setPointerCapture(event.pointerId);
+            event.preventDefault();
+            return;
+        }
         state.activeSlider = node;
         state.activeSliderPointerId = event.pointerId;
         node.setProps({ _dragging: true });
@@ -240,7 +248,13 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         const scrollRatio =
             scrollbar && scrollbar.trackRange > 0 ? metrics.maxScroll / scrollbar.trackRange : 0;
         let scrollTop = metrics.scrollTop;
-        if (onScrollbar && !draggingThumb && scrollbar?.trackRange) {
+        if (
+            onScrollbar &&
+            !draggingThumb &&
+            scrollbar?.trackRange &&
+            (event.pointerType !== 'touch' ||
+                (event.touchDragEnabled !== false && event.touchMenuDragEnabled !== false))
+        ) {
             scrollTop = Math.max(
                 0,
                 Math.min(
@@ -369,7 +383,10 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         );
         if (position) {
             if (Math.abs(position.x - active.x) > 4) active.moved = true;
-            if (active.moved) {
+            if (
+                active.moved &&
+                (event.pointerType !== 'touch' || event.touchDragEnabled !== false)
+            ) {
                 const count = choiceOptions(active.node.props.options).length;
                 const { width } = glassTabsSize(active.node.props);
                 if (count && width > 0) {
@@ -399,7 +416,11 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         if (position) {
             const delta = position.y - active.pointerY;
             if (Math.abs(delta) > 5) active.moved = true;
-            if (active.moved) {
+            if (
+                active.moved &&
+                (event.pointerType !== 'touch' ||
+                    (event.touchDragEnabled !== false && event.touchMenuDragEnabled !== false))
+            ) {
                 setMenuScroll(
                     state,
                     active.node,
@@ -423,7 +444,10 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         if (position) {
             const delta = position.y - active.pointerY;
             if (Math.abs(delta) > 5) active.moved = true;
-            if (active.moved) {
+            if (
+                active.moved &&
+                (event.pointerType !== 'touch' || event.touchDragEnabled !== false)
+            ) {
                 const metrics = dropdownMetrics(active.node.props);
                 active.node.setProps({
                     _optionScroll: Math.max(
@@ -469,6 +493,7 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         return;
     }
     if (state.activeVideo) {
+        if (event.pointerType === 'touch' && event.touchDragEnabled === false) return;
         const activeVideo = state.activeVideo;
         const localPosition = localPoint(
             core,
@@ -516,7 +541,11 @@ export function pointerUp(
         state.activeGlassTabs = null;
         setGlassButtonHoverTarget(state, glassTabs.node, 0);
         glassTabs.node.setProps({ _glassDragPosition: undefined });
-        if (!cancelled && hit?.node === glassTabs.node) {
+        if (
+            !cancelled &&
+            hit?.node === glassTabs.node &&
+            (event.pointerType !== 'touch' || event.touchDragEnabled !== false || !glassTabs.moved)
+        ) {
             const option = glassTabAt(glassTabs.node.props, hit.x, hit.y);
             if (option) selectGlassTab(glassTabs.node, option);
         }
@@ -1040,10 +1069,29 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
             }
         }
     }
+    scrollContent(core, state, event, hit?.node ?? null, true);
+}
+
+export function scrollNodeAt(
+    core: EngineCore,
+    state: EngineState,
+    event: CanvasWheelEvent,
+    target: SceneNode,
+): void {
+    scrollContent(core, state, event, target, false);
+}
+
+function scrollContent(
+    core: EngineCore,
+    state: EngineState,
+    event: CanvasWheelEvent,
+    target: SceneNode | null,
+    updateHover: boolean,
+): void {
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.height) return;
     const deltaY = (event.deltaY * event.currentTarget.height) / rect.height / core.pixelRatio;
-    let grid = hit?.node ?? null;
+    let grid = target;
     while (grid) {
         if (
             (grid.type === 'grid' || grid.type === 'scrollView') &&
@@ -1066,7 +1114,12 @@ export function wheel(core: EngineCore, state: EngineState, event: CanvasWheelEv
                 const scrollTop = number(grid.props._scrollTop, 0) + (deltaY * a) / determinant;
                 const moved = setGridScroll(core, state, grid, scrollTop);
                 if (moved || grid.type === 'grid') {
-                    if (moved && grid.type === 'scrollView' && grid.parent?.type === 'table')
+                    if (
+                        updateHover &&
+                        moved &&
+                        grid.type === 'scrollView' &&
+                        grid.parent?.type === 'table'
+                    )
                         updateTableHover(
                             core,
                             state,

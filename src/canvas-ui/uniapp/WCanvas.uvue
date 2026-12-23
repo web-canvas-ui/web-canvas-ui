@@ -4,8 +4,8 @@
 		<canvas
 			:id="resolvedCanvasId"
 			type="2d"
-			:aria-label="ariaLabel"
-			:style="{ display: 'block', width: `${width}px`, height: `${height}px` }"
+			:aria-label="accessibility ? ariaLabel : null"
+			:style="{ display: 'block', width: `${width}px`, height: `${height}px`, touchAction: touchEnabled ? 'none' : undefined }"
 			@ready="initCanvas"
 			@touchstart="onTouchStart"
 			@touchmove="onTouchMove"
@@ -23,8 +23,8 @@
 		<canvas
 			:id="resolvedCanvasId"
 			type="2d"
-			:aria-label="ariaLabel"
-			:style="{ display: 'block', width: `${width}px`, height: `${height}px` }"
+			:aria-label="accessibility ? ariaLabel : null"
+			style="display: block; width: 100%; height: 100%;"
 			@ready="initCanvas"
 			@touchstart="onTouchStart"
 			@touchmove="onTouchMove"
@@ -32,14 +32,28 @@
 			@touchcancel="onTouchCancel"
 		></canvas>
 		<!-- #endif -->
+		<!-- #ifdef MP-WEIXIN -->
+		<view
+			v-for="region in nativeScrollRegions"
+			:key="region.id"
+			:aria-hidden="accessibility ? 'true' : null"
+			:style="nativeScrollRegionStyle(region)"
+			@touchstart="onScrollTouchStart"
+			@touchmove.stop="onTouchMove"
+			@touchend="onTouchEnd"
+			@touchcancel="onTouchCancel"
+		></view>
+		<!-- #endif -->
 		<NativeTextControl
 			v-for="entry in nativeInputs"
 			:key="entry.id"
 			:entry="entry"
 			:multiline="false"
+			:accessibility="accessibility"
 			:disabled="entry.props.disabled || ('readOnly' in entry.props && entry.props.readOnly === true)"
-			:cursor-color="entry.props.color ?? '#333'"
+			:cursor-color="entry.props.color ?? (nativeTextControls ? nativeTheme['--canvas-ui-input-color'] : undefined) ?? '#333'"
 			:type="entry.id.startsWith('inputNumber:') ? 'digit' : 'text'"
+			:placeholder-style="nativeTextControls ? `color: ${nativeTheme['--canvas-ui-input-placeholder-color'] ?? '#999'}` : undefined"
 			:overlay-style="nativeInputStyle(entry)"
 			@input="nativeEvents.input(entry.id, $event)"
 			@focus="nativeEvents.focus(entry.id, $event)"
@@ -56,8 +70,10 @@
 			:key="entry.id"
 			:entry="entry"
 			:multiline="true"
+			:accessibility="accessibility"
 			:disabled="entry.props.disabled ?? false"
-			:cursor-color="entry.props.color ?? '#333'"
+			:cursor-color="entry.props.color ?? (nativeTextControls ? nativeTheme['--canvas-ui-input-color'] : undefined) ?? '#333'"
+			:placeholder-style="nativeTextControls ? `color: ${nativeTheme['--canvas-ui-input-placeholder-color'] ?? '#999'}` : undefined"
 			:overlay-style="nativeInputStyle(entry, true)"
 			@input="nativeEvents.input(entry.id, $event)"
 			@focus="nativeEvents.focus(entry.id, $event)"
@@ -72,9 +88,9 @@
 		<view
 			v-for="control in nativeActionControls"
 			:key="control.id"
-			role="button"
-			:aria-label="control.label"
-			:aria-disabled="control.disabled"
+			:role="accessibility ? 'button' : null"
+			:aria-label="accessibility ? control.label : null"
+			:aria-disabled="accessibility ? control.disabled : null"
 			:style="nativeActionControlStyle(control)"
 			@pointerdown="startNativeActionPress(control)"
 			@pointerup="endNativeActionPress(control)"
@@ -93,7 +109,7 @@
 			:end="'maxDate' in entry.props ? entry.props.maxDate : undefined"
 			:disabled="entry.props.disabled ?? false"
 			:height="entry.layout.height"
-			:aria-label="entry.props.ariaLabel || entry.props.placeholder || 'Select date'"
+			:aria-label="accessibility ? (entry.props.ariaLabel || entry.props.placeholder || 'Select date') : null"
 			:style="nativeDateStyle(entry)"
 			@open="dateEvents.open(entry.id)"
 			@change="dateEvents.change(entry.id, $event)"
@@ -143,12 +159,19 @@ import { createUniCarouselBindings } from './carousel-bindings';
 import { createUniDateEvents, createUniNativeInputEvents, uniWebInputAlignment } from './input-events';
 import { withMiniProgramInputFontFamily } from './input-font';
 import { createUniVideoEvents } from './video-events';
+import { createUniTouchScroll } from './touch-scroll';
+// #ifdef WEB
+import { createWebTouch } from '../web/touch';
+// #endif
+import { uniScrollRegions, type UniScrollRegion } from './scroll-regions';
 import { resolveUniThemePalette, subscribeUniThemeChange } from './theme';
 import {
 	createWCanvasId,
 	getTouchPoint,
 	getUniPixelRatio,
 	isUniMiniProgram,
+	isUniNativeTextPlatform,
+	registerUniGlassSurface,
 	touchCoordinates,
 	UniInputBridge,
 	type CanvasContext,
@@ -175,12 +198,14 @@ const props = withDefaults(
 		canvasId?: string;
 		ariaLabel?: string;
 		staticCache?: boolean;
+		touchEnabled?: boolean;
 		accessibility?: boolean;
 	}>(),
 	{
 		canvasId: undefined,
 		ariaLabel: 'Canvas',
 		staticCache: false,
+		touchEnabled: false,
 		accessibility: false,
 	},
 );
@@ -194,15 +219,27 @@ const emit = defineEmits<{
 const instance = getCurrentInstance();
 const attrs = useAttrs();
 const miniProgramCanvas = isUniMiniProgram();
+const nativeTextControls = isUniNativeTextPlatform();
+const nativeTheme = shallowRef(resolveUniThemePalette(attrs.class));
 const resolvedCanvasId = props.canvasId ?? createWCanvasId();
 
 let disposed = false;
 let initializing = false;
 let context: CanvasRenderingContext2D | null = null;
 let engine: CanvasEngine | null = null;
+let touchScroll: ReturnType<typeof createUniTouchScroll> | null = null;
+// #ifdef WEB
+let webTouch: ReturnType<typeof createWebTouch> | null = null;
+// #endif
+let nativeTouchPlatform = true;
+// #ifdef WEB
+nativeTouchPlatform = false;
+// #endif
+const gesturePointers = new Map<number, 'native' | 'web'>();
 const carouselBindings = createUniCarouselBindings(resolvedCanvasId, () => engine);
 let inputBridge: UniInputBridge | null = null;
 let unregisterImageProvider: (() => void) | undefined;
+let unregisterGlassSurface: (() => void) | undefined;
 let stopWebScroll: (() => void) | undefined;
 let stopThemeWatch: (() => void) | undefined;
 let pixelRatio = 1;
@@ -218,6 +255,9 @@ const nativeInputs = ref<UniInputEntry[]>([]);
 const nativeTextareas = ref<UniInputEntry[]>([]);
 const nativeDates = ref<UniInputEntry[]>([]);
 const nativeActionControls = shallowRef<AccessibleControl[]>([]);
+const nativeScrollRegions = shallowRef<UniScrollRegion[]>([]);
+let nativeScrollRegionKey = '';
+let nativeScrollRegionRevision = -1;
 const pressedNativeAction = ref<string | null>(null);
 interface NativeVideoOverlay {
 	id: string;
@@ -236,10 +276,13 @@ let nativeVideoKey = '';
 
 const syncNativeInputs = () => {
 	const entries = inputBridge?.entries() ?? [];
-	nativeInputs.value = entries.filter((entry) =>
+	const inputs = entries.filter((entry) =>
 		entry.id.startsWith('input:') || entry.id.startsWith('inputNumber:') || entry.id.startsWith('glassInput:'));
-	nativeTextareas.value = entries.filter((entry) => entry.id.startsWith('textarea:'));
-	nativeDates.value = entries.filter((entry) => entry.id.startsWith('datePicker:'));
+	const textareas = entries.filter((entry) => entry.id.startsWith('textarea:'));
+	const dates = entries.filter((entry) => entry.id.startsWith('datePicker:'));
+	if (inputs.length || nativeInputs.value.length) nativeInputs.value = inputs;
+	if (textareas.length || nativeTextareas.value.length) nativeTextareas.value = textareas;
+	if (dates.length || nativeDates.value.length) nativeDates.value = dates;
 	const controlIds = new Set<string>();
 	engine?.scene.traverse((node) => {
 		if (node.type === 'inputNumber') {
@@ -250,8 +293,9 @@ const syncNativeInputs = () => {
 			controlIds.add(`${accessibilityId(node)}:clear`);
 		}
 	});
-	nativeActionControls.value = (inputBridge?.accessibilitySnapshot().controls ?? [])
+	const controls = (inputBridge?.accessibilitySnapshot().controls ?? [])
 		.filter((control) => controlIds.has(control.id));
+	if (controls.length || nativeActionControls.value.length) nativeActionControls.value = controls;
 	if (inputBridge?.videoEntries().length) void nextTick(syncNativeVideos);
 };
 const nativeEvents = createUniNativeInputEvents(() => inputBridge, syncNativeInputs);
@@ -286,6 +330,33 @@ const endNativeActionPress = (control: AccessibleControl) => {
 const activateNativeActionControl = (control: AccessibleControl) => {
 	if (!control.disabled && control.layout.visible) control.activate?.();
 };
+
+const syncNativeScrollRegions = () => {
+	// #ifdef MP-WEIXIN
+	if (!miniProgramCanvas || !engine) return;
+	if (engine.scene.revision === nativeScrollRegionRevision) return;
+	nativeScrollRegionRevision = engine.scene.revision;
+	const regions = uniScrollRegions(engine.scene, props.touchEnabled);
+	const key = JSON.stringify(regions);
+	if (key !== nativeScrollRegionKey) {
+		nativeScrollRegionKey = key;
+		nativeScrollRegions.value = regions;
+	}
+	// #endif
+};
+
+const nativeScrollRegionStyle = ({ layout }: UniScrollRegion) => ({
+	position: 'absolute',
+	left: '0',
+	top: '0',
+	width: `${layout.width}px`,
+	height: `${layout.height}px`,
+	transform: `matrix(${layout.transform.join(',')})`,
+	transformOrigin: '0 0',
+	clipPath: layout.clipPath,
+	zIndex: 0,
+	backgroundColor: 'transparent',
+});
 
 const syncNativeVideos = () => {
 	if (!engine || !inputBridge) return;
@@ -349,9 +420,18 @@ const nativeInputStyle = (entry: UniInputEntry, multiline = false) => {
 	// #ifdef WEB
 	if (entry.layout.visible) webAlignment = uniWebInputAlignment(multiline, control, true);
 	// #endif
+	const fontSize = typeof control.fontSize === 'number' ? control.fontSize : 14;
+	const miniProgramTextareaStyle: Record<string, string> = {};
+	// #ifndef WEB
+	if (multiline) miniProgramTextareaStyle.lineHeight = `${fontSize * 1.35}px`;
+	// #endif
+	const textColor = nativeTextControls
+		? control.color ?? nativeTheme.value['--canvas-ui-input-color'] ?? '#333'
+		: 'transparent';
 	return {
 		padding: '0',
 		...overlayTextStyle(control, multiline),
+		...miniProgramTextareaStyle,
 		position: 'absolute',
 		left: '0',
 		top: '0',
@@ -366,9 +446,9 @@ const nativeInputStyle = (entry: UniInputEntry, multiline = false) => {
 		border: '0',
 		outline: 'none',
 		backgroundColor: 'transparent',
-		color: 'transparent',
+		color: textColor,
 		caretColor: control.color ?? '#333',
-		textFillColor: 'transparent',
+		textFillColor: textColor,
 		zIndex: entry.layout.popupLayer ?? 1,
 		boxSizing: 'border-box',
 	};
@@ -437,6 +517,7 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 		return;
 	}
 	context = ctx as unknown as CanvasRenderingContext2D;
+	unregisterGlassSurface = registerUniGlassSurface(context);
 	if (canvasContext.createImage) {
 		unregisterImageProvider = registerCanvasImageProvider(
 			context,
@@ -454,6 +535,7 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 		inputBridge,
 		(time, frameContext) => {
 			syncNativeVideos();
+			syncNativeScrollRegions();
 			emit('frame', time, frameContext);
 		},
 		pixelRatio,
@@ -477,6 +559,7 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 	engine.update(nodes);
 	carouselBindings.sync(nodes);
 	syncNativeVideos();
+	syncNativeScrollRegions();
 	engine.render();
 	engine.start();
 	measureBounds();
@@ -516,11 +599,35 @@ const toPointerEvent = (event: UniTouchEvent, ended = false): CanvasPointerEvent
 	};
 };
 
-const onTouchStart = (event: UniTouchEvent) => {
+const onTouchStart = (event: UniTouchEvent, forceMeasure = false) => {
 	const pointer = toPointerEvent(event, false);
 	if (!pointer || !engine) return;
-	const down = () => engine?.pointerDown(pointer);
-	const bounds = event.currentTarget?.getBoundingClientRect?.();
+	const enabled = props.touchEnabled;
+	const down = () => {
+		if (!engine) return;
+		// #ifdef WEB
+		if (!miniProgramCanvas) pointer.touchDragEnabled = enabled;
+		// #endif
+		// #ifndef WEB
+		if (miniProgramCanvas || nativeTouchPlatform) pointer.touchMenuDragEnabled = enabled;
+		// #endif
+		if (enabled && (miniProgramCanvas || nativeTouchPlatform)) {
+			touchScroll ??= createUniTouchScroll(() => engine);
+			gesturePointers.set(pointer.pointerId, 'native');
+			touchScroll.down(pointer);
+			return;
+		}
+		// #ifdef WEB
+		if (enabled) {
+			webTouch ??= createWebTouch(engine);
+			gesturePointers.set(pointer.pointerId, 'web');
+			webTouch.down(pointer);
+			return;
+		}
+		// #endif
+		engine.pointerDown(pointer);
+	};
+	const bounds = forceMeasure ? null : event.currentTarget?.getBoundingClientRect?.();
 	if (bounds && bounds.width > 0 && bounds.height > 0) {
 		canvasBounds = { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
 		down();
@@ -538,10 +645,25 @@ const onTouchStart = (event: UniTouchEvent) => {
 	});
 };
 
+const onScrollTouchStart = (event: UniTouchEvent) => onTouchStart(event, true);
+
 const onTouchMove = (event: UniTouchEvent) => {
 	const pointer = toPointerEvent(event, false);
 	if (!pointer) return;
-	const move = () => engine?.pointerMove(pointer);
+	const move = () => {
+		const mode = gesturePointers.get(pointer.pointerId);
+		// #ifdef WEB
+		if (!miniProgramCanvas) pointer.touchDragEnabled = mode === 'web';
+		// #endif
+		// #ifndef WEB
+		if (miniProgramCanvas || nativeTouchPlatform) pointer.touchMenuDragEnabled = mode === 'native';
+		// #endif
+		if (mode === 'native') touchScroll?.move(pointer);
+		// #ifdef WEB
+		else if (mode === 'web') webTouch?.move(pointer);
+		// #endif
+		else engine?.pointerMove(pointer);
+	};
 	if (pendingTouchEvents) pendingTouchEvents.push(move);
 	else move();
 };
@@ -549,7 +671,21 @@ const onTouchMove = (event: UniTouchEvent) => {
 const onTouchEnd = (event: UniTouchEvent) => {
 	const pointer = toPointerEvent(event, true);
 	const end = () => {
-		if (pointer) engine?.pointerUp(pointer);
+		const mode = pointer ? gesturePointers.get(pointer.pointerId) : undefined;
+		// #ifdef WEB
+		if (pointer && !miniProgramCanvas) pointer.touchDragEnabled = mode === 'web';
+		// #endif
+		// #ifndef WEB
+		if (pointer && (miniProgramCanvas || nativeTouchPlatform)) pointer.touchMenuDragEnabled = mode === 'native';
+		// #endif
+		if (mode === 'native' || (!pointer && touchScroll)) touchScroll?.up(pointer);
+		// #ifdef WEB
+		else if (mode === 'web' && pointer) webTouch?.up(pointer);
+		else if (!pointer) webTouch?.clear();
+		// #endif
+		else if (pointer) engine?.pointerUp(pointer);
+		if (pointer) gesturePointers.delete(pointer.pointerId);
+		else gesturePointers.clear();
 		activePointers.clear();
 	};
 	if (pendingTouchEvents) pendingTouchEvents.push(end);
@@ -559,7 +695,21 @@ const onTouchEnd = (event: UniTouchEvent) => {
 const onTouchCancel = (event: UniTouchEvent) => {
 	const pointer = toPointerEvent(event, true);
 	const cancel = () => {
-		if (pointer) engine?.pointerUp(pointer, true);
+		const mode = pointer ? gesturePointers.get(pointer.pointerId) : undefined;
+		// #ifdef WEB
+		if (pointer && !miniProgramCanvas) pointer.touchDragEnabled = mode === 'web';
+		// #endif
+		// #ifndef WEB
+		if (pointer && (miniProgramCanvas || nativeTouchPlatform)) pointer.touchMenuDragEnabled = mode === 'native';
+		// #endif
+		if (mode === 'native' || (!pointer && touchScroll)) touchScroll?.up(pointer, true);
+		// #ifdef WEB
+		else if (mode === 'web' && pointer) webTouch?.up(pointer, true);
+		else if (!pointer) webTouch?.clear();
+		// #endif
+		else if (pointer) engine?.pointerUp(pointer, true);
+		if (pointer) gesturePointers.delete(pointer.pointerId);
+		else gesturePointers.clear();
 		activePointers.clear();
 	};
 	if (pendingTouchEvents) pendingTouchEvents.push(cancel);
@@ -641,8 +791,9 @@ const onWheel = (event: WheelEvent) => {
 // #endif
 
 const syncTheme = () => {
+	nativeTheme.value = resolveUniThemePalette(attrs.class);
 	if (!context) return;
-	setCanvasThemeColors(context.canvas, resolveUniThemePalette(attrs.class));
+	setCanvasThemeColors(context.canvas, nativeTheme.value);
 	engine?.requestRender();
 };
 
@@ -659,6 +810,7 @@ watch(
 		engine?.update(nodes);
 		carouselBindings.sync(nodes);
 		syncNativeVideos();
+		syncNativeScrollRegions();
 	},
 );
 
@@ -687,6 +839,14 @@ watch(
 	(enabled) => engine?.setAccessibilityEnabled(enabled),
 );
 
+watch(
+	() => props.touchEnabled,
+	() => {
+		nativeScrollRegionRevision = -1;
+		syncNativeScrollRegions();
+	},
+);
+
 defineExpose({
 	getContext: () => context,
 	requestRender: () => engine?.requestRender(),
@@ -703,6 +863,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	disposed = true;
 	pendingTouchEvents = null;
+	touchScroll?.clear();
+	// #ifdef WEB
+	webTouch?.clear();
+	// #endif
+	gesturePointers.clear();
 	stopWebScroll?.();
 	stopThemeWatch?.();
 	stopThemeWatch = undefined;
@@ -713,6 +878,8 @@ onBeforeUnmount(() => {
 	context = null;
 	unregisterImageProvider?.();
 	unregisterImageProvider = undefined;
+	unregisterGlassSurface?.();
+	unregisterGlassSurface = undefined;
 	inputBridge?.destroy();
 	inputBridge = null;
 });

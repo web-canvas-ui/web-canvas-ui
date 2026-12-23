@@ -2,6 +2,26 @@ export function number(value: unknown, fallback: number): number {
     return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
+export function glyphCenteredY(
+    context: Pick<CanvasRenderingContext2D, 'measureText'>,
+    text: string,
+    center: number,
+    fallback = center,
+): number {
+    return glyphCenteredMetricsY(context.measureText(text), center, fallback);
+}
+
+export function glyphCenteredMetricsY(
+    metrics: Pick<TextMetrics, 'actualBoundingBoxAscent' | 'actualBoundingBoxDescent'>,
+    center: number,
+    fallback = center,
+): number {
+    const { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } = metrics;
+    return Number.isFinite(ascent) && Number.isFinite(descent) && ascent + descent > 0
+        ? center + (ascent - descent) / 2
+        : fallback;
+}
+
 export const DEFAULT_FONT_FAMILY =
     'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, "Noto Sans CJK SC", sans-serif';
 

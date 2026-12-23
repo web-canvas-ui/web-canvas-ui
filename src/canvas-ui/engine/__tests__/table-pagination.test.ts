@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasEngine } from '../../engine';
+import { createUniTouchScroll } from '../../uniapp/touch-scroll';
+import { createWebTouch } from '../../web/touch';
 import type { AccessibilitySnapshot, CanvasPointerEvent, VNode, WebInputBridge } from '../../types';
 
 function setup() {
@@ -44,6 +46,56 @@ function vnode(type: VNode['type'], props: Record<string, unknown>, key = 'compo
 }
 
 describe('table and pagination integration', () => {
+    it.each([
+        ['uni-app', (engine: CanvasEngine) => createUniTouchScroll(() => engine)],
+        ['web', (engine: CanvasEngine) => createWebTouch(engine)],
+    ])(
+        '%s touch-scrolls table content and its scrollbar without selecting a dragged row',
+        (_platform, createTouch) => {
+            const { engine, canvas } = setup();
+            const onSelectionChange = vi.fn();
+            engine.update([
+                vnode('table', {
+                    width: 200,
+                    height: 120,
+                    columns: [{ key: 'name', title: 'Name', width: 120 }],
+                    rows: Array.from({ length: 100 }, (_, i) => ({
+                        key: String(i),
+                        name: `Row ${i}`,
+                    })),
+                    selectable: true,
+                    onSelectionChange,
+                }),
+            ]);
+            const touch = createTouch(engine);
+            const event = (x: number, y: number) =>
+                ({
+                    currentTarget: canvas,
+                    clientX: x,
+                    clientY: y,
+                    pointerId: 1,
+                    pointerType: 'touch',
+                    preventDefault: vi.fn(),
+                }) as unknown as CanvasPointerEvent;
+            const body = engine.scene.children[0].children[1];
+            touch.down(event(15, 90));
+            touch.move(event(15, 55));
+            touch.up(event(15, 55));
+            expect(body.props._scrollTop).toBe(35);
+            expect(onSelectionChange).not.toHaveBeenCalled();
+
+            touch.down(event(15, 60));
+            touch.up(event(15, 60));
+            expect(onSelectionChange).toHaveBeenCalledOnce();
+
+            touch.down(event(197, 45));
+            touch.move(event(197, 90));
+            touch.up(event(197, 90));
+            expect(body.props._scrollTop).toBeGreaterThan(35);
+            engine.destroy();
+        },
+    );
+
     it('keeps compact row hover, scrolling, and mode changes in sync', () => {
         const { engine, canvas } = setup();
         const props = {

@@ -222,6 +222,7 @@ function cellText(
     height: number,
     fontWeight?: string,
     textAlign?: CanvasTextAlign,
+    bodyCell = false,
 ): VNode {
     const padding = Math.min(8, width / 4);
     const fontSize = Math.min(14, height / 1.2);
@@ -234,6 +235,7 @@ function cellText(
         textAlign,
         maxLines: 1,
         text,
+        ...(bodyCell ? { _tableBodyCell: true } : {}),
     });
 }
 
@@ -488,6 +490,9 @@ export function createTableChildren(
                         cellX,
                         column.width,
                         rowHeight,
+                        undefined,
+                        undefined,
+                        true,
                     ),
                 );
             }

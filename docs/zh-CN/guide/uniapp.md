@@ -14,6 +14,8 @@ npm install @web-canvas-ui/uniapp
 
 该适配器使用 uni-app x Canvas 及原生输入/运行时 API。
 
+`accessibility` 默认关闭。关闭时不提供自定义无障碍标签，也不创建专用无障碍控件；正常交互所需的原生输入、日期选择和触摸控件仍会保留，并可能具有平台自带的语义。
+
 在 `.uvue` 页面中使用适配器组件：
 
 ```vue
@@ -120,7 +122,10 @@ const nodes = computed<VNode[]>(() => [
 - `canvas-id` 可省略；手动设置时，同一页面的每个画布须使用不同的 ID。
   可通过 `@ready`、`@frame` 和 `@event` 监听画布事件。
 - 轮播和表单控制器从 `@web-canvas-ui/uniapp/apis` 导入。
+- 为 `WCanvas` 设置 `:touch-enabled="true"` 后，可拖动 ScrollView、Grid、表格内容和轮播。
+  Menu 原有触摸滚动及滚动条拖动不受此开关影响。微信小程序在可拖动区域内拦截页面滑动，区域外仍可滚动页面。
 - 输入、日期、文件选择和视频使用 uni-app 原生能力，具体支持情况请在目标小程序平台验证。
+- App 和小程序的输入文字、光标及多行输入滚动条由原生输入框显示；Web 保留画布文字绘制，并同步浏览器输入框的选区和滚动。
 
 更多信息请参阅
 [组件与 API 索引](../api/index.html) 和 [Canvas API](../api/canvas.html)。

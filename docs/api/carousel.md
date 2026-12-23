@@ -8,6 +8,9 @@ title: 'Carousel and CarouselItem'
 
 `Carousel` shows one `CarouselItem` at a time in child order, with optional autoplay, looping, prev/next arrows, and indicator dots. Set `vertical` to slide vertically and place controls along the vertical axis. Item content supports any Canvas UI component; when `activeIndex` is not passed explicitly, the carousel runs uncontrolled starting at index 0.
 
+Enable Canvas `touchEnabled` to drag along the carousel axis and release to switch slides. Interactive
+controls inside a slide retain their own gestures.
+
 | Component      | Prop                                         | Type                      | Default                                                     | Description                                                                     |
 | -------------- | -------------------------------------------- | ------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `Carousel`     | `width` / `height`                           | `number`                  | Required                                                    | Viewport size; content overflowing the bounds is clipped.                       |

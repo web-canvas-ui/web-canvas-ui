@@ -75,6 +75,7 @@ export class Canvas
   @Input() ariaLabel = 'Canvas';
   @Input() accessibility = false;
   @Input() staticCache = false;
+  @Input() touchEnabled = false;
   @Input() showGridGuides = false;
   @Input() showComponentBounds = false;
   @Input() onReady?: () => void;
@@ -116,6 +117,7 @@ export class Canvas
     if (changes['style'] && this.initialized) this.applyContainerStyle();
     if (changes['accessibility']) this.engine?.setAccessibilityEnabled(this.accessibility);
     if (changes['staticCache']) this.engine?.setStaticCacheEnabled(this.staticCache);
+    if (changes['touchEnabled']) this.engine?.setTouchEnabled(this.touchEnabled);
     if (changes['showGridGuides']) this.engine?.setGridGuides(this.showGridGuides);
     if (changes['showComponentBounds']) this.engine?.setComponentBounds(this.showComponentBounds);
     if (this.initialized && (changes['width'] || changes['height'])) {
@@ -236,6 +238,7 @@ export class Canvas
       height: this.height,
       pixelRatio: this.ratio,
       accessibility: this.accessibility,
+      touchEnabled: this.touchEnabled,
       development: isDevMode(),
       showGridGuides: this.showGridGuides,
       showComponentBounds: this.showComponentBounds,

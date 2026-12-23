@@ -4,6 +4,7 @@ import {
     canvasFont,
     roundRectPath,
     measureTextWidth,
+    glyphCenteredY,
     number,
     string,
     themeColor,
@@ -132,7 +133,11 @@ export function drawChoiceGroup(
                   themeColor(context, '--canvas-ui-choice-disabled', '#bfbfbf'),
               )
             : string(props.color, themeColor(context, '--canvas-ui-choice-color', '#333'));
-        context.fillText(option.label, offsetX + 23, centerY);
+        context.fillText(
+            option.label,
+            offsetX + 23,
+            glyphCenteredY(context, option.label, centerY),
+        );
         if (horizontal) {
             offsetX += optionLayoutWidth(option.label, fontSize) + gap;
         } else {
