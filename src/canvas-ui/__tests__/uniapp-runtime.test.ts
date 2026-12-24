@@ -36,6 +36,9 @@ import {
 import { compileVueChildren } from '../uniapp/compile';
 import { getCanvasImage, registerCanvasImageProvider, subscribeCanvasImage } from '../image-assets';
 import { UniAppImageProvider } from '../uniapp/image-assets';
+import { uniScrollRegions } from '../uniapp/scroll-regions';
+import { createUniTouchScroll } from '../uniapp/touch-scroll';
+import { SceneNode } from '../scene';
 import { createUniCarouselBindings } from '../uniapp/carousel-bindings';
 import { createUniNativeInputEvents } from '../uniapp/input-events';
 import { withMiniProgramInputFontFamily } from '../uniapp/input-font';
@@ -45,6 +48,7 @@ import { drawProgress } from '../components/Progress';
 import { drawTabs } from '../components/Tabs';
 import { advanceCarousels } from '../engine/carousel';
 import { prepareGlassSurface } from '../glass-components/GlassButton/logic';
+import { drawGlassButton } from '../glass-components/GlassButton';
 import {
     createUniOffscreenCanvas,
     isUniOffscreenCanvasSupported,
@@ -66,6 +70,188 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('provides stable touch regions for enabled sliders only when touch dragging is enabled', () => {
+        const scene = new SceneNode('root');
+        const slider = new SceneNode('slider', { x: 10, y: 20, width: 120 });
+        const glass = new SceneNode('glassSlider', { x: 30, y: 60, width: 140, height: 24 });
+        const disabled = new SceneNode('slider', { disabled: true });
+        const hidden = new SceneNode('glassSlider', { visible: false });
+        for (const node of [slider, glass, disabled, hidden]) {
+            node.parent = scene;
+            scene.children.push(node);
+        }
+
+        const regions = uniScrollRegions(scene, true);
+        expect(regions).toHaveLength(2);
+        expect(regions[0].layout).toMatchObject({
+            width: 120,
+            height: 32,
+            transform: [1, 0, 0, 1, 10, 20],
+        });
+        expect(regions[1].layout).toMatchObject({
+            width: 140,
+            height: 24,
+            transform: [1, 0, 0, 1, 30, 60],
+        });
+        expect(new Set(regions.map((region) => region.id)).size).toBe(2);
+        expect(uniScrollRegions(scene, true).map((region) => region.id)).toEqual(
+            regions.map((region) => region.id),
+        );
+        expect(uniScrollRegions(scene, false)).toEqual([]);
+    });
+
+    it.each(['slider', 'glassSlider'] as const)(
+        'routes native %s touches through to dragging',
+        (type) => {
+            const onChange = vi.fn();
+            const canvas = {
+                width: 200,
+                height: 100,
+                getBoundingClientRect: () => ({ left: 20, top: 30, width: 200, height: 100 }),
+                setPointerCapture: vi.fn(),
+                hasPointerCapture: () => true,
+                releasePointerCapture: vi.fn(),
+            };
+            const context = { canvas } as unknown as CanvasRenderingContext2D;
+            const engine = new CanvasEngine(context, new UniInputBridge());
+            engine.update([
+                {
+                    type,
+                    key: null,
+                    props: { x: 10, y: 10, width: 120, value: 0, onChange },
+                    children: [],
+                },
+            ]);
+            expect(uniScrollRegions(engine.scene, true)).toHaveLength(1);
+            const gesture = createUniTouchScroll(() => engine);
+            const event = (x: number): CanvasPointerEvent => ({
+                currentTarget: canvas,
+                clientX: x + 20,
+                clientY: 56,
+                pointerId: 1,
+                pointerType: 'touch',
+                preventDefault: vi.fn(),
+            });
+            gesture.down(event(18));
+            gesture.move(event(70));
+            gesture.up(event(122));
+            expect(onChange.mock.calls.map(([value]) => value)).toEqual([50, 100]);
+            engine.destroy();
+        },
+    );
+
+    it.each(['slider', 'glassSlider'] as const)(
+        'keeps native %s taps without dragging when touch is disabled',
+        (type) => {
+            const onChange = vi.fn();
+            const canvas = {
+                width: 200,
+                height: 100,
+                getBoundingClientRect: () => ({ left: 20, top: 30, width: 200, height: 100 }),
+                setPointerCapture: vi.fn(),
+                hasPointerCapture: () => true,
+                releasePointerCapture: vi.fn(),
+            };
+            const engine = new CanvasEngine(
+                { canvas } as unknown as CanvasRenderingContext2D,
+                new UniInputBridge(),
+            );
+            engine.update([
+                {
+                    type,
+                    key: null,
+                    props: { x: 10, y: 10, width: 120, value: 0, onChange },
+                    children: [],
+                },
+            ]);
+            expect(uniScrollRegions(engine.scene, false)).toEqual([]);
+            const event = (x: number): CanvasPointerEvent => ({
+                currentTarget: canvas,
+                clientX: x + 20,
+                clientY: 56,
+                pointerId: 1,
+                pointerType: 'touch',
+                touchDragEnabled: false,
+                preventDefault: vi.fn(),
+            });
+            engine.pointerDown(event(70));
+            engine.pointerMove(event(122));
+            engine.pointerUp(event(122));
+            expect(onChange.mock.calls.map(([value]) => value)).toEqual([50]);
+            engine.destroy();
+        },
+    );
+
+    it('draws WeChat glass shadows from rounded paths instead of image bounds', () => {
+        const gradient = { addColorStop: vi.fn() };
+        const layers: Array<{
+            roundRect: ReturnType<typeof vi.fn>;
+            fill: ReturnType<typeof vi.fn>;
+            globalCompositeOperation: string;
+        }> = [];
+        const createOffscreenCanvas = vi.fn(
+            ({ width, height }: { width: number; height: number }) => {
+                const layer = {
+                    setTransform: vi.fn(),
+                    clearRect: vi.fn(),
+                    save: vi.fn(),
+                    restore: vi.fn(),
+                    beginPath: vi.fn(),
+                    roundRect: vi.fn(),
+                    clip: vi.fn(),
+                    fillRect: vi.fn(),
+                    stroke: vi.fn(),
+                    fill: vi.fn(),
+                    globalCompositeOperation: 'source-over',
+                    createLinearGradient: () => gradient,
+                    createRadialGradient: () => gradient,
+                };
+                layers.push(layer);
+                return { width, height, getContext: () => layer };
+            },
+        );
+        vi.stubGlobal('uni', {
+            getSystemInfoSync: () => ({ uniPlatform: 'mp-weixin', platform: 'ios' }),
+            createOffscreenCanvas,
+        });
+        const shadowsAtDraw: Array<{ color: string; blur: number }> = [];
+        const target = {
+            canvas: { width: 0, height: 0 },
+            shadowColor: '',
+            shadowBlur: 0,
+            getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }),
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            scale: vi.fn(),
+            drawImage: vi.fn(() =>
+                shadowsAtDraw.push({ color: target.shadowColor, blur: target.shadowBlur }),
+            ),
+        };
+        const context = target as unknown as CanvasRenderingContext2D;
+        const unregister = registerUniGlassSurface(context);
+
+        drawGlassButton(context, { width: 120, height: 40, borderRadius: 20 });
+        expect(layers[1].roundRect).toHaveBeenCalledWith(0, 0, 120, 40, 20);
+        expect(layers[1].fill).toHaveBeenCalledTimes(2);
+        expect(layers[1].globalCompositeOperation).toBe('destination-out');
+        expect(shadowsAtDraw).toEqual([
+            { color: 'rgba(0, 0, 0, 0)', blur: 0 },
+            { color: 'rgba(0, 0, 0, 0)', blur: 0 },
+        ]);
+        drawGlassButton(context, { width: 20, height: 20, borderRadius: 10 });
+        expect(createOffscreenCanvas).toHaveBeenCalledTimes(2);
+        expect(layers[1].roundRect).toHaveBeenLastCalledWith(0, 0, 20, 20, 10);
+        drawGlassButton(context, { width: 20, height: 20, frosted: true });
+        expect(layers[1].fill).toHaveBeenCalledTimes(4);
+        expect(target.drawImage).toHaveBeenCalledTimes(5);
+        drawGlassButton(context, { width: 1_000_000, height: 10 });
+        const shadowCanvas = createOffscreenCanvas.mock.results[1].value;
+        expect(shadowCanvas.width).toBeLessThanOrEqual(8192);
+        expect(shadowCanvas.width * shadowCanvas.height).toBeLessThanOrEqual(4_000_000);
+        unregister?.();
+    });
+
     it('renders every public glass component with the WeChat offscreen surface', () => {
         const gradient = { addColorStop: vi.fn() };
         const createContext = (canvas: { width: number; height: number }) => {
@@ -436,7 +622,7 @@ describe('UniApp runtime adapter', () => {
                     onChange,
                 },
                 () => [
-                    h(TabItem, { id: 'a', title: 'A' }),
+                    h(TabItem, { id: 'a', title: 'A', icon: 'home' }),
                     h(TabItem, { id: 'b', title: 'B' }),
                     h(TabItem as Component, { id: 'c', title: 'C', disabled: '' }),
                 ],
@@ -470,6 +656,14 @@ describe('UniApp runtime adapter', () => {
             fillStyle: '',
             fillRect: vi.fn(() => colors.push(calls.fillStyle)),
             fillText: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            scale: vi.fn(),
+            beginPath: vi.fn(),
+            moveTo: vi.fn(),
+            lineTo: vi.fn(),
+            stroke: vi.fn(),
             measureText: (text: string) => ({ width: text.length * 8 }),
         };
         const context = calls as unknown as CanvasRenderingContext2D;
@@ -493,6 +687,9 @@ describe('UniApp runtime adapter', () => {
         click(50);
         expect(onChange).toHaveBeenCalledWith('a');
         expect(tabs.props._activeKey).toBe('a');
+        expect(tabs.props._tabItems).toEqual(
+            expect.arrayContaining([expect.objectContaining({ title: 'A', icon: 'home' })]),
+        );
 
         engine.update(
             compileVueChildren(
@@ -823,6 +1020,8 @@ describe('UniApp runtime adapter', () => {
         const nodes = compileVueChildren(
             h(GlassTabs, {
                 'default-value': 'week',
+                'active-color': '#722ed1',
+                'font-weight': 'bold',
                 options: [
                     { label: '日', value: 'day' },
                     { label: '周', value: 'week' },
@@ -837,6 +1036,8 @@ describe('UniApp runtime adapter', () => {
         engine.setAccessibilityEnabled(true);
         engine.update(nodes);
         expect(engine.scene.children[0].props.value).toBe('week');
+        expect(engine.scene.children[0].props.activeColor).toBe('#722ed1');
+        expect(engine.scene.children[0].props.fontWeight).toBe('bold');
         expect(
             bridge.accessibilitySnapshot().controls.find((control) => control.label === '周'),
         ).toMatchObject({ checked: true, pointerInteractive: false });

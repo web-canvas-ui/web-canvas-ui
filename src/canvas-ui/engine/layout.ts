@@ -537,6 +537,7 @@ export function prepare(
             nextProps._activeKey = activeKey;
             nextProps._tabItems = items.map((item) => ({
                 title: item.props.title,
+                icon: item.props.icon,
                 disabled: item.props.disabled,
                 selected: item.props.id === activeKey,
             }));

@@ -74,6 +74,12 @@ function Example() {
 | `borderWidth`            | `number`                                             | 非负有限边框宽度，默认 1；为 0 时不显示边框。                                                               |
 | `showRowBorder`          | `boolean`                                            | 显示表头及行的横向边框，默认 `false`。                                                                      |
 | `showVerticalBorder`     | `boolean`                                            | 显示列的纵向边框，默认 `true`。                                                                             |
+| `showScrollbar`          | `boolean`                                            | 是否显示并允许拖动表体滚动条，默认 `true`。                                                                 |
+| `scrollbarWidth`         | `number`                                             | 滚动条轨道宽度，单位逻辑像素，默认 `6`。                                                                   |
+| `scrollbarThumbMinHeight`| `number`                                             | 滚动条滑块最小高度，默认 `18`。                                                                             |
+| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint`                         | 滚动条轨道和滑块颜色或渐变，默认跟随主题。                                                                   |
+| `scrollbarRadius`        | `number`                                             | 滚动条轨道和滑块圆角，默认 `3`。                                                                           |
+| `scrollbarThumbInset`    | `number`                                             | 滑块水平内缩，默认 `1`。                                                                                    |
 
 `TableColumn.renderCell` 接收单元格值、行数据和行索引。React 中可以直接返回嵌套组件：
 

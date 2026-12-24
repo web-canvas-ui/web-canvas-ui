@@ -328,8 +328,7 @@ export const Canvas = defineComponent({
             const enabled = props.touchEnabled;
             const down = () => {
                 if (!engine) return;
-                if (webCanvas) normalized.touchDragEnabled = enabled;
-                else normalized.touchMenuDragEnabled = enabled;
+                normalized.touchDragEnabled = enabled;
                 if (enabled) {
                     webTouch ??= createWebTouch(engine);
                     gesturePointers.add(normalized.pointerId);
@@ -373,9 +372,7 @@ export const Canvas = defineComponent({
             const normalized = pointerEvent(event, 'touch', false, overlay);
             if (!normalized) return;
             const move = () => {
-                if (webCanvas)
-                    normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
-                else normalized.touchMenuDragEnabled = gesturePointers.has(normalized.pointerId);
+                normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
                 if (gesturePointers.has(normalized.pointerId)) webTouch?.move(normalized);
                 else engine?.pointerMove(normalized);
             };
@@ -386,10 +383,7 @@ export const Canvas = defineComponent({
             const normalized = pointerEvent(event, 'touch', true, overlay);
             const end = () => {
                 if (normalized) {
-                    if (webCanvas)
-                        normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
-                    else
-                        normalized.touchMenuDragEnabled = gesturePointers.has(normalized.pointerId);
+                    normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
                     if (gesturePointers.delete(normalized.pointerId)) webTouch?.up(normalized);
                     else engine?.pointerUp(normalized);
                 } else {
@@ -406,10 +400,7 @@ export const Canvas = defineComponent({
             const normalized = pointerEvent(event, 'touch', true, overlay);
             const cancel = () => {
                 if (normalized) {
-                    if (webCanvas)
-                        normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
-                    else
-                        normalized.touchMenuDragEnabled = gesturePointers.has(normalized.pointerId);
+                    normalized.touchDragEnabled = gesturePointers.has(normalized.pointerId);
                     if (gesturePointers.delete(normalized.pointerId))
                         webTouch?.up(normalized, true);
                     else engine?.pointerUp(normalized, true);

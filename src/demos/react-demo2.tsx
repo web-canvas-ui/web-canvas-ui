@@ -492,10 +492,10 @@ function DemoApp() {
                         defaultActiveKey="profile"
                         indicatorWidth={80}
                     >
-                        <TabItem id="profile" title="Profile">
+                        <TabItem id="profile" title="Profile" icon="user">
                             <Text x={12} y={12} text="Profile content" />
                         </TabItem>
-                        <TabItem id="settings" title="Settings">
+                        <TabItem id="settings" title="Settings" icon="settings">
                             <Text x={12} y={12} text="Settings content" />
                             <Input x={12} y={20} placeholder="姓名" />
                         </TabItem>
@@ -920,9 +920,9 @@ function DemoApp() {
                             width={240}
                             defaultValue="week"
                             options={[
-                                { label: '日', value: 'day' },
-                                { label: '周', value: 'week' },
-                                { label: '月', value: 'month' },
+                                { label: '日', value: 'day', icon: 'sun' },
+                                { label: '周', value: 'week', icon: 'calendar' },
+                                { label: '月', value: 'month', icon: 'moon' },
                             ]}
                         />
                         <GlassCard width={200} height={132} frosted>

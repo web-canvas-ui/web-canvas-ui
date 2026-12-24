@@ -125,41 +125,44 @@ describe.each([
 });
 
 describe.each(['slider', 'glassSlider'] as const)('%s controlled dragging', (type) => {
-    it('keeps touch taps but disables touch dragging when requested', () => {
-        const changed = vi.fn();
-        const { node, core, state, event } = setup(type, { value: 0, onChange: changed });
-        const touch = (x: number) => ({
-            ...event(x, 26),
-            pointerType: 'touch',
-            touchDragEnabled: false,
-        });
-        pointerDown(core, state, touch(58));
-        const value = node.props.value;
-        const calls = changed.mock.calls.length;
-        expect(calls).toBeGreaterThan(0);
-        expect(state.activeSlider).toBeNull();
-        pointerMove(core, state, touch(126));
-        pointerUp(core, state, touch(126));
-        expect(node.props.value).toBe(value);
-        expect(changed).toHaveBeenCalledTimes(calls);
+    it.each(['touchDragEnabled'] as const)(
+        'keeps touch taps but disables touch dragging with %s',
+        (option) => {
+            const changed = vi.fn();
+            const { node, core, state, event } = setup(type, { value: 0, onChange: changed });
+            const touch = (x: number) => ({
+                ...event(x, 26),
+                pointerType: 'touch',
+                [option]: false,
+            });
+            pointerDown(core, state, touch(58));
+            const value = node.props.value;
+            const calls = changed.mock.calls.length;
+            expect(calls).toBeGreaterThan(0);
+            expect(state.activeSlider).toBeNull();
+            pointerMove(core, state, touch(126));
+            pointerUp(core, state, touch(126));
+            expect(node.props.value).toBe(value);
+            expect(changed).toHaveBeenCalledTimes(calls);
 
-        pointerDown(core, state, {
-            ...event(58, 26),
-            pointerType: 'mouse',
-            touchDragEnabled: false,
-        });
-        pointerMove(core, state, {
-            ...event(126, 26),
-            pointerType: 'mouse',
-            touchDragEnabled: false,
-        });
-        pointerUp(core, state, {
-            ...event(126, 26),
-            pointerType: 'mouse',
-            touchDragEnabled: false,
-        });
-        expect(node.props.value).not.toBe(value);
-    });
+            pointerDown(core, state, {
+                ...event(58, 26),
+                pointerType: 'mouse',
+                [option]: false,
+            });
+            pointerMove(core, state, {
+                ...event(126, 26),
+                pointerType: 'mouse',
+                [option]: false,
+            });
+            pointerUp(core, state, {
+                ...event(126, 26),
+                pointerType: 'mouse',
+                [option]: false,
+            });
+            expect(node.props.value).not.toBe(value);
+        },
+    );
 
     it('keeps the latest pointer value across stale updates and accepts updates after release', () => {
         const changed = vi.fn();

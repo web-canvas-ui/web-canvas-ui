@@ -89,6 +89,19 @@ describe('SceneNode', () => {
         expect(node.hitRevision).toBe(1);
     });
 
+    it('invalidates tab rendering when an icon changes', () => {
+        const glass = new SceneNode('glassTabs', {
+            options: [{ label: 'A', value: 'a', icon: 'home' }],
+        });
+        glass.dirty = false;
+        glass.replaceProps({ options: [{ label: 'A', value: 'a', icon: 'user' }] });
+        expect(glass.dirty).toBe(true);
+        const tabs = new SceneNode('tabs', { _tabItems: [{ title: 'A', icon: 'home' }] });
+        tabs.dirty = false;
+        tabs.replaceProps({ _tabItems: [{ title: 'A', icon: 'user' }] });
+        expect(tabs.dirty).toBe(true);
+    });
+
     it('propagates dirtiness up to ancestors', () => {
         const parent = new SceneNode('group');
         const child = new SceneNode('rect');

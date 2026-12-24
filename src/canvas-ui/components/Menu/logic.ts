@@ -1,4 +1,5 @@
 import { number } from '../draw-utils';
+import { scrollbarGeometry, type ScrollbarProps } from '../Scrollbar';
 import type { MenuItemData, MenuProps } from './menu';
 
 export interface MenuRow {
@@ -131,20 +132,22 @@ export function menuMetrics(props: MenuMetricProps): MenuMetrics {
 }
 
 export function menuScrollbarMetrics(
-    metrics: Pick<MenuMetrics, 'height' | 'contentHeight' | 'maxScroll' | 'scrollTop'>,
+    metrics: Pick<MenuMetrics, 'width' | 'height' | 'contentHeight' | 'maxScroll' | 'scrollTop'>,
+    props: ScrollbarProps = {},
 ): MenuScrollbarMetrics | undefined {
-    if (metrics.maxScroll <= 0) return undefined;
-    const width = 6;
-    const thumbHeight = Math.min(
+    const geometry = scrollbarGeometry(
+        metrics.width,
         metrics.height,
-        Math.max(18, (metrics.height * metrics.height) / metrics.contentHeight),
+        metrics.contentHeight,
+        metrics.scrollTop,
+        props,
     );
-    const trackRange = metrics.height - thumbHeight;
+    if (geometry.maxScroll <= 0) return undefined;
     return {
-        width,
-        thumbHeight,
-        thumbTop: (trackRange * metrics.scrollTop) / metrics.maxScroll,
-        trackRange,
+        width: geometry.trackWidth,
+        thumbHeight: geometry.thumbHeight,
+        thumbTop: geometry.thumbY,
+        trackRange: geometry.trackRange,
     };
 }
 

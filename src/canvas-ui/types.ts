@@ -23,6 +23,7 @@ import type {
     GridItemProps,
     GridProps,
     ScrollViewProps,
+    ScrollbarProps,
     StackProps,
     FlexProps,
     GroupProps,
@@ -178,6 +179,7 @@ export type {
     GridItemProps,
     GridProps,
     ScrollViewProps,
+    ScrollbarProps,
     StackProps,
     FlexProps,
     GroupProps,
@@ -524,7 +526,6 @@ export interface CanvasPointerEvent {
     pointerId: number;
     pointerType?: string;
     touchDragEnabled?: boolean;
-    touchMenuDragEnabled?: boolean;
     pressure?: number;
     isPrimary?: boolean;
     button?: number;

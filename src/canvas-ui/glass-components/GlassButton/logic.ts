@@ -8,6 +8,15 @@ type Surface = {
 const surfaces = new WeakMap<CanvasRenderingContext2D, [Surface, Surface]>();
 const glassSurfaces = new WeakMap<CanvasRenderingContext2D, Surface>();
 const surfaceFactories = new WeakMap<CanvasRenderingContext2D, () => Surface['canvas']>();
+export type GlassShadow = {
+    width: number;
+    height: number;
+    radius: number;
+    color: string;
+    blur: number;
+    offsetY: number;
+};
+const shadowRenderers = new WeakMap<CanvasRenderingContext2D, (shadow: GlassShadow) => void>();
 const GLASS_SURFACE_PIXEL_LIMIT = 4_000_000;
 const GLASS_SURFACE_DIMENSION_LIMIT = 8192;
 const REFRACTION_MAX_COLUMNS = 64;
@@ -20,16 +29,26 @@ const MOTION_REFRACTION_MAX_ROWS = 16;
 export function registerGlassSurfaceFactory(
     context: CanvasRenderingContext2D,
     factory: () => Surface['canvas'],
+    drawShadow?: (shadow: GlassShadow) => void,
 ): () => void {
     surfaceFactories.set(context, factory);
+    if (drawShadow) shadowRenderers.set(context, drawShadow);
+    else shadowRenderers.delete(context);
     surfaces.delete(context);
     glassSurfaces.delete(context);
     return () => {
         if (surfaceFactories.get(context) !== factory) return;
         surfaceFactories.delete(context);
+        shadowRenderers.delete(context);
         surfaces.delete(context);
         glassSurfaces.delete(context);
     };
+}
+
+export function glassShadowRenderer(
+    context: CanvasRenderingContext2D,
+): ((shadow: GlassShadow) => void) | undefined {
+    return shadowRenderers.get(context);
 }
 
 function createSurface(sourceContext: CanvasRenderingContext2D): Surface {

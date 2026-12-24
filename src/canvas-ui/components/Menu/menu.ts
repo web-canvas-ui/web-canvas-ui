@@ -2,6 +2,7 @@ import type { TransformProps } from '../../types';
 import { canvasFont, fitText, glyphCenteredY, number, string, themeColor } from '../draw-utils';
 import { drawIcon, ICON_NAMES, type IconName } from '../Icon';
 import { createComponent } from '../shared';
+import { drawVerticalScrollbar, scrollbarGeometry, type ScrollbarProps } from '../Scrollbar';
 import { menuMetrics, menuScrollbarMetrics, menuSelectedKeys } from './logic';
 
 export interface MenuItemData {
@@ -12,7 +13,7 @@ export interface MenuItemData {
     disabled?: boolean;
 }
 
-export interface MenuProps extends TransformProps {
+export interface MenuProps extends TransformProps, ScrollbarProps {
     items: readonly MenuItemData[];
     width?: number;
     height?: number;
@@ -55,7 +56,7 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
     const selectedKey = props._menuSelectedKey ?? props.selectedKey ?? props.defaultSelectedKey;
     const selectedKeys = menuSelectedKeys(props.items, selectedKey);
     const fontSize = number(props.fontSize, 14);
-    const scrollbar = menuScrollbarMetrics(metrics);
+    const scrollbar = menuScrollbarMetrics(metrics, props);
     const scrollbarWidth = scrollbar?.width ?? 0;
 
     context.fillStyle = string(
@@ -154,15 +155,23 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
     }
 
     if (scrollbar) {
-        context.fillStyle = string(
-            props.scrollbarColor,
+        drawVerticalScrollbar(
+            context,
+            {
+                ...props,
+                scrollbarThumbColor: props.scrollbarThumbColor ?? props.scrollbarColor,
+            },
+            scrollbarGeometry(
+                metrics.width,
+                metrics.height,
+                metrics.contentHeight,
+                metrics.scrollTop,
+                props,
+            ),
+            'rgba(0, 0, 0, 0.08)',
             themeColor(context, '--canvas-ui-menu-scrollbar', 'rgba(0, 0, 0, 0.3)'),
-        );
-        context.fillRect(
-            metrics.width - scrollbar.width,
-            scrollbar.thumbTop,
-            scrollbar.width - 2,
-            scrollbar.thumbHeight,
+            '--canvas-ui-scrollbar-track',
+            '--canvas-ui-menu-scrollbar',
         );
     }
     context.restore();

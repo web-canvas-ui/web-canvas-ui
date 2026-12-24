@@ -12,6 +12,17 @@ import {
 } from '../svelte/registry';
 
 describe('Svelte child registration', () => {
+    it('forwards reactive GlassTabs active colors', () => {
+        const root = createRootScope(() => {});
+        const tabs = registerNode(root, 'glassTabs', {
+            options: ['Day', 'Week'],
+            activeColor: '#722ed1',
+        });
+        expect(buildTree(root)[0].props.activeColor).toBe('#722ed1');
+        tabs.update({ options: ['Day', 'Week'], activeColor: '#389e0d' });
+        expect(buildTree(root)[0].props.activeColor).toBe('#389e0d');
+    });
+
     it('coalesces synchronous updates and submits the latest scene', async () => {
         const scenes: unknown[] = [];
         const root = createBatchedRootScope(() => scenes.push(buildTree(root)));

@@ -20,6 +20,12 @@ React Native 使用独立原生画布层支持滚动、虚拟化、跨行跨列�
 | `gap`        | `number`                      |   否 |     `0` | 行和列之间相同的间距，不能为负数。                                                                                 |
 | `virtual`    | `boolean`                     |   否 | `false` | 开启虚拟化，必须设置 `height`。                                                                                    |
 | `onScroll`   | `(scrollTop: number) => void` |   否 |       — | 滚动位置变化回调，单位为逻辑像素。                                                                                 |
+| `showScrollbar` | `boolean` | 否 | `true` | 是否显示并允许拖动纵向滚动条。 |
+| `scrollbarWidth` | `number` | 否 | `6` | 滚动条轨道宽度，单位逻辑像素。 |
+| `scrollbarThumbMinHeight` | `number` | 否 | `18` | 滚动条滑块最小高度。 |
+| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint` | 否 | 主题 | 滚动条轨道和滑块颜色或渐变。 |
+| `scrollbarRadius` | `number` | 否 | `3` | 滚动条轨道和滑块圆角。 |
+| `scrollbarThumbInset` | `number` | 否 | `1` | 滑块水平内缩。 |
 
 直接子组件保留自己的 `x`、`y`，并叠加所在单元格偏移。未传 `cellWidth` 时按 `(width - gap * (columns - 1)) / columns` 计算等宽列；子组件本身的尺寸不会自动拉伸。
 

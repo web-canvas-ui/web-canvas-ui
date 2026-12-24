@@ -178,6 +178,7 @@ function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[
         ['object-fit', 'objectFit'],
         ['object-position', 'objectPosition'],
         ['stroke-width', 'strokeWidth'],
+        ['font-weight', 'fontWeight'],
         ['track-color', 'trackColor'],
         ['text-color', 'textColor'],
         ['border-radius', 'borderRadius'],

@@ -1,5 +1,6 @@
 import type { ComponentKind, TransformProps, VNode } from '../../types';
 import { createComponent } from '../shared';
+import type { ScrollbarProps } from '../Scrollbar';
 
 export interface TableColumn<TCellOutput = TableCellValue> {
     key: string;
@@ -23,7 +24,7 @@ export interface TableRow {
     [field: string]: TableCellValue;
 }
 
-export interface TableProps<TCellOutput = TableCellValue> extends TransformProps {
+export interface TableProps<TCellOutput = TableCellValue> extends TransformProps, ScrollbarProps {
     width: number;
     height: number;
     columns: TableColumn<TCellOutput>[];
@@ -564,6 +565,13 @@ export function createTableChildren(
                 height: bodyHeight,
                 contentHeight: props.rows.length > 0 ? props.rows.length * rowHeight : rowHeight,
                 ...(scrollTop === undefined ? {} : { _tableVirtual: true }),
+                showScrollbar: props.showScrollbar,
+                scrollbarWidth: props.scrollbarWidth,
+                scrollbarThumbMinHeight: props.scrollbarThumbMinHeight,
+                scrollbarTrackColor: props.scrollbarTrackColor,
+                scrollbarThumbColor: props.scrollbarThumbColor,
+                scrollbarRadius: props.scrollbarRadius,
+                scrollbarThumbInset: props.scrollbarThumbInset,
             },
             bodyChildren,
         ),

@@ -74,6 +74,12 @@ function Example() {
 | `borderWidth`            | `number`                                             | Non-negative finite border width; default 1. Zero hides borders.                                                                        |
 | `showRowBorder`          | `boolean`                                            | Show horizontal row and header borders; default `false`.                                                                                |
 | `showVerticalBorder`     | `boolean`                                            | Show vertical column borders; default `true`.                                                                                           |
+| `showScrollbar`          | `boolean`                                            | Show and allow dragging the body scrollbar; default `true`.                                                                            |
+| `scrollbarWidth`         | `number`                                             | Scrollbar track width in logical pixels; default `6`.                                                                                  |
+| `scrollbarThumbMinHeight`| `number`                                             | Minimum scrollbar thumb height; default `18`.                                                                                          |
+| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint`                 | Scrollbar track and thumb colors or gradients; default to the theme.                                                                   |
+| `scrollbarRadius`        | `number`                                             | Scrollbar track and thumb corner radius; default `3`.                                                                                  |
+| `scrollbarThumbInset`    | `number`                                             | Horizontal thumb inset; default `1`.                                                                                                   |
 
 Each column can set `headerAlign: 'left' | 'center' | 'right'` to align its header text. The default is `left`; body cells are unaffected.
 

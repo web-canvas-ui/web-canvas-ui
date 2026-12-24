@@ -20,6 +20,12 @@ React Native supports scrolling, virtualization, spans and Grid transforms using
 | `gap`        | `number`                      |       No |     `0` | Equal row and column spacing; must not be negative.                                                                                                                                                                     |
 | `virtual`    | `boolean`                     |       No | `false` | Mount only items near the viewport; requires `height`.                                                                                                                                                                  |
 | `onScroll`   | `(scrollTop: number) => void` |       No |       — | Scroll position change callback, in logical pixels.                                                                                                                                                                     |
+| `showScrollbar` | `boolean` | No | `true` | Whether to show and drag the vertical scrollbar. |
+| `scrollbarWidth` | `number` | No | `6` | Scrollbar track width in logical pixels. |
+| `scrollbarThumbMinHeight` | `number` | No | `18` | Minimum scrollbar thumb height. |
+| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint` | No | theme | Scrollbar track and thumb colors or gradients. |
+| `scrollbarRadius` | `number` | No | `3` | Scrollbar track and thumb corner radius. |
+| `scrollbarThumbInset` | `number` | No | `1` | Horizontal thumb inset. |
 
 Direct children keep their own `x` and `y`, plus the offset of the cell they fall into. When `cellWidth` is not passed, columns are equal-width: `(width - gap * (columns - 1)) / columns`. A child's own size is not automatically stretched.
 

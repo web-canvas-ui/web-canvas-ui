@@ -19,6 +19,7 @@ title: 'Tabs 和 TabItem'
 | <code style="white-space: nowrap">Tabs</code>                                         | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                              | 标签栏、文字、选中态和指示线颜色。                       |
 | <code style="white-space: nowrap">Tabs</code>                                         | `onChange`                                                         | `(key: string) => void`               | 标签切换回调。                                           |
 | <code style="white-space: nowrap">TabItem</code>                                      | `id` / `title`                                                     | `string`                              | 标签唯一标识和标题，必需。                               |
+| <code style="white-space: nowrap">TabItem</code>                                      | `icon`                                                             | `IconName`                            | 可选内置图标，显示在文字左侧。                           |
 | <code style="white-space: nowrap">TabItem</code>                                      | `disabled`                                                         | `boolean`                             | 禁用标签点击。                                           |
 | <code style="white-space: nowrap">TabItem</code>                                      | `size`                                                             | `{ width?: number; height?: number }` | 类型中可选；当前不用于决定标签栏或内容区尺寸。           |
 | <code style="white-space: nowrap">TabItem</code>                                      | 子组件                                                             | Canvas UI 组件                        | 该标签的 Canvas 内容。                                   |
@@ -27,10 +28,10 @@ title: 'Tabs 和 TabItem'
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
-    <TabItem id="profile" title="Profile">
+    <TabItem id="profile" title="Profile" icon="user">
         <Text x={12} y={12} text="Profile content" />
     </TabItem>
-    <TabItem id="settings" title="Settings">
+    <TabItem id="settings" title="Settings" icon="settings">
         <Text x={12} y={12} text="Settings content" />
     </TabItem>
 </Tabs>

@@ -147,7 +147,9 @@ describe('React Native WebGPU scene', () => {
             ],
             images: [],
         };
-        expect(nativeGuideBounds(nodes, frame, { video: { width: 240, height: 135 } })).toMatchObject([
+        expect(
+            nativeGuideBounds(nodes, frame, { video: { width: 240, height: 135 } }),
+        ).toMatchObject([
             { key: 'text', width: 100, height: 40 },
             { key: 'video', width: 240, height: 135 },
         ]);
@@ -2274,6 +2276,21 @@ describe('React Native WebGPU scene', () => {
 
         expect(themed[0].props.focusBorderColor).toBe('#ffffffcc');
         expect(themed[1].props.focusBorderColor).toBe('#abcdef');
+
+        const frame = createNativeCanvasFrame(
+            [
+                { type: 'glassInput', key: 'default', props: { width: 200, height: 36 } },
+                {
+                    type: 'glassInput',
+                    key: 'custom',
+                    props: { width: 200, height: 36, borderRadius: 12 },
+                },
+            ],
+            500,
+            100,
+        );
+        expect(frame.inputs[0].borderRadius).toBe(4);
+        expect(frame.inputs[1].borderRadius).toBe(12);
     });
 
     it('uses button theme colors for uploads while preserving explicit styles', () => {
@@ -2647,9 +2664,21 @@ describe('React Native WebGPU scene', () => {
             ).nodes;
         const nodes = render({ fontSize: 20, ariaLabel: 'Period' });
         expect(nodes.find((node) => node.key.endsWith(':track'))?.props.width).toBe(288);
+        expect(nodes.find((node) => node.key.endsWith(':track'))?.props.height).toBe(44);
+        expect(render({ height: 60 }).find((node) => node.key.endsWith(':track'))?.props.height).toBe(
+            60,
+        );
         expect(nodes.some((node) => node.key.endsWith(':lens'))).toBe(false);
         const frame = createNativeCanvasFrame(nodes, 400, 100);
         expect(frame.textLayers.map((layer) => layer.fontSize)).toEqual([20, 20, 20]);
+        expect(createNativeCanvasFrame(render(), 400, 100).textLayers[0]).toMatchObject({
+            fontSize: 12,
+            fontWeight: 'normal',
+        });
+        expect(
+            createNativeCanvasFrame(render({ fontWeight: 'bold' }), 400, 100).textLayers[0]
+                .fontWeight,
+        ).toBe('bold');
         expect(frame.buttons).toMatchObject([
             { label: 'Period: Day', radio: true, checked: false, disabled: false },
             { label: 'Period: Week', radio: true, checked: false, disabled: true },
@@ -2671,6 +2700,94 @@ describe('React Native WebGPU scene', () => {
         disabled.buttons[2].onClick?.();
         expect(update).not.toHaveBeenCalled();
         expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('uses the themed or custom active color for selected GlassTabs labels', () => {
+        const options = ['A', 'B', { label: 'C', value: 'C', disabled: true }];
+        const palette = nativePalette({ mode: 'dark', color: 'green' });
+        const colors = (value: string, activeColor?: string) =>
+            createNativeCanvasFrame(
+                expandNativeComposites(
+                    [
+                        {
+                            type: 'glassTabs',
+                            key: 'tabs',
+                            props: { options, value, activeColor },
+                        },
+                    ],
+                    new Map(),
+                    vi.fn(),
+                    palette,
+                ).nodes,
+                400,
+                100,
+            ).textLayers.map((layer) => layer.color);
+        const foreground = palette['--canvas-ui-text-color'];
+        const disabled = palette['--canvas-ui-tabs-disabled-color'];
+        expect(colors('A')).toEqual([
+            palette['--canvas-ui-tabs-active-color'],
+            foreground,
+            disabled,
+        ]);
+        expect(colors('B', '#abcdef')).toEqual([foreground, '#abcdef', disabled]);
+        expect(colors('C', '#abcdef')).toEqual([foreground, foreground, disabled]);
+    });
+
+    it('renders glass tab icons above labels and regular tab icons beside labels', () => {
+        const nodes = expandNativeComposites(
+            [
+                {
+                    type: 'glassTabs',
+                    key: 'glass',
+                    props: {
+                        width: 200,
+                        value: 'a',
+                        activeColor: '#abcdef',
+                        options: [
+                            { label: 'A', value: 'a', icon: 'home' },
+                            { label: 'B', value: 'b', icon: 'user', disabled: true },
+                        ],
+                    },
+                },
+                {
+                    type: 'tabs',
+                    key: 'tabs',
+                    props: { x: 10, y: 50, width: 200, height: 100 },
+                    children: [
+                        { type: 'tabItem', key: 'a', props: { id: 'a', title: 'A', icon: 'home' } },
+                        { type: 'tabItem', key: 'b', props: { id: 'b', title: 'B' } },
+                    ],
+                },
+            ],
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        const icon = (key: string) => nodes.find((node) => node.key === key)?.props;
+        expect(icon('glass:icon:a')).toMatchObject({
+            name: 'home',
+            x: 42,
+            y: 7,
+            size: 16,
+            color: '#abcdef',
+        });
+        expect(icon('glass:icon:b')?.color).toBe(nativePalette()['--canvas-ui-tabs-disabled-color']);
+        expect(icon('tabs:icon:a')).toMatchObject({ name: 'home', x: 10, y: 62, size: 16 });
+        const frame = createNativeCanvasFrame(nodes, 300, 180);
+        expect(frame.textLayers.find((layer) => layer.key === 'glass:tab:a')?.textOffsetY).toBe(9);
+        expect(frame.textLayers.find((layer) => layer.key === 'tabs:tab:a')).toMatchObject({
+            x: 42,
+            width: 60,
+        });
+        expect(frame.buttons.map((button) => button.label)).toEqual(['A', 'B', 'A', 'B']);
+        expect(frame.choiceLabels).toContainEqual({ key: '["A",14]', text: 'A', fontSize: 14 });
+        const iconOnly = nodes.filter((node) => node.key === 'tabs:icon:a');
+        const narrow = createNativeCanvasFrame(iconOnly, 300, 180, null, {}, {}, {}, {
+            '["A",14]': 20,
+        });
+        const wide = createNativeCanvasFrame(iconOnly, 300, 180, null, {}, {}, {}, {
+            '["A",14]': 40,
+        });
+        expect(narrow.vertices[0] - wide.vertices[0]).toBeCloseTo(20 / 300);
     });
 
     it('keeps GlassTabs controlled and default selections distinct', () => {

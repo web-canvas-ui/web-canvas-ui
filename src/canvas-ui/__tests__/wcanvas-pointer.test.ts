@@ -1034,10 +1034,9 @@ describe('WCanvas browser pointer events', () => {
             width: 320,
             height: 180,
         });
-        expect(miniTouch.down.mock.calls[0][0].touchDragEnabled).toBeUndefined();
-        expect(miniTouch.down.mock.calls[0][0].touchMenuDragEnabled).toBe(true);
-        expect(miniTouch.move.mock.calls[0][0].touchMenuDragEnabled).toBe(true);
-        expect(miniTouch.up.mock.calls[0][0].touchMenuDragEnabled).toBe(true);
+        expect(miniTouch.down.mock.calls[0][0].touchDragEnabled).toBe(true);
+        expect(miniTouch.move.mock.calls[0][0].touchDragEnabled).toBe(true);
+        expect(miniTouch.up.mock.calls[0][0].touchDragEnabled).toBe(true);
         const miniCanvas = miniRoot.children[0].children.find((node) => node.type === 'canvas');
         if (!miniCanvas) throw new Error('Mini-program Canvas was not mounted');
         const directTouch = {
@@ -1048,13 +1047,19 @@ describe('WCanvas browser pointer events', () => {
         };
         const downCount = pointerDown.mock.calls.length;
         (miniCanvas.props.onTouchstart as (event: unknown) => void)(directTouch);
+        touchEnabled.value = true;
+        await Vue.nextTick();
         (miniCanvas.props.onTouchmove as (event: unknown) => void)(directTouch);
         (miniCanvas.props.onTouchend as (event: unknown) => void)(directTouch);
         expect(miniTouch.down).toHaveBeenCalledOnce();
         expect(pointerDown).toHaveBeenCalledTimes(downCount + 1);
-        expect(pointerDown.mock.calls[downCount][0].touchMenuDragEnabled).toBe(false);
-        expect(pointerMove.mock.calls.at(-1)?.[0].touchMenuDragEnabled).toBe(false);
-        expect(pointerUp.mock.calls.at(-1)?.[0].touchMenuDragEnabled).toBe(false);
+        expect(pointerDown.mock.calls[downCount][0].touchDragEnabled).toBe(false);
+        expect(pointerMove.mock.calls.at(-1)?.[0].touchDragEnabled).toBe(false);
+        expect(pointerUp.mock.calls.at(-1)?.[0].touchDragEnabled).toBe(false);
+        (miniCanvas.props.onTouchstart as (event: unknown) => void)(directTouch);
+        expect(miniTouch.down).toHaveBeenCalledTimes(2);
+        expect(miniTouch.down.mock.calls.at(-1)?.[0].touchDragEnabled).toBe(true);
+        (miniCanvas.props.onTouchend as (event: unknown) => void)(directTouch);
         miniApp.unmount();
     });
 });

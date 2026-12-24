@@ -28,7 +28,13 @@ Menu colors follow the active light/dark and primary-color theme unless overridd
 | `backgroundColor` / `textColor`                    | `string`                   |       theme | Menu background and item text colors.                                            |
 | `hoverBackgroundColor`                             | `string`                   |       theme | Background color for the row under the mouse.                                    |
 | `selectedColor` / `selectedBackgroundColor`        | `string`                   |       theme | Selected text/icon color; only the selected leaf gets a background.              |
-| `disabledColor` / `borderColor` / `scrollbarColor` | `string`                   |       theme | Disabled text, border, and scrollbar colors.                                     |
+| `disabledColor` / `borderColor` / `scrollbarColor` | `string`                   |       theme | Disabled text, border, and legacy scrollbar thumb color.                         |
+| `showScrollbar`                                   | `boolean`                  |       `true` | Whether to show and drag the scrollbar.                                          |
+| `scrollbarWidth`                                  | `number`                   |         `6` | Scrollbar track width in logical pixels.                                         |
+| `scrollbarThumbMinHeight`                         | `number`                   |        `18` | Minimum scrollbar thumb height in logical pixels.                                |
+| `scrollbarTrackColor` / `scrollbarThumbColor`     | `string \| CanvasPaint`    |       theme | Scrollbar track and thumb colors or gradients.                                   |
+| `scrollbarRadius`                                 | `number`                   |         `3` | Scrollbar track and thumb corner radius.                                         |
+| `scrollbarThumbInset`                             | `number`                   |         `1` | Horizontal thumb inset.                                                          |
 | `fontSize`                                         | `number`                   |        `14` | Item label font size.                                                            |
 | `onSelect`                                         | `(key, item) => void`      |           — | Fires when a leaf item is selected.                                              |
 | `onExpandedChange`                                 | `(keys: string[]) => void` |           — | Fires when an item's expanded state changes.                                     |

@@ -1,8 +1,11 @@
 <template>
 	<view class="wcanvas">
 		<text class="demo-description">点击或拖动画布中的组件，查看交互效果。</text>
+		<text class="section-title">场景工厂</text>
+		<WCanvas canvas-id="demo-scene" :width="344" :height="140" :nodes="sceneNodes" />
+		<text class="demo-description">defineCanvasScene 返回引擎 VNode[]，可直接传给 WCanvas。</text>
 		<text class="section-title">基础组件</text>
-		<WCanvas canvas-id="demo-basic" :width="344" :height="1380" :nodes="basicNodes" />
+		<WCanvas canvas-id="demo-basic" :width="344" :height="1380" :nodes="basicNodes" :touch-enabled="true" />
 		<text class="section-title">布局与数据</text>
 		<WCanvas canvas-id="demo-data" :width="344" :height="860" :nodes="dataNodes" :touch-enabled="true" />
 		<text class="demo-description">Grid 和表格可拖动右侧滚动条查看全部数据；表格需先向右滑动。</text>
@@ -13,7 +16,7 @@
 		<text class="section-title">更多画布组件</text>
 		<WCanvas canvas-id="demo-more" :width="344" :height="1940" :nodes="moreNodes" :touch-enabled="true" />
 		<text class="section-title">玻璃态组件</text>
-		<WCanvas canvas-id="demo-glass" :width="344" :height="680" :nodes="glassNodes" />
+		<WCanvas canvas-id="demo-glass" :width="344" :height="680" :nodes="glassNodes" :touch-enabled="true" />
 		<text class="demo-description">画布中的输入、日期、图片选择和视频复用 uni-app 原生能力。</text>
 	</view>
 </template>
@@ -21,6 +24,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import WCanvas from '../canvas-ui/uniapp/WCanvas.uvue';
+import { Alert, Button, Checkbox, Circle, DatePicker, Group, Icon, Input, InputNumber, Progress, Radio, Rect, Slider, Switch, Text, Textarea, Upload } from '../canvas-ui/uniapp/components';
+import { canvasH as h, defineCanvasScene } from '../canvas-ui/uniapp/apis';
 import type { ComponentKind, TableCellNode, TableCellValue, TableColumn, TableRow, VNode } from '../canvas-ui/types';
 import type { UniAppFile } from '../canvas-ui/uniapp/runtime';
 import { isUniWeixinGlassSupported } from '../canvas-ui/uniapp/runtime';
@@ -51,6 +56,7 @@ const selectedMenu = ref('input');
 const selectedRows = ref<string[]>([]);
 const dialogOpen = ref(false);
 const popoverOpen = ref(false);
+const sceneCount = ref(0);
 const supportsGlass = typeof OffscreenCanvas !== 'undefined' || typeof document !== 'undefined';
 const supportsWeixinGlass = isUniWeixinGlassSupported();
 const dropdownOptions = ['Apple', 'Banana', 'Cherry', 'Date', 'Elderberry', 'Fig', 'Grape', 'Honeydew', 'Indian Fig', 'Jackfruit', 'Kiwi', 'Lemon', 'Mango', 'Nectarine', 'Orange', 'Papaya', 'Quince', 'Raspberry', 'Strawberry', 'Tangerine', 'Ugli Fruit', 'Vanilla Bean', 'Watermelon', 'Xigua', 'Yellow Passion Fruit', 'Zucchini'];
@@ -116,6 +122,22 @@ function node(type: ComponentKind, props: Record<string, unknown>, children: VNo
 	return { type, key: null, props, children };
 }
 
+const sceneNodes = defineCanvasScene(() => [
+	h(Rect, { key: 'scene-background', width: 344, height: 140, color: '#f0f5ff', radius: 12 }),
+	h(Group, { key: 'scene-content', x: 16, y: 20 }, () => [
+		h(Text, { key: 'scene-count', text: `defineCanvasScene：${sceneCount.value}` }),
+		h(Button, {
+			key: 'scene-button',
+			y: 42,
+			width: 160,
+			text: '增加计数',
+			onClick: () => {
+				sceneCount.value++;
+			},
+		}),
+	]),
+]);
+
 const gridItems: VNode[] = [
 	node('gridItem', { columnSpan: 2, backgroundColor: '#ccc' }, [
 		node('rect', { width: (288 - 8 * 2) / 3 * 2 + 8, height: 40, color: 'red' }),
@@ -135,33 +157,33 @@ const gridItems: VNode[] = [
 	})),
 ];
 
-const basicNodes = computed<VNode[]>(() => [
-	node('rect', { width: 344, height: 1380, color: dark.value ? '#242424' : '#fafafa', radius: 12 }),
-	node('text', { x: 16, y: 18, fontSize: 18, color: dark.value ? '#fff' : '#222', text: 'Button / Slider / Switch' }),
-	node('text', { x: 16, y: 48, color: dark.value ? '#fff' : '#333', text: `点击次数：${count.value}` }),
-	node('button', { x: 16, y: 76, width: 120, text: '点击测试', onClick: () => { count.value++; } }),
-	node('text', { x: 16, y: 132, color: dark.value ? '#fff' : '#333', text: `音量：${volume.value}` }),
-	node('slider', { x: 16, y: 164, width: 280, min: 0, max: 100, value: volume.value, onChange: (value: number) => { volume.value = value; } }),
-	node('switch', { x: 16, y: 214, checked: dark.value, onChange: (value: boolean) => { dark.value = value; } }),
-	node('text', { x: 74, y: 218, color: dark.value ? '#fff' : '#333', text: '深色背景' }),
-	node('circle', { x: 42, y: 290, radius: 22, color: '#1677ff' }),
-	node('icon', { x: 86, y: 278, size: 24, name: 'home', color: '#1677ff' }),
-	node('text', { x: 16, y: 328, color: dark.value ? '#fff' : '#333', text: 'Progress' }),
-	node('progress', { x: 16, y: 352, width: 280, value: volume.value, showText: true }),
-	node('text', { x: 16, y: 400, color: dark.value ? '#fff' : '#333', text: 'Radio / Checkbox' }),
-	node('radio', { x: 16, y: 430, direction: 'vertical', gap: 2, optionHeight: 24, options: radioOptions, value: radioValue.value, onChange: (value: string) => { radioValue.value = value; } }),
-	node('checkbox', { x: 160, y: 430, direction: 'vertical', gap: 2, optionHeight: 24, options: checkboxOptions, value: checkboxValues.value, onChange: (value: string[]) => { checkboxValues.value = value; } }),
-	node('alert', { x: 16, y: 580, width: 288, title: '保存成功', type: 'success' }),
-	node('text', { x: 16, y: 638, color: dark.value ? '#fff' : '#333', text: '画布输入框' }),
-	node('input', { x: 16, y: 668, width: 280, placeholder: 'Type a name…', clearable: true, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
-	node('text', { x: 16, y: 723, color: dark.value ? '#fff' : '#333', text: 'Textarea' }),
-	node('textarea', { x: 16, y: 753, width: 280, rows: 2, fontSize: 24, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
-	node('text', { x: 16, y: 848, color: dark.value ? '#fff' : '#333', text: `InputNumber：${quantity.value ?? '未填写'}` }),
-	node('inputNumber', { x: 16, y: 878, width: 200, min: 0, max: 10, step: 0.5, value: quantity.value, onChange: (value: number | null) => { quantity.value = value; } }),
-	node('text', { x: 16, y: 933, color: dark.value ? '#fff' : '#333', text: 'DatePicker' }),
-	node('datePicker', { x: 16, y: 963, width: 200, placeholder: '选择日期', value: dateValue.value, onChange: (value: string) => { dateValue.value = value; } }),
-	node('text', { x: 16, y: 1018, color: dark.value ? '#fff' : '#333', text: 'Upload' }),
-	node('upload', { x: 16, y: 1048, width: 160, text: '上传', icon: 'search', accept: 'image/*', multiple: true, value: files.value, onChange: (value: UniAppFile[]) => { files.value = value; } }),
+const basicNodes = defineCanvasScene(() => [
+	h(Rect, { width: 344, height: 1380, color: dark.value ? '#242424' : '#fafafa', radius: 12 }),
+	h(Text, { x: 16, y: 18, fontSize: 18, color: dark.value ? '#fff' : '#222', text: 'Button / Slider / Switch' }),
+	h(Text, { x: 16, y: 48, color: dark.value ? '#fff' : '#333', text: `点击次数：${count.value}` }),
+	h(Button, { x: 16, y: 76, width: 120, text: '点击测试', onClick: () => { count.value++; } }),
+	h(Text, { x: 16, y: 132, color: dark.value ? '#fff' : '#333', text: `音量：${volume.value}` }),
+	h(Slider, { x: 16, y: 164, width: 280, min: 0, max: 100, value: volume.value, onChange: (value: number) => { volume.value = value; } }),
+	h(Switch, { x: 16, y: 214, checked: dark.value, onChange: (value: boolean) => { dark.value = value; } }),
+	h(Text, { x: 74, y: 218, color: dark.value ? '#fff' : '#333', text: '深色背景' }),
+	h(Circle, { x: 42, y: 290, radius: 22, color: '#1677ff' }),
+	h(Icon, { x: 86, y: 278, size: 24, name: 'home', color: '#1677ff' }),
+	h(Text, { x: 16, y: 328, color: dark.value ? '#fff' : '#333', text: 'Progress' }),
+	h(Progress, { x: 16, y: 352, width: 280, value: volume.value, showText: true }),
+	h(Text, { x: 16, y: 400, color: dark.value ? '#fff' : '#333', text: 'Radio / Checkbox' }),
+	h(Radio, { x: 16, y: 430, direction: 'vertical', gap: 2, optionHeight: 24, options: radioOptions, value: radioValue.value, onChange: (value: string) => { radioValue.value = value; } }),
+	h(Checkbox, { x: 160, y: 430, direction: 'vertical', gap: 2, optionHeight: 24, options: checkboxOptions, value: checkboxValues.value, onChange: (value: string[]) => { checkboxValues.value = value; } }),
+	h(Alert, { x: 16, y: 580, width: 288, title: '保存成功', type: 'success' }),
+	h(Text, { x: 16, y: 638, color: dark.value ? '#fff' : '#333', text: '画布输入框' }),
+	h(Input, { x: 16, y: 668, width: 280, placeholder: 'Type a name…', clearable: true, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
+	h(Text, { x: 16, y: 723, color: dark.value ? '#fff' : '#333', text: 'Textarea' }),
+	h(Textarea, { x: 16, y: 753, width: 280, rows: 2, fontSize: 24, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
+	h(Text, { x: 16, y: 848, color: dark.value ? '#fff' : '#333', text: `InputNumber：${quantity.value ?? '未填写'}` }),
+	h(InputNumber, { x: 16, y: 878, width: 200, min: 0, max: 10, step: 0.5, value: quantity.value, onChange: (value: number | null) => { quantity.value = value; } }),
+	h(Text, { x: 16, y: 933, color: dark.value ? '#fff' : '#333', text: 'DatePicker' }),
+	h(DatePicker, { x: 16, y: 963, width: 200, placeholder: '选择日期', value: dateValue.value, onChange: (value: string) => { dateValue.value = value; } }),
+	h(Text, { x: 16, y: 1018, color: dark.value ? '#fff' : '#333', text: 'Upload' }),
+	h(Upload, { x: 16, y: 1048, width: 160, text: '上传', icon: 'search', accept: 'image/*', multiple: true, value: files.value, onChange: (value: UniAppFile[]) => { files.value = value; } }),
 ]);
 
 const dataNodes = computed<VNode[]>(() => [
@@ -283,7 +305,7 @@ const moreNodes = computed<VNode[]>(() => [
 	node('video', { x: 16, y: 1750, width: 288, height: 162, src: videoSrc.value, controls: true, muted: true, loop: true }),
 ]);
 
-const glassNodes = computed<VNode[]>(() => supportsGlass ? [
+const glassNodes = computed<VNode[]>(() => supportsGlass || supportsWeixinGlass ? [
 	node('rect', { width: 344, height: 680, color: '#eaf2ff', radius: 12 }),
 	node('circle', { x: 75, y: 100, radius: 45, color: '#95baff' }),
 	node('circle', { x: 150, y: 125, radius: 40, color: '#85e1ce' }),
@@ -301,13 +323,6 @@ const glassNodes = computed<VNode[]>(() => supportsGlass ? [
 	]),
 	node('text', { x: 16, y: 575, fontSize: 18, text: 'Glass Input' }),
 	node('glassInput', { x: 16, y: 605, width: 280, placeholder: '玻璃输入框', borderRadius: 16, clearable: true, gradient: glassGradient, value: canvasName.value, onChange: (value: string) => { canvasName.value = value; } }),
-] : supportsWeixinGlass ? [
-	node('rect', { width: 344, height: 680, color: '#eaf2ff', radius: 12 }),
-	node('circle', { x: 75, y: 100, radius: 45, color: '#95baff' }),
-	node('circle', { x: 150, y: 125, radius: 40, color: '#85e1ce' }),
-	node('text', { x: 16, y: 18, fontSize: 18, text: 'Glass Button' }),
-	node('glassButton', { x: 16, y: 52, width: 140, text: '点击测试', onClick: () => { count.value++; } }),
-	node('text', { x: 16, y: 150, text: `点击次数：${count.value}` }),
 ] : [
 	node('rect', { width: 344, height: 680, color: '#f5f5f5', radius: 12 }),
 	node('text', { x: 16, y: 24, fontSize: 16, text: '当前环境缺少离屏画布，' }),

@@ -1,7 +1,9 @@
 import { number } from '../components/draw-utils';
+import { isSliderKind } from '../components/shared';
 import { menuMetrics } from '../components/Menu/logic';
 import type { MenuDrawProps } from '../components/Menu';
-import { activeDialog, textControlLayout } from '../engine/nodes';
+import { accessibilityId } from '../engine/accessibility';
+import { activeDialog, controlSize, textControlLayout } from '../engine/nodes';
 import { nodeTransform } from '../engine/transform';
 import type { SceneNode } from '../scene';
 import type { InputLayout } from '../types';
@@ -18,7 +20,12 @@ export function uniScrollRegions(scene: SceneNode, touchEnabled = true): UniScro
         let height: number;
         let width: number;
         let id: string;
-        if (node.type === 'carousel') {
+        if (isSliderKind(node.type)) {
+            if (!touchEnabled || node.props.disabled === true) return;
+            ({ width, height } = controlSize(node));
+            if (width <= 0 || height <= 0) return;
+            id = accessibilityId(node);
+        } else if (node.type === 'carousel') {
             if (!touchEnabled) return;
             if (
                 node.props.vertical !== true ||

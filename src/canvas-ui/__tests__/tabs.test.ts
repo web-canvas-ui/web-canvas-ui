@@ -1,7 +1,66 @@
 import { describe, expect, it, vi } from 'vitest';
 import { drawTabs } from '../components/Tabs/tabs';
+import { drawIcon } from '../components/Icon';
+
+vi.mock('../components/Icon', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../components/Icon')>()),
+    drawIcon: vi.fn(),
+}));
 
 describe('Tabs indicator width', () => {
+    it('draws icons to the left of tab labels without moving labels without icons', () => {
+        const context = {
+            canvas: {},
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            fillRect: vi.fn(),
+            fillText: vi.fn(),
+            measureText: vi.fn(() => ({ width: 20 })),
+        } as unknown as CanvasRenderingContext2D;
+        drawTabs(context, {
+            width: 200,
+            height: 100,
+            activeColor: '#abcdef',
+            _tabItems: [{ title: 'First', icon: 'home', selected: true }, { title: 'Second' }],
+        });
+        expect(drawIcon).toHaveBeenCalledWith(context, {
+            name: 'home',
+            size: 16,
+            color: '#abcdef',
+        });
+        expect(context.translate).toHaveBeenCalledWith(28, 12);
+        expect(context.fillText).toHaveBeenNthCalledWith(1, 'First', 62, 20);
+        expect(context.fillText).toHaveBeenNthCalledWith(2, 'Second', 150, 20);
+    });
+
+    it('centers each icon and its fitted label together for different text widths', () => {
+        const context = {
+            canvas: {},
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            fillRect: vi.fn(),
+            fillText: vi.fn(),
+            measureText: (text: string) => ({ width: text.length * 10 }),
+        } as unknown as CanvasRenderingContext2D;
+        drawTabs(context, {
+            width: 200,
+            height: 100,
+            _tabItems: [
+                { title: 'A', icon: 'home' },
+                { title: 'Long label', icon: 'user' },
+            ],
+        });
+        expect(context.translate).toHaveBeenNthCalledWith(1, 33, 12);
+        const secondText = vi.mocked(context.fillText).mock.calls[1][0];
+        const secondIconX = vi.mocked(context.translate).mock.calls[1][0];
+        const textWidth = secondText.length * 10;
+        expect(secondText).toContain('…');
+        expect(secondIconX + 16 + 8 + textWidth / 2).toBe(162);
+        expect(secondIconX + (16 + 8 + textWidth) / 2).toBe(150);
+    });
+
     it('centers selected and unselected tab glyphs, falling back without ink metrics', () => {
         const measureText = vi.fn(() => ({
             width: 20,

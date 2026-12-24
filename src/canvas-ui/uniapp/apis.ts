@@ -12,6 +12,14 @@ import {
 } from '../components/Form/controller';
 import type { UniAppFile } from './runtime';
 
+export {
+    canvasH,
+    defineCanvasScene,
+    type CanvasSceneChild,
+    type CanvasSceneNode,
+    type CanvasSceneRender,
+} from './scene';
+
 export type FormController = SharedFormController<UniAppFile>;
 export type FormValue = SharedFormValue<UniAppFile>;
 export type FormValues = SharedFormValues<UniAppFile>;

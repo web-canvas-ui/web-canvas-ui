@@ -347,17 +347,21 @@ describe('Angular leaf children', () => {
     it('compiles GlassTabs and forwards its selected value', () => {
         const GlassTabs = directives.GlassTabs as new (ref: angular.ElementRef<HTMLElement>) => {
             options: string[];
+            activeColor: string;
+            fontWeight: 'normal' | 'bold';
             valueChange: angular.EventEmitter<string>;
             dispatchChange: (value: string) => void;
         };
         const tabsNode = element();
         const tabs = attach(tabsNode, GlassTabs);
         tabs.options = ['Day', 'Week'];
+        tabs.activeColor = '#722ed1';
+        tabs.fontWeight = 'bold';
         const changed = vi.fn();
         tabs.valueChange.subscribe(changed);
         expect(compile(element(tabsNode))[0]).toMatchObject({
             type: 'glassTabs',
-            props: { options: ['Day', 'Week'] },
+            props: { options: ['Day', 'Week'], activeColor: '#722ed1', fontWeight: 'bold' },
         });
         tabs.dispatchChange('Week');
         expect(changed).toHaveBeenCalledExactlyOnceWith('Week');

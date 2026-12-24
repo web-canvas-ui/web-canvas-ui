@@ -7,8 +7,9 @@ import { advanceVideos, syncVideos } from '../engine/videos';
 import { nodeTransform } from '../engine/transform';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { EngineState } from '../engine/state';
-import { Slider, Table } from '../uniapp/components';
+import { GlassSwitch, Slider, Switch, Table } from '../uniapp/components';
 import { compileVueChildren } from '../uniapp/compile';
+import { UniInputBridge } from '../uniapp/runtime';
 import type { EngineCore } from '../engine/state';
 import type {
     AccessibilitySnapshot,
@@ -1678,6 +1679,14 @@ describe('static layer cache', () => {
             const renderer = new CanvasRenderer();
             renderer.setStaticCacheEnabled(true);
             renderer.render(context, root);
+            if (type === 'glassInput') {
+                Object.assign(context, {
+                    shadowColor: 'rgba(0, 0, 0, 0)',
+                    shadowBlur: 0,
+                    shadowOffsetX: 0,
+                    shadowOffsetY: 0,
+                });
+            }
             const hitRevision = root.hitRevision;
             root.children[0].setProps({
                 value: 'new text',
@@ -2213,6 +2222,562 @@ describe('static layer cache', () => {
         expect(renderer.getLastRenderStats()?.mode).toBe('partial');
 
         root.children[1].setProps({ checked: true });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+    });
+
+    it('repaints both thumb positions of a narrow ordinary switch without excessive padding', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'switch',
+                    key: 'switch',
+                    props: { x: 100, y: 100, width: 5, height: 40, checked: false },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ checked: true });
+        renderer.render(context, root);
+
+        const [x, y, width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(x).toBeLessThanOrEqual(68);
+        expect(x + width).toBeGreaterThanOrEqual(137);
+        expect(y).toBeLessThanOrEqual(100);
+        expect(y + height).toBeGreaterThanOrEqual(140);
+        expect(width).toBeLessThan(80);
+        expect(height).toBeLessThan(50);
+    });
+
+    it.each([Switch, GlassSwitch])(
+        'repaints a uni-app switch after touch and reconciliation',
+        (Control) => {
+            const { context } = makeContext();
+            Object.assign(context.canvas, {
+                width: 500,
+                height: 500,
+                getBoundingClientRect: () => ({ left: 0, top: 0, width: 500, height: 500 }),
+                setPointerCapture: vi.fn(),
+                releasePointerCapture: vi.fn(),
+                hasPointerCapture: () => false,
+            });
+            const engine = new CanvasEngine(context, {
+                mount: () => () => {},
+                update: vi.fn(),
+                pickFiles: vi.fn(),
+                setOverlayVisible: vi.fn(),
+                destroy: vi.fn(),
+            });
+            const onChange = vi.fn();
+            const tree = (checked: boolean) =>
+                compileVueChildren([h(Control, { x: 100, y: 100, checked, onChange })]);
+            engine.setStaticCacheEnabled(true);
+            engine.update(tree(false));
+            engine.render();
+            Object.assign(context, {
+                shadowColor: 'rgba(0, 0, 0, 0)',
+                shadowBlur: 0,
+                shadowOffsetX: 0,
+                shadowOffsetY: 0,
+            });
+            const event: CanvasPointerEvent = {
+                currentTarget: context.canvas,
+                clientX: 110,
+                clientY: 110,
+                pointerId: 1,
+                pointerType: 'touch',
+                preventDefault: vi.fn(),
+            };
+            engine.pointerDown(event);
+            engine.pointerUp(event);
+            expect(onChange).toHaveBeenCalledWith(true);
+            engine.update(tree(true));
+            engine.render();
+
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(
+                500 * 500 * 0.05,
+            );
+            engine.destroy();
+        },
+    );
+
+    it('keeps glass switch animation partial among nearby glass controls', () => {
+        const { context } = makeContext();
+        context.canvas.width = 344;
+        context.canvas.height = 680;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'rect',
+                    key: 'background',
+                    props: { width: 344, height: 680 },
+                    children: [],
+                },
+                {
+                    type: 'glassSlider',
+                    key: 'slider',
+                    props: { x: 16, y: 180, width: 280 },
+                    children: [],
+                },
+                {
+                    type: 'glassSwitch',
+                    key: 'switch',
+                    props: { x: 16, y: 230, checked: false },
+                    children: [],
+                },
+                {
+                    type: 'glassTabs',
+                    key: 'tabs',
+                    props: { x: 16, y: 315, width: 240 },
+                    children: [],
+                },
+                {
+                    type: 'glassRadio',
+                    key: 'radio',
+                    props: { x: 16, y: 380, options: ['A', 'B', 'C'] },
+                    children: [],
+                },
+                {
+                    type: 'glassCheckbox',
+                    key: 'checkbox',
+                    props: { x: 16, y: 430, options: ['A', 'B', 'C'] },
+                    children: [],
+                },
+                {
+                    type: 'glassCard',
+                    key: 'card',
+                    props: { x: 16, y: 480, width: 200, height: 80 },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        Object.assign(context, {
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        root.children[2].setProps({ checked: true, _glassPosition: 0.5, _hoverProgress: 1 });
+        renderer.render(context, root);
+
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(renderer.getLastRenderStats()!.paintPixels).toBeLessThan(344 * 680 * 0.25);
+    });
+
+    it.each([1, 2])('includes the animated glass thumb and shadow at pixel ratio %s', (ratio) => {
+        const { context } = makeContext();
+        context.canvas.width = 400 * ratio;
+        context.canvas.height = 400 * ratio;
+        context.getTransform = () => ({ a: ratio, b: 0, c: 0, d: ratio, e: 0, f: 0 }) as DOMMatrix;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassSwitch',
+                    key: 'switch',
+                    props: { x: 100, y: 100, checked: false },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        Object.assign(context, {
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({
+            checked: true,
+            _glassPosition: 0.5,
+            _hoverProgress: 1,
+            _hoverVelocity: -8,
+        });
+        renderer.render(context, root);
+
+        const [x, y, width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        const extent = 9 * 1.75 * 1.188;
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(x).toBeLessThanOrEqual((112 - extent) * ratio - 19);
+        expect(x + width).toBeGreaterThanOrEqual((132 + extent) * ratio + 19);
+        expect(y).toBeLessThanOrEqual((112 - extent - 1.75) * ratio - 19);
+        expect(y + height).toBeGreaterThanOrEqual((112 + extent) * ratio + 19);
+    });
+
+    it('keeps glass tabs selection partial in a crowded uni-app canvas', () => {
+        const { context } = makeContext();
+        Object.assign(context.canvas, {
+            width: 344,
+            height: 680,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 344, height: 680 }),
+            setPointerCapture: vi.fn(),
+            releasePointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+        });
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const onChange = vi.fn();
+        const options = ['Day', 'Week', 'Month'];
+        const node = (type: VNode['type'], props: Record<string, unknown>): VNode => ({
+            type,
+            key: null,
+            props,
+            children: [],
+        });
+        const tree = (value: string): VNode[] => [
+            node('rect', { width: 344, height: 680, color: '#eaf2ff' }),
+            node('glassSlider', { x: 16, y: 180, width: 280, value: 40 }),
+            node('glassSwitch', { x: 16, y: 230, checked: false }),
+            node('glassTabs', { x: 16, y: 315, width: 240, value, options, onChange }),
+            node('glassRadio', { x: 16, y: 380, options }),
+            node('glassCheckbox', { x: 16, y: 430, options }),
+            node('glassCard', { x: 16, y: 480, width: 200, height: 80 }),
+            node('glassInput', { x: 16, y: 605, width: 280 }),
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree('Day'));
+        engine.render();
+        Object.assign(context, {
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        const event: CanvasPointerEvent = {
+            currentTarget: context.canvas,
+            clientX: 220,
+            clientY: 333,
+            pointerId: 1,
+            pointerType: 'touch',
+            preventDefault: vi.fn(),
+        };
+        engine.pointerDown(event);
+        engine.pointerUp(event);
+        expect(onChange).toHaveBeenCalledWith('Month');
+        engine.update(tree('Month'));
+        engine.render();
+
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(344 * 680 * 0.4);
+        engine.destroy();
+    });
+
+    it('partially repaints a glass tabs active color change without rebuilding hit geometry', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassTabs',
+                    key: 'tabs',
+                    props: { x: 40, y: 200, width: 200, options: ['A', 'B'], value: 'A' },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        Object.assign(context, {
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        const hitRevision = root.hitRevision;
+        root.children[0].setProps({ activeColor: '#abcdef' });
+        renderer.render(context, root);
+        expect(root.hitRevision).toBe(hitRevision);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+    });
+
+    it('includes the old and dragged glass tab lens and shadow at high pixel ratio', () => {
+        const { context } = makeContext();
+        context.canvas.width = 2000;
+        context.canvas.height = 1600;
+        context.getTransform = () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) as DOMMatrix;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassTabs',
+                    key: 'tabs',
+                    props: {
+                        x: 100,
+                        y: 100,
+                        width: 240,
+                        height: 40,
+                        options: ['A', 'B', 'C'],
+                        value: 'A',
+                        _glassDragPosition: 0,
+                    },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        Object.assign(context, {
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ _glassDragPosition: 3, _hoverProgress: 1 });
+        renderer.render(context, root);
+
+        const [x, y, width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(x).toBeLessThanOrEqual((100 + 40 - 37 * 1.188) * 2 - 25);
+        expect(x + width).toBeGreaterThanOrEqual((100 + 3 * 80 + 40 + 37 * 1.188) * 2 + 25);
+        expect(y).toBeLessThanOrEqual((100 + 20 - 17 * 1.188 - 1) * 2 - 25);
+        expect(y + height).toBeGreaterThanOrEqual((100 + 20 + 17 * 1.188) * 2 + 25);
+    });
+
+    it('repaints the glass tab backdrop when another control touches its extended lens', () => {
+        const { context } = makeContext();
+        context.canvas.width = 1000;
+        context.canvas.height = 800;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'switch',
+                    key: 'switch',
+                    props: { x: 400, y: 205, width: 10, height: 10, checked: false },
+                    children: [],
+                },
+                {
+                    type: 'glassTabs',
+                    key: 'tabs',
+                    props: {
+                        x: 100,
+                        y: 200,
+                        width: 240,
+                        options: ['A', 'B', 'C'],
+                        value: 'A',
+                    },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        root.children[1].setProps({ _glassDragPosition: 3, _hoverProgress: 1 });
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        Object.assign(context, {
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ checked: true });
+        renderer.render(context, root);
+
+        const [x, , width] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(x).toBeLessThanOrEqual(75);
+        expect(x + width).toBeGreaterThanOrEqual(445);
+    });
+
+    it('keeps glass input focus, typing and clearing partial in a crowded uni-app canvas', () => {
+        const { context } = makeContext();
+        context.canvas.width = 344;
+        context.canvas.height = 680;
+        context.font = '10px sans-serif';
+        context.measureText = measureInk;
+        const bridge = new UniInputBridge();
+        const engine = new CanvasEngine(context, bridge);
+        const onChange = vi.fn();
+        const options = ['Day', 'Week', 'Month'];
+        const node = (type: VNode['type'], props: Record<string, unknown>): VNode => ({
+            type,
+            key: null,
+            props,
+            children: [],
+        });
+        const tree = (value: string): VNode[] => [
+            node('rect', { width: 344, height: 680, color: '#eaf2ff' }),
+            node('glassSlider', { x: 16, y: 180, width: 280, value: 40 }),
+            node('glassSwitch', { x: 16, y: 230, checked: false }),
+            node('glassTabs', { x: 16, y: 315, width: 240, value: 'Day', options }),
+            node('glassRadio', { x: 16, y: 380, options }),
+            node('glassCheckbox', { x: 16, y: 430, options }),
+            node('glassCard', { x: 16, y: 480, width: 200, height: 80 }),
+            node('glassInput', { x: 16, y: 605, width: 280, value, clearable: true, onChange }),
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree('canvas-ui'));
+        engine.render();
+        const entry = bridge.entries()[0];
+        const resetContext = () =>
+            Object.assign(context, {
+                font: '10px sans-serif',
+                shadowColor: 'rgba(0, 0, 0, 0)',
+                shadowBlur: 0,
+                shadowOffsetX: 0,
+                shadowOffsetY: 0,
+            });
+        for (const [value, cursor] of [
+            ['canvas-ui+', 10],
+            ['', 0],
+        ] as const) {
+            resetContext();
+            if (value) entry.events.focus();
+            entry.events.input(value, cursor);
+            engine.update(tree(value));
+            engine.render();
+            expect(onChange).toHaveBeenLastCalledWith(value);
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(344 * 680 * 0.2);
+        }
+        engine.destroy();
+    });
+
+    it('includes an extended glass input clear glyph when its visibility changes', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        context.font = '10px sans-serif';
+        context.measureText = () =>
+            ({
+                width: 80,
+                actualBoundingBoxLeft: 40,
+                actualBoundingBoxRight: 40,
+                actualBoundingBoxAscent: 50,
+                actualBoundingBoxDescent: 50,
+            }) as TextMetrics;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassInput',
+                    key: 'input',
+                    props: { x: 200, y: 200, width: 8, value: 'A', clearable: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        Object.assign(context, {
+            font: '10px sans-serif',
+            shadowColor: 'rgba(0, 0, 0, 0)',
+            shadowBlur: 0,
+            shadowOffsetX: 0,
+            shadowOffsetY: 0,
+        });
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ value: '' });
+        renderer.render(context, root);
+
+        const [x, y, width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(x).toBeLessThanOrEqual(162);
+        expect(x + width).toBeGreaterThanOrEqual(242);
+        expect(y).toBeLessThanOrEqual(167);
+        expect(y + height).toBeGreaterThanOrEqual(267);
+    });
+
+    it('falls back safely when a changed clear glyph cannot be measured', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        context.font = '10px sans-serif';
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassInput',
+                    key: 'input',
+                    props: { x: 100, y: 100, value: 'A', clearable: true },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        const resetContext = () =>
+            Object.assign(context, {
+                font: '10px sans-serif',
+                shadowColor: 'rgba(0, 0, 0, 0)',
+                shadowBlur: 0,
+                shadowOffsetX: 0,
+                shadowOffsetY: 0,
+            });
+        resetContext();
+        root.children[0].setProps({ value: 'AB' });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        resetContext();
+        root.children[0].setProps({ value: '' });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
+    it('does not let a zero-width glass input prevent unrelated partial repainting', () => {
+        const { context } = makeContext();
+        context.canvas.width = 500;
+        context.canvas.height = 500;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'glassInput',
+                    key: 'input',
+                    props: { x: 100, y: 100, width: 0 },
+                    children: [],
+                },
+                {
+                    type: 'button',
+                    key: 'button',
+                    props: { x: 40, y: 300, width: 120, height: 40, pressed: false },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        root.children[1].setProps({ pressed: true });
         renderer.render(context, root);
         expect(renderer.getLastRenderStats()?.mode).toBe('partial');
     });

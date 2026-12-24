@@ -2,11 +2,14 @@ import type { TransformProps } from '../../types';
 import type { ChoiceOption } from '../../components/ChoiceGroup';
 import type { FormControlProps } from '../../components/Form/form';
 import { choiceOptions, radioSelection } from '../../components/ChoiceGroup';
+import { drawIcon, type IconName } from '../../components/Icon';
+import { tabIconLayout } from '../../components/Tabs/logic';
 import {
     canvasFont,
     fitText,
     glyphCenteredY,
     number,
+    string,
     themeColor,
 } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
@@ -14,14 +17,20 @@ import type { SceneNode } from '../../scene';
 import { drawGlassButton } from '../GlassButton';
 import type { GlassSurfaceProps } from '../glass-options';
 
+export interface GlassTabOption extends ChoiceOption {
+    icon?: IconName;
+}
+
 export interface GlassTabsProps extends TransformProps, FormControlProps, GlassSurfaceProps {
-    options: Array<string | ChoiceOption>;
+    options: Array<string | GlassTabOption>;
     width?: number;
     height?: number;
     value?: string;
     defaultValue?: string;
     disabled?: boolean;
     fontSize?: number;
+    fontWeight?: 'normal' | 'bold';
+    activeColor?: string;
     onChange?: (value: string) => void;
 }
 
@@ -33,6 +42,11 @@ export type GlassTabsDrawProps = GlassTabsProps & {
 };
 
 export const GlassTabs = createComponent<GlassTabsProps>('glassTabs');
+export const GLASS_TABS_DEFAULT_FONT_SIZE = 12;
+
+export function glassTabOptions(value: unknown): GlassTabOption[] {
+    return choiceOptions(value);
+}
 
 export function glassTabsSize(props: { width?: unknown; height?: unknown; options?: unknown }): {
     width: number;
@@ -43,7 +57,7 @@ export function glassTabsSize(props: { width?: unknown; height?: unknown; option
             0,
             number(props.width, Math.max(1, choiceOptions(props.options).length) * 96),
         ),
-        height: Math.max(0, number(props.height, 40)),
+        height: Math.max(0, number(props.height, 44)),
     };
 }
 
@@ -52,7 +66,7 @@ export function glassTabAt(
     x: number,
     y: number,
 ): ChoiceOption | undefined {
-    const options = choiceOptions(props.options);
+    const options = glassTabOptions(props.options);
     const { width, height } = glassTabsSize(props);
     if (!options.length || width <= 0 || x < 0 || x >= width || y < 0 || y > height)
         return undefined;
@@ -82,7 +96,7 @@ export function glassTabLensContains(node: SceneNode, x: number, y: number): boo
 }
 
 export function drawGlassTabs(context: CanvasRenderingContext2D, props: GlassTabsDrawProps): void {
-    const options = choiceOptions(props.options);
+    const options = glassTabOptions(props.options);
     const { width, height } = glassTabsSize(props);
     if (!options.length || width <= 0 || height <= 0) return;
     const itemWidth = width / options.length;
@@ -118,19 +132,38 @@ export function drawGlassTabs(context: CanvasRenderingContext2D, props: GlassTab
         context.restore();
     }
 
-    context.font = canvasFont(number(props.fontSize, 14), undefined, 600);
+    const fontSize = number(props.fontSize, GLASS_TABS_DEFAULT_FONT_SIZE);
+    context.font = canvasFont(
+        fontSize,
+        undefined,
+        props.fontWeight === 'bold' ? 'bold' : undefined,
+    );
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     const labelColor = themeColor(context, '--canvas-ui-text-color', '#1e293b');
+    const activeColor = string(
+        props.activeColor,
+        themeColor(context, '--canvas-ui-tabs-active-color', '#1677ff'),
+    );
     options.forEach((option, index) => {
-        context.fillStyle = option.disabled
+        const color = option.disabled
             ? themeColor(context, '--canvas-ui-choice-disabled', '#bfbfbf')
-            : labelColor;
+            : index === selected
+              ? activeColor
+              : labelColor;
+        const icon = tabIconLayout(option.icon, itemWidth, height, fontSize, 'vertical');
+        if (icon) {
+            context.save();
+            context.translate(itemWidth * index + icon.x, icon.y);
+            drawIcon(context, { name: icon.name, size: icon.size, color });
+            context.restore();
+        }
+        context.fillStyle = color;
         const text = fitText(context, option.label, Math.max(0, itemWidth - 16));
         context.fillText(
             text,
             itemWidth * (index + 0.5),
-            glyphCenteredY(context, text, height / 2),
+            glyphCenteredY(context, text, height / 2 + (icon?.textOffsetY ?? 0)),
         );
     });
     context.restore();

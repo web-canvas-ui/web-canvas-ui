@@ -1,5 +1,6 @@
 import type { VNode } from '../types';
 import { number } from '../components/draw-utils';
+import { scrollbarGeometry } from '../components/Scrollbar';
 import type { CarouselTransition } from './state';
 
 export const DEFAULT_GRID_CELL_HEIGHT = 50;
@@ -310,32 +311,11 @@ export function gridScrollbarMetrics(props: Record<string, unknown>) {
     const height = number(props.height, 0);
     const contentHeight = number(props._gridContentHeight, height);
     const width = number(props._gridWidth, number(props.width, 0));
-    const maxScroll = Math.max(0, contentHeight - height);
-    const trackWidth =
-        props.showScrollbar === false
-            ? 0
-            : Math.max(0, Math.min(width, number(props.scrollbarWidth, 6)));
-    const thumbHeight =
-        maxScroll > 0
-            ? Math.min(
-                  height,
-                  Math.max(
-                      1,
-                      number(props.scrollbarThumbMinHeight, 18),
-                      (height * height) / contentHeight,
-                  ),
-              )
-            : height;
-    const trackX = Math.max(0, width - trackWidth);
-    const thumbY =
-        maxScroll > 0 ? ((height - thumbHeight) * number(props._scrollTop, 0)) / maxScroll : 0;
-    return {
+    return scrollbarGeometry(
         width,
         height,
-        maxScroll: trackWidth > 0 ? maxScroll : 0,
-        thumbHeight,
-        trackX,
-        thumbY,
-        trackWidth,
-    };
+        contentHeight,
+        number(props._scrollTop, 0),
+        props,
+    );
 }

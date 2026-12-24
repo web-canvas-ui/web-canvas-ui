@@ -1,7 +1,7 @@
 import { drawButton } from './components/Button';
 import { drawGlassButton } from './glass-components/GlassButton';
 import type { GlassButtonDrawProps } from './glass-components/GlassButton';
-import { drawGlassTabs } from './glass-components/GlassTabs';
+import { drawGlassTabs, glassTabsSize } from './glass-components/GlassTabs';
 import type { GlassTabsDrawProps } from './glass-components/GlassTabs';
 import { drawGlassCard } from './glass-components/GlassCard';
 import type { GlassCardProps } from './glass-components/GlassCard';
@@ -41,7 +41,7 @@ import { drawUpload } from './components/Upload';
 import { drawCarousel, drawCarouselControls } from './components/Carousel';
 import { drawRect } from './components/Rect';
 import { drawSlider } from './components/Slider';
-import { drawSwitch } from './components/Switch';
+import { drawSwitch, SWITCH_HEIGHT, SWITCH_WIDTH } from './components/Switch';
 import {
     drawVideo,
     formatVideoTime,
@@ -55,6 +55,7 @@ import { SceneNode, sceneNodesByType } from './scene';
 import { controlSize } from './engine/nodes';
 import { nodeTransform } from './engine/transform';
 import { gridScrollbarMetrics } from './engine/vnodes';
+import { drawVerticalScrollbar } from './components/Scrollbar';
 import type { CanvasRenderStats, ComponentKind, Transform } from './types';
 import { choiceOptions, optionLayoutWidth } from './components/ChoiceGroup';
 import type { RectProps } from './components/Rect';
@@ -95,7 +96,7 @@ import {
     TEXT_LINE_HEIGHT,
     themeColor,
 } from './components/draw-utils';
-import { textInputHeight } from './components/Input/size';
+import { inputClearBounds, textInputHeight } from './components/Input/size';
 import { transformBounds } from './engine/spatial-index';
 import type { Bounds } from './engine/spatial-index';
 import { multiplyTransform } from './engine/transform';
@@ -283,6 +284,170 @@ interface LocalPaintBounds {
     y: number;
     width: number;
     height: number;
+}
+
+function switchPaintBounds(node: SceneNode, transform: Transform): Bounds | null {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let shadowPadding = 0;
+    for (const props of [node.previousProps ?? node.props, node.props]) {
+        const width = number(props.width, SWITCH_WIDTH);
+        const height = number(props.height, SWITCH_HEIGHT);
+        if (width <= 0 || height <= 0) return null;
+        if (node.type === 'glassSwitch') {
+            const radius = Math.min(width, height) / 2;
+            const thumbRadius = radius - Math.min(3, radius / 2);
+            // The thumb can enlarge during its transition and its hover spring.
+            const thumbExtent = thumbRadius * 1.75 * 1.188;
+            left = Math.min(left, 0, radius - thumbExtent);
+            top = Math.min(top, 0, height / 2 - thumbExtent - 1.75);
+            right = Math.max(right, width, width - radius + thumbExtent);
+            bottom = Math.max(bottom, height, height / 2 + thumbExtent);
+            const trackElevation = Math.min(1, height / 36);
+            const thumbElevation = Math.min(1, (thumbRadius * 2) / 36);
+            // GlassButton shadows use device-space blur and offset, including on uni-app.
+            shadowPadding = Math.max(
+                shadowPadding,
+                (2 * 10 + 3) * trackElevation + 2,
+                (2 * 15 + 4) * thumbElevation + 2,
+            );
+        } else {
+            const radius = height / 2;
+            const thumbRadius = Math.max(1, radius - 3);
+            const thumbX = props.checked ? width - radius : radius;
+            left = Math.min(left, 0, thumbX - thumbRadius);
+            top = Math.min(top, 0, radius - thumbRadius);
+            right = Math.max(right, width, thumbX + thumbRadius);
+            bottom = Math.max(bottom, height, radius + thumbRadius);
+        }
+    }
+    const bounds = transformBounds(transform, left, top, right - left, bottom - top);
+    if (!bounds) return null;
+    const padding = Math.ceil(shadowPadding) + 2;
+    return {
+        left: bounds.left - padding,
+        top: bounds.top - padding,
+        right: bounds.right + padding,
+        bottom: bounds.bottom + padding,
+    };
+}
+
+function glassTabsPaintBounds(node: SceneNode, transform: Transform): Bounds | null {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let shadowPadding = 0;
+    for (const props of [node.previousProps ?? node.props, node.props]) {
+        const options = choiceOptions(props.options);
+        const { width, height } = glassTabsSize(props);
+        if (!options.length || width <= 0 || height <= 0) return null;
+        left = Math.min(left, 0);
+        top = Math.min(top, 0);
+        right = Math.max(right, width);
+        bottom = Math.max(bottom, height);
+        const selected = options.findIndex((option) => option.value === props.value);
+        const position = props._glassDragPosition ?? props._glassPosition ?? selected;
+        if (typeof position !== 'number' || !Number.isFinite(position)) return null;
+        if ((selected >= 0 || props._glassDragPosition !== undefined) && position >= 0) {
+            const itemWidth = width / options.length;
+            const inset = Math.min(3, height / 4, itemWidth / 4);
+            const lensWidth = Math.max(0, itemWidth - inset * 2);
+            const lensHeight = Math.max(0, height - inset * 2);
+            const centerX = position * itemWidth + inset + lensWidth / 2;
+            const centerY = inset + lensHeight / 2;
+            // The lens hover spring can enlarge it and lift it by one pixel.
+            left = Math.min(left, centerX - (lensWidth * 1.188) / 2);
+            top = Math.min(top, centerY - (lensHeight * 1.188) / 2 - 1);
+            right = Math.max(right, centerX + (lensWidth * 1.188) / 2);
+            bottom = Math.max(bottom, centerY + (lensHeight * 1.188) / 2);
+        }
+        shadowPadding = Math.max(shadowPadding, (2 * 10 + 3) * Math.min(1, height / 36) + 2, 9);
+    }
+    const bounds = transformBounds(transform, left, top, right - left, bottom - top);
+    if (!bounds) return null;
+    const padding = Math.ceil(shadowPadding) + 2;
+    return {
+        left: bounds.left - padding,
+        top: bounds.top - padding,
+        right: bounds.right + padding,
+        bottom: bounds.bottom + padding,
+    };
+}
+
+function glassInputPaintBounds(
+    context: CanvasRenderingContext2D,
+    node: SceneNode,
+    transform: Transform,
+    cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
+    includeClearChanges: boolean,
+): Bounds | null {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    let shadowPadding = 0;
+    const before = node.previousProps ?? node.props;
+    const showsClear = (props: Record<string, unknown>): boolean =>
+        Boolean(props.clearable && String(props.value ?? '') && !props.disabled && !props.readOnly);
+    // The clear glyph is outside the text clip; unchanged ink does not need repainting.
+    const clearChanged =
+        includeClearChanges &&
+        (showsClear(before) !== showsClear(node.props) ||
+            (showsClear(node.props) && before.color !== node.props.color));
+    for (const props of [before, node.props]) {
+        const width = number(props.width, 200);
+        const fontSize = number(props.fontSize, 14);
+        const padding = number(props.padding, 8);
+        if (
+            width <= 0 ||
+            (props.fontSize !== undefined && (props.fontSize !== fontSize || fontSize <= 0)) ||
+            (props.padding !== undefined && (props.padding !== padding || padding < 0))
+        )
+            return null;
+        const height = textInputHeight(props, false);
+        left = Math.min(left, -0.5);
+        top = Math.min(top, -0.5);
+        right = Math.max(right, width + 0.5);
+        bottom = Math.max(bottom, height + 0.5);
+        shadowPadding = Math.max(shadowPadding, (2 * 10 + 3) * Math.min(1, height / 36) + 2);
+        if (clearChanged && showsClear(props)) {
+            if (typeof context.measureText !== 'function' || typeof context.font !== 'string')
+                return null;
+            const metrics = cachedPaintMetrics(
+                context,
+                '×',
+                context.font,
+                'center',
+                'middle',
+                cache,
+            );
+            const {
+                actualBoundingBoxLeft: inkLeft,
+                actualBoundingBoxRight: inkRight,
+                actualBoundingBoxAscent: inkAscent,
+                actualBoundingBoxDescent: inkDescent,
+            } = metrics;
+            if (![inkLeft, inkRight, inkAscent, inkDescent].every(Number.isFinite)) return null;
+            const clear = inputClearBounds(width);
+            const x = clear.x + clear.width / 2;
+            left = Math.min(left, x - inkLeft);
+            top = Math.min(top, height / 2 - inkAscent);
+            right = Math.max(right, x + inkRight);
+            bottom = Math.max(bottom, height / 2 + inkDescent);
+        }
+    }
+    const bounds = transformBounds(transform, left, top, right - left, bottom - top);
+    if (!bounds) return null;
+    const padding = Math.ceil(shadowPadding) + 2;
+    return {
+        left: bounds.left - padding,
+        top: bounds.top - padding,
+        right: bounds.right + padding,
+        bottom: bounds.bottom + padding,
+    };
 }
 
 function sliderThumbBounds(
@@ -1204,6 +1369,33 @@ export class CanvasRenderer {
         if (!canvasTransform) return null;
         const regions: Bounds[] = [];
         for (const node of repaintNodes) {
+            if (
+                node.type === 'switch' ||
+                node.type === 'glassSwitch' ||
+                node.type === 'glassTabs' ||
+                node.type === 'glassInput'
+            ) {
+                if (
+                    node.children.length ||
+                    context.globalCompositeOperation !== 'source-over' ||
+                    context.filter !== 'none' ||
+                    context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+                    context.shadowBlur !== 0 ||
+                    context.shadowOffsetX !== 0 ||
+                    context.shadowOffsetY !== 0
+                )
+                    return null;
+                const transform = composeTransform(canvasTransform, nodeTransform(node));
+                const bounds =
+                    node.type === 'glassInput'
+                        ? glassInputPaintBounds(context, node, transform, this.paintMetrics, true)
+                        : node.type === 'glassTabs'
+                          ? glassTabsPaintBounds(node, transform)
+                          : switchPaintBounds(node, transform);
+                if (!bounds) return null;
+                regions.push(bounds);
+                continue;
+            }
             if (node.type === 'collapse') {
                 const bounds = collapsePaintBounds(
                     context,
@@ -1672,6 +1864,7 @@ export class CanvasRenderer {
             .filter((bounds) => bounds.right > bounds.left && bounds.bottom > bounds.top);
         if (!viewports.length || viewports.length > MAX_PARTIAL_REGIONS) return null;
         const glassBounds: Bounds[] = [];
+        let invalidGlassBounds = false;
         let transformed =
             canvasTransform[0] !== 1 ||
             canvasTransform[1] !== 0 ||
@@ -1687,6 +1880,34 @@ export class CanvasRenderer {
             )
                 transformed = true;
             if (!GLASS_BACKDROP_TYPES.has(node.type)) return;
+            if (
+                node.type === 'glassSwitch' ||
+                node.type === 'glassTabs' ||
+                node.type === 'glassInput'
+            ) {
+                if (
+                    node.type === 'glassInput' &&
+                    number(node.props.width, 200) <= 0 &&
+                    number((node.previousProps ?? node.props).width, 200) <= 0
+                )
+                    return;
+                if (
+                    node.type === 'glassTabs' &&
+                    !choiceOptions(node.props.options).length &&
+                    !choiceOptions(node.previousProps?.options).length
+                )
+                    return;
+                const transform = composeTransform(canvasTransform, nodeTransform(node));
+                const bounds =
+                    node.type === 'glassInput'
+                        ? glassInputPaintBounds(context, node, transform, this.paintMetrics, false)
+                        : node.type === 'glassTabs'
+                          ? glassTabsPaintBounds(node, transform)
+                          : switchPaintBounds(node, transform);
+                if (bounds) glassBounds.push(bounds);
+                else invalidGlassBounds = true;
+                return;
+            }
             const { width, height } = controlSize(node);
             if (width <= 0 || height <= 0) return;
             const padding = node.type === 'glassCard' ? 0 : Math.max(4, width * 0.1, height * 0.2);
@@ -1699,6 +1920,7 @@ export class CanvasRenderer {
             );
             if (bounds) glassBounds.push(bounds);
         });
+        if (invalidGlassBounds) return null;
         // Complex clips can rasterize transformed content differently from a full frame.
         if (transformed && viewports.length > 1) {
             const first = viewports[0];
@@ -2757,47 +2979,13 @@ function drawGridItemBackground(context: CanvasRenderingContext2D, node: SceneNo
 
 function drawGridScrollbar(context: CanvasRenderingContext2D, node: SceneNode): void {
     const metrics = gridScrollbarMetrics(node.props);
-    const height = number(node.props.height, 0);
-    const contentHeight = number(node.props._gridContentHeight, height);
-    if (height <= 0 || contentHeight <= height || metrics.maxScroll <= 0) return;
-    const { trackWidth, trackX, thumbHeight, thumbY } = metrics;
-    const radius = Math.max(0, Math.min(number(node.props.scrollbarRadius, 3), trackWidth / 2));
-    const inset = Math.max(0, Math.min(number(node.props.scrollbarThumbInset, 1), trackWidth / 2));
-    context.fillStyle = paint(
+    drawVerticalScrollbar(
         context,
-        node.props.scrollbarTrackColor,
-        trackX,
-        0,
-        trackWidth,
-        height,
-        themeColor(context, '--canvas-ui-scrollbar-track', 'rgba(0, 0, 0, 0.08)'),
+        node.props,
+        metrics,
+        'rgba(0, 0, 0, 0.08)',
+        'rgba(0, 0, 0, 0.35)',
     );
-    if (radius > 0) {
-        context.beginPath();
-        roundRectPath(context, trackX, 0, trackWidth, height, radius);
-        context.fill();
-    } else {
-        context.fillRect(trackX, 0, trackWidth, height);
-    }
-    context.fillStyle = paint(
-        context,
-        node.props.scrollbarThumbColor,
-        trackX + inset,
-        thumbY,
-        Math.max(0, trackWidth - inset * 2),
-        thumbHeight,
-        themeColor(context, '--canvas-ui-scrollbar-thumb', 'rgba(0, 0, 0, 0.35)'),
-    );
-    context.beginPath();
-    roundRectPath(
-        context,
-        trackX + inset,
-        thumbY,
-        Math.max(0, trackWidth - inset * 2),
-        thumbHeight,
-        Math.max(0, radius - inset),
-    );
-    context.fill();
 }
 
 function number(value: unknown, fallback: number): number {

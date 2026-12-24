@@ -1457,6 +1457,7 @@ describe('uni-app Canvas', () => {
         reportBounds?.({ left: 30, top: 40, width: 200, height: 100 });
         expect(engine.pointerDown).toHaveBeenCalledOnce();
         expect(engine.pointerUp).toHaveBeenCalledOnce();
+        expect(engine.pointerDown.mock.lastCall?.[0].touchDragEnabled).toBe(false);
         expect(engine.pointerDown.mock.lastCall?.[0].currentTarget.getBoundingClientRect()).toEqual(
             {
                 left: 30,

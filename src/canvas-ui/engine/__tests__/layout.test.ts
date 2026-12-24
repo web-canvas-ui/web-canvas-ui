@@ -484,7 +484,10 @@ describe('prepare · tabs', () => {
             vnode(
                 'tabs',
                 {},
-                [vnode('tabItem', { id: 't1' }, [], 'a'), vnode('tabItem', { id: 't2' }, [], 'b')],
+                [
+                    vnode('tabItem', { id: 't1', icon: 'home' }, [], 'a'),
+                    vnode('tabItem', { id: 't2' }, [], 'b'),
+                ],
                 't',
             ),
         ];
@@ -493,6 +496,7 @@ describe('prepare · tabs', () => {
         expect(out[0].props._activeKey).toBe('t1');
         const items = out[0].props._tabItems as Array<{ selected: boolean }>;
         expect(items[0].selected).toBe(true);
+        expect(items[0]).toMatchObject({ icon: 'home' });
         expect(items[1].selected).toBe(false);
         expect(out[0].children[1].props.visible).toBe(false);
     });

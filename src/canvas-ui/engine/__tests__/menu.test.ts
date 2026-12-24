@@ -154,6 +154,7 @@ describe('Menu recursive navigation', () => {
                 palette['--canvas-ui-menu-background'],
                 palette['--canvas-ui-menu-selected-background'],
                 palette['--canvas-ui-menu-hover-background'],
+                palette['--canvas-ui-scrollbar-track'],
                 palette['--canvas-ui-menu-scrollbar'],
             ]);
             expect(textColors.get('Selected')).toBe(palette['--canvas-ui-menu-selected']);
@@ -173,7 +174,13 @@ describe('Menu recursive navigation', () => {
                 disabledColor: '#070707',
                 borderColor: '#080808',
             });
-            expect(fills).toEqual(['#010101', '#020202', '#030303', '#040404']);
+            expect(fills).toEqual([
+                '#010101',
+                '#020202',
+                '#030303',
+                palette['--canvas-ui-scrollbar-track'],
+                '#040404',
+            ]);
             expect(textColors.get('Selected')).toBe('#060606');
             expect(textColors.get('Normal')).toBe('#050505');
             expect(textColors.get('Disabled')).toBe('#070707');
@@ -469,7 +476,7 @@ describe('Menu recursive navigation', () => {
         const touch = (x: number, y: number, enabled = false) => ({
             ...test.pointer(x, y),
             pointerType: 'touch',
-            touchMenuDragEnabled: enabled,
+            touchDragEnabled: enabled,
         });
         expect(uniScrollRegions(test.engine.scene, false)).toHaveLength(0);
         expect(uniScrollRegions(test.engine.scene, true)).toHaveLength(1);

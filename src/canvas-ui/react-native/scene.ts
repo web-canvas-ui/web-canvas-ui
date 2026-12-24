@@ -27,6 +27,7 @@ import { nativeLocalPoint, nativePoint } from './transform';
 import { nativeThemeTokens } from './theme-tokens';
 import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-components/glass-theme';
 import { glassGradient } from '../glass-components/glass-options';
+import { tabIconStart } from '../components/Tabs/logic';
 
 export type NativeCanvasKind =
     | 'rect'
@@ -1046,7 +1047,7 @@ export function createNativeCanvasFrame(
         if (node.type === 'input' || node.type === 'glassInput') {
             const input = createInputLayer(node, x, y, numberProp(props, 'width', 200), order);
             if (node.type === 'glassInput' && !input.hidden) {
-                input.borderRadius = numberProp(props, 'borderRadius', input.height / 2);
+                input.borderRadius = numberProp(props, 'borderRadius', 4);
                 const glassStart = vertices.length;
                 appendRoundedRect(
                     vertices,
@@ -1300,8 +1301,7 @@ export function createNativeCanvasFrame(
                 glass && props.frosted === true,
                 1,
             );
-            if (glass && props.frosted === true)
-                applyGlassOptions(vertices, trackStart, { frosted: true });
+            if (glass) applyGlassOptions(vertices, trackStart, { frosted: props.frosted });
             const thumbSize = Math.max(1, Math.min(width, height) - 6);
             if (glass)
                 lenses.push({
@@ -1374,12 +1374,27 @@ export function createNativeCanvasFrame(
         if (node.type === 'icon') {
             const size = numberProp(props, 'size', 24);
             const name = stringProp(props, 'name', 'icon');
+            let iconX = x;
+            if (typeof props._tabLabel === 'string') {
+                const fontSize = 14;
+                const labelKey = JSON.stringify([props._tabLabel, fontSize]);
+                choiceLabels.set(labelKey, { key: labelKey, text: props._tabLabel, fontSize });
+                const textWidth =
+                    choiceLabelWidths[labelKey] ??
+                    estimateTextWidth(props._tabLabel, `${fontSize}px sans-serif`);
+                const width = numberProp(props, '_tabWidth', 0);
+                iconX += tabIconStart(
+                    width,
+                    size,
+                    Math.min(textWidth, Math.max(0, width - size - 24)),
+                );
+            }
             const variant = props.variant ?? 'outline';
             if (variant !== 'outline' && variant !== 'solid')
                 throw new TypeError(`Unknown Canvas UI icon variant: ${String(variant)}.`);
             drawIcon(
                 name,
-                x,
+                iconX,
                 y,
                 size,
                 stringProp(props, 'color', '#333333'),

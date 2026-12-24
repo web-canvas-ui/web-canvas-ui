@@ -158,7 +158,10 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     } else if (isSliderKind(node.type)) {
         if (state.activeSlider && state.activeSliderPointerId !== event.pointerId) return;
-        if (event.pointerType === 'touch' && event.touchDragEnabled === false) {
+        if (
+            event.pointerType === 'touch' &&
+            event.touchDragEnabled === false
+        ) {
             updateSlider(node, x);
             event.currentTarget.setPointerCapture(event.pointerId);
             event.preventDefault();
@@ -239,7 +242,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         }
     } else if (node.type === 'menu') {
         const metrics = menuMetrics(node.props as unknown as MenuDrawProps);
-        const scrollbar = menuScrollbarMetrics(metrics);
+        const scrollbar = menuScrollbarMetrics(metrics, node.props);
         const onScrollbar = !!scrollbar && x >= metrics.width - scrollbar.width;
         const draggingThumb =
             onScrollbar &&
@@ -252,8 +255,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
             onScrollbar &&
             !draggingThumb &&
             scrollbar?.trackRange &&
-            (event.pointerType !== 'touch' ||
-                (event.touchDragEnabled !== false && event.touchMenuDragEnabled !== false))
+            (event.pointerType !== 'touch' || event.touchDragEnabled !== false)
         ) {
             scrollTop = Math.max(
                 0,
@@ -418,8 +420,7 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
             if (Math.abs(delta) > 5) active.moved = true;
             if (
                 active.moved &&
-                (event.pointerType !== 'touch' ||
-                    (event.touchDragEnabled !== false && event.touchMenuDragEnabled !== false))
+                (event.pointerType !== 'touch' || event.touchDragEnabled !== false)
             ) {
                 setMenuScroll(
                     state,
@@ -924,7 +925,7 @@ function updateMenuHover(
 
     const props = node.props as unknown as MenuDrawProps;
     const metrics = menuMetrics(props);
-    const scrollbar = menuScrollbarMetrics(metrics);
+    const scrollbar = menuScrollbarMetrics(metrics, props);
     const row =
         scrollbar && hit.x >= metrics.width - scrollbar.width
             ? undefined
@@ -1179,6 +1180,7 @@ function selectTab(core: EngineCore, state: EngineState, node: SceneNode, key: s
             _activeKey: key,
             _tabItems: node.children.map((item) => ({
                 title: item.props.title,
+                icon: item.props.icon,
                 disabled: item.props.disabled,
                 selected: item.props.id === key,
             })),

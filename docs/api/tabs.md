@@ -19,6 +19,7 @@ title: 'Tabs and TabItem'
 | <code style="white-space: nowrap">Tabs</code>                                              | `backgroundColor` / `textColor` / `activeColor` / `indicatorColor` | `string`                              | Colors for the tab bar, text, active state, and indicator line.                                         |
 | <code style="white-space: nowrap">Tabs</code>                                              | `onChange`                                                         | `(key: string) => void`               | Fires when the selected tab changes.                                                                    |
 | <code style="white-space: nowrap">TabItem</code>                                           | `id` / `title`                                                     | `string`                              | Unique identifier and label; required.                                                                  |
+| <code style="white-space: nowrap">TabItem</code>                                           | `icon`                                                             | `IconName`                            | Optional built-in icon displayed to the left of the label.                                              |
 | <code style="white-space: nowrap">TabItem</code>                                           | `disabled`                                                         | `boolean`                             | Disables clicking on this tab.                                                                          |
 | <code style="white-space: nowrap">TabItem</code>                                           | `size`                                                             | `{ width?: number; height?: number }` | Optional in the public type; currently does not determine the header or content area size.              |
 | <code style="white-space: nowrap">TabItem</code>                                           | Children                                                           | Canvas UI components                  | Canvas content for this tab.                                                                            |
@@ -27,10 +28,10 @@ title: 'Tabs and TabItem'
 
 ```tsx
 <Tabs width={320} height={180} defaultActiveKey="profile">
-    <TabItem id="profile" title="Profile">
+    <TabItem id="profile" title="Profile" icon="user">
         <Text x={12} y={12} text="Profile content" />
     </TabItem>
-    <TabItem id="settings" title="Settings">
+    <TabItem id="settings" title="Settings" icon="settings">
         <Text x={12} y={12} text="Settings content" />
     </TabItem>
 </Tabs>

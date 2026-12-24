@@ -26,7 +26,13 @@ title: 'Menu'
 | `backgroundColor` / `textColor`                    | `string`                   |        主题 | 菜单背景色和文字颜色。                                   |
 | `hoverBackgroundColor`                             | `string`                   |        主题 | 鼠标悬停行的背景色。                                     |
 | `selectedColor` / `selectedBackgroundColor`        | `string`                   |        主题 | 选中项的文字和图标颜色；只有叶子项显示选中背景。         |
-| `disabledColor` / `borderColor` / `scrollbarColor` | `string`                   |        主题 | 禁用文字、边框和滚动条颜色。                             |
+| `disabledColor` / `borderColor` / `scrollbarColor` | `string`                   |        主题 | 禁用文字、边框和兼容旧滚动条滑块颜色。                   |
+| `showScrollbar`                                   | `boolean`                  |        `true` | 是否显示并允许拖动滚动条。                              |
+| `scrollbarWidth`                                  | `number`                   |          `6` | 滚动条轨道宽度，单位逻辑像素。                         |
+| `scrollbarThumbMinHeight`                         | `number`                   |         `18` | 滑块最小高度，单位逻辑像素。                            |
+| `scrollbarTrackColor` / `scrollbarThumbColor`     | `string \| CanvasPaint`    |         主题 | 滚动条轨道和滑块颜色或渐变。                            |
+| `scrollbarRadius`                                 | `number`                   |          `3` | 滚动条轨道和滑块圆角。                                  |
+| `scrollbarThumbInset`                             | `number`                   |          `1` | 滑块水平内缩。                                          |
 | `fontSize`                                         | `number`                   |        `14` | 菜单项字号。                                             |
 | `onSelect`                                         | `(key, item) => void`      |           — | 选择叶子项时触发。                                       |
 | `onExpandedChange`                                 | `(keys: string[]) => void` |           — | 菜单项展开状态变化时触发。                               |

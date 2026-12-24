@@ -8,7 +8,7 @@ import {
     themeColor,
 } from '../../components/draw-utils';
 import { createComponent } from '../../components/shared';
-import { prepareGlassSurface, refractBackdrop } from './logic';
+import { glassShadowRenderer, prepareGlassSurface, refractBackdrop } from './logic';
 import { glassGradient, type GlassSurfaceProps } from '../glass-options';
 
 export type GlassButtonProps = Omit<ButtonProps, 'backgroundColor' | 'fontColor' | 'borderColor'> &
@@ -226,17 +226,31 @@ export function drawGlassButton(
     }
     context.restore();
     const elevation = Math.min(1, height / 36);
-    destination.shadowColor = noDarkEdge
+    const shadowColor = noDarkEdge
         ? 'rgba(0, 0, 0, 0)'
         : subtleSurface
           ? 'rgba(15, 23, 42, 0.1)'
           : 'rgba(15, 23, 42, 0.2)';
-    destination.shadowBlur = noDarkEdge
+    const shadowBlur = noDarkEdge
         ? 0
         : subtleSurface
           ? 3
           : (pressed ? 4 : 10 + hover * 5) * elevation;
-    destination.shadowOffsetY = subtleSurface ? 1 : (pressed ? 1 : 3 + hover) * elevation;
+    const shadowOffsetY = subtleSurface ? 1 : (pressed ? 1 : 3 + hover) * elevation;
+    const drawShadow = glassShadowRenderer(destination);
+    if (drawShadow && !noDarkEdge) {
+        drawShadow({
+            width,
+            height,
+            radius,
+            color: shadowColor,
+            blur: shadowBlur,
+            offsetY: shadowOffsetY,
+        });
+    }
+    destination.shadowColor = drawShadow ? 'rgba(0, 0, 0, 0)' : shadowColor;
+    destination.shadowBlur = drawShadow ? 0 : shadowBlur;
+    destination.shadowOffsetY = shadowOffsetY;
     destination.shadowOffsetX = 0;
     destination.imageSmoothingEnabled = true;
     destination.imageSmoothingQuality = 'high';

@@ -3,6 +3,7 @@ import { drawGlassCard } from '../glass-components/GlassCard';
 import { prepareGlassSurface, refractBackdrop } from '../glass-components/GlassButton/logic';
 
 vi.mock('../glass-components/GlassButton/logic', () => ({
+    glassShadowRenderer: vi.fn(),
     prepareGlassSurface: vi.fn(),
     refractBackdrop: vi.fn(),
 }));

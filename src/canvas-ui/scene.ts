@@ -57,7 +57,7 @@ const TEXT_CONTROL_PAINT_PROPS = new Set([
     '_numberInvalid',
 ]);
 
-function choiceOptionEqual(item: unknown, next: unknown): boolean {
+function choiceOptionEqual(item: unknown, next: unknown, compareIcon: boolean): boolean {
     if (
         typeof item !== 'object' ||
         item === null ||
@@ -72,12 +72,20 @@ function choiceOptionEqual(item: unknown, next: unknown): boolean {
     return (
         item.label === next.label &&
         item.value === next.value &&
+        (!compareIcon ||
+            ('icon' in item ? item.icon : undefined) ===
+                ('icon' in next ? next.icon : undefined)) &&
         ('disabled' in item ? item.disabled : undefined) ===
             ('disabled' in next ? next.disabled : undefined)
     );
 }
 
-function sameChoiceArray(key: string, before: unknown, after: unknown): boolean {
+function sameChoiceArray(
+    key: string,
+    before: unknown,
+    after: unknown,
+    compareIcon: boolean,
+): boolean {
     if (
         (key !== 'value' && key !== 'defaultValue' && key !== 'options') ||
         !Array.isArray(before) ||
@@ -87,7 +95,8 @@ function sameChoiceArray(key: string, before: unknown, after: unknown): boolean 
         return false;
     return before.every(
         (item: unknown, index: number) =>
-            item === after[index] || (key === 'options' && choiceOptionEqual(item, after[index])),
+            item === after[index] ||
+            (key === 'options' && choiceOptionEqual(item, after[index], compareIcon)),
     );
 }
 
@@ -108,6 +117,7 @@ function sameTabItems(before: unknown, after: unknown): boolean {
         before.every(
             (item: Record<string, unknown>, index: number) =>
                 item.title === after[index]?.title &&
+                item.icon === after[index]?.icon &&
                 item.disabled === after[index]?.disabled &&
                 item.selected === after[index]?.selected,
         )
@@ -172,7 +182,7 @@ function sameSceneProp(
             isCheckboxKind(type) ||
             type === 'dropdown' ||
             type === 'glassTabs') &&
-        sameChoiceArray(key, before, after)
+        sameChoiceArray(key, before, after, type === 'glassTabs')
     )
         return true;
     if (
@@ -193,6 +203,7 @@ function isPaintOnlyProp(type: SceneNode['type'], key: string): boolean {
         (type === 'dropdown' &&
             (key === '_activeOption' || key === '_hoverOption' || key === 'value')) ||
         (type === 'tabs' && (key === '_activeKey' || key === '_tabItems')) ||
+        (type === 'glassTabs' && key === 'activeColor') ||
         (type === 'tooltip' && key === '_popupOpen') ||
         (type === 'video' &&
             (key === '_videoControlsVisible' ||

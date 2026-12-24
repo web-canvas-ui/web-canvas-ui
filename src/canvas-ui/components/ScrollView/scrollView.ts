@@ -1,17 +1,11 @@
-import type { CanvasPaint, TransformProps } from '../../types';
+import type { TransformProps } from '../../types';
 import { createComponent } from '../shared';
+import type { ScrollbarProps } from '../Scrollbar';
 
-export interface ScrollViewProps extends TransformProps {
+export interface ScrollViewProps extends TransformProps, ScrollbarProps {
     width: number;
     height: number;
     contentHeight?: number;
-    showScrollbar?: boolean;
-    scrollbarWidth?: number;
-    scrollbarThumbMinHeight?: number;
-    scrollbarTrackColor?: CanvasPaint;
-    scrollbarThumbColor?: CanvasPaint;
-    scrollbarRadius?: number;
-    scrollbarThumbInset?: number;
     children?: unknown;
     onScroll?: (scrollTop: number) => void;
 }

@@ -76,6 +76,7 @@ const PROP_KEYS = [
   'text',
   'fontSize',
   'fontFamily',
+  'fontWeight',
   'baseline',
   'textAlign',
   'maxLines',
@@ -274,6 +275,7 @@ export abstract class CanvasNodeDirective {
   @AngularInput() text?: CanvasNodePropValue<'text'>;
   @AngularInput() fontSize?: CanvasNodePropValue<'fontSize'>;
   @AngularInput() fontFamily?: CanvasNodePropValue<'fontFamily'>;
+  @AngularInput() fontWeight?: CanvasNodePropValue<'fontWeight'>;
   @AngularInput() baseline?: CanvasNodePropValue<'baseline'>;
   @AngularInput() textAlign?: CanvasNodePropValue<'textAlign'>;
   @AngularInput() maxLines?: CanvasNodePropValue<'maxLines'>;

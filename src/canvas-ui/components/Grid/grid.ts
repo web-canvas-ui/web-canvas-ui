@@ -1,7 +1,8 @@
 import type { TransformProps } from '../../types';
 import { createComponent } from '../shared';
+import type { ScrollbarProps } from '../Scrollbar';
 
-export interface GridProps extends TransformProps {
+export interface GridProps extends TransformProps, ScrollbarProps {
     columns: number;
     width?: number;
     height?: number;

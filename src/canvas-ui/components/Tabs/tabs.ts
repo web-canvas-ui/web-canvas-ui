@@ -1,7 +1,8 @@
 import type { TransformProps } from '../../types';
 import { canvasFont, fitText, glyphCenteredY, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
-import { tabIndicatorBounds } from './logic';
+import { tabIconLayout, tabIconStart, tabIndicatorBounds } from './logic';
+import { drawIcon, type IconName } from '../Icon';
 import type { ComponentSize } from '../size';
 
 export interface TabsProps extends TransformProps {
@@ -22,6 +23,7 @@ export interface TabsProps extends TransformProps {
 export interface TabItemProps extends TransformProps {
     id: string;
     title: string;
+    icon?: IconName;
     disabled?: boolean;
     size?: ComponentSize;
     children?: unknown;
@@ -33,6 +35,7 @@ export const TabItem = createComponent<TabItemProps>('tabItem');
 /** A tab header entry injected by the engine for the draw layer. */
 export interface TabItemView {
     title: string;
+    icon?: IconName;
     disabled?: boolean;
     selected?: boolean;
 }
@@ -55,7 +58,7 @@ export function drawTabs(context: CanvasRenderingContext2D, props: TabsDrawProps
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     items.forEach((item, index) => {
-        context.fillStyle = item.disabled
+        const color = item.disabled
             ? themeColor(context, '--canvas-ui-tabs-disabled-color', '#bfbfbf')
             : item.selected
               ? string(
@@ -63,10 +66,26 @@ export function drawTabs(context: CanvasRenderingContext2D, props: TabsDrawProps
                     themeColor(context, '--canvas-ui-tabs-active-color', '#1677ff'),
                 )
               : string(props.textColor, themeColor(context, '--canvas-ui-tabs-color', '#595959'));
-        const text = fitText(context, item.title, Math.max(0, itemWidth - 16));
+        const icon = tabIconLayout(item.icon, itemWidth, headerHeight, 14, 'horizontal');
+        const text = fitText(
+            context,
+            item.title,
+            Math.max(0, itemWidth - 16 - (icon ? icon.size + 8 : 0)),
+        );
+        if (icon) {
+            const textWidth = context.measureText(text).width;
+            context.save();
+            context.translate(
+                itemWidth * index + tabIconStart(itemWidth, icon.size, textWidth),
+                icon.y,
+            );
+            drawIcon(context, { name: icon.name, size: icon.size, color });
+            context.restore();
+        }
+        context.fillStyle = color;
         context.fillText(
             text,
-            itemWidth * (index + 0.5),
+            itemWidth * (index + 0.5) + (icon?.textOffsetX ?? 0),
             glyphCenteredY(context, text, headerHeight / 2),
         );
         if (item.selected) {

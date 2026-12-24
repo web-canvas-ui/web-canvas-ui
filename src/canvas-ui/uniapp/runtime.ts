@@ -10,6 +10,7 @@ import type {
 import type { UploadFileInfo } from '../components/Upload/upload';
 import { registerGlassSurfaceFactory } from '../glass-components/GlassButton/logic';
 import { createUniOffscreenCanvas, isUniOffscreenCanvasSupported } from './offscreen-canvas';
+import { createUniGlassShadowRenderer } from './glass-shadow';
 
 let nextWCanvasId = 1;
 
@@ -544,7 +545,11 @@ export function registerUniGlassSurface(
     context: CanvasRenderingContext2D,
 ): (() => void) | undefined {
     if (!isUniWeixinGlassSupported()) return undefined;
-    return registerGlassSurfaceFactory(context, () => createUniOffscreenCanvas(1, 1));
+    return registerGlassSurfaceFactory(
+        context,
+        () => createUniOffscreenCanvas(1, 1),
+        createUniGlassShadowRenderer(context),
+    );
 }
 
 export function isUniNativeTextPlatform(): boolean {

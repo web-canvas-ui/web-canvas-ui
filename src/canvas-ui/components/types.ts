@@ -24,6 +24,7 @@ export type { DropdownOption, DropdownProps } from './Dropdown';
 export type { GridItemProps } from './GridItem';
 export type { GridProps } from './Grid';
 export type { ScrollViewProps } from './ScrollView';
+export type { ScrollbarGeometry, ScrollbarProps } from './Scrollbar';
 export type { StackProps } from './Stack';
 export type { FlexProps } from './Flex';
 export type { GroupProps } from './Group';

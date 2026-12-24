@@ -609,7 +609,7 @@ const onTouchStart = (event: UniTouchEvent, forceMeasure = false) => {
 		if (!miniProgramCanvas) pointer.touchDragEnabled = enabled;
 		// #endif
 		// #ifndef WEB
-		if (miniProgramCanvas || nativeTouchPlatform) pointer.touchMenuDragEnabled = enabled;
+		if (miniProgramCanvas || nativeTouchPlatform) pointer.touchDragEnabled = enabled;
 		// #endif
 		if (enabled && (miniProgramCanvas || nativeTouchPlatform)) {
 			touchScroll ??= createUniTouchScroll(() => engine);
@@ -656,7 +656,7 @@ const onTouchMove = (event: UniTouchEvent) => {
 		if (!miniProgramCanvas) pointer.touchDragEnabled = mode === 'web';
 		// #endif
 		// #ifndef WEB
-		if (miniProgramCanvas || nativeTouchPlatform) pointer.touchMenuDragEnabled = mode === 'native';
+		if (miniProgramCanvas || nativeTouchPlatform) pointer.touchDragEnabled = mode === 'native';
 		// #endif
 		if (mode === 'native') touchScroll?.move(pointer);
 		// #ifdef WEB
@@ -676,7 +676,7 @@ const onTouchEnd = (event: UniTouchEvent) => {
 		if (pointer && !miniProgramCanvas) pointer.touchDragEnabled = mode === 'web';
 		// #endif
 		// #ifndef WEB
-		if (pointer && (miniProgramCanvas || nativeTouchPlatform)) pointer.touchMenuDragEnabled = mode === 'native';
+		if (pointer && (miniProgramCanvas || nativeTouchPlatform)) pointer.touchDragEnabled = mode === 'native';
 		// #endif
 		if (mode === 'native' || (!pointer && touchScroll)) touchScroll?.up(pointer);
 		// #ifdef WEB
@@ -700,7 +700,7 @@ const onTouchCancel = (event: UniTouchEvent) => {
 		if (pointer && !miniProgramCanvas) pointer.touchDragEnabled = mode === 'web';
 		// #endif
 		// #ifndef WEB
-		if (pointer && (miniProgramCanvas || nativeTouchPlatform)) pointer.touchMenuDragEnabled = mode === 'native';
+		if (pointer && (miniProgramCanvas || nativeTouchPlatform)) pointer.touchDragEnabled = mode === 'native';
 		// #endif
 		if (mode === 'native' || (!pointer && touchScroll)) touchScroll?.up(pointer, true);
 		// #ifdef WEB

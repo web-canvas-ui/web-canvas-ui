@@ -1,7 +1,6 @@
 import { carouselIndex } from '../components/Carousel/logic';
-import { choiceOptions } from '../components/ChoiceGroup/choiceGroup';
 import { ICON_NAMES } from '../components/Icon/icon';
-import { tabIndicatorBounds } from '../components/Tabs/logic';
+import { tabIconLayout, tabIndicatorBounds } from '../components/Tabs/logic';
 import { collapseHeaderLayout, toggleCollapseKeys } from '../components/Collapse/logic';
 import {
     menuMetrics,
@@ -11,7 +10,11 @@ import {
 } from '../components/Menu/logic';
 import { createTableChildren, validateTableProps } from '../components/Table/table';
 import { number } from '../components/draw-utils';
-import { glassTabsSize } from '../glass-components/GlassTabs/glass-tabs';
+import {
+    GLASS_TABS_DEFAULT_FONT_SIZE,
+    glassTabOptions,
+    glassTabsSize,
+} from '../glass-components/GlassTabs/glass-tabs';
 import type { VNode } from '../types';
 import type { NativeCanvasKind, NativeCanvasNode, NativeClip, NativeGlassTab } from './scene';
 import { nativePalette } from './theme';
@@ -184,15 +187,17 @@ export function expandNativeComposites(
             case 'glassTabs': {
                 const glass = node.type === 'glassTabs';
                 const entries = glass
-                    ? choiceOptions(p.options).map((option) => ({
+                    ? glassTabOptions(p.options).map((option) => ({
                           id: option.value,
                           title: option.label,
                           disabled: option.disabled === true,
+                          icon: option.icon,
                       }))
                     : items.map((item) => ({
                           id: String(item.props.id),
                           title: String(item.props.title),
                           disabled: item.props.disabled === true,
+                          icon: item.props.icon,
                       }));
                 if (!entries.length || (glass && (width <= 0 || height <= 0))) break;
                 const controlled = glass ? p.value : p.activeKey;
@@ -228,10 +233,24 @@ export function expandNativeComposites(
                         });
                     }
                 }
-                entries.forEach(({ id, title, disabled }, index) => {
+                entries.forEach(({ id, title, disabled, icon: iconName }, index) => {
                     const active = selected?.id === id;
                     const left = x + index * size;
                     const isDisabled = disabled || (glass && p.disabled === true);
+                    const color = isDisabled
+                        ? palette['--canvas-ui-tabs-disabled-color']
+                        : active
+                          ? (p.activeColor ?? accent)
+                          : glass
+                            ? foreground
+                            : (p.textColor ?? palette['--canvas-ui-tabs-color']);
+                    const icon = tabIconLayout(
+                        iconName,
+                        size,
+                        glass ? height : header,
+                        glass ? number(p.fontSize, GLASS_TABS_DEFAULT_FONT_SIZE) : 14,
+                        glass ? 'vertical' : 'horizontal',
+                    );
                     button(
                         `tab:${id}`,
                         title,
@@ -244,7 +263,9 @@ export function expandNativeComposites(
                             disabled: isDisabled,
                             ...(glass
                                 ? {
-                                      fontSize: number(p.fontSize, 14),
+                                      fontSize: number(p.fontSize, GLASS_TABS_DEFAULT_FONT_SIZE),
+                                      fontWeight: p.fontWeight,
+                                      _textOffsetY: icon?.textOffsetY,
                                       ariaLabel:
                                           typeof p.ariaLabel === 'string' && p.ariaLabel.trim()
                                               ? `${p.ariaLabel}: ${title}`
@@ -256,23 +277,29 @@ export function expandNativeComposites(
                             x: left,
                             width: size,
                             height: glass ? height : header,
+                            _labelPadding: !glass && icon ? icon.size + 16 : undefined,
+                            _labelRightPadding: !glass && icon ? 8 : undefined,
                             backgroundColor: glass ? 'transparent' : (p.backgroundColor ?? surface),
                             pressedBackgroundColor: glass
                                 ? '#ffffff66'
                                 : palette['--canvas-ui-slider-track'],
                             borderRadius: glass ? height / 2 : 0,
-                            fontColor: isDisabled
-                                ? palette['--canvas-ui-tabs-disabled-color']
-                                : glass
-                                  ? foreground
-                                  : active
-                                    ? (p.activeColor ?? accent)
-                                    : (p.textColor ?? palette['--canvas-ui-tabs-color']),
+                            fontColor: color,
                         },
                         glass
                             ? { key, index, count: entries.length, x, y, width, height }
                             : undefined,
                     );
+                    if (icon) {
+                        add('icon', `icon:${id}`, {
+                            name: icon.name,
+                            size: icon.size,
+                            x: left + (glass ? icon.x : 0),
+                            y: y + icon.y,
+                            color,
+                            ...(!glass ? { _tabLabel: title, _tabWidth: size } : {}),
+                        });
+                    }
                     if (!glass) {
                         if (active) {
                             const indicator = tabIndicatorBounds(

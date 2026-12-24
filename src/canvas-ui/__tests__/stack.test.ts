@@ -251,8 +251,13 @@ describe('Stack', () => {
         engine.destroy();
     });
 
-    it('compiles GlassTabs options in React and Vue', () => {
-        const props = { options: ['Day', 'Week'], defaultValue: 'Week' };
+    it('compiles GlassTabs options and active color in React and Vue', () => {
+        const props = {
+            options: ['Day', 'Week'],
+            defaultValue: 'Week',
+            activeColor: '#722ed1',
+            fontWeight: 'bold' as const,
+        };
         expect(compileChildren(React.createElement(GlassTabs, props))[0]).toMatchObject({
             type: 'glassTabs',
             props,
@@ -263,6 +268,11 @@ describe('Stack', () => {
             props,
             children: [],
         });
+        expect(
+            compileVueChildren(
+                h(VueGlassTabs, { options: props.options, 'active-color': '#722ed1' }),
+            )[0].props.activeColor,
+        ).toBe('#722ed1');
     });
 
     it('compiles GlassButton text children in React and Vue and preserves stack layout', () => {
