@@ -59,8 +59,8 @@ Message overlay rendered by the first mounted Canvas.
 ## Mini program entry: WCanvas
 
 Mini programs use `WCanvas.uvue` as the host for the native `<canvas>`. Define the scene with
-`defineCanvasScene`; it converts Vue Canvas component VNodes to the engine `VNode[]` expected by
-`WCanvas`. Do not nest Canvas components inside `WCanvas`.
+`defineCanvasScene`; it converts Vue Canvas component VNodes or raw node descriptions to the engine
+`VNode[]` expected by `WCanvas`. Do not nest Canvas components inside `WCanvas`.
 
 ### Using h (recommended)
 
@@ -70,75 +70,58 @@ Mini programs use `WCanvas.uvue` as the host for the native `<canvas>`. Define t
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Button, Group, Rect, Text } from '@web-canvas-ui/uniapp';
-import { canvasH as h, defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { h, ref } from 'vue';
+import { Button, Group } from '@web-canvas-ui/uniapp';
+import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
 
 const count = ref(0);
-const scene = defineCanvasScene(() => [
-    h(Rect, { key: 'background', width: 320, height: 160, color: '#f5f8fc', radius: 12 }),
-    h(Group, { key: 'content', x: 16, y: 20 }, () => [
-        h(Text, { key: 'count', text: `Clicks: ${count.value}` }),
+const scene = defineCanvasScene(() =>
+    h(Group, { key: 'content', x: 16, y: 20 }, () =>
         h(Button, {
             key: 'button',
-            y: 40,
             width: 160,
-            text: 'Add',
+            height: 36,
+            text: `Clicks: ${count.value}`,
             onClick: () => count.value++,
         }),
-    ]),
-]);
+    ),
+);
 </script>
 ```
 
----
-
-### Using raw nodes
-
-The same scene can be written as engine nodes. Keep the template above and replace the
-`<script setup>` contents with:
+You can also return a raw node object directly from `defineCanvasScene`, using the same structure as
+a custom table-cell renderer:
 
 ```ts
-import { computed, ref } from 'vue';
-import type { VNode } from '@web-canvas-ui/uniapp';
-import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
+import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 
-const count = ref(0);
-const scene = computed<VNode[]>(() => [
-    {
-        type: 'rect',
-        key: 'background',
-        props: { width: 320, height: 160, color: '#f5f8fc', radius: 12 },
-        children: [],
-    },
-    {
-        type: 'group',
-        key: 'content',
-        props: { x: 16, y: 20 },
-        children: [
-            {
-                type: 'text',
-                key: 'count',
-                props: { text: `Clicks: ${count.value}` },
-                children: [],
+const row = { key: 'a' };
+const scene = defineCanvasScene(() => ({
+    type: 'group',
+    key: 'actions',
+    props: { x: 8, y: 4 },
+    children: [
+        {
+            type: 'button',
+            key: 'edit',
+            props: {
+                width: 64,
+                height: 32,
+                text: `Edit ${row.key}`,
+                onClick: () => console.log(row),
             },
-            {
-                type: 'button',
-                key: 'button',
-                props: { y: 40, width: 160, text: 'Add', onClick: () => count.value++ },
-                children: [],
-            },
-        ],
-    },
-]);
+        },
+    ],
+}));
 ```
 
 ### Usage notes
 
-- Use `canvasH` (aliased to `h` above) to create scene components, passing container children in the
-  default slot. Do not import `h` from `vue` in mini programs: the runtime may use that name for an
-  internal string helper.
+- Import `h` from `vue` and return a single Vue VNode from the `defineCanvasScene` callback. This is
+  like rendering a custom component in a table cell; the root does not need to be wrapped in an
+  array. Put container children in the default slot.
+- Raw engine nodes may also be returned directly; `key`, `props`, and `children` are optional.
 - `defineCanvasScene` runs the callback in a computed ref and returns engine `VNode[]`; it reruns when
   reactive values read in the callback change. Create refs outside that callback and give dynamic
   nodes stable, unique keys.
@@ -176,37 +159,33 @@ const scene = computed<VNode[]>(() => [
 
 ### Using JSX
 
-The JSX approach below has not been verified against the mini-program runtime. Prefer `canvasH` for
-mini programs; installing the plugin alone does not ensure runtime VNode support on the target.
-
-Enable the Vue JSX transform in the app's `vite.config.js`:
-
-```bash
-npm install --save-dev @vitejs/plugin-vue-jsx@3.1.0
-```
-
-```js
-import { defineConfig } from 'vite';
-import uni from '@dcloudio/vite-plugin-uni';
-import vueJsx from '@vitejs/plugin-vue-jsx';
-
-export default defineConfig({
-    plugins: [uni(), vueJsx()],
-});
-```
+The JSX approach below has not been verified against the mini-program runtime. Prefer the Vue `h`
+or raw node forms above for mini-program scenes.
 
 For JSX, define and export the scene in a `.tsx` file and import it in the `.uvue` page. Import the
-components, `defineCanvasScene` and `ref` as above. The scene definition becomes:
+components and `defineCanvasScene` in the `.tsx` file:
 
 ```tsx
+import { ref } from 'vue';
+import { Button, Group, Rect, Text } from '@web-canvas-ui/uniapp';
+import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+
 const count = ref(0);
-export const scene = defineCanvasScene(() => [
-    <Rect key="background" width={320} height={160} color="#f5f8fc" radius={12} />,
-    <Group key="content" x={16} y={20}>
-        <Text key="count" text={`Clicks: ${count.value}`} />
-        <Button key="button" y={40} width={160} text="Add" onClick={() => count.value++} />
-    </Group>,
-]);
+export const scene = defineCanvasScene(() => (
+    <Group key="root">
+        <Rect key="background" width={320} height={160} color="#f5f8fc" radius={12} />
+        <Text key="count" x={16} y={20} text={`Clicks: ${count.value}`} />
+        <Button
+            key="button"
+            x={16}
+            y={60}
+            width={160}
+            height={36}
+            text="Add"
+            onClick={() => count.value++}
+        />
+    </Group>
+));
 ```
 
 - The JSX plugin compiles JSX into Vue VNodes; the scene helper converts those into engine nodes

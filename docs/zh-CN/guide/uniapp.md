@@ -56,8 +56,8 @@ React、Vue、Svelte 或 Angular 入口的组件。`message` 等工具从 `@web-
 ## 小程序入口：WCanvas
 
 小程序使用 `WCanvas.uvue` 承载预先声明的原生 `<canvas>`。用 `defineCanvasScene` 定义场景，
-它会把 Vue Canvas 组件 VNode 转成 `WCanvas` 所需的引擎 `VNode[]`。不要在 `<WCanvas>` 内嵌套
-Canvas 组件。
+它会把 Vue Canvas 组件 VNode 或原始节点描述转成 `WCanvas` 所需的引擎 `VNode[]`。不要在
+`<WCanvas>` 内嵌套 Canvas 组件。
 
 ### 使用 h 函数（推荐）
 
@@ -67,74 +67,57 @@ Canvas 组件。
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Button, Group, Rect, Text } from '@web-canvas-ui/uniapp';
-import { canvasH as h, defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { h, ref } from 'vue';
+import { Button, Group } from '@web-canvas-ui/uniapp';
+import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
 
 const count = ref(0);
-const scene = defineCanvasScene(() => [
-    h(Rect, { key: 'background', width: 320, height: 160, color: '#f5f8fc', radius: 12 }),
-    h(Group, { key: 'content', x: 16, y: 20 }, () => [
-        h(Text, { key: 'count', text: `点击次数：${count.value}` }),
+const scene = defineCanvasScene(() =>
+    h(Group, { key: 'content', x: 16, y: 20 }, () =>
         h(Button, {
             key: 'button',
-            y: 40,
             width: 160,
-            text: '增加',
+            height: 36,
+            text: `点击次数：${count.value}`,
             onClick: () => count.value++,
         }),
-    ]),
-]);
+    ),
+);
 </script>
 ```
 
----
-
-### 使用原始节点数组
-
-同一个场景也可以直接使用引擎节点。保留上面的模板，将 `<script setup>` 内容替换为：
+也可以让 `defineCanvasScene` 直接接收原始节点对象；节点和子节点的结构与表格自定义单元格一致：
 
 ```ts
-import { computed, ref } from 'vue';
-import type { VNode } from '@web-canvas-ui/uniapp';
-import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
+import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 
-const count = ref(0);
-const scene = computed<VNode[]>(() => [
-    {
-        type: 'rect',
-        key: 'background',
-        props: { width: 320, height: 160, color: '#f5f8fc', radius: 12 },
-        children: [],
-    },
-    {
-        type: 'group',
-        key: 'content',
-        props: { x: 16, y: 20 },
-        children: [
-            {
-                type: 'text',
-                key: 'count',
-                props: { text: `点击次数：${count.value}` },
-                children: [],
+const row = { key: 'a' };
+const scene = defineCanvasScene(() => ({
+    type: 'group',
+    key: 'actions',
+    props: { x: 8, y: 4 },
+    children: [
+        {
+            type: 'button',
+            key: 'edit',
+            props: {
+                width: 64,
+                height: 32,
+                text: `编辑 ${row.key}`,
+                onClick: () => console.log(row),
             },
-            {
-                type: 'button',
-                key: 'button',
-                props: { y: 40, width: 160, text: '增加', onClick: () => count.value++ },
-                children: [],
-            },
-        ],
-    },
-]);
+        },
+    ],
+}));
 ```
 
 ### 使用说明
 
 - `width`、`height` 和 `nodes` 为必填属性。
-- 使用 `canvasH`（上例别名为 `h`）创建场景组件节点，容器的子组件放在默认插槽中。
-  小程序不要从 `vue` 导入 `h`：其运行时可能将该名称用于内部字符串处理函数。
+- 从 `vue` 导入 `h`，并在 `defineCanvasScene` 回调中直接返回单个 Vue VNode；写法与表格单元格的
+  自定义组件渲染一致，不必把根节点包装成数组。容器的子组件放在默认插槽中。
+- 原始节点也可直接从回调返回；`key`、`props` 和 `children` 可按需省略，缺省子节点会转为空数组。
 - `defineCanvasScene` 会在 computed 中执行回调并返回引擎 `VNode[]`；回调读取的响应式数据变化时会重新执行。
   `ref` 应在回调外创建，动态节点应提供稳定且唯一的 `key`。
 - `canvas-id` 可省略；手动设置时，同一页面的每个画布须使用不同的 ID。
@@ -164,39 +147,28 @@ const scene = computed<VNode[]>(() => [
 
 ### 使用 JSX
 
-以下 JSX 写法尚未验证小程序运行时兼容性；小程序请优先使用上面的 `canvasH`。
-仅安装插件不代表目标平台支持 Vue 的运行时 VNode 创建。
-
-在项目根目录安装 Vue JSX 插件：
-
-```bash
-npm install --save-dev @vitejs/plugin-vue-jsx@3.1.0
-```
-
-在 `vite.config.js` 中启用：
-
-```js
-import { defineConfig } from 'vite';
-import uni from '@dcloudio/vite-plugin-uni';
-import vueJsx from '@vitejs/plugin-vue-jsx';
-
-export default defineConfig({
-    plugins: [uni(), vueJsx()],
-});
-```
+以下 JSX 写法尚未验证小程序运行时兼容性；小程序场景请优先使用上面的 Vue `h` 或原始节点写法。
 
 如果使用 JSX，请将场景定义写在 `.tsx` 文件中，导出后在 `.uvue` 中导入；组件、
 `defineCanvasScene` 和 `ref` 的导入与上例相同。下面是替换上例 `scene` 定义的写法：
 
 ```tsx
 const count = ref(0);
-export const scene = defineCanvasScene(() => [
-    <Rect key="background" width={320} height={160} color="#f5f8fc" radius={12} />,
-    <Group key="content" x={16} y={20}>
-        <Text key="count" text={`点击次数：${count.value}`} />
-        <Button key="button" y={40} width={160} text="增加" onClick={() => count.value++} />
-    </Group>,
-]);
+export const scene = defineCanvasScene(() => (
+    <Group key="root">
+        <Rect key="background" width={320} height={160} color="#f5f8fc" radius={12} />
+        <Text key="count" x={16} y={20} text={`点击次数：${count.value}`} />
+        <Button
+            key="button"
+            x={16}
+            y={60}
+            width={160}
+            height={36}
+            text="增加"
+            onClick={() => count.value++}
+        />
+    </Group>
+));
 ```
 
 - Vue JSX 插件在构建时把 JSX 编译为 Vue VNode；`defineCanvasScene` 再转换为引擎节点。

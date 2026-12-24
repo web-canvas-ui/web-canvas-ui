@@ -1,5 +1,5 @@
 import { h, ref } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Button, Group, Rect, Text } from '../uniapp/components';
 import { canvasH, defineCanvasScene } from '../uniapp/apis';
 
@@ -46,6 +46,68 @@ describe('uni-app canvas scenes', () => {
         expect(group.children.map((child) => child.type)).toEqual(['text', 'button']);
         (group.children[1].props.onClick as () => void)();
         expect(scene.value[1].children[0].props.text).toBe('Clicks: 1');
+    });
+
+    it('compiles a single Vue component tree as the scene root', () => {
+        const title = ref('First');
+        const scene = defineCanvasScene(() =>
+            h(Group, { key: 'root' }, () => h(Text, { key: 'title', text: title.value })),
+        );
+
+        expect(scene.value).toHaveLength(1);
+        expect(scene.value[0].type).toBe('group');
+        expect(scene.value[0].children.map((child) => child.type)).toEqual(['text']);
+        expect(scene.value[0].children[0].props.text).toBe('First');
+
+        title.value = 'Updated';
+        expect(scene.value[0].children[0].props.text).toBe('Updated');
+    });
+
+    it('compiles raw Canvas nodes returned by renderCell-style callbacks', () => {
+        const row = { key: 'row-1' };
+        const onClick = vi.fn();
+        const scene = defineCanvasScene(() => ({
+            type: 'group',
+            key: 'actions',
+            props: { x: 8, y: 4 },
+            children: [
+                {
+                    type: 'button',
+                    key: 'edit',
+                    props: {
+                        width: 64,
+                        height: 32,
+                        text: `编辑 ${row.key}`,
+                        onClick: () => {
+                            onClick(row);
+                        },
+                    },
+                },
+            ],
+        }));
+
+        expect(scene.value).toEqual([
+            {
+                type: 'group',
+                key: 'actions',
+                props: { x: 8, y: 4 },
+                children: [
+                    {
+                        type: 'button',
+                        key: 'edit',
+                        props: {
+                            width: 64,
+                            height: 32,
+                            text: '编辑 row-1',
+                            onClick: expect.any(Function),
+                        },
+                        children: [],
+                    },
+                ],
+            },
+        ]);
+        (scene.value[0].children[0].props.onClick as () => void)();
+        expect(onClick).toHaveBeenCalledWith(row);
     });
 
     it.each(['function', 'object'] as const)(
