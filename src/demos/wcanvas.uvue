@@ -3,7 +3,7 @@
 		<text class="demo-description">点击或拖动画布中的组件，查看交互效果。</text>
 		<text class="section-title">场景工厂</text>
 		<WCanvas canvas-id="demo-scene" :width="344" :height="140" :nodes="sceneNodes" />
-		<text class="demo-description">defineCanvasScene 返回引擎 VNode[]，可直接传给 WCanvas。</text>
+		<text class="demo-description">使用 canvasH 和默认插槽创建场景，defineCanvasScene 返回的 VNode[] 可直接传给 WCanvas。</text>
 		<text class="section-title">基础组件</text>
 		<WCanvas canvas-id="demo-basic" :width="344" :height="1380" :nodes="basicNodes" :touch-enabled="true" />
 		<text class="section-title">布局与数据</text>
@@ -122,21 +122,27 @@ function node(type: ComponentKind, props: Record<string, unknown>, children: VNo
 	return { type, key: null, props, children };
 }
 
-const sceneNodes = defineCanvasScene(() => [
-	h(Rect, { key: 'scene-background', width: 344, height: 140, color: '#f0f5ff', radius: 12 }),
-	h(Group, { key: 'scene-content', x: 16, y: 20 }, () => [
-		h(Text, { key: 'scene-count', text: `defineCanvasScene：${sceneCount.value}` }),
-		h(Button, {
-			key: 'scene-button',
-			y: 42,
-			width: 160,
-			text: '增加计数',
-			onClick: () => {
-				sceneCount.value++;
-			},
-		}),
-	]),
-]);
+const sceneNodes = defineCanvasScene(() =>
+	h(Group, { key: 'scene-Group', x: 16, y: 20 }, {
+		default: () => [
+			h(Rect, { key: 'scene-background', width: 344, height: 140, color: '#f0f5ff', radius: 12 }),
+			h(Group, { key: 'scene-content' }, {
+				default: () => [
+					h(Text, { key: 'scene-count', text: `defineCanvasScene：${sceneCount.value}` }),
+					h(Button, {
+						key: 'scene-button',
+						y: 42,
+						width: 160,
+						text: '增加计数',
+						onClick: () => {
+							sceneCount.value++;
+						},
+					}),
+				],
+			}),
+		],
+	}),
+);
 
 const gridItems: VNode[] = [
 	node('gridItem', { columnSpan: 2, backgroundColor: '#ccc' }, [

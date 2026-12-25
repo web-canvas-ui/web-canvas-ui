@@ -159,6 +159,7 @@ import { createUniCarouselBindings } from './carousel-bindings';
 import { createUniDateEvents, createUniNativeInputEvents, uniWebInputAlignment } from './input-events';
 import { withMiniProgramInputFontFamily } from './input-font';
 import { createUniVideoEvents } from './video-events';
+import { createUniCanvasExport } from './canvas-export';
 import { createUniTouchScroll } from './touch-scroll';
 // #ifdef WEB
 import { createWebTouch } from '../web/touch';
@@ -166,6 +167,7 @@ import { createWebTouch } from '../web/touch';
 import { uniScrollRegions, type UniScrollRegion } from './scroll-regions';
 import { resolveUniThemePalette, subscribeUniThemeChange } from './theme';
 import {
+	createUniFrameScheduler,
 	createWCanvasId,
 	getTouchPoint,
 	getUniPixelRatio,
@@ -226,6 +228,7 @@ const resolvedCanvasId = props.canvasId ?? createWCanvasId();
 let disposed = false;
 let initializing = false;
 let context: CanvasRenderingContext2D | null = null;
+let exportContext: CanvasContext | null = null;
 let engine: CanvasEngine | null = null;
 let touchScroll: ReturnType<typeof createUniTouchScroll> | null = null;
 // #ifdef WEB
@@ -517,6 +520,7 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 		return;
 	}
 	context = ctx as unknown as CanvasRenderingContext2D;
+	exportContext = canvasContext;
 	unregisterGlassSurface = registerUniGlassSurface(context);
 	if (canvasContext.createImage) {
 		unregisterImageProvider = registerCanvasImageProvider(
@@ -541,17 +545,7 @@ const setupEngine = (canvasContext: CanvasContext | null) => {
 		pixelRatio,
 		(ev) => emit('event', ev),
 		props.accessibility,
-		{
-			requestAnimationFrame: canvasContext.requestAnimationFrame
-				? (cb) =>
-						canvasContext.requestAnimationFrame!((t) =>
-							cb(typeof t === 'number' && Number.isFinite(t) ? t : Date.now()),
-						)
-				: undefined,
-			cancelAnimationFrame: canvasContext.cancelAnimationFrame
-				? (handle) => canvasContext.cancelAnimationFrame!(handle)
-				: undefined,
-		},
+		createUniFrameScheduler(canvasContext),
 	);
 	engine.setStaticCacheEnabled(props.staticCache);
 	setCanvasThemeColors(ctx.canvas, resolveUniThemePalette(attrs.class));
@@ -848,8 +842,10 @@ watch(
 );
 
 defineExpose({
+	getCanvas: () => context?.canvas ?? null,
 	getContext: () => context,
 	requestRender: () => engine?.requestRender(),
+	...createUniCanvasExport(() => exportContext),
 });
 
 onMounted(() => {
@@ -876,6 +872,7 @@ onBeforeUnmount(() => {
 	engine?.destroy();
 	engine = null;
 	context = null;
+	exportContext = null;
 	unregisterImageProvider?.();
 	unregisterImageProvider = undefined;
 	unregisterGlassSurface?.();

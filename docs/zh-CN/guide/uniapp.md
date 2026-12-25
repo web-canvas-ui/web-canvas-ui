@@ -14,8 +14,6 @@ npm install @web-canvas-ui/uniapp
 
 该适配器使用 uni-app x Canvas 及原生输入/运行时 API。
 
-`accessibility` 默认关闭。关闭时不提供自定义无障碍标签，也不创建专用无障碍控件；正常交互所需的原生输入、日期选择和触摸控件仍会保留，并可能具有平台自带的语义。
-
 在 `.uvue` 页面中使用适配器组件：
 
 ```vue
@@ -51,15 +49,18 @@ function handleClick() {
 
 上面的组件插槽写法不适用于小程序：小程序请使用下面的 `WCanvas.uvue` 入口。
 Canvas 场景组件应从 `@web-canvas-ui/uniapp` 导入并放在它的 `<Canvas>` 中；不要在同一场景中混用
-React、Vue、Svelte 或 Angular 入口的组件。`message` 等工具从 `@web-canvas-ui/uniapp/apis` 导入。
+React、Vue、Svelte 或 Angular 入口的组件。
+
+`Canvas` 和 `WCanvas` 的 ref 方法请参阅 [Canvas 文档](../api/canvas.html#canvas-ref)；
+图片导出请参阅[图片导出指南](export.html#uni-app-x)。
 
 ## 小程序入口：WCanvas
 
-小程序使用 `WCanvas.uvue` 承载预先声明的原生 `<canvas>`。用 `defineCanvasScene` 定义场景，
-它会把 Vue Canvas 组件 VNode 或原始节点描述转成 `WCanvas` 所需的引擎 `VNode[]`。不要在
-`<WCanvas>` 内嵌套 Canvas 组件。
+小程序使用 `WCanvas.uvue` 承载预先声明的原生 `<canvas>`。可用 `defineCanvasScene` 将
+组件节点转换成 `WCanvas` 所需的引擎 `VNode[]`，也可直接传入引擎节点数组，无需转换。
+不要在 `<WCanvas>` 内嵌套 Canvas 组件。
 
-### 使用 h 函数（推荐）
+### 使用 canvasH 函数（推荐）
 
 ```vue
 <template>
@@ -67,9 +68,9 @@ React、Vue、Svelte 或 Angular 入口的组件。`message` 等工具从 `@web-
 </template>
 
 <script setup lang="ts">
-import { h, ref } from 'vue';
+import { ref } from 'vue';
 import { Button, Group } from '@web-canvas-ui/uniapp';
-import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { canvasH as h, defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
 
 const count = ref(0);
@@ -87,50 +88,67 @@ const scene = defineCanvasScene(() =>
 </script>
 ```
 
-也可以让 `defineCanvasScene` 直接接收原始节点对象；节点和子节点的结构与表格自定义单元格一致：
+回调也可以返回节点数组。例如，在上例中额外导入 `Text`，并将 `scene` 替换为：
 
 ```ts
-import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { Text } from '@web-canvas-ui/uniapp';
+
+const scene = defineCanvasScene(() => [
+    h(Text, { key: 'count', x: 16, y: 20, text: `点击次数：${count.value}` }),
+    h(Button, {
+        key: 'button',
+        x: 16,
+        y: 60,
+        width: 160,
+        text: '增加',
+        onClick: () => count.value++,
+    }),
+]);
+```
+
+也可以直接向 `WCanvas` 的 `nodes` 传入引擎节点数组，**不需要 `defineCanvasScene`**。
+例如，将上例的 `scene` 替换为：
+
+```ts
+import type { VNode } from '@web-canvas-ui/uniapp';
 
 const row = { key: 'a' };
-const scene = defineCanvasScene(() => ({
-    type: 'group',
-    key: 'actions',
-    props: { x: 8, y: 4 },
-    children: [
-        {
-            type: 'button',
-            key: 'edit',
-            props: {
-                width: 64,
-                height: 32,
-                text: `编辑 ${row.key}`,
-                onClick: () => console.log(row),
+const scene: VNode[] = [
+    {
+        type: 'group',
+        key: 'actions',
+        props: { x: 8, y: 4 },
+        children: [
+            {
+                type: 'button',
+                key: 'edit',
+                props: {
+                    width: 64,
+                    height: 32,
+                    text: `编辑 ${row.key}`,
+                    onClick: () => console.log(row),
+                },
+                children: [],
             },
-        },
-    ],
-}));
+        ],
+    },
+];
 ```
+
+如果节点依赖响应式数据，可用 `computed<VNode[]>(() => [...])` 创建数组并传给 `nodes`。
 
 ### 使用说明
 
 - `width`、`height` 和 `nodes` 为必填属性。
-- 从 `vue` 导入 `h`，并在 `defineCanvasScene` 回调中直接返回单个 Vue VNode；写法与表格单元格的
-  自定义组件渲染一致，不必把根节点包装成数组。容器的子组件放在默认插槽中。
-- 原始节点也可直接从回调返回；`key`、`props` 和 `children` 可按需省略，缺省子节点会转为空数组。
+- 从 `@web-canvas-ui/uniapp/apis` 导入 `canvasH`，并在 `defineCanvasScene` 回调中返回
+  单个场景节点或节点数组。容器子节点支持函数或 `{ default: () => ... }` 默认插槽。
+- 直接传入的引擎节点须包含 `type`、`key`、`props` 和 `children`；无子节点时使用 `children: []`。
 - `defineCanvasScene` 会在 computed 中执行回调并返回引擎 `VNode[]`；回调读取的响应式数据变化时会重新执行。
   `ref` 应在回调外创建，动态节点应提供稳定且唯一的 `key`。
 - `canvas-id` 可省略；手动设置时，同一页面的每个画布须使用不同的 ID。
-  可通过 `@ready`、`@frame` 和 `@event` 监听画布事件。
-- 轮播和表单控制器从 `@web-canvas-ui/uniapp/apis` 导入。
-- `WCanvas` 优先使用平台提供的 Canvas 2D `requestAnimationFrame` 安排逐帧重绘：
-  微信小程序提供 `Canvas.requestAnimationFrame`，uni-app x 也提供平台逐帧动画 API；
-  适配器会检查画布上下文、全局 `requestAnimationFrame`，两者都不可用时才退化为约 16ms 的定时器。
-  取消帧时优先使用对应平台的 `cancelAnimationFrame`，没有该 API 时再清理定时器。
-- 为 `WCanvas` 设置 `:touch-enabled="true"` 后，可拖动滑块、ScrollView、Grid、表格内容和轮播。
-  Menu 触摸滚动及滚动条拖动也受同一开关控制。微信小程序在可拖动区域内拦截页面滑动，区域外仍可滚动页面。
-- 输入、日期、文件选择和视频使用 uni-app 原生能力，具体支持情况请在目标小程序平台验证。
-- App 和小程序的输入文字、光标及多行输入滚动条由原生输入框显示；Web 保留画布文字绘制，并同步浏览器输入框的选区和滚动。
+- 为 `WCanvas` 设置 `:touch-enabled="true"` 后，可拖动滑块、ScrollView、Grid、表格内容和轮播等。
+  微信小程序在可拖动区域内拦截页面滑动，区域外仍可滚动页面。
+- 输入、日期、文件选择和视频使用 uni-app 原生能力。
 
 ### 小程序画布宽高限制
 
@@ -147,12 +165,15 @@ const scene = defineCanvasScene(() => ({
 
 ### 使用 JSX
 
-以下 JSX 写法尚未验证小程序运行时兼容性；小程序场景请优先使用上面的 Vue `h` 或原始节点写法。
-
-如果使用 JSX，请将场景定义写在 `.tsx` 文件中，导出后在 `.uvue` 中导入；组件、
-`defineCanvasScene` 和 `ref` 的导入与上例相同。下面是替换上例 `scene` 定义的写法：
+如果使用 JSX，请将场景定义写在 `.tsx` 文件中，导出后在 `.uvue` 中导入。
+使用支持 `@jsx` 注解的 Vue JSX 插件，将这个文件的 Canvas 组件转换为 `canvasH` 调用：
 
 ```tsx
+/** @jsx canvasH */
+import { ref } from 'vue';
+import { Button, Group, Rect, Text } from '@web-canvas-ui/uniapp';
+import { canvasH, defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+
 const count = ref(0);
 export const scene = defineCanvasScene(() => (
     <Group key="root">
@@ -171,7 +192,7 @@ export const scene = defineCanvasScene(() => (
 ));
 ```
 
-- Vue JSX 插件在构建时把 JSX 编译为 Vue VNode；`defineCanvasScene` 再转换为引擎节点。
+- 上面的 `@jsx canvasH` 注解只影响当前文件，将 JSX 编译为场景节点；`defineCanvasScene` 再转换为引擎节点。
   `.uvue` 模板中仍只放 `<WCanvas>`，不会渲染嵌套 Canvas 组件。
 - 这个导出的场景及其状态由使用该模块的页面实例共享。
 - JSX 插件版本应与项目的 uni-app/Vite 工具链兼容；JSX 在这里仅用于生成场景数据，不替代小程序原生页面模板。

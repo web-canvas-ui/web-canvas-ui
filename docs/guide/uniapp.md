@@ -14,8 +14,6 @@ npm install @web-canvas-ui/uniapp
 
 The adapter uses the uni-app x Canvas and native input/runtime APIs.
 
-`accessibility` defaults to `false`. When disabled, the adapter does not provide custom accessibility labels or create accessibility-only controls. Native input, date picker, and touch controls needed for normal interaction remain present and may retain their platform-native semantics.
-
 Use the adapter components in a `.uvue` page:
 
 ```vue
@@ -52,17 +50,18 @@ function handleClick() {
 The component-slot example above is not supported on mini programs. Use the `WCanvas.uvue` entry
 below for mini programs.
 Keep Canvas scene components from `@web-canvas-ui/uniapp` inside its `<Canvas>` component; do not
-mix components from the React, Vue, Svelte, or Angular entries into the same scene. For package
-utilities such as `message`, import from `@web-canvas-ui/uniapp/apis`; this adapter uses the shared
-Message overlay rendered by the first mounted Canvas.
+mix components from the React, Vue, Svelte, or Angular entries into the same scene. 
+
+For ref methods on `Canvas` and `WCanvas`, see the [Canvas API](../api/canvas.html#canvas-ref).
+For image export, see the [image export guide](export.html#uni-app-x).
 
 ## Mini program entry: WCanvas
 
-Mini programs use `WCanvas.uvue` as the host for the native `<canvas>`. Define the scene with
-`defineCanvasScene`; it converts Vue Canvas component VNodes or raw node descriptions to the engine
-`VNode[]` expected by `WCanvas`. Do not nest Canvas components inside `WCanvas`.
+Mini programs use `WCanvas.uvue` as the host for the native `<canvas>`. Use `defineCanvasScene`
+to convert component nodes to the engine `VNode[]` expected by `WCanvas`, or pass an engine node
+array directly without conversion. Do not nest Canvas components inside `WCanvas`.
 
-### Using h (recommended)
+### Using canvasH (recommended)
 
 ```vue
 <template>
@@ -70,9 +69,9 @@ Mini programs use `WCanvas.uvue` as the host for the native `<canvas>`. Define t
 </template>
 
 <script setup lang="ts">
-import { h, ref } from 'vue';
+import { ref } from 'vue';
 import { Button, Group } from '@web-canvas-ui/uniapp';
-import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { canvasH as h, defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 import WCanvas from '@web-canvas-ui/uniapp/WCanvas.uvue';
 
 const count = ref(0);
@@ -90,56 +89,72 @@ const scene = defineCanvasScene(() =>
 </script>
 ```
 
-You can also return a raw node object directly from `defineCanvasScene`, using the same structure as
-a custom table-cell renderer:
+The callback can also return an array of nodes. For example, add the `Text` import and replace
+`scene` in the example above:
 
 ```ts
-import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { Text } from '@web-canvas-ui/uniapp';
+
+const scene = defineCanvasScene(() => [
+    h(Text, { key: 'count', x: 16, y: 20, text: `Clicks: ${count.value}` }),
+    h(Button, {
+        key: 'button',
+        x: 16,
+        y: 60,
+        width: 160,
+        text: 'Add',
+        onClick: () => count.value++,
+    }),
+]);
+```
+
+You can also pass an engine node array directly to `WCanvas` as `nodes`, **without
+`defineCanvasScene`**. For example, replace `scene` in the example above:
+
+```ts
+import type { VNode } from '@web-canvas-ui/uniapp';
 
 const row = { key: 'a' };
-const scene = defineCanvasScene(() => ({
-    type: 'group',
-    key: 'actions',
-    props: { x: 8, y: 4 },
-    children: [
-        {
-            type: 'button',
-            key: 'edit',
-            props: {
-                width: 64,
-                height: 32,
-                text: `Edit ${row.key}`,
-                onClick: () => console.log(row),
+const scene: VNode[] = [
+    {
+        type: 'group',
+        key: 'actions',
+        props: { x: 8, y: 4 },
+        children: [
+            {
+                type: 'button',
+                key: 'edit',
+                props: {
+                    width: 64,
+                    height: 32,
+                    text: `Edit ${row.key}`,
+                    onClick: () => console.log(row),
+                },
+                children: [],
             },
-        },
-    ],
-}));
+        ],
+    },
+];
 ```
+
+If the nodes depend on reactive data, use `computed<VNode[]>(() => [...])` and pass it as `nodes`.
 
 ### Usage notes
 
-- Import `h` from `vue` and return a single Vue VNode from the `defineCanvasScene` callback. This is
-  like rendering a custom component in a table cell; the root does not need to be wrapped in an
-  array. Put container children in the default slot.
-- Raw engine nodes may also be returned directly; `key`, `props`, and `children` are optional.
+- `width`, `height`, and `nodes` are required.
+- Import `canvasH` from `@web-canvas-ui/uniapp/apis` and return a single scene node or an array
+  from the `defineCanvasScene` callback. Container children can use a function or a
+  `{ default: () => ... }` slot.
+- Engine nodes passed directly must include `type`, `key`, `props`, and `children`; use `children: []`
+  for nodes without children.
 - `defineCanvasScene` runs the callback in a computed ref and returns engine `VNode[]`; it reruns when
   reactive values read in the callback change. Create refs outside that callback and give dynamic
   nodes stable, unique keys.
 - `canvas-id` is optional; when supplied, use a different ID for each canvas on the page.
-  Listen for canvas events with `@ready`, `@frame`, and `@event`.
-- Import carousel and form controllers from `@web-canvas-ui/uniapp/apis`.
-- `WCanvas` frames use the Canvas 2D `requestAnimationFrame` API when the platform provides it.
-  WeChat Mini Programs provide `Canvas.requestAnimationFrame`; uni-app x uses its platform
-  `requestAnimationFrame` support where available. The adapter also checks global
-  `requestAnimationFrame` and falls back to a 16ms frame timer only when neither API is available.
-  Frame cancellation follows the matching `cancelAnimationFrame` API or timer fallback.
-- Set `:touch-enabled="true"` on `WCanvas` to drag sliders, ScrollView, Grid, table content and carousels.
-  Menu touch scrolling and scrollbar dragging are controlled by the same switch. In WeChat, page scrolling
-  is blocked within draggable regions and remains available outside them.
-- Input, date, file selection, and video use uni-app native APIs; verify support on each target
-  mini program platform.
-- On App and mini programs, native input controls render their own text, caret, and textarea scrollbar. Web keeps
-  Canvas text rendering and synchronizes selection and scrolling with the browser input.
+- Set `:touch-enabled="true"` on `WCanvas` to drag sliders, ScrollView, Grid, table content,
+  carousels, and more. In WeChat, page scrolling is blocked within draggable regions and remains
+  available outside them.
+- Input, date, file selection, and video use uni-app native APIs.
 
 ### Mini-program canvas size limits
 
@@ -159,16 +174,14 @@ const scene = defineCanvasScene(() => ({
 
 ### Using JSX
 
-The JSX approach below has not been verified against the mini-program runtime. Prefer the Vue `h`
-or raw node forms above for mini-program scenes.
-
-For JSX, define and export the scene in a `.tsx` file and import it in the `.uvue` page. Import the
-components and `defineCanvasScene` in the `.tsx` file:
+For JSX, define and export the scene in a `.tsx` file and import it in the `.uvue` page. Use a Vue
+JSX plugin that supports the `@jsx` annotation to compile this file's Canvas components to `canvasH`:
 
 ```tsx
+/** @jsx canvasH */
 import { ref } from 'vue';
 import { Button, Group, Rect, Text } from '@web-canvas-ui/uniapp';
-import { defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
+import { canvasH, defineCanvasScene } from '@web-canvas-ui/uniapp/apis';
 
 const count = ref(0);
 export const scene = defineCanvasScene(() => (
@@ -188,8 +201,8 @@ export const scene = defineCanvasScene(() => (
 ));
 ```
 
-- The JSX plugin compiles JSX into Vue VNodes; the scene helper converts those into engine nodes
-  before `WCanvas` receives them. Keep the `<WCanvas>` host in the `.uvue` template.
+- The `@jsx canvasH` annotation affects only this file, compiling JSX into scene nodes that
+  `defineCanvasScene` converts into engine nodes. Keep the `<WCanvas>` host in the `.uvue` template.
 - This exported scene and its state are shared by page instances using the module.
 - Match the JSX plugin version to the project's uni-app/Vite toolchain and verify the mini-program
   build target. JSX here builds scene data; it does not replace the mini-program's native page

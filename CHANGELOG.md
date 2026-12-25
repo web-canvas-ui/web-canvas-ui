@@ -1,6 +1,43 @@
 # Changelog
 
-## Unreleased — 2.1.0
+## Released — 2.2.0
+
+### Added
+
+- Added the uni-app x `WCanvas.uvue` mini-program entry and `canvasH` / `defineCanvasScene` helpers for reactive component scenes or direct engine node arrays.
+- Added `getCanvas()`, `toDataURL()`, and `toBlob()` to uni-app x `Canvas` and `WCanvas` refs.
+- Added the opt-in `touchEnabled` Canvas prop for touch dragging, scrolling, and carousel swipes across adapters.
+- Added configurable scrollbar appearance and visibility to `Grid`, `Menu`, and `Table`.
+- Added built-in icons to `TabItem` and GlassTabs options, plus `activeColor` and `fontWeight` to GlassTabs.
+- Added uni-app x native text and video overlays and mini-program glass rendering support.
+
+### Changed
+
+- Prefer the uni-app x `CanvasContext` frame scheduler when available, with a fallback to global scheduling.
+- Improved partial repainting for glass controls, switches, and linear progress updates when `staticCache` is enabled and safe.
+- Updated uni-app packaging to include the `WCanvas.uvue` subpath, native components, and adapter-specific scene APIs.
+- Expanded uni-app x runtime theming and native file selection support.
+- Changed GlassTabs default height from `40` to `44` and default font size from `14` to `12`.
+
+### Fixed
+
+- Fixed uni-app x scene compilation and updates for mini-program runtimes, including `canvasH` function children and default slots.
+- Improved touch routing, scroll bounds, and carousel gestures across web, React Native, and uni-app x.
+- Improved native input, textarea, popup, video, and image handling in the uni-app x adapter.
+- Improved text and icon alignment across controls, including Tabs, GlassTabs, and Upload.
+
+### Compatibility notes
+
+- Mini programs should use `WCanvas.uvue`; the slot-based uni-app `Canvas` is not supported there.
+- Touch dragging is disabled by default; enable `touchEnabled` when needed. React Native's native ScrollView scrolling is independent of this setting.
+- Uni-app image export reads the current canvas bitmap and excludes native overlays. Export size and pixel-ratio options are unsupported; Android and iOS do not support native `toBlob`.
+- `getCanvas()` returns platform-specific objects. React Native returns `null` on iOS and Android.
+
+### Docs
+
+- Updated the bilingual uni-app x, Canvas ref, and image export guides, and improved narrow table layouts.
+
+## Released — 2.1.0
 
 ### Added
 

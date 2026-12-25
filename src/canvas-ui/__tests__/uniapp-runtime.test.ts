@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+    createUniFrameScheduler,
     getTouchPoint,
     getUniPixelRatio,
     isUniWeixinGlassSupported,
     registerUniGlassSurface,
     touchCoordinates,
     UniInputBridge,
+    type CanvasContext,
     type UniTouchEvent,
 } from '../uniapp/runtime';
+import { createUniCanvasExport } from '../uniapp/canvas-export';
 import { message } from '../uniapp/apis';
 import { registerUniAppMessageHost, uniAppMessages } from '../uniapp/message';
 import { CanvasEngine } from '../engine';
@@ -70,6 +73,75 @@ afterEach(() => {
 });
 
 describe('UniApp runtime adapter', () => {
+    it('uses the native frame scheduler as a pair and normalizes invalid timestamps', () => {
+        const cancel = vi.fn();
+        const context: CanvasContext = {
+            getContext: () => null,
+            requestAnimationFrame: vi.fn((callback) => {
+                callback(Number.NaN);
+                return 42;
+            }),
+            cancelAnimationFrame: cancel,
+        };
+        const scheduler = createUniFrameScheduler(context);
+        const callback = vi.fn();
+        const now = vi.spyOn(Date, 'now').mockReturnValue(123);
+        expect(scheduler.requestAnimationFrame?.(callback)).toBe(42);
+        expect(callback).toHaveBeenCalledWith(123);
+        scheduler.cancelAnimationFrame?.(42);
+        expect(cancel).toHaveBeenCalledWith(42);
+        expect(createUniFrameScheduler({ getContext: () => null })).toEqual({});
+        expect(
+            createUniFrameScheduler({
+                getContext: () => null,
+                requestAnimationFrame: context.requestAnimationFrame,
+            }),
+        ).toEqual({});
+        now.mockRestore();
+    });
+
+    it('exports the current canvas using the native data URL and Blob methods', async () => {
+        const blob = new Blob(['image'], { type: 'image/jpeg' });
+        const context: CanvasContext = {
+            getContext: () => null,
+            toDataURL: vi.fn(() => 'data:image/png;base64,abc'),
+            toBlob: vi.fn((callback) => callback(blob)),
+        };
+        const handle = createUniCanvasExport(() => context);
+
+        expect(handle.toDataURL()).toBe('data:image/png;base64,abc');
+        expect(context.toDataURL).toHaveBeenCalledWith();
+        expect(handle.toDataURL('image/png')).toBe('data:image/png;base64,abc');
+        await expect(handle.toBlob('image/jpeg', 0.8)).resolves.toBe(blob);
+        expect(context.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.8);
+        await expect(handle.toBlob({ type: 'image/jpeg', quality: 0.5 })).resolves.toBe(blob);
+        expect(context.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.5);
+    });
+
+    it('reports uninitialized, unsupported, or failed canvas exports', async () => {
+        const uninitialized = createUniCanvasExport(() => null);
+        expect(() => uninitialized.toDataURL()).toThrow('not initialized');
+        await expect(uninitialized.toBlob()).rejects.toThrow('not initialized');
+
+        const context: CanvasContext = { getContext: () => null };
+        const handle = createUniCanvasExport(() => context);
+        expect(() => handle.toDataURL('image/jpeg')).toThrow('format and quality');
+        expect(() => handle.toDataURL(undefined, 0.8)).toThrow('format and quality');
+        expect(() => handle.toDataURL({ width: 10 })).toThrow('size and pixelRatio');
+        await expect(handle.toBlob({ pixelRatio: 2 })).rejects.toThrow('size and pixelRatio');
+        expect(() => handle.toDataURL()).toThrow('not supported');
+        await expect(handle.toBlob()).rejects.toThrow('not supported');
+        context.toBlob = (callback) => callback(null);
+        await expect(handle.toBlob()).rejects.toThrow('Canvas image export failed');
+        context.toDataURL = () => 'data:image/jpeg;base64,abc';
+        expect(handle.toDataURL()).toBe('data:image/jpeg;base64,abc');
+        expect(() => handle.toDataURL('image/png')).toThrow('requested PNG format');
+        context.toBlob = () => {
+            throw new Error('native export error');
+        };
+        await expect(handle.toBlob()).rejects.toThrow('native export error');
+    });
+
     it('provides stable touch regions for enabled sliders only when touch dragging is enabled', () => {
         const scene = new SceneNode('root');
         const slider = new SceneNode('slider', { x: 10, y: 20, width: 120 });

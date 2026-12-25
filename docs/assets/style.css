@@ -429,6 +429,41 @@ a:hover {
     vertical-align: top;
 }
 
+.content table.theme-properties {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.content .theme-properties th,
+.content .theme-properties td {
+    overflow-wrap: anywhere;
+}
+
+.content .theme-properties th:first-child {
+    width: 28%;
+}
+
+.content table.common-properties {
+    width: 100%;
+}
+
+.content .common-properties th:first-child {
+    min-width: 6rem;
+}
+
+.content .common-properties th:nth-child(2) {
+    min-width: 10rem;
+}
+
+.content .common-properties th:nth-child(-n + 2),
+.content .common-properties td:nth-child(-n + 2) {
+    white-space: nowrap;
+}
+
+.content .common-properties td:last-child {
+    overflow-wrap: anywhere;
+}
+
 .content th {
     background: #f7f9fc;
     color: var(--docs-heading);

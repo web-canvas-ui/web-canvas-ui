@@ -61,6 +61,7 @@ The class or `data-theme` belongs on the Canvas or an ancestor, not individual C
 | Tabs                                        | `--canvas-ui-tabs-background`, `--canvas-ui-tabs-color`, `--canvas-ui-tabs-active-color`, `--canvas-ui-tabs-indicator`, `--canvas-ui-tabs-disabled-color`                                                                                                                                            |
 | Video                                       | `--canvas-ui-video-controls-bar`, `--canvas-ui-video-controls-color`, `--canvas-ui-video-controls-track`                                                                                                                                                                                             |
 | ScrollView                                  | `--canvas-ui-scrollbar-track`, `--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
+{: .theme-properties }
 
 In the shared Canvas renderer, GlassSlider derives its active-track gradient from
 `--canvas-ui-slider-active`, and GlassSwitch derives its checked-track gradient from

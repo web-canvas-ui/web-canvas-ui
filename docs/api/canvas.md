@@ -6,19 +6,11 @@ title: 'Canvas'
 {% raw %}
 # `<Canvas>`
 
-Creates a Canvas scene. Sizes are in logical pixels; the underlying bitmap is multiplied by the pixel ratio.
+For web adapters, `staticCache` optionally enables static-layer caching. Only scenes containing Group, Rect, Circle, Text, Button, Switch, Slider, Progress, Input, Checkbox and Radio are supported; other scenes fall back to normal drawing. Resizing, font changes, theme changes and explicit `requestRender()` invalidate the cache. Do not enable it when external code modifies the Canvas context, especially its clipping region. Compositing can produce minor pixel-rounding differences.
 
-The Worker, `getCanvas()`, and HTML element details below describe the React, Vue, Svelte, and Angular adapters. Uni-app x uses a native Canvas on the main thread and its handle exposes `getContext()` instead of `getCanvas()`; see the [uni-app x guide](../guide/uniapp.html) for its adapter-specific API.
+All adapters use `touchEnabled` to enable content scrolling and touch dragging. React Native's native ScrollView scrolling is unaffected. On React, Vue, Svelte, Angular and uni-app web canvases, enabling it disables browser panning and pinch zoom starting on the Canvas (`touch-action: none`); page scrolling outside the Canvas is unchanged.
 
-For the web adapters, the visible canvas is transferred to a Worker. `getCanvas()` returns its HTML element for events and image export, but its rendering context and bitmap dimensions cannot be changed directly on the main thread. Change `width` and `height` through the Canvas props; resizing retains the existing scene state.
-
-For web adapters, `staticCache` opts into caching unchanged consecutive top-level subtrees as offscreen layers when other subtrees change. It is off by default. Retained layers are limited to 32 MiB of RGBA pixels in total, excluding temporary and GPU overhead. They only support Group, Rect, Circle, Text, Button, Switch, Slider, Progress, Input, Checkbox and Radio scenes; other scenes fall back to normal drawing. Resizing, font changes, theme changes and explicit `requestRender()` invalidate the cache; exports use normal drawing. Do not enable it when external code modifies the Canvas context, especially its clipping region. Compositing can produce minor pixel-rounding differences. Eligible paint-only updates, clipped carousel transitions and ScrollView scrolling clear and repaint a damaged region; unsafe or global changes redraw the full canvas.
-
-`touchEnabled` opts into touch dragging for scrollable content and carousels, and defaults to `false` on every adapter. Existing taps remain available. React Native retains its native ScrollView scrolling independently of this setting. On React, Vue, Svelte, Angular and uni-app web canvases, enabling it disables browser panning and pinch zoom starting on the Canvas (`touch-action: none`); page scrolling outside the Canvas is unchanged.
-
-On web canvases, the switch also controls touch dragging of sliders, scrollbars, menus, dropdown lists, GlassTabs and video seek bars. When it is off, taps and mouse dragging remain available. It has the same control scope on native uni-app. Other existing native uni-app and React Native control interactions are unchanged.
-
-uni-app render scheduling uses `requestAnimationFrame` from the Canvas 2D context when the target platform provides it, including WeChat Mini Program Canvas and uni-app x frame support. It also checks global `requestAnimationFrame` and only falls back to a 16ms timer when neither API is available.
+On web canvases, the switch also controls touch dragging of sliders, scrollbars, menus, dropdown lists, GlassTabs and video seek bars. Other existing control interactions and React Native control interactions are unaffected.
 
 | Prop                                                         | Type                                                                                           | Required |                                                                                               Default | Description                                                                                                                                      |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | -------: | ----------------------------------------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -30,19 +22,13 @@ uni-app render scheduling uses `requestAnimationFrame` from the Canvas 2D contex
 | `ariaLabel`                                                  | `string`                                                                                       |       No |                                                                                            `"Canvas"` | Accessibility label for the Canvas element.                                                                                                      |
 | `accessibility`                                              | `boolean`                                                                                      |       No |                                                                                               `false` | Create DOM-backed accessibility controls for assistive technology.                                                                               |
 | `staticCache`                                                | `boolean`                                                                                      |       No |                                                                                               `false` | Opt into caching unchanged static subtrees during partial scene updates.                                                                         |
-| `touchEnabled`                                               | `boolean`                                                                                      |       No |                                                                                               `false` | Enable touch dragging for scrollable content and carousels.                                                                                      |
+| `touchEnabled`                                               | `boolean`                                                                                      |       No |                                                                                               `false` | Enable content scrolling and touch dragging.                                                                                                     |
 | `showGridGuides`                                             | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show an alignment grid with coordinate labels.                                                                                  |
 | `showComponentBounds`                                        | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show component outlines and logical dimensions.                                                                                 |
 | `onReady`                                                    | `() => void`                                                                                   |       No |                                                                                                     — | Web: called after the first Worker render. Uni-app x: called after Canvas engine initialization; remote media may still be loading.              |
 | `onFrame`                                                    | `(time: number, context: CanvasFrameContext) => void`                                          |       No |                                                                                                     — | Per-frame callback executed before rendering; `time` is the animation-frame timestamp and `context` provides `deltaTime` and keyed node helpers. |
 | `onEvent`                                                    | `(event: CanvasUIEvent) => void`                                                               |       No |                                                                                                     — | Unified event entry point for the Canvas, receiving `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, and `wheel`.            |
 | Children                                                     | React children / Vue and uni-app x default slot / Svelte children / Angular content projection |       No |                                                                                                     — | Canvas UI component tree.                                                                                                                        |
-
-Set `showGridGuides` for the grid and `showComponentBounds` for component outlines and size labels. The switches are independent and only take effect in development builds (React Native uses `__DEV__`, Angular uses `isDevMode()`, and the other adapters use `process.env.NODE_ENV === 'development'`). Guides are rendered in an overlay, not on the Canvas, and are excluded from Canvas exports.
-
-`Tooltip` and `Popover` wrappers have no size of their own and do not show bounds; their trigger and Canvas-drawn popup content can still show bounds.
-
-In React Native, layout containers such as `Stack` and `Flex` may be flattened during compilation and therefore may not have their own outlines.
 
 ```tsx
 <Canvas width={400} height={300} showGridGuides showComponentBounds>
@@ -52,13 +38,7 @@ In React Native, layout containers such as `Stack` and `Flex` may be flattened d
 
 In Vue and uni-app x, use `:show-grid-guides="true"` and `:show-component-bounds="true"`; in Angular, use `[showGridGuides]="true"` and `[showComponentBounds]="true"`.
 
-To enable touch dragging, use `touchEnabled` in React, React Native or Svelte, `:touch-enabled="true"` in Vue or uni-app x, or `[touchEnabled]="true"` in Angular.
-
-The scene tree accepts Canvas UI components, not ordinary host DOM or framework wrapper components:
-
-- React, React Native, Vue and uni-app x reject wrapper components that are not registered Canvas components. Use a function/render function that returns a Fragment or array of Canvas UI components.
-- Svelte and Angular should also keep wrapper content inside the same Canvas scope and expose only Canvas UI directives/components, rather than mixing DOM nodes into the scene tree.
-- Framework components that only prepare state or layout props can be used outside `<Canvas>`; build the final Canvas UI tree from their returned props.
+The scene tree accepts Canvas UI components, not ordinary host DOM or framework wrapper components.
 
 Example in React:
 
@@ -83,15 +63,43 @@ function NameInputs() {
 </Canvas>
 ```
 
-Calling `NameInputs()` expands the Canvas UI elements at compile time, so they remain part of the same scene tree. Do not place the wrapper as `<NameInputs />` inside React or React Native `<Canvas>`.
+## Canvas ref
 
-For web adapters, `onReady` runs once after the Worker has completed the first render of the Canvas scene. Uni-app x calls it after initializing the Canvas engine. Remote images and videos may still be loading.
+Call these methods on the component instance. For image export methods, see the
+[image export guide](../guide/export.html).
 
-React Native supports the props above. Its `onReady` runs once after the first successful WebGPU frame is submitted and presented. `className` selects the shared theme classes rather than applying CSS.
+| Method | Adapters | Description |
+| --- | --- | --- |
+| `getCanvas()` | All | Returns the current canvas object, or `null` when unavailable. Its type and capabilities depend on the platform. |
+| `getContext()` | uni-app x | Takes no arguments and returns the acquired 2D drawing context, or `null` before initialization or after unmount. |
+| `requestRender()` | All | Requests a scene redraw and returns no value. For example, request a redraw of a Canvas after its source Canvas updates. |
 
-React Native's `CustomDraw` and `CanvasView` do not yet support Canvas 2D drawing.
+`getCanvas()` return values:
 
-The React Native Canvas ref supports `requestRender()`. `getCanvas()` returns the WebGPU canvas element on React Native Web and `null` on iOS/Android. Image export (`toDataURL` / `toBlob`) is not supported because native overlays are not part of that bitmap; these methods report an error.
+- **React Native**: Returns `null` on iOS and Android.
+- **uni-app**: Does not necessarily return `null`.
+
+Access the instance using `useRef` in React and React Native, `ref` in Vue and uni-app x, `bind:this`
+in Svelte, or `@ViewChild` in Angular. Uni-app x exports `UniAppCanvasHandle` for the ref type.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { Canvas, type CanvasHandle } from '@web-canvas-ui/vue';
+
+const canvasRef = ref<CanvasHandle | null>(null);
+function refresh() {
+    canvasRef.value?.requestRender();
+}
+</script>
+
+<template>
+    <Canvas ref="canvasRef" :width="320" :height="180" />
+    <button @click="refresh">Refresh canvas</button>
+</template>
+```
+
+## Frame callback
 
 `onFrame` runs before the scene renders each frame and receives `(time, context)`. `context` (`CanvasFrameContext`) exposes:
 
@@ -116,6 +124,8 @@ The React Native Canvas ref supports `requestRender()`. `getCanvas()` returns th
 </Canvas>
 ```
 
+## Event callback
+
 `onEvent` payloads include the Canvas logical coordinates `x`/`y`, the hit `target` (the component's `type` and user `key`; `null` on empty space), and the hit component's local coordinates `localX`/`localY`. `wheel` events additionally expose `deltaY`, and pointer events expose `pointerId`. The unified `click` fires only when the same target is pressed and released with movement no greater than 8 logical pixels; drags or cancellations do not emit `click`. Existing per-component callbacks such as `onClick` and `onChange` still run as usual; `onEvent` is best suited for cross-component logic or unified analytics.
 
 ```tsx
@@ -132,5 +142,4 @@ The React Native Canvas ref supports `requestRender()`. `getCanvas()` returns th
 </Canvas>
 ```
 
-`CanvasHandle` also exposes `requestRender()`, used to schedule a redraw of the host Canvas after a source Canvas updates.
 {% endraw %}

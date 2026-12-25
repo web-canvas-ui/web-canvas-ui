@@ -61,6 +61,7 @@ title: '主题'
 | Tabs                                        | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                            |
 | Video                                       | `--canvas-ui-video-controls-bar`、`--canvas-ui-video-controls-color`、`--canvas-ui-video-controls-track`                                                                                                                                                                                             |
 | ScrollView                                  | `--canvas-ui-scrollbar-track`、`--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
+{: .theme-properties }
 
 共享 Canvas 渲染器中，GlassSlider 的已选轨道渐变取自 `--canvas-ui-slider-active`，
 GlassSwitch 的开启轨道渐变取自 `--canvas-ui-switch-on`；均从透明过渡到不透明，显式传入的

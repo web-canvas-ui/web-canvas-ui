@@ -17,31 +17,15 @@ title: '通用属性'
 | `scaleY`   | `number`           |    `1` | 垂直变换缩放。                                                                                                                                                                                                          |
 | `visible`  | `boolean`          | `true` | 是否绘制；设为 `false` 时，其子组件也隐藏且不会响应点击。                                                                                                                                                               |
 | `key`      | `string \| number` |      — | 稳定的节点标识，用于在动态更新时保留节点状态，并支持在 `onFrame` 中通过 `getNode(key)` / `setNodeTransform(key, ...)` 查找与控制；React、Vue 和 uni-app x 使用框架原生 `key`，Svelte 和 Angular 作为组件属性/输入传入。 |
-
-React Native 的普通组件支持这些定位、可见性和变换属性。多数变换组件使用独立原生画布层：内容不包含在父 Canvas 导出中，层级和弹层可能不同，并受设备 WebGPU 纹理尺寸上限限制。变换组件不能作为 Tooltip 或 Popover 的触发器，可将弹层放在变换后的 Group 内；Dialog 不能嵌套在变换图层中。添加或移除变换属性会重新挂载相应内容；如需保留状态，请始终传入这些属性。
-
-React Native 玻璃组件自身的旋转和缩放在同一画布中完成，保留背景采样；不设置变换时保持原有外观。变换后的 `GlassCard` 暂不能包含变换画布层、`ScrollView`、`Dialog`、`Dropdown`、`DatePicker`、`InputNumber`、`Pagination`、`Tabs`、`Collapse` 或 `Carousel`，这些组合会报错。变换后的 Group 使用独立画布，放入其中的玻璃组件可能改变背景采样效果。`onFrame` 节点操作尚不支持。
+{: .common-properties }
 
 React Native 画布绘制的颜色目前支持十六进制（`#RGB`、`#RRGGBB`、`#RRGGBBAA`）以及 `transparent`、`black`、`white`，暂不支持其他 CSS 颜色格式。
-
-`CustomDraw` 和 `CanvasView` 目前仍为暂未实现。
 
 <a id="glass-surface"></a>
 
 ### 玻璃表面
 
-所有 Glass 组件支持 `frosted?: boolean` 和 `gradient?: { from: string; to: string }`。
-`frosted` 默认为 `false`，开启后模糊之前绘制的 Canvas 背景，不再产生折射变形和深色边缘阴影；
-仍然只采样同一个 Canvas，不采样外部 DOM 或原生视图。显式传入的渐变颜色须使用
-`#RRGGBB` 或 `#RRGGBBAA`，可通过透明度保留背景。大多数组件默认没有渐变；
-共享 Canvas 渲染器中的 GlassSlider 和 GlassSwitch 默认使用主题色轨道渐变。
-
-共享 Canvas 渲染器中，GlassTabs 的渐变作用于背景，GlassSwitch 在开启时作用于轨道，
-GlassSlider 作用于已选轨道。Slider 渐变沿完整轨道从左向右绘制，其他玻璃表面渐变沿对角线绘制；
-GlassRadio 和 GlassCheckbox 的渐变作用于玻璃选中指示器。`frosted` 作用于 Slider 和 Switch
-的轨道以及 Tabs 的背景，不作用于滑块。React Native 当前将自定义渐变应用于镜片或滑块。
-
-请先绘制背景，再绘制玻璃组件。不透明的渐变色会遮住背景；颜色最后两位表示透明度
+颜色最后两位表示透明度
 （`00` 全透明，`ff` 不透明）。不支持的颜色格式会报错。玻璃效果需要采样并重绘背景，
 大量、大尺寸或持续动画的玻璃组件可能增加渲染开销。
 

@@ -1,6 +1,6 @@
 import { createRenderer, h, nextTick, ref, type Component, type VNode as VueVNode } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Canvas } from '../uniapp/Canvas';
+import { Canvas, type UniAppCanvasHandle } from '../uniapp/Canvas';
 import { Button, Grid, GridItem, Text } from '../uniapp/components';
 import { getCanvasImage } from '../image-assets';
 import { drawImage } from '../components/Image/image';
@@ -21,13 +21,26 @@ const engine = vi.hoisted(() => ({
     bridge: null as WebInputBridge | null,
     scene: null as SceneNode | null,
     afterRender: null as (() => void) | null,
+    scheduler: null as {
+        requestAnimationFrame?: (callback: FrameRequestCallback) => number;
+        cancelAnimationFrame?: (handle: number) => void;
+    } | null,
 }));
 vi.mock('../engine', () => ({
     CanvasEngine: class {
         scene = new SceneNode('root');
-        constructor(_context: unknown, bridge: WebInputBridge) {
+        constructor(
+            _context: unknown,
+            bridge: WebInputBridge,
+            _onFrame: unknown,
+            _pixelRatio: number,
+            _onEvent: unknown,
+            _accessibility: boolean,
+            scheduler: typeof engine.scheduler,
+        ) {
             engine.bridge = bridge;
             engine.scene = this.scene;
+            engine.scheduler = scheduler;
         }
         update = engine.update;
         wheel = engine.wheel;
@@ -213,6 +226,7 @@ afterEach(() => {
     engine.bridge = null;
     engine.scene = null;
     engine.afterRender = null;
+    engine.scheduler = null;
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
 });
@@ -537,6 +551,62 @@ describe('uni-app Canvas', () => {
         app.unmount();
     });
 
+    it('exports from the initialized CanvasContext and releases it on unmount', async () => {
+        const blob = new Blob(['canvas']);
+        const context = {
+            canvas: { width: 0, height: 0 },
+            scale: () => {},
+        };
+        const getContext = vi.fn(() => context);
+        vi.stubGlobal('uni', {
+            getWindowInfo: () => ({ pixelRatio: 1 }),
+            createCanvasContextAsync: ({ success }: { success: (context: unknown) => void }) =>
+                success({
+                    getContext,
+                    toDataURL: () => 'data:image/png;base64,canvas',
+                    toBlob: (callback: (value: Blob) => void) => callback(blob),
+                }),
+        });
+        const root = node();
+        const canvasRef = ref<UniAppCanvasHandle | null>(null);
+        const app = renderer.createApp({
+            render: () => h(Canvas, { ref: canvasRef, width: 200, height: 100 }),
+        });
+        app.mount(root);
+        Reflect.deleteProperty(root.children[0].children[0], 'getContext');
+        const handle = canvasRef.value;
+        if (!handle) throw new Error('Canvas ref is unavailable');
+        expect(handle.getCanvas()).toBeNull();
+        expect(() => handle.toDataURL()).toThrow('not initialized');
+        await nextTick();
+        await nextTick();
+        expect(getContext).toHaveBeenCalledOnce();
+        expect(getContext).toHaveBeenCalledWith('2d');
+        expect(handle.getCanvas()).toBe(context.canvas);
+        expect(getContext).toHaveBeenCalledOnce();
+        expect(handle.toDataURL()).toBe('data:image/png;base64,canvas');
+        await expect(handle.toBlob()).resolves.toBe(blob);
+        app.unmount();
+        expect(handle.getCanvas()).toBeNull();
+        expect(() => handle.toDataURL()).toThrow('not initialized');
+    });
+
+    it('exports from the direct canvas when the async API is unavailable', async () => {
+        vi.stubGlobal('uni', { getWindowInfo: () => ({ pixelRatio: 1 }) });
+        const root = node();
+        const canvasRef = ref<UniAppCanvasHandle | null>(null);
+        const app = renderer.createApp({
+            render: () => h(Canvas, { ref: canvasRef, width: 200, height: 100 }),
+        });
+        app.mount(root);
+        Object.assign(root.children[0].children[0], {
+            toDataURL: () => 'data:image/png;base64,direct',
+        });
+        await nextTick();
+        expect(canvasRef.value?.toDataURL()).toBe('data:image/png;base64,direct');
+        app.unmount();
+    });
+
     it('uses the asynchronously acquired CanvasContext to create images', async () => {
         const image = {
             src: '',
@@ -636,8 +706,20 @@ describe('uni-app Canvas', () => {
         log.mockRestore();
     });
 
-    it('initializes a direct canvas without createImage before trying the async API', async () => {
-        const createCanvasContextAsync = vi.fn();
+    it('prefers the cross-platform CanvasContext scheduler over the direct canvas', async () => {
+        const requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
+            callback(42);
+            return 7;
+        });
+        const cancelAnimationFrame = vi.fn();
+        const createCanvasContextAsync = vi.fn(
+            ({ success }: { success: (context: unknown) => void }) =>
+                success({
+                    getContext: () => ({ canvas: { width: 0, height: 0 }, scale() {} }),
+                    requestAnimationFrame,
+                    cancelAnimationFrame,
+                }),
+        );
         vi.stubGlobal('uni', {
             getWindowInfo: () => ({ pixelRatio: 1 }),
             createCanvasContextAsync,
@@ -652,8 +734,37 @@ describe('uni-app Canvas', () => {
         await nextTick();
 
         expect(onReady).toHaveBeenCalledOnce();
-        expect(createCanvasContextAsync).not.toHaveBeenCalled();
+        expect(createCanvasContextAsync).toHaveBeenCalledOnce();
+        const callback = vi.fn();
+        expect(engine.scheduler?.requestAnimationFrame?.(callback)).toBe(7);
+        expect(callback).toHaveBeenCalledWith(42);
+        engine.scheduler?.cancelAnimationFrame?.(7);
+        expect(cancelAnimationFrame).toHaveBeenCalledWith(7);
         app.unmount();
+    });
+
+    it('does not duplicate pending initialization or initialize after unmount', async () => {
+        let success: ((value: unknown) => void) | undefined;
+        const createCanvasContextAsync = vi.fn((options: { success: (value: unknown) => void }) => {
+            success = options.success;
+        });
+        vi.stubGlobal('uni', {
+            getWindowInfo: () => ({ pixelRatio: 1 }),
+            createCanvasContextAsync,
+        });
+        const root = node();
+        const onReady = vi.fn();
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, onReady }),
+        });
+        app.mount(root);
+        (root.children[0].children[0].props.onReady as () => void)();
+        await nextTick();
+        expect(createCanvasContextAsync).toHaveBeenCalledOnce();
+        app.unmount();
+        if (!success) throw new Error('CanvasContext request was not made');
+        success({ getContext: () => ({ canvas: {}, scale() {} }) });
+        expect(onReady).not.toHaveBeenCalled();
     });
 
     it('initializes and resizes without getDeviceInfo', async () => {

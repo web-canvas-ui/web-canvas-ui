@@ -80,6 +80,50 @@ function findSections(parent: HostNode): HostNode[] {
 }
 
 describe('WCanvas example gallery', () => {
+    it('updates a scene without adding its VNodes to the parent render block', async () => {
+        const root = new HostNode('root');
+        const count = Vue.ref(0);
+        let blockChildCount = -1;
+        const canvas = Vue.defineComponent({
+            props: ['nodes'],
+            setup: (props) => () => Vue.h('gallery-canvas', { nodes: props.nodes }),
+        });
+        const app = renderer.createApp({
+            setup() {
+                const scene = uniApis.defineCanvasScene(() =>
+                    Vue.createVNode(uniComponents.Group, null, {
+                        default: () => [
+                            Vue.createVNode(uniComponents.Text, { text: `Count: ${count.value}` }),
+                            Vue.createVNode(uniComponents.Button, {
+                                text: 'Add',
+                                onClick: () => count.value++,
+                            }),
+                        ],
+                    }),
+                );
+                return () => {
+                    Vue.openBlock();
+                    const block = Vue.createElementBlock('div', null, [
+                        Vue.createVNode(canvas, { nodes: scene.value }, null, 8, ['nodes']),
+                    ]);
+                    const dynamicChildren: unknown = Reflect.get(block, 'dynamicChildren');
+                    blockChildCount = Array.isArray(dynamicChildren) ? dynamicChildren.length : -1;
+                    return block;
+                };
+            },
+        });
+        app.mount(root);
+        expect(blockChildCount).toBe(1);
+
+        const section = findSections(root)[0];
+        const scene = section.props.nodes as VNode[];
+        (scene[0].children[1].props.onClick as () => void)();
+        await Vue.nextTick();
+
+        expect((section.props.nodes as VNode[])[0].children[0].props.text).toBe('Count: 1');
+        app.unmount();
+    });
+
     it('renders the example scenes and dispatches a button click', async () => {
         const root = new HostNode('root');
         const app = renderer.createApp(galleryComponent());
@@ -101,11 +145,14 @@ describe('WCanvas example gallery', () => {
         app.mount(root);
         const [sceneSection, ...sections] = findSections(root);
         const scene = sceneSection.props.nodes as VNode[];
-        expect(scene[1].type).toBe('group');
-        expect(scene[1].children.map((node) => node.type)).toEqual(['text', 'button']);
-        (scene[1].children[1].props.onClick as () => void)();
+        expect(scene).toHaveLength(1);
+        expect(scene[0].type).toBe('group');
+        expect(scene[0].children.map((node) => node.type)).toEqual(['rect', 'group']);
+        const content = scene[0].children[1];
+        expect(content.children.map((node) => node.type)).toEqual(['text', 'button']);
+        (content.children[1].props.onClick as () => void)();
         await Vue.nextTick();
-        expect((sceneSection.props.nodes as VNode[])[1].children[0].props.text).toBe(
+        expect((sceneSection.props.nodes as VNode[])[0].children[1].children[0].props.text).toBe(
             'defineCanvasScene：1',
         );
         expect(sections).toHaveLength(5);

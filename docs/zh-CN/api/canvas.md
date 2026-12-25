@@ -6,19 +6,11 @@ title: 'Canvas'
 {% raw %}
 # `<Canvas>`
 
-创建 Canvas 场景。尺寸为逻辑像素，实际位图会乘以像素比。
+Web 适配器的 `staticCache` 可选择启用静态层缓存，仅支持由 Group、Rect、Circle、Text、Button、Switch、Slider、Progress、Input、Checkbox 和 Radio 组成的场景；其他场景回退普通绘制。尺寸、字体、主题变化及显式 `requestRender()` 会使缓存失效。外部代码修改 Canvas 上下文（尤其是裁剪区域）时不要启用此功能。合成时可能产生轻微像素取整差异。
 
-下文有关 Worker、`getCanvas()` 和 HTML 元素的说明适用于 React、Vue、Svelte 和 Angular 适配器。uni-app x 使用主线程上的原生 Canvas，句柄提供 `getContext()` 而非 `getCanvas()`；适配器专属 API 请参阅 [uni-app x 指南](../guide/uniapp.html)。
+各适配器均可通过 `touchEnabled` 开启内容滚动和触摸拖动行为。React Native 的原生 ScrollView 滚动不受此开关影响。React、Vue、Svelte、Angular 和 uni-app 的 Web 画布开启后，从画布上开始的浏览器页面拖动和双指缩放会被禁用（`touch-action: none`）；画布外的页面滚动不受影响。
 
-对于 Web 适配器，可见画布会移交给 Worker。`getCanvas()` 返回的 HTML 元素仍可用于事件和图像导出，但不能在主线程直接获取绘图上下文或修改位图尺寸。请通过 Canvas 的 `width`、`height` 属性调整尺寸；调整时会保留现有场景状态。
-
-Web 适配器的 `staticCache` 可选择启用静态层缓存，其他子树变化时复用连续、未变化的顶层子树，默认关闭。保留的离屏层 RGBA 像素合计最多 32 MiB，不包括临时缓冲和 GPU 额外开销。仅支持由 Group、Rect、Circle、Text、Button、Switch、Slider、Progress、Input、Checkbox 和 Radio 组成的场景；其他场景回退普通绘制。尺寸、字体、主题变化及显式 `requestRender()` 会使缓存失效，导出始终使用普通绘制。外部代码修改 Canvas 上下文（尤其是裁剪区域）时不要启用此功能。合成时可能产生轻微像素取整差异。符合条件的纯绘制更新、轮播切换和 ScrollView 滚动仅清空并重绘受影响区域；不安全或全局变化仍重绘整张画布。
-
-各适配器均可通过 `touchEnabled` 开启内容滚动和轮播的触摸拖动，默认关闭，原有触摸点击仍然可用。React Native 的原生 ScrollView 滚动不受此开关影响。React、Vue、Svelte、Angular 和 uni-app 的 Web 画布开启后，从画布上开始的浏览器页面拖动和双指缩放会被禁用（`touch-action: none`）；画布外的页面滚动不受影响。
-
-Web 端的滑块、滚动条、菜单、下拉列表、GlassTabs 和视频进度条的触摸拖动也由此开关控制；关闭后仍可触摸点选和使用鼠标拖动。uni-app 原生端同样使用此开关控制触摸拖动，其他原有控件操作以及 React Native 控件操作不受影响。
-
-uni-app 重绘调度优先使用目标平台 Canvas 2D 上下文提供的 `requestAnimationFrame`，包括微信小程序 Canvas 和 uni-app x 的逐帧动画能力；随后检查全局 `requestAnimationFrame`，只有两者都不可用时才退化为约 16ms 的定时器。
+Web 端的滑块、滚动条、菜单、下拉列表、GlassTabs 和视频进度条的触摸拖动也由此开关控制；其他原有控件操作以及 React Native 控件操作不受影响。
 
 | 属性                                                          | 类型                                                                                       | 必需 |                                                                                                    默认值 | 说明                                                                                                       |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---: | --------------------------------------------------------------------------------------------------------: | ---------------------------------------------------------------------------------------------------------- |
@@ -30,7 +22,7 @@ uni-app 重绘调度优先使用目标平台 Canvas 2D 上下文提供的 `reque
 | `ariaLabel`                                                   | `string`                                                                                   |   否 |                                                                                                `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
 | `accessibility`                                               | `boolean`                                                                                  |   否 |                                                                                                   `false` | 为辅助技术创建 DOM 无障碍控件。                                                                            |
 | `staticCache`                                                 | `boolean`                                                                                  |   否 |                                                                                                   `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
-| `touchEnabled`                                                | `boolean`                                                                                  |   否 |                                                                                                   `false` | 开启内容滚动和轮播的触摸拖动。                                                                             |
+| `touchEnabled`                                                | `boolean`                                                                                  |   否 |                                                                                                   `false` | 开启内容滚动和触摸拖动。                                                                             |
 | `showGridGuides`                                              | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示对齐网格和坐标刻度。                                                                       |
 | `showComponentBounds`                                         | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示组件边框和逻辑尺寸。                                                                       |
 | `onReady`                                                     | `() => void`                                                                               |   否 |                                                                                                         — | Web 在 Worker 首次绘制后调用；uni-app x 在 Canvas 引擎初始化后调用。远程媒体可能仍在加载。                 |
@@ -38,11 +30,6 @@ uni-app 重绘调度优先使用目标平台 Canvas 2D 上下文提供的 `reque
 | `onEvent`                                                     | `(event: CanvasUIEvent) => void`                                                           |   否 |                                                                                                         — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                                        | React children / Vue 与 uni-app x 默认 slot / Svelte children / Angular content projection |   否 |                                                                                                         — | Canvas UI 组件树。                                                                                         |
 
-`showGridGuides` 控制对齐网格，`showComponentBounds` 控制组件边框及尺寸标注，两者可独立开启，仅在开发构建中生效（React Native 使用 `__DEV__`，Angular 使用 `isDevMode()`，其他适配器使用 `process.env.NODE_ENV === 'development'`）。辅助内容绘制在覆盖层而非 Canvas 上，不会进入 Canvas 导出图像。
-
-`Tooltip` 和 `Popover` 外层没有自身尺寸，不显示边界；触发控件及 Canvas 绘制的浮层内容仍可显示边界。
-
-React Native 编译时可能会展开 `Stack`、`Flex` 等布局容器，因此这些容器可能没有独立边框。
 
 ```tsx
 <Canvas width={400} height={300} showGridGuides showComponentBounds>
@@ -52,13 +39,7 @@ React Native 编译时可能会展开 `Stack`、`Flex` 等布局容器，因此�
 
 Vue 和 uni-app x 使用 `:show-grid-guides="true"`、`:show-component-bounds="true"`；Angular 使用 `[showGridGuides]="true"`、`[showComponentBounds]="true"`。
 
-触摸拖动在 React、React Native、Svelte 中使用 `touchEnabled`，Vue 和 uni-app x 使用 `:touch-enabled="true"`，Angular 使用 `[touchEnabled]="true"`。
-
-场景树只接受 Canvas UI 组件，不接受普通宿主 DOM 或框架包装组件：
-
-- React、React Native、Vue 和 uni-app x 会拒绝未注册为 Canvas UI 的包装组件。请使用函数、render 函数或 Fragment/数组直接返回多个 Canvas UI 组件。
-- Svelte 和 Angular 应继续在同一个 Canvas作用域内封装，并只暴露 Canvas UI 组件或指令，不要把 DOM 节点混入场景树。
-- 只负责准备状态或布局参数的框架组件可以放在 `<Canvas>` 外部；再根据组件返回的 props 构建最终 Canvas UI 树。
+场景树只接受 Canvas UI 组件，不接受普通宿主 DOM 或框架包装组件；
 
 React 示例：
 
@@ -83,15 +64,43 @@ function NameInputs() {
 </Canvas>
 ```
 
-调用 `NameInputs()` 会在编译阶段展开其中的 Canvas UI 元素，因此这些元素仍属于同一棵场景树。不要在 React 或 React Native 的 `<Canvas>` 内写成 `<NameInputs />`。
+## Canvas ref
 
-Web 适配器的 `onReady` 在 Worker 完成 Canvas 场景的首次绘制后调用一次；uni-app x 则在 Canvas 引擎初始化后调用。远程图片和视频此时仍可能加载中。
+通过组件实例调用以下方法；图片导出方法请参阅[图片导出指南](../guide/export.html)。
 
-React Native 支持以上属性。`onReady` 在首个 WebGPU 帧成功提交并呈现后调用一次；`className` 用于选择共享主题，而不应用 CSS。
+| 方法 | 支持的适配器 | 说明 |
+| --- | --- | --- |
+| `getCanvas()` | 所有适配器 | 返回当前画布对象；对象不可用时返回 `null`，具体类型和能力依平台而异。 |
+| `getContext()` | uni-app x | 无需参数，返回已获取的 2D 绘图上下文；初始化前或卸载后返回 `null`。 |
+| `requestRender()` | 所有适配器 | 请求重新绘制场景，无返回值；例如源 Canvas 更新后，可请求使用它的 Canvas 重绘。 |
 
-React Native 的 `CustomDraw` 和 `CanvasView` 暂不支持 Canvas 2D 绘制。
+`getCanvas()` 的返回值：
 
-React Native 的 Canvas ref 支持 `requestRender()`；`getCanvas()` 在 React Native Web 返回 WebGPU canvas 元素，在 iOS/Android 返回 `null`。由于原生覆盖层不在该位图内，暂不支持图片导出（`toDataURL` / `toBlob`），调用时会报错。
+- iOS 和 Android 返回 `null`。
+- React Native；uni-app 不一定返回 null。
+
+按框架习惯获取实例：React 和 React Native 使用 `useRef`，Vue 和 uni-app x 使用 `ref`，
+Svelte 使用 `bind:this`，Angular 使用 `@ViewChild`。uni-app x 可从适配器导入
+`UniAppCanvasHandle` 作为 ref 类型。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { Canvas, type CanvasHandle } from '@web-canvas-ui/vue';
+
+const canvasRef = ref<CanvasHandle | null>(null);
+function refresh() {
+    canvasRef.value?.requestRender();
+}
+</script>
+
+<template>
+    <Canvas ref="canvasRef" :width="320" :height="180" />
+    <button @click="refresh">刷新画布</button>
+</template>
+```
+
+## 帧回调
 
 `onFrame` 会在每帧渲染前执行，接收 `(time, context)`。其中 `context`（`CanvasFrameContext`）提供以下成员：
 
@@ -116,6 +125,8 @@ React Native 的 Canvas ref 支持 `requestRender()`；`getCanvas()` 在 React N
 </Canvas>
 ```
 
+## 事件回调
+
 `onEvent` 事件包含 Canvas 逻辑坐标 `x`/`y`、命中的 `target`（组件 `type` 和用户 `key`；空白处为 `null`）以及命中组件局部坐标 `localX`/`localY`。`wheel` 事件另含 `deltaY`，指针事件另含 `pointerId`。统一的 `click` 只在同一目标按下并释放、移动距离不超过 8 个逻辑像素时触发一次；拖动或取消不会触发。各组件已有的 `onClick`、`onChange` 等回调仍照常执行，`onEvent` 适合处理跨组件的业务逻辑或统一埋点。
 
 ```tsx
@@ -132,5 +143,4 @@ React Native 的 Canvas ref 支持 `requestRender()`；`getCanvas()` 在 React N
 </Canvas>
 ```
 
-`CanvasHandle` 还提供 `requestRender()`，用于在源 Canvas 更新后请求主Canvas重绘。
 {% endraw %}

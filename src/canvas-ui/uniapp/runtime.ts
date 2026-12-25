@@ -44,9 +44,27 @@ export interface UniSelectorQuery {
 
 export interface CanvasContext {
     getContext(type: '2d'): (CanvasRenderingContext2D & { canvas: UniCanvasElement }) | null;
+    toDataURL?(): string;
+    toBlob?(callback: (blob: Blob | null) => void, type?: string, quality?: number): void;
     createImage?(): HTMLImageElement;
     requestAnimationFrame?(callback: FrameRequestCallback): number;
     cancelAnimationFrame?(handle: number): void;
+}
+
+export function createUniFrameScheduler(canvasContext: CanvasContext): {
+    requestAnimationFrame?: (callback: FrameRequestCallback) => number;
+    cancelAnimationFrame?: (handle: number) => void;
+} {
+    const requestFrame = canvasContext.requestAnimationFrame;
+    const cancelFrame = canvasContext.cancelAnimationFrame;
+    if (!requestFrame || !cancelFrame) return {};
+    return {
+        requestAnimationFrame: (callback) =>
+            requestFrame.call(canvasContext, (time) =>
+                callback(typeof time === 'number' && Number.isFinite(time) ? time : Date.now()),
+            ),
+        cancelAnimationFrame: (handle) => cancelFrame.call(canvasContext, handle),
+    };
 }
 
 export interface UniCanvasContextOptions {

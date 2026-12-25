@@ -3,11 +3,14 @@ import { resolve } from 'node:path';
 import { compileScript, parse } from '@vue/compiler-sfc';
 import ts from 'typescript';
 import * as Vue from 'vue';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { overlayTextStyle } from '../input-bridge';
 import { inputClearBounds } from '../components/Input/size';
 import { isInputKind } from '../components/shared';
-import { createWCanvasId, UniInputBridge } from '../uniapp/runtime';
+import { createUniFrameScheduler, createWCanvasId, UniInputBridge } from '../uniapp/runtime';
+import * as canvasExport from '../uniapp/canvas-export';
+import type { UniAppCanvasHandle } from '../uniapp/Canvas';
+import type WCanvas from '../uniapp/WCanvas.uvue';
 import * as inputEvents from '../uniapp/input-events';
 import * as carouselBindings from '../uniapp/carousel-bindings';
 import * as videoEvents from '../uniapp/video-events';
@@ -353,6 +356,7 @@ describe('WCanvas browser pointer events', () => {
             '../components/Input/textarea-layout': { measureTextareaLayout: () => null },
             '../components/draw-utils': { setCanvasThemeColors: vi.fn() },
             './image-assets': {},
+            './canvas-export': canvasExport,
             './input-events': inputEvents,
             './carousel-bindings': carouselBindings,
             './video-events': videoEvents,
@@ -384,6 +388,7 @@ describe('WCanvas browser pointer events', () => {
             './NativeVideo.uvue': NativeVideoStub,
             './input-font': { withMiniProgramInputFontFamily: (nodes: unknown[]) => nodes },
             './runtime': {
+                createUniFrameScheduler,
                 createWCanvasId,
                 getTouchPoint: (event: { touches?: unknown[] }) => event.touches?.[0],
                 touchCoordinates: (point: { clientX: number; clientY: number }) => ({
@@ -758,13 +763,23 @@ describe('WCanvas browser pointer events', () => {
     });
 
     it('forwards mouse gestures with measured bounds without duplicating touch events', async () => {
+        expectTypeOf<InstanceType<typeof WCanvas>>().toMatchTypeOf<UniAppCanvasHandle>();
         const pointerDown = vi.fn();
         const pointerMove = vi.fn();
         const pointerUp = vi.fn();
         const pointerLeave = vi.fn();
         const wheel = vi.fn();
+        let frameScheduler:
+            | {
+                  requestAnimationFrame?: (callback: FrameRequestCallback) => number;
+                  cancelAnimationFrame?: (handle: number) => void;
+              }
+            | undefined;
         class FakeEngine {
             scene = { traverse: () => {} };
+            constructor(...args: unknown[]) {
+                frameScheduler = args[6] as typeof frameScheduler;
+            }
             pointerDown = pointerDown;
             pointerMove = pointerMove;
             pointerUp = pointerUp;
@@ -806,6 +821,7 @@ describe('WCanvas browser pointer events', () => {
             '../image-assets': { registerCanvasImageProvider: vi.fn() },
             '../components/draw-utils': { setCanvasThemeColors: vi.fn() },
             './image-assets': {},
+            './canvas-export': canvasExport,
             './input-events': inputEvents,
             './carousel-bindings': carouselBindings,
             './video-events': videoEvents,
@@ -821,6 +837,7 @@ describe('WCanvas browser pointer events', () => {
             './NativeVideo.uvue': NativeVideoStub,
             './input-font': { withMiniProgramInputFontFamily: (nodes: unknown[]) => nodes },
             './runtime': {
+                createUniFrameScheduler,
                 createWCanvasId,
                 getTouchPoint: (event: { touches?: unknown[] }) => event.touches?.[0],
                 touchCoordinates: (point: { clientX: number; clientY: number }) => ({
@@ -859,16 +876,43 @@ describe('WCanvas browser pointer events', () => {
             },
             exec: () => {},
         };
+        const exportBlob = new Blob(['canvas']);
+        const cancelFrame = vi.fn();
+        const nativeCanvas = { width: 0, height: 0 };
+        const getContext = vi.fn(() => ({ canvas: nativeCanvas, scale() {} }));
+        const nativeCanvasContext = {
+            getContext,
+            toDataURL: () => 'data:image/png;base64,canvas',
+            toBlob: (callback: (blob: Blob) => void) => callback(exportBlob),
+            requestAnimationFrame: (callback: FrameRequestCallback) => {
+                callback(42);
+                return 7;
+            },
+            cancelAnimationFrame: cancelFrame,
+        };
         vi.stubGlobal('uni', {
             createCanvasContextAsync: ({ success }: { success: (context: unknown) => void }) =>
-                success({ getContext: () => ({ canvas: {}, scale() {} }) }),
+                success(nativeCanvasContext),
             createSelectorQuery: () => query,
         });
         const root = new HostNode('root');
         const app = renderer.createApp(component, { width: 320, height: 180, nodes: [] });
-        app.mount(root);
+        const handle = app.mount(root) as Vue.ComponentPublicInstance & UniAppCanvasHandle;
+        expect(handle.getCanvas()).toBeNull();
+        expect(() => handle.toDataURL()).toThrow('not initialized');
         await Vue.nextTick();
         await Vue.nextTick();
+        expect(getContext).toHaveBeenCalledOnce();
+        expect(getContext).toHaveBeenCalledWith('2d');
+        expect(handle.getCanvas()).toBe(nativeCanvas);
+        expect(getContext).toHaveBeenCalledOnce();
+        expect(handle.toDataURL()).toBe('data:image/png;base64,canvas');
+        await expect(handle.toBlob()).resolves.toBe(exportBlob);
+        const callback = vi.fn();
+        expect(frameScheduler?.requestAnimationFrame?.(callback)).toBe(7);
+        expect(callback).toHaveBeenCalledWith(42);
+        frameScheduler?.cancelAnimationFrame?.(7);
+        expect(cancelFrame).toHaveBeenCalledWith(7);
         const canvas = root.children[0].children.find((node) => node.type === 'canvas');
         if (!canvas) throw new Error('WCanvas did not render a canvas');
         const event = {
@@ -962,6 +1006,8 @@ describe('WCanvas browser pointer events', () => {
             height: 180,
         });
         app.unmount();
+        expect(handle.getCanvas()).toBeNull();
+        expect(() => handle.toDataURL()).toThrow('not initialized');
 
         const miniTouch = { down: vi.fn(), move: vi.fn(), up: vi.fn(), clear: vi.fn() };
         modules['./touch-scroll'] = { createUniTouchScroll: () => miniTouch };

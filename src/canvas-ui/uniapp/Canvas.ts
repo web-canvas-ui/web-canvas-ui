@@ -44,9 +44,12 @@ import { reuseVirtualGrids } from '../engine/vnodes';
 import { createUniCarouselBindings } from './carousel-bindings';
 import { resolveUniThemePalette, subscribeUniThemeChange } from './theme';
 import { createUniVideoEvents } from './video-events';
+import { createUniCanvasExport } from './canvas-export';
+import type { CanvasHandle } from '../canvas-handle';
 import type { VNode } from '../types';
 import type { SceneNode } from '../scene';
 import {
+    createUniFrameScheduler,
     getTouchPoint,
     getUniPixelRatio,
     isUniMiniProgram,
@@ -149,7 +152,8 @@ export interface UniAppCanvasProps {
     onEvent?: (event: CanvasUIEvent) => void;
 }
 
-export interface UniAppCanvasHandle {
+export interface UniAppCanvasHandle extends Pick<CanvasHandle, 'toDataURL' | 'toBlob'> {
+    getCanvas(): UniCanvasElement | null;
     getContext(): CanvasRenderingContext2D | null;
     requestRender(): void;
 }
@@ -207,6 +211,8 @@ export const Canvas = defineComponent({
         };
         let canvasBounds = { left: 0, top: 0, width: props.width, height: props.height };
         let context: CanvasRenderingContext2D | null = null;
+        let exportContext: CanvasContext | null = null;
+        let initializing = false;
         let engine: CanvasEngine | null = null;
         let webTouch: ReturnType<typeof createWebTouch> | null = null;
         const gesturePointers = new Set<number>();
@@ -498,6 +504,7 @@ export const Canvas = defineComponent({
             ownedBridge = null;
             defaultInputBridge = null;
             context = null;
+            exportContext = null;
         };
         const resizeCanvas = () => {
             if (!context || !engine) return;
@@ -516,26 +523,6 @@ export const Canvas = defineComponent({
             engine.requestRender();
         };
 
-        const requestFrame =
-            (canvasContext: CanvasContext | null) =>
-            (callback: FrameRequestCallback): number => {
-                if (canvasContext?.requestAnimationFrame)
-                    return canvasContext.requestAnimationFrame(callback);
-                if (typeof globalThis.requestAnimationFrame === 'function')
-                    return globalThis.requestAnimationFrame(callback);
-                return globalThis.setTimeout(() => callback(Date.now()), 16);
-            };
-        const cancelFrame =
-            (canvasContext: CanvasContext | null) =>
-            (handle: number): void => {
-                if (canvasContext?.cancelAnimationFrame) {
-                    canvasContext.cancelAnimationFrame(handle);
-                    return;
-                }
-                if (typeof globalThis.cancelAnimationFrame === 'function')
-                    globalThis.cancelAnimationFrame(handle);
-                else globalThis.clearTimeout(handle);
-            };
         const resolveCanvasContext = (): CanvasContext | null => {
             const direct =
                 canvasRef.value ??
@@ -558,6 +545,7 @@ export const Canvas = defineComponent({
             if (engine && context === nextContext) return;
             destroyEngine();
             context = nextContext as unknown as CanvasRenderingContext2D;
+            exportContext = canvasContext;
             if (canvasContext.createImage)
                 unregisterImageProvider = registerCanvasImageProvider(
                     context,
@@ -585,10 +573,7 @@ export const Canvas = defineComponent({
                 ratio,
                 (event) => props.onEvent?.(event),
                 props.accessibility,
-                {
-                    requestAnimationFrame: requestFrame(canvasContext),
-                    cancelAnimationFrame: cancelFrame(canvasContext),
-                },
+                createUniFrameScheduler(canvasContext),
             );
             engine.setStaticCacheEnabled(props.staticCache);
             setCanvasThemeColors(canvas, resolveUniThemePalette(props.class));
@@ -611,23 +596,31 @@ export const Canvas = defineComponent({
         };
 
         const initialize = () => {
+            if (!mounted || engine || initializing) return;
             if (typeof uni.createCanvasContextAsync !== 'function') {
                 initializeCanvas(resolveCanvasContext());
                 return;
             }
+            initializing = true;
             uni.createCanvasContextAsync({
                 id: canvasId,
                 component: instance?.proxy,
-                success: initializeCanvas,
+                success: (canvasContext) => {
+                    initializing = false;
+                    initializeCanvas(canvasContext);
+                },
                 fail: (error) => {
+                    initializing = false;
                     console.error('[canvas-ui/uniapp] Failed to initialize Canvas.', error);
                     initializeCanvas(resolveCanvasContext());
                 },
             });
         };
         expose({
+            getCanvas: () => context?.canvas ?? null,
             getContext: () => context,
             requestRender: () => engine?.requestRender(),
+            ...createUniCanvasExport(() => exportContext),
         } satisfies UniAppCanvasHandle);
 
         const syncTheme = () => {
@@ -648,11 +641,7 @@ export const Canvas = defineComponent({
                 return;
             }
             unregisterMessageHost = registerUniAppMessageHost(canvasId, messageLimit(props.height));
-            void nextTick(() => {
-                const canvasContext = resolveCanvasContext();
-                if (canvasContext) initializeCanvas(canvasContext);
-                else initialize();
-            });
+            void nextTick(initialize);
         });
         onUpdated(() => {
             if (!equivalentTree(renderedTree, engineTree)) {
@@ -1050,7 +1039,7 @@ export const Canvas = defineComponent({
                 onPointercancel: pointerCancel,
                 onPointerleave: pointerLeave,
                 onWheel: wheel,
-                onReady: () => initializeCanvas(resolveCanvasContext()),
+                onReady: initialize,
             });
             return h(
                 'view',

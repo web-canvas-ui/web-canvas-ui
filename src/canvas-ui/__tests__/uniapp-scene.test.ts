@@ -4,6 +4,38 @@ import { Button, Group, Rect, Text } from '../uniapp/components';
 import { canvasH, defineCanvasScene } from '../uniapp/apis';
 
 describe('uni-app canvas scenes', () => {
+    it.each(['function', 'object'] as const)(
+        'supports canvasH %s slots with nested reactive children',
+        (slotType) => {
+            const count = ref(0);
+            const children = () => [
+                canvasH(Text, { key: 'count', text: `Clicks: ${count.value}` }),
+                canvasH(Button, { key: 'button', text: 'Add', onClick: () => count.value++ }),
+            ];
+            const scene = defineCanvasScene(() =>
+                canvasH(
+                    Group,
+                    { key: 'root' },
+                    {
+                        default: () => [
+                            canvasH(
+                                Group,
+                                { key: 'content' },
+                                slotType === 'function' ? children : { default: children },
+                            ),
+                        ],
+                    },
+                ),
+            );
+
+            const content = scene.value[0].children[0];
+            expect(content.key).toBe('content');
+            expect(content.children[0].props.text).toBe('Clicks: 0');
+            (content.children[1].props.onClick as () => void)();
+            expect(scene.value[0].children[0].children[0].props.text).toBe('Clicks: 1');
+        },
+    );
+
     it('defines reactive Vue component scenes and compiles them to engine nodes', () => {
         const title = ref('First');
         const scene = defineCanvasScene(() => [
@@ -25,13 +57,13 @@ describe('uni-app canvas scenes', () => {
         expect(scene.value[1].props.text).toBe('Updated');
     });
 
-    it('compiles mini-program canvasH nodes without Vue runtime VNodes', () => {
+    it('updates a scene built with Vue h after a button click', () => {
         const count = ref(0);
         const scene = defineCanvasScene(() => [
-            canvasH(Rect, { key: 'background', width: 100, height: 40 }),
-            canvasH(Group, { key: 'content', x: 16 }, () => [
-                canvasH(Text, { key: 'count', text: `Clicks: ${count.value}` }),
-                canvasH(Button, { key: 'button', text: 'Add', onClick: () => count.value++ }),
+            h(Rect, { key: 'background', width: 100, height: 40 }),
+            h(Group, { key: 'content', x: 16 }, () => [
+                h(Text, { key: 'count', text: `Clicks: ${count.value}` }),
+                h(Button, { key: 'button', text: 'Add', onClick: () => count.value++ }),
             ]),
         ]);
 

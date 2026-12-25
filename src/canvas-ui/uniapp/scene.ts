@@ -1,4 +1,4 @@
-import { computed, type ComputedRef, type VNodeChild } from 'vue';
+import { computed, withCtx, type ComputedRef, type VNodeChild } from 'vue';
 import type { ComponentKind, VNode } from '../types';
 import type { VueUiComponent } from './components';
 import { compileVueChildren } from './compile';
@@ -50,21 +50,31 @@ function compileSceneChild(child: unknown): VNode[] {
 export function canvasH<Props>(
     component: VueUiComponent<Props>,
     props?: (Props & { key?: PropertyKey }) | null,
-    children?: CanvasSceneChild | (() => CanvasSceneChild),
+    children?: CanvasSceneNode['children'],
 ): CanvasSceneNode {
+    let normalizedChildren = children;
+    if (typeof children === 'function') {
+        normalizedChildren = { default: children };
+    } else if (
+        children &&
+        typeof children === 'object' &&
+        !Array.isArray(children) &&
+        'type' in children
+    ) {
+        normalizedChildren = [children];
+    }
+
     return {
         type: component,
         key: props?.key ?? null,
         props: props ?? null,
-        children:
-            typeof children === 'function'
-                ? { default: children }
-                : children == null || Array.isArray(children) || typeof children === 'string'
-                  ? children
-                  : [children],
+        children: normalizedChildren,
     };
 }
 
 export function defineCanvasScene(render: CanvasSceneRender): ComputedRef<VNode[]> {
-    return computed(() => compileSceneChild(render()));
+    return computed(() => {
+        // Scene VNodes are not mounted by Vue and must not enter the enclosing render block.
+        return withCtx(() => compileSceneChild(render()))();
+    });
 }
