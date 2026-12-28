@@ -19,6 +19,7 @@ import {
     Circle,
     Collapse,
     CollapseItem,
+    Counter,
     CustomDraw,
     DatePicker,
     Dialog,
@@ -106,6 +107,7 @@ function ComponentScene({
     const [count, setCount] = useState(0);
     const [input, setInput] = useState(lang === 'zh-CN' ? '你好，Canvas' : 'Hello, Canvas');
     const [number, setNumber] = useState<number | null>(3);
+    const [counterValue, setCounterValue] = useState(3);
     const [selected, setSelected] = useState('React');
     const [glassTab, setGlassTab] = useState('week');
     const [frosted, setFrosted] = useState(false);
@@ -583,6 +585,33 @@ function ComponentScene({
                         text={enabled ? label('Enabled', '已开启') : label('Disabled', '已关闭')}
                     />
                     <Text x={108} y={90} text={label('Large switch', '大尺寸开关')} />
+                </>
+            );
+            break;
+        case 'counter':
+            scene = (
+                <>
+                    <Text
+                        x={24}
+                        y={30}
+                        text={label('Quantity', '数量')}
+                        fontSize={16}
+                        color="#60718a"
+                    />
+                    <Counter
+                        x={24}
+                        y={64}
+                        value={counterValue}
+                        min={0}
+                        max={10}
+                        borderRadius={6}
+                        onChange={setCounterValue}
+                    />
+                    <Text
+                        x={152}
+                        y={80}
+                        text={label(`Current value: ${counterValue}`, `当前数值：${counterValue}`)}
+                    />
                 </>
             );
             break;
@@ -1373,7 +1402,9 @@ function ComponentScene({
             className={
                 component === 'showcase'
                     ? 'live-demo-canvas live-demo-canvas-showcase'
-                    : 'live-demo-canvas'
+                    : component === 'counter'
+                      ? 'live-demo-canvas theme-green'
+                      : 'live-demo-canvas'
             }
         >
             {scene}

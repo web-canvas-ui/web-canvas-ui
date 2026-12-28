@@ -15,6 +15,7 @@ import type {
     CircleProps,
     CollapseItemProps,
     CollapseProps,
+    CounterProps,
     CustomDrawProps,
     CanvasViewProps,
     DatePickerProps,
@@ -72,6 +73,7 @@ export type ComponentKind =
     | 'menu'
     | 'radio'
     | 'checkbox'
+    | 'counter'
     | 'upload'
     | 'carousel'
     | 'carouselItem'
@@ -136,9 +138,26 @@ export interface CanvasWheelEvent {
     preventDefault(): void;
 }
 
+export interface CanvasGradientPoint {
+    x: number;
+    y: number;
+}
+
 export interface CanvasLinearGradient {
     type: 'linear';
     direction?: 'vertical' | 'horizontal' | 'diagonal';
+    from?: CanvasGradientPoint;
+    to?: CanvasGradientPoint;
+    stops: Array<{ offset: number; color: string }>;
+}
+
+export interface CanvasConicGradient {
+    type: 'conic';
+    stops: Array<{ offset: number; color: string }>;
+}
+
+export interface CanvasRadialGradient {
+    type: 'radial';
     stops: Array<{ offset: number; color: string }>;
 }
 
@@ -202,6 +221,7 @@ export type {
     TableCellValue,
     TableRow,
     PaginationProps,
+    CounterProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,
@@ -240,6 +260,7 @@ export interface CanvasComponentProps {
     menu: MenuProps;
     radio: RadioProps;
     checkbox: CheckboxProps;
+    counter: CounterProps;
     upload: UploadProps;
     carousel: Omit<CarouselProps, 'children'>;
     carouselItem: CarouselItemProps;
@@ -368,6 +389,7 @@ export interface WebInputBridge<
     readonly nativeTextareaWordWrap?: boolean;
     readonly nativeTextControls?: boolean;
     readonly requiresFunctionalControls?: boolean;
+    readonly requiresNumberStepperControls?: boolean;
     mount(
         id: string,
         props: TextControlProps,

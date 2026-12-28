@@ -33,6 +33,12 @@ import {
 import { menuMetrics, validateMenuProps } from '../components/Menu/logic';
 import type { MenuDrawProps } from '../components/Menu';
 import { skipNullishNode } from './nullish-props';
+import {
+    createCounterChildren,
+    normalizedCounterValue,
+    stepNumber,
+    validateCounterProps,
+} from '../components/Counter';
 
 /**
  * The declarative-tree normalization pass. {@link prepare} walks the incoming VNode
@@ -339,6 +345,33 @@ export function prepare(
             children = build();
             nextProps._paginationWidth = paginationWidth(children);
         }
+        if (vnode.type === 'counter') {
+            validateCounterProps(props);
+            state.activeCounterKeys.add(path);
+            const previous = state.counterValues.get(path);
+            const current = normalizedCounterValue(
+                props.value ?? previous ?? props.defaultValue ?? 0,
+                props,
+            );
+            if (props.value === undefined) state.counterValues.set(path, current);
+            const step = props.step ?? 1;
+            const build = () =>
+                createCounterChildren(props, current, (direction) => {
+                    if (props.disabled === true) return;
+                    const next = normalizedCounterValue(
+                        stepNumber(current, step, direction, props.min, props.max),
+                        props,
+                    );
+                    if (next === current) return;
+                    if (props.value === undefined) {
+                        state.counterValues.set(path, next);
+                        core.refreshVirtualGrids();
+                    }
+                    props.onChange?.(next);
+                });
+            nextProps._counterStateKey = path;
+            children = build();
+        }
         if (vnode.type === 'tooltip' || vnode.type === 'popover') {
             const tooltip = vnode.type === 'tooltip';
             const validChildren = tooltip
@@ -360,12 +393,13 @@ export function prepare(
                     throw new TypeError(`${vnode.type} ${key} must be a boolean.`);
             }
             if (
-                !tooltip &&
                 props.trigger !== undefined &&
                 props.trigger !== 'click' &&
                 props.trigger !== 'hover'
             )
-                throw new TypeError("Popover trigger must be 'click' or 'hover'.");
+                throw new TypeError(
+                    `${tooltip ? 'Tooltip' : 'Popover'} trigger must be 'click' or 'hover'.`,
+                );
             if (
                 props.placement !== undefined &&
                 !['top', 'bottom', 'left', 'right'].includes(String(props.placement))
@@ -529,7 +563,11 @@ export function prepare(
             const panelY = (number(nextProps._viewportHeight, 0) - dialogHeight) / 2;
             nextProps._dialogPanelX = panelX;
             nextProps._dialogPanelY = panelY;
-            children = translateChildren(children, panelX + 24, panelY + 64);
+            children = translateChildren(
+                children,
+                panelX + 24,
+                panelY + (props.title == null ? 8 : 64),
+            );
         } else if (vnode.type === 'tabs') {
             const items = children.filter((child) => child.type === 'tabItem');
             const stateKey = `${path}:${keyForState(props, 'defaultActiveKey')}`;
@@ -673,6 +711,7 @@ export function prepare(
                         _expanded: expanded,
                         _collapseWidth: width,
                         _collapseHeaderHeight: headerHeight,
+                        _collapseBorderRadius: Math.max(0, number(props.borderRadius, 8)),
                         _collapseBodyHeight: bodyHeight,
                         backgroundColor: item.props.backgroundColor ?? props.backgroundColor,
                         textColor: item.props.textColor ?? props.textColor,

@@ -25,12 +25,18 @@ function node(
     return { type, key: null, props, children };
 }
 
-function setup() {
+function setup(
+    accessibility = true,
+    requiresFunctionalControls = false,
+    requiresNumberStepperControls = false,
+) {
     const mounted = new Map<string, InputEvents>();
     let latest: TextControlProps | undefined;
     let inputLayout: InputLayout | undefined;
     let snapshot: AccessibilitySnapshot = { controls: [], order: [] };
     const bridge: WebInputBridge = {
+        requiresFunctionalControls,
+        requiresNumberStepperControls,
         mount: (id, props, layout, events) => {
             mounted.set(id, events);
             latest = props;
@@ -59,20 +65,21 @@ function setup() {
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
     const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
-    engine.setAccessibilityEnabled(true);
+    engine.setAccessibilityEnabled(accessibility);
     const events = () => {
         const event = [...mounted.values()][0];
         if (!event) throw new Error('Input is not mounted.');
         return event;
     };
+    const pointer = (x: number, y: number): CanvasPointerEvent => ({
+        currentTarget: canvas,
+        clientX: x,
+        clientY: y,
+        pointerId: 1,
+        preventDefault: vi.fn(),
+    });
     const click = (x: number, y: number) => {
-        const event: CanvasPointerEvent = {
-            currentTarget: canvas,
-            clientX: x,
-            clientY: y,
-            pointerId: 1,
-            preventDefault: vi.fn(),
-        };
+        const event = pointer(x, y);
         engine.pointerDown(event);
         engine.pointerUp(event);
     };
@@ -170,6 +177,70 @@ describe('InputNumber', () => {
         expect(snapshot().controls.every((c) => c.disabled)).toBe(true);
         expect(stepNumber(0, 1e-120, 1)).toBe(1e-120);
         expect(stepNumber(1e308, 1e308, 1, undefined, 1.5e308)).toBe(1.5e308);
+        engine.destroy();
+    });
+
+    it.each([false, true])(
+        'uses the same spinner controls with accessibility=%s',
+        (accessibility) => {
+            const { engine, snapshot } = setup(accessibility, false, true);
+            const onChange = vi.fn();
+            engine.update([
+                node('inputNumber', {
+                    x: 20,
+                    y: 30,
+                    width: 160,
+                    defaultValue: 3,
+                    step: 0.5,
+                    min: 0,
+                    max: 10,
+                    onChange,
+                }),
+            ]);
+            const buttons = snapshot().controls.filter((control) => control.pressedFeedback);
+            expect(buttons).toHaveLength(2);
+            expect(buttons.every((button) => button.pointerInteractive)).toBe(true);
+            buttons[0].activate?.();
+            expect(onChange).toHaveBeenLastCalledWith(3.5);
+            buttons[1].activate?.();
+            expect(onChange).toHaveBeenLastCalledWith(3);
+            engine.setAccessibilityEnabled(!accessibility);
+            expect(snapshot().controls.filter((control) => control.pressedFeedback)).toHaveLength(
+                2,
+            );
+            engine.update([]);
+            expect(snapshot().controls.filter((control) => control.pressedFeedback)).toHaveLength(
+                0,
+            );
+            engine.destroy();
+        },
+    );
+
+    it('keeps native functional stepper overlays pointer-interactive', () => {
+        const { engine, snapshot } = setup(false, true);
+        engine.update([node('inputNumber', { defaultValue: 1 })]);
+        const buttons = snapshot().controls.filter((control) => control.pressedFeedback);
+        expect(buttons).toHaveLength(2);
+        expect(buttons.every((button) => button.pointerInteractive)).toBe(true);
+        engine.destroy();
+    });
+
+    it('only keeps numeric stepper overlays when accessibility is disabled', () => {
+        const { engine, snapshot } = setup(true, false, true);
+        engine.update([
+            node('button', { text: 'Other' }),
+            node('inputNumber', { value: 3, max: 3 }),
+        ]);
+        expect(snapshot().controls.length).toBeGreaterThan(2);
+        engine.setAccessibilityEnabled(false);
+        expect(snapshot().controls).toHaveLength(2);
+        expect(
+            snapshot().controls.find((control) => control.label.startsWith('Increase'))?.disabled,
+        ).toBe(true);
+        engine.update([node('inputNumber', { value: 3, readOnly: true })]);
+        expect(snapshot().controls.every((control) => control.disabled)).toBe(true);
+        engine.update([]);
+        expect(snapshot().controls).toHaveLength(0);
         engine.destroy();
     });
 

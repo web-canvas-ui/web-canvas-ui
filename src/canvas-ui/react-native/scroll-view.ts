@@ -71,29 +71,77 @@ export function nativeScrollbarPaint(
             );
         return { offset: stop.offset, color: stop.color };
     });
-    const direction = 'direction' in value ? value.direction : undefined;
-    if (
-        direction !== undefined &&
-        direction !== 'vertical' &&
-        direction !== 'horizontal' &&
-        direction !== 'diagonal'
-    )
-        throw new TypeError(
-            'Scrollbar gradient direction must be vertical, horizontal, or diagonal.',
-        );
     stops.sort((a, b) => a.offset - b.offset);
     if (stops.length === 1) stops.push(stops[0]);
-    const angle =
-        direction === 'horizontal'
-            ? 90
-            : direction === 'diagonal'
-              ? 180 - (Math.atan2(width, height) * 180) / Math.PI
-              : 180;
+    const hasFrom = 'from' in value;
+    const hasTo = 'to' in value;
+    let angle: number;
+    let positionedStops = stops;
+    if (hasFrom || hasTo) {
+        const from = value.from;
+        const to = value.to;
+        if (!hasFrom || !hasTo || !isScrollbarGradientPoint(from) || !isScrollbarGradientPoint(to))
+            throw new TypeError(
+                'Scrollbar gradient from and to points must use coordinates from 0 to 1.',
+            );
+        const dx = (to.x - from.x) * width;
+        const dy = (to.y - from.y) * height;
+        const gradientLength = Math.hypot(dx, dy);
+        if (!Number.isFinite(gradientLength) || gradientLength === 0)
+            throw new TypeError('Scrollbar gradient from and to points must be different.');
+        const unitX = dx / gradientLength;
+        const unitY = dy / gradientLength;
+        const lineLength = Math.abs(width * unitX) + Math.abs(height * unitY);
+        if (!Number.isFinite(lineLength) || lineLength === 0)
+            throw new TypeError('Scrollbar gradient from and to points must be different.');
+        angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 450) % 360;
+        const startOffset =
+            0.5 + ((from.x - 0.5) * width * unitX + (from.y - 0.5) * height * unitY) / lineLength;
+        const offsetScale = gradientLength / lineLength;
+        positionedStops = stops.map((stop) => ({
+            ...stop,
+            offset: startOffset + stop.offset * offsetScale,
+        }));
+    } else {
+        const direction = 'direction' in value ? value.direction : undefined;
+        if (
+            direction !== undefined &&
+            direction !== 'vertical' &&
+            direction !== 'horizontal' &&
+            direction !== 'diagonal'
+        )
+            throw new TypeError(
+                'Scrollbar gradient direction must be vertical, horizontal, or diagonal.',
+            );
+        angle =
+            direction === 'horizontal'
+                ? 90
+                : direction === 'diagonal'
+                  ? 180 - (Math.atan2(width, height) * 180) / Math.PI
+                  : 180;
+    }
     return {
-        gradient: `linear-gradient(${angle}deg, ${stops
+        gradient: `linear-gradient(${angle}deg, ${positionedStops
             .map((stop) => `${stop.color} ${stop.offset * 100}%`)
             .join(', ')})`,
     };
+}
+
+function isScrollbarGradientPoint(value: unknown): value is { x: number; y: number } {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'x' in value &&
+        typeof value.x === 'number' &&
+        Number.isFinite(value.x) &&
+        value.x >= 0 &&
+        value.x <= 1 &&
+        'y' in value &&
+        typeof value.y === 'number' &&
+        Number.isFinite(value.y) &&
+        value.y >= 0 &&
+        value.y <= 1
+    );
 }
 
 export function nativeContentHeight(nodes: NativeCanvasNode[]): number {

@@ -1,5 +1,5 @@
 import type { TransformProps } from '../../types';
-import { canvasFont, roundRectPath, number, themeColor } from '../draw-utils';
+import { canvasFont, roundRectPath, number, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export type PopupPlacement = 'top' | 'bottom' | 'left' | 'right';
@@ -16,6 +16,7 @@ interface PopupProps extends TransformProps {
 
 export interface TooltipProps extends PopupProps {
     text: string;
+    trigger?: PopoverTrigger;
 }
 
 export interface PopoverProps extends PopupProps {
@@ -25,6 +26,8 @@ export interface PopoverProps extends PopupProps {
 export interface PopoverContentProps {
     width: number;
     height: number;
+    backgroundColor?: string;
+    borderColor?: string;
     children?: unknown;
 }
 
@@ -45,7 +48,10 @@ export function drawPopupContent(
     roundRectPath(context, 0, 0, width, height, 6);
     context.fillStyle = tooltip
         ? themeColor(context, '--canvas-ui-tooltip-background', '#262626')
-        : themeColor(context, '--canvas-ui-popover-background', '#fff');
+        : string(
+              props.backgroundColor,
+              themeColor(context, '--canvas-ui-popover-background', '#fff'),
+          );
     context.fill();
     if (tooltip) {
         context.fillStyle = themeColor(context, '--canvas-ui-tooltip-color', '#fff');
@@ -55,7 +61,11 @@ export function drawPopupContent(
             context.fillText(line, 8, 17 + index * 18);
         });
     } else {
-        context.strokeStyle = themeColor(context, '--canvas-ui-popover-border', '#d9d9d9');
+        context.strokeStyle = string(
+            props.borderColor,
+            themeColor(context, '--canvas-ui-popover-border', '#d9d9d9'),
+        );
+        context.lineWidth = 1;
         context.stroke();
     }
 }

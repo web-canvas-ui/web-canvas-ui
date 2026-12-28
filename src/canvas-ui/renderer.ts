@@ -771,7 +771,9 @@ function subtreePaintBounds(
                 props.textAlign === 'center' || props.textAlign === 'right'
                     ? props.textAlign
                     : 'left';
-            const baseline = (props.baseline ?? 'top') as CanvasTextBaseline;
+            const baseline = (
+                props._counterValue ? 'alphabetic' : (props.baseline ?? 'top')
+            ) as CanvasTextBaseline;
             const box = measureTextBox(props as unknown as TextDrawProps);
             const anchorX = align === 'center' ? box.width / 2 : align === 'right' ? box.width : 0;
             for (const [index, line] of box.lines.entries())
@@ -784,7 +786,11 @@ function subtreePaintBounds(
                         transform,
                         anchorX,
                         index * size * TEXT_LINE_HEIGHT,
-                        props._tableBodyCell === true ? size * TEXT_LINE_HEIGHT : undefined,
+                        props._counterValue === true
+                            ? number(props.height, box.height)
+                            : props._tableBodyCell === true
+                              ? size * TEXT_LINE_HEIGHT
+                              : undefined,
                     )
                 )
                     return false;
@@ -2453,9 +2459,15 @@ export class CanvasRenderer {
             const y = number(node.props._dialogPanelY, 0);
             const width = number(node.props.width, 420);
             const height = number(node.props.height, 240);
+            const headerHeight = node.props.title == null ? 0 : 56;
             context.save();
             context.beginPath();
-            context.rect(x + 12, y + 56, Math.max(0, width - 24), Math.max(0, height - 112));
+            context.rect(
+                x + 12,
+                y + headerHeight,
+                Math.max(0, width - 24),
+                Math.max(0, height - headerHeight - (node.props.footer === null ? 0 : 56)),
+            );
             context.clip();
             node.children.forEach((child) => this.drawNode(context, child));
             context.restore();

@@ -49,6 +49,7 @@ export { Dialog } from '../components/Dialog';
 export { Progress } from '../components/Progress';
 export const Table = createComponent<TableProps>('table');
 export { Pagination } from '../components/Pagination';
+export { Counter } from '../components/Counter';
 export { Tooltip, Popover, PopoverContent } from '../components/Popup';
 export { Tabs, TabItem } from '../components/Tabs';
 export { Collapse, CollapseItem } from '../components/Collapse';

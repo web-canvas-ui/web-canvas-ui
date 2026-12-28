@@ -483,6 +483,12 @@ describe('accessible control descriptors', () => {
         expect(confirm).toHaveBeenCalledOnce();
     });
 
+    it('omits the cancel action when the dialog hides its cancel button', () => {
+        const { engine, snapshot } = setup();
+        engine.update([node('dialog', { open: true, hideCancelButton: true })]);
+        expect(snapshot().controls.map((item) => item.label)).toEqual(['OK']);
+    });
+
     it('does not expose controls in closed or nested dialogs that are not drawn', () => {
         const { engine, snapshot } = setup();
         engine.update([node('dialog', { open: false }, [node('button', { text: 'Hidden' })])]);

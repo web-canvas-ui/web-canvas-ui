@@ -1,6 +1,6 @@
 import { sceneNodeBox } from '../engine/scroll-view';
 import { SceneNode } from '../scene';
-import type { PopupPlacement } from '../components/Popup/popup';
+import type { PopoverTrigger, PopupPlacement } from '../components/Popup/popup';
 import type { NativeCanvasNode } from './scene';
 import { nativePoint } from './transform';
 
@@ -8,6 +8,7 @@ export interface NativeTooltip {
     key: string;
     text: string;
     placement: PopupPlacement;
+    trigger: PopoverTrigger;
     open?: boolean;
     defaultOpen: boolean;
     disabled: boolean;
@@ -69,7 +70,7 @@ export function nativeTooltips(nodes: NativeCanvasNode[]): NativeTooltip[] {
     const bounds = nativeTriggerBounds(nodes, 'tooltipKeys');
     for (const node of nodes) {
         if (node.type !== 'tooltip' || node.hidden || node.props.visible === false) continue;
-        const { text, placement, open, defaultOpen, disabled, onOpenChange } = node.props;
+        const { text, placement, trigger, open, defaultOpen, disabled, onOpenChange } = node.props;
         if (typeof text !== 'string') throw new TypeError('Tooltip text must be a string.');
         if (
             placement !== undefined &&
@@ -79,6 +80,8 @@ export function nativeTooltips(nodes: NativeCanvasNode[]): NativeTooltip[] {
             placement !== 'right'
         )
             throw new TypeError('Popup placement must be top, bottom, left, or right.');
+        if (trigger !== undefined && trigger !== 'click' && trigger !== 'hover')
+            throw new TypeError('Tooltip trigger must be click or hover.');
         if (open !== undefined && typeof open !== 'boolean')
             throw new TypeError('Tooltip open must be a boolean.');
         if (defaultOpen !== undefined && typeof defaultOpen !== 'boolean')
@@ -92,6 +95,7 @@ export function nativeTooltips(nodes: NativeCanvasNode[]): NativeTooltip[] {
             key,
             text,
             placement: placement ?? 'top',
+            trigger: trigger ?? 'hover',
             open,
             defaultOpen: defaultOpen === true,
             disabled: disabled === true,

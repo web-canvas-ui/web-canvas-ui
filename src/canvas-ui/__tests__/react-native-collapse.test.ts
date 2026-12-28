@@ -27,6 +27,22 @@ describe('native collapse body measurement', () => {
     });
 
     describe('native collapse headers', () => {
+        it('applies the configured border radius to header and outline', () => {
+            const roots = compileChildren(
+                React.createElement(
+                    Collapse,
+                    { width: 200, borderRadius: 14 },
+                    React.createElement(CollapseItem, { id: 'first', title: 'First' }),
+                ),
+            );
+            const nodes = expandNativeComposites(roots, new Map(), vi.fn()).nodes;
+            const header = nodes.find((node) => node.key.endsWith(':header:first'));
+            const border = nodes.find((node) => node.key.endsWith(':border:first'));
+
+            expect(header?.props.borderRadius).toBe(13);
+            expect(border?.props.radius).toBe(14);
+        });
+
         it.each(['light', 'dark'] as const)('uses the selected %s theme colors', (mode) => {
             const roots = compileChildren(
                 React.createElement(

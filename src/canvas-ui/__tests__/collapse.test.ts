@@ -53,6 +53,17 @@ describe('collapse header rendering', () => {
         expect(strokes[0]).toBe(palette['--canvas-ui-collapse-border']);
     });
 
+    it('uses the configured border radius', () => {
+        const { context, calls } = makeContext();
+        drawCollapseItem(context, {
+            id: 'one',
+            title: 'Title',
+            _collapseBorderRadius: 14,
+        });
+
+        expect(calls.roundRect).toHaveBeenCalledWith(0.5, 0.5, 299, 39, 14);
+    });
+
     it('reserves space for the indicator and honors custom colors', () => {
         const { context, calls, fills, strokes } = makeContext();
         drawCollapseItem(context, {

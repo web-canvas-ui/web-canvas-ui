@@ -44,7 +44,7 @@ rendered by the same Canvas 2D engine and available in all five adapter entries.
 
 ## Forms and input
 
-- [Button](button.html) · [DatePicker](date-picker.html) · [Dropdown](dropdown.html) · [Form and FormItem](form.html)
+- [Button](button.html) · [Counter](counter.html) · [DatePicker](date-picker.html) · [Dropdown](dropdown.html) · [Form and FormItem](form.html)
 - [Input](input.html) · [InputNumber](input-number.html) · [Radio and Checkbox](choice.html)
 - [Slider](slider.html) · [Switch](switch.html) · [Textarea](textarea.html) · [Upload](upload.html)
 

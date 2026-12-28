@@ -42,12 +42,19 @@ export function applyNativeTheme(
                               borderColor: palette['--canvas-ui-dropdown-border'],
                               fontColor: palette['--canvas-ui-text-color'],
                           }
-                        : {
-                              backgroundColor: palette['--canvas-ui-button-background'],
-                              pressedBackgroundColor:
-                                  palette['--canvas-ui-button-pressed-background'],
-                              fontColor: palette['--canvas-ui-button-color'],
-                          };
+                        : node.props._counterButton === true
+                          ? {
+                                backgroundColor: palette['--canvas-ui-counter-button-background'],
+                                pressedBackgroundColor:
+                                    palette['--canvas-ui-counter-button-pressed-background'],
+                                fontColor: palette['--canvas-ui-counter-button-color'],
+                            }
+                          : {
+                                backgroundColor: palette['--canvas-ui-button-background'],
+                                pressedBackgroundColor:
+                                    palette['--canvas-ui-button-pressed-background'],
+                                fontColor: palette['--canvas-ui-button-color'],
+                            };
                 break;
             case 'upload':
                 defaults = {

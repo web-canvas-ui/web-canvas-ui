@@ -6,7 +6,7 @@
 
 Canvas 2D 기반 선언형 컴포넌트 라이브러리로 **React**, **Vue 3**, **Svelte 5+**, **Angular 17+**, **uni-app x** 어댑터를 제공합니다. 각 프레임워크는 독립된 entry에서 import하고 네이티브 컴포넌트/템플릿 문법을 사용합니다. 하위 Canvas engine과 컨트롤 렌더링 로직은 공통으로 사용되며, 컨트롤의 외형은 Canvas가 그립니다.
 
-![가상 DOM, 실제 DOM 및 Canvas UI 렌더링 성능 비교](./docs/assets/performance-comparison-chart.ko.png)
+![가상 DOM, 실제 DOM 및 Canvas UI 렌더링 성능 비교](./docs/assets/performance-comparison-chart.en.png)
 
 | 지표                      | 실제 DOM | 가상 DOM | Canvas UI | 장점                                                      |
 | ------------------------- | -------- | -------- | --------- | --------------------------------------------------------- |

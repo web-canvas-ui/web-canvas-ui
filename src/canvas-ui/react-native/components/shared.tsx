@@ -504,7 +504,7 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
             )
                 throw new Error('Popover requires one trigger followed by PopoverContent.');
             const [trigger, content] = entries;
-            const { width, height, children } = content.vnode.props;
+            const { width, height, children, backgroundColor, borderColor } = content.vnode.props;
             if (
                 typeof width !== 'number' ||
                 !Number.isFinite(width) ||
@@ -529,7 +529,13 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
                 {
                     type: kind,
                     key: renderKey,
-                    props: { ...props, contentWidth: width, contentHeight: height },
+                    props: {
+                        ...props,
+                        contentWidth: width,
+                        contentHeight: height,
+                        contentBackgroundColor: backgroundColor,
+                        contentBorderColor: borderColor,
+                    },
                     hidden,
                     stateKey,
                     popoverChildren: children as React.ReactNode,

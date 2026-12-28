@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added the `Counter` component with controlled and uncontrolled values, bounds, step size, and customizable button and text styling.
+- Added `Dialog` background and border colors, `footer={null}` to hide its footer, and `hideCancelButton` to show only the confirm button.
+- Added `Collapse.borderRadius`, `PopoverContent` background and border colors, and a click trigger for `Tooltip`.
+- Added linear gradients with configurable endpoints to `Rect`, and conic and radial gradients to `Circle`.
+- Added theme variables for Counter buttons.
+
+### Changed
+
+- Dialog headers are now shown only when `title` is supplied.
+
+### Fixed
+
+- Highlighted the selected `Dropdown` option when its menu is open.
+- Restored `InputNumber` stepper clicks when accessibility is disabled, with the same press feedback as when it is enabled.
+
+### Compatibility notes
+
+- Dialog no longer displays the default `Confirm` title. Set `title` explicitly to display a header.
+
+### Docs
+
+- Added Counter documentation and updated the English and Chinese component and theme guides.
+
 ## Released — 2.2.0
 
 ### Added

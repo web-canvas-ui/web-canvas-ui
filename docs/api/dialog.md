@@ -6,13 +6,17 @@ title: 'Dialog'
 {% raw %}
 # `<Dialog>`
 
-The confirmation dialog overlays the Canvas centered by default, painting a mask, title, content area, and built-in Cancel/Confirm buttons. The mask and focus restriction apply to this Canvas; applications must manage page content outside it.
+The dialog overlays the Canvas centered by default, painting a mask, content area, and built-in Cancel/Confirm buttons. Set `title` to show a header. The mask and focus restriction apply to this Canvas; applications must manage page content outside it.
 
 | Prop                         | Type                 |             Default | Description                                              |
 | ---------------------------- | -------------------- | ------------------: | -------------------------------------------------------- |
 | `open`                       | `boolean`            |            Required | Whether the dialog is shown.                             |
 | `width` / `height`           | `number`             |       `420` / `240` | Dialog size.                                             |
-| `title`                      | `string`             |         `"Confirm"` | Title.                                                   |
+| `backgroundColor`            | `string`             |      Theme / `#fff` | Dialog panel background color.                           |
+| `borderColor`                | `string`             |   Theme / `#f0f0f0` | Dialog panel outline and divider color.                  |
+| `footer`                     | `null`               |                   — | Set to `null` to hide the footer and built-in buttons.   |
+| `hideCancelButton`           | `boolean`            |             `false` | Hide the Cancel button while keeping Confirm visible.    |
+| `title`                      | `string \| null`     |              `null` | Title; set to a string to show the header.               |
 | `confirmText` / `cancelText` | `string`             | `"OK"` / `"Cancel"` | Built-in button labels.                                  |
 | `closeOnBackdrop`            | `boolean`            |              `true` | Whether clicking the mask triggers the cancel callback.  |
 | `onConfirm` / `onCancel`     | `() => void`         |                   — | Confirm and cancel callbacks.                            |

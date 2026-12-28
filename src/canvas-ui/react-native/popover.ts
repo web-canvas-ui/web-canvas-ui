@@ -8,6 +8,8 @@ export interface NativePopover {
     bounds: NonNullable<NativeTooltip['bounds']>;
     width: number;
     height: number;
+    backgroundColor?: string;
+    borderColor?: string;
     placement: PopupPlacement;
     trigger: PopoverTrigger;
     open?: boolean;
@@ -67,6 +69,14 @@ export function nativePopovers(nodes: NativeCanvasNode[]): NativePopover[] {
                 bounds: anchor,
                 width: contentWidth,
                 height: contentHeight,
+                backgroundColor:
+                    typeof node.props.contentBackgroundColor === 'string'
+                        ? node.props.contentBackgroundColor
+                        : undefined,
+                borderColor:
+                    typeof node.props.contentBorderColor === 'string'
+                        ? node.props.contentBorderColor
+                        : undefined,
                 placement: placement ?? 'bottom',
                 trigger: trigger ?? 'click',
                 open,

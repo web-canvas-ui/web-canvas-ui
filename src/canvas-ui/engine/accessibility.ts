@@ -79,6 +79,7 @@ export function accessibilitySnapshot(
     state: EngineState,
     changed: () => void,
     functionalOnly = false,
+    numberSteppersOnly = false,
 ): AccessibilitySnapshot {
     const scene = core.scene;
     const modal = activeDialog(scene);
@@ -126,31 +127,33 @@ export function accessibilitySnapshot(
 
     sceneNodesByType(
         scene,
-        ...(functionalOnly
-            ? (['dropdown', 'inputNumber', 'input', 'glassInput'] as const)
-            : ([
-                  'input',
-                  'glassInput',
-                  'inputNumber',
-                  'textarea',
-                  'datePicker',
-                  'alert',
-                  'scrollView',
-                  'button',
-                  'glassButton',
-                  'upload',
-                  'switch',
-                  'glassSwitch',
-                  'radio',
-                  'glassRadio',
-                  'glassTabs',
-                  'checkbox',
-                  'glassCheckbox',
-                  'slider',
-                  'glassSlider',
-                  'dropdown',
-                  'menu',
-              ] as const)),
+        ...(numberSteppersOnly
+            ? (['inputNumber'] as const)
+            : functionalOnly
+              ? (['dropdown', 'inputNumber', 'input', 'glassInput'] as const)
+              : ([
+                    'input',
+                    'glassInput',
+                    'inputNumber',
+                    'textarea',
+                    'datePicker',
+                    'alert',
+                    'scrollView',
+                    'button',
+                    'glassButton',
+                    'upload',
+                    'switch',
+                    'glassSwitch',
+                    'radio',
+                    'glassRadio',
+                    'glassTabs',
+                    'checkbox',
+                    'glassCheckbox',
+                    'slider',
+                    'glassSlider',
+                    'dropdown',
+                    'menu',
+                ] as const)),
     ).forEach((node) => {
         if (!hasVisibleAncestors(node)) return;
         currentNode = node;
@@ -675,7 +678,7 @@ export function accessibilitySnapshot(
         }
     });
 
-    if (modal && !functionalOnly) {
+    if (modal && !functionalOnly && modal.props.footer !== null) {
         const nodes = sceneNodesInOrder(scene);
         for (let index = nodes.length - 1; index >= 0; index--) {
             if (hasVisibleAncestors(nodes[index])) {
@@ -688,10 +691,11 @@ export function accessibilitySnapshot(
         const x = number(modal.props._dialogPanelX, 0);
         const y = number(modal.props._dialogPanelY, 0);
         const transform = nodeTransform(modal);
-        for (const [kind, offset, fallback] of [
-            ['cancel', 196, 'Cancel'],
-            ['confirm', 104, 'OK'],
-        ] as const) {
+        const dialogActions = [
+            ...(modal.props.hideCancelButton === true ? [] : [['cancel', 196, 'Cancel'] as const]),
+            ['confirm', 104, 'OK'] as const,
+        ];
+        for (const [kind, offset, fallback] of dialogActions) {
             add({
                 id: `${accessibilityId(modal)}-${kind}`,
                 kind: 'button',

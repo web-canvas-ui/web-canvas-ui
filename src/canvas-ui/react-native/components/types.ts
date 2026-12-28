@@ -35,6 +35,7 @@ import type { DropdownProps as SharedDropdownProps } from '../../components/Drop
 import type { ProgressProps as SharedProgressProps } from '../../components/Progress';
 import type { AlertProps as SharedAlertProps } from '../../components/Alert';
 import type { PaginationProps as SharedPaginationProps } from '../../components/Pagination';
+import type { CounterProps as SharedCounterProps } from '../../components/Counter';
 import type { TableProps as SharedTableProps } from '../../components/Table/table';
 import type {
     TableCellNode as SharedTableCellNode,
@@ -129,6 +130,7 @@ export interface CarouselItemProps extends Omit<SharedCarouselItemProps, 'childr
 export type AlertProps = SharedAlertProps;
 
 export type PaginationProps = SharedPaginationProps;
+export type CounterProps = SharedCounterProps;
 
 export type TableProps = SharedTableProps;
 export type TableCellNode = SharedTableCellNode;

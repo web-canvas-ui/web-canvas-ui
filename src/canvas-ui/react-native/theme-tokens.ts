@@ -17,6 +17,9 @@ export const nativeThemeTokens = {
         '--canvas-ui-button-background': '#1668dc',
         '--canvas-ui-button-color': '#ffffff',
         '--canvas-ui-button-pressed-background': '#1255b4',
+        '--canvas-ui-counter-button-background': '#1668dc',
+        '--canvas-ui-counter-button-color': '#ffffff',
+        '--canvas-ui-counter-button-pressed-background': '#1255b4',
         '--canvas-ui-carousel-arrow': '#ffffff',
         '--canvas-ui-carousel-active-dot': '#1668dc',
         '--canvas-ui-choice-active': '#1668dc',
@@ -92,6 +95,9 @@ export const nativeThemeTokens = {
         '--canvas-ui-alert-error-icon': '#ff7875',
         '--canvas-ui-button-background': '#1668dc',
         '--canvas-ui-button-pressed-background': '#1668dc',
+        '--canvas-ui-counter-button-background': '#1668dc',
+        '--canvas-ui-counter-button-color': '#ffffff',
+        '--canvas-ui-counter-button-pressed-background': '#1668dc',
         '--canvas-ui-carousel-active-dot': '#3c85ec',
         '--canvas-ui-choice-active': '#3c85ec',
         '--canvas-ui-choice-border': '#434343',
@@ -153,6 +159,8 @@ export const nativeThemeTokens = {
             light: {
                 '--canvas-ui-button-background': '#1668dc',
                 '--canvas-ui-button-pressed-background': '#1255b4',
+                '--canvas-ui-counter-button-background': '#1668dc',
+                '--canvas-ui-counter-button-pressed-background': '#1255b4',
                 '--canvas-ui-carousel-active-dot': '#1668dc',
                 '--canvas-ui-choice-active': '#1668dc',
                 '--canvas-ui-collapse-header-background': '#eff4fd',
@@ -171,6 +179,8 @@ export const nativeThemeTokens = {
             dark: {
                 '--canvas-ui-button-background': '#1668dc',
                 '--canvas-ui-button-pressed-background': '#1255b4',
+                '--canvas-ui-counter-button-background': '#1668dc',
+                '--canvas-ui-counter-button-pressed-background': '#1255b4',
                 '--canvas-ui-carousel-active-dot': '#3c85ec',
                 '--canvas-ui-choice-active': '#3c85ec',
                 '--canvas-ui-collapse-header-background': '#243145',
@@ -191,6 +201,8 @@ export const nativeThemeTokens = {
             light: {
                 '--canvas-ui-button-background': '#389e0d',
                 '--canvas-ui-button-pressed-background': '#2e820b',
+                '--canvas-ui-counter-button-background': '#389e0d',
+                '--canvas-ui-counter-button-pressed-background': '#2e820b',
                 '--canvas-ui-carousel-active-dot': '#389e0d',
                 '--canvas-ui-choice-active': '#389e0d',
                 '--canvas-ui-collapse-header-background': '#f1f8ee',
@@ -209,6 +221,8 @@ export const nativeThemeTokens = {
             dark: {
                 '--canvas-ui-button-background': '#389e0d',
                 '--canvas-ui-button-pressed-background': '#2e820b',
+                '--canvas-ui-counter-button-background': '#389e0d',
+                '--canvas-ui-counter-button-pressed-background': '#2e820b',
                 '--canvas-ui-carousel-active-dot': '#4edd12',
                 '--canvas-ui-choice-active': '#4edd12',
                 '--canvas-ui-collapse-header-background': '#273630',
@@ -229,6 +243,8 @@ export const nativeThemeTokens = {
             light: {
                 '--canvas-ui-button-background': '#722ed1',
                 '--canvas-ui-button-pressed-background': '#5d26ab',
+                '--canvas-ui-counter-button-background': '#722ed1',
+                '--canvas-ui-counter-button-pressed-background': '#5d26ab',
                 '--canvas-ui-carousel-active-dot': '#722ed1',
                 '--canvas-ui-choice-active': '#722ed1',
                 '--canvas-ui-collapse-header-background': '#f5f0fc',
@@ -247,6 +263,8 @@ export const nativeThemeTokens = {
             dark: {
                 '--canvas-ui-button-background': '#722ed1',
                 '--canvas-ui-button-pressed-background': '#5d26ab',
+                '--canvas-ui-counter-button-background': '#722ed1',
+                '--canvas-ui-counter-button-pressed-background': '#5d26ab',
                 '--canvas-ui-carousel-active-dot': '#8e58da',
                 '--canvas-ui-choice-active': '#8e58da',
                 '--canvas-ui-collapse-header-background': '#2d2b44',
@@ -267,6 +285,8 @@ export const nativeThemeTokens = {
             light: {
                 '--canvas-ui-button-background': '#d46b08',
                 '--canvas-ui-button-pressed-background': '#ae5807',
+                '--canvas-ui-counter-button-background': '#d46b08',
+                '--canvas-ui-counter-button-pressed-background': '#ae5807',
                 '--canvas-ui-carousel-active-dot': '#d46b08',
                 '--canvas-ui-choice-active': '#d46b08',
                 '--canvas-ui-collapse-header-background': '#fcf5ee',
@@ -285,6 +305,8 @@ export const nativeThemeTokens = {
             dark: {
                 '--canvas-ui-button-background': '#d46b08',
                 '--canvas-ui-button-pressed-background': '#ae5807',
+                '--canvas-ui-counter-button-background': '#d46b08',
+                '--canvas-ui-counter-button-pressed-background': '#ae5807',
                 '--canvas-ui-carousel-active-dot': '#f7881f',
                 '--canvas-ui-choice-active': '#f7881f',
                 '--canvas-ui-collapse-header-background': '#363130',
@@ -305,6 +327,8 @@ export const nativeThemeTokens = {
             light: {
                 '--canvas-ui-button-background': '#cf1322',
                 '--canvas-ui-button-pressed-background': '#aa101c',
+                '--canvas-ui-counter-button-background': '#cf1322',
+                '--canvas-ui-counter-button-pressed-background': '#aa101c',
                 '--canvas-ui-carousel-active-dot': '#cf1322',
                 '--canvas-ui-choice-active': '#cf1322',
                 '--canvas-ui-collapse-header-background': '#fceef0',
@@ -323,6 +347,8 @@ export const nativeThemeTokens = {
             dark: {
                 '--canvas-ui-button-background': '#cf1322',
                 '--canvas-ui-button-pressed-background': '#aa101c',
+                '--canvas-ui-counter-button-background': '#cf1322',
+                '--canvas-ui-counter-button-pressed-background': '#aa101c',
                 '--canvas-ui-carousel-active-dot': '#ec2f3e',
                 '--canvas-ui-choice-active': '#ec2f3e',
                 '--canvas-ui-collapse-header-background': '#362932',

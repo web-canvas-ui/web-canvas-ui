@@ -28,6 +28,7 @@
   zh: 表单与输入
   items:
       - { name: Button, page: button }
+      - { name: Counter, page: counter }
       - { name: DatePicker, page: date-picker }
       - { name: Dropdown, page: dropdown }
       - { name: Form, page: form }

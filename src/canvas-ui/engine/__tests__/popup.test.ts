@@ -158,6 +158,28 @@ describe('Tooltip and Popover', () => {
         engine.destroy();
     });
 
+    it('supports click-triggered tooltips and closes them on outside clicks', () => {
+        const { engine, pointer, click } = setup();
+        const onOpenChange = vi.fn();
+        engine.update([
+            node(
+                'tooltip',
+                { x: 20, y: 80, text: 'Helpful text', trigger: 'click', onOpenChange },
+                [node('button', { width: 100, height: 30, text: 'Help' })],
+            ),
+        ]);
+        const tooltip = engine.scene.children[0];
+        engine.pointerMove(pointer(30, 90));
+        expect(tooltip.props._popupOpen).toBe(false);
+        click(30, 90);
+        expect(tooltip.props._popupOpen).toBe(true);
+        expect(onOpenChange).toHaveBeenLastCalledWith(true);
+        click(300, 200);
+        expect(tooltip.props._popupOpen).toBe(false);
+        expect(onOpenChange).toHaveBeenLastCalledWith(false);
+        engine.destroy();
+    });
+
     it('opens on click, escapes a ScrollView clip, and routes clicks to its contents', () => {
         const { engine, click, layouts } = setup();
         const onClick = vi.fn();
@@ -353,6 +375,11 @@ describe('Tooltip and Popover', () => {
                     node('button'),
                     node('popoverContent', { width: 100, height: 50 }),
                 ]),
+            ]),
+        ).toThrow('trigger');
+        expect(() =>
+            engine.update([
+                node('tooltip', { text: 'Hint', trigger: 'invalid' }, [node('button')]),
             ]),
         ).toThrow('trigger');
         engine.destroy();

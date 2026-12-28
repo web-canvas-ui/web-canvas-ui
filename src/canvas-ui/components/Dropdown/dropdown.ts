@@ -116,12 +116,15 @@ export function drawDropdownOptions(
         props._hoverOption !== undefined && props._hoverOption >= 0
             ? props._hoverOption
             : props._activeOption;
+    const selectedOption = metrics.options.findIndex(
+        (option) => option.value === String(props.value ?? ''),
+    );
     metrics.options.slice(start, end).forEach((option, offset) => {
         const index = start + offset;
         const y = top + height * index - metrics.scroll;
         context.fillStyle = themeColor(context, '--canvas-ui-dropdown-option-background', '#fff');
         context.fillRect(0, y, width, height);
-        if (index === highlightedOption) {
+        if (index === selectedOption || index === highlightedOption) {
             context.fillStyle = 'rgba(22, 119, 255, 0.1)';
             context.fillRect(0, y, width, height);
         }

@@ -746,6 +746,14 @@ export class Pagination extends CanvasNodeDirective {
   }
 }
 
+@Directive({ selector: 'canvas-counter', standalone: true })
+export class Counter extends CanvasNodeDirective {
+  readonly kind = 'counter';
+  constructor(elementRef: ElementRef<HTMLElement>) {
+    super(elementRef);
+  }
+}
+
 @Directive({ selector: 'canvas-scroll-view', standalone: true })
 export class ScrollView extends CanvasNodeDirective {
   readonly kind = 'scrollView';

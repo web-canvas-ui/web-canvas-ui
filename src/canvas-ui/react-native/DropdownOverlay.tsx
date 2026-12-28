@@ -230,7 +230,9 @@ export function DropdownOverlay({
                                         paddingHorizontal: 8,
                                         justifyContent: 'center',
                                         backgroundColor:
-                                            active === index ? '#1677ff1a' : 'transparent',
+                                            active === index || value === option.value
+                                                ? '#1677ff1a'
+                                                : 'transparent',
                                     }}
                                 >
                                     <Text

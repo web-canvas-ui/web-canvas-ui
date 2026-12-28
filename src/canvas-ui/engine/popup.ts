@@ -1,6 +1,6 @@
 import { number } from '../components/draw-utils';
 import { popupPosition } from '../components/Popup/placement';
-import type { PopupPlacement } from '../components/Popup/popup';
+import type { PopoverTrigger, PopupPlacement } from '../components/Popup/popup';
 import { sceneNodesByType, type SceneNode } from '../scene';
 import type { CanvasEventTarget, Transform } from '../types';
 import {
@@ -114,6 +114,11 @@ function popupKey(node: SceneNode): string | null {
     return typeof node.props._popupStateKey === 'string' ? node.props._popupStateKey : null;
 }
 
+function popupTrigger(node: SceneNode): PopoverTrigger {
+    if (node.type === 'tooltip') return node.props.trigger === 'click' ? 'click' : 'hover';
+    return node.props.trigger === 'hover' ? 'hover' : 'click';
+}
+
 export function setPopupOpen(
     core: EngineCore,
     state: EngineState,
@@ -196,15 +201,11 @@ export function popupFocusChange(
             if (focused) {
                 state.popupFocus.add(key);
                 clearCloseTimer(state, key);
-                if (
-                    !state.restoringPopupFocus &&
-                    (node.type === 'tooltip' || node.props.trigger === 'hover')
-                )
+                if (!state.restoringPopupFocus && popupTrigger(node) === 'hover')
                     setPopupOpen(core, state, node, true);
             } else {
                 state.popupFocus.delete(key);
-                if (node.type === 'tooltip' || node.props.trigger === 'hover')
-                    scheduleClose(core, state, node);
+                if (popupTrigger(node) === 'hover') scheduleClose(core, state, node);
             }
         }
         node = popupForNode(node);
@@ -267,14 +268,13 @@ export function popupPointerMove(
     for (const key of state.hoveredPopups) {
         if (next.has(key)) continue;
         const previous = popupByKey(core, key);
-        if (previous && (previous.type === 'tooltip' || previous.props.trigger === 'hover'))
-            scheduleClose(core, state, previous);
+        if (previous && popupTrigger(previous) === 'hover') scheduleClose(core, state, previous);
     }
     const previous = new Set(state.hoveredPopups);
     state.hoveredPopups.clear();
     for (const [key, node] of next) {
         state.hoveredPopups.add(key);
-        if (node.type === 'tooltip' || node.props.trigger === 'hover') {
+        if (popupTrigger(node) === 'hover') {
             clearCloseTimer(state, key);
             if (!previous.has(key)) setPopupOpen(core, state, node, true);
         }
@@ -284,8 +284,7 @@ export function popupPointerMove(
 export function popupPointerLeave(core: EngineCore, state: EngineState): void {
     for (const key of state.hoveredPopups) {
         const previous = popupByKey(core, key);
-        if (previous && (previous.type === 'tooltip' || previous.props.trigger === 'hover'))
-            scheduleClose(core, state, previous);
+        if (previous && popupTrigger(previous) === 'hover') scheduleClose(core, state, previous);
     }
     state.hoveredPopups.clear();
 }
@@ -307,8 +306,8 @@ export function popupPointerDown(
             setPopupOpen(core, state, node, false);
     }
     if (
-        selected?.type === 'popover' &&
-        selected.props.trigger !== 'hover' &&
+        selected &&
+        popupTrigger(selected) === 'click' &&
         selected.children[0]?.props.disabled !== true &&
         (!hit ||
             hit.node === selected.children[0] ||

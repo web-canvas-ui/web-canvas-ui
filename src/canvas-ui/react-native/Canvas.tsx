@@ -78,6 +78,7 @@ import {
     reconcileNativePagination,
     type NativePaginationState,
 } from './pagination';
+import { expandNativeCounter, reconcileNativeCounter, type NativeCounterState } from './counter';
 import {
     createNativeCanvasFrame,
     hitTestNativeButton,
@@ -319,6 +320,9 @@ fn fragmentMain(input: VertexOutput) -> @location(0) vec4f {
     let localDx = dpdx(input.localPosition);
     let localDy = dpdy(input.localPosition);
     let coverage = select(1.0, 1.0 - smoothstep(-edge, edge, shapeDistance), input.radius > 0.0);
+    if (input.glassEffect == -2000.0 || input.glassEffect == -2001.0) {
+        return vec4f(input.color.rgb, input.color.a * coverage);
+    }
     if (input.glassEffect <= -1000.0) {
         let progress = clamp(-input.glassEffect - 1000.0, 0.0, 1.0);
         let stroke = input.radius;
@@ -817,7 +821,8 @@ const NativeTextOverlay = React.memo(
                     top: layer.y,
                     width: layer.width,
                     height: layer.height,
-                    justifyContent: layer.button ? 'center' : 'flex-start',
+                    justifyContent:
+                        layer.button || layer.centerVertically ? 'center' : 'flex-start',
                     overflow: layer.accessibilityHidden ? 'hidden' : 'visible',
                     ...layerTransform(layer),
                 }}
@@ -1109,6 +1114,9 @@ function CanvasImpl({
     const [paginationStates, setPaginationStates] = useState<
         ReadonlyMap<string, NativePaginationState>
     >(() => new Map());
+    const [counterStates, setCounterStates] = useState<ReadonlyMap<string, NativeCounterState>>(
+        () => new Map(),
+    );
     const [compositeStates, setCompositeStates] = useState<ReadonlyMap<string, CompositeState>>(
         new Map(),
     );
@@ -1228,13 +1236,19 @@ function CanvasImpl({
     useEffect(() => {
         setPaginationStates((previous) => reconcileNativePagination(compiled, previous));
     }, [compiled]);
+    useEffect(() => {
+        setCounterStates((previous) => reconcileNativeCounter(compiled, previous));
+    }, [compiled]);
     const updatePagination = useCallback((key: string, value: NativePaginationState) => {
         setPaginationStates((previous) => new Map(previous).set(key, value));
     }, []);
     const nodes = useMemo(() => {
-        const expanded = expandNativePagination(compiled, paginationStates, updatePagination);
+        const withPagination = expandNativePagination(compiled, paginationStates, updatePagination);
+        const expanded = expandNativeCounter(withPagination, counterStates, (key, value) =>
+            setCounterStates((previous) => new Map(previous).set(key, value)),
+        );
         return theme ? applyNativeTheme(expanded, theme) : expanded;
-    }, [compiled, theme, paginationStates, updatePagination]);
+    }, [compiled, theme, paginationStates, updatePagination, counterStates]);
     useEffect(() => {
         const measured = nodes.map((node) => {
             const size = mediaSizes[node.key];
@@ -1950,7 +1964,10 @@ function CanvasImpl({
                 popover.onPointerLeave();
             }}
             onPointerUp={(event) => {
-                if (!dialog) popover.onPointerUp(event, rootRef.current);
+                if (!dialog) {
+                    tooltip.onPointerUp(event, rootRef.current);
+                    popover.onPointerUp(event, rootRef.current);
+                }
             }}
             onStartShouldSetResponderCapture={(event) => {
                 if (Platform.OS !== 'web') formTouch?.inside(event.nativeEvent, formFocus);
@@ -2948,8 +2965,8 @@ function NativePopoverOverlay({
                 top: position.y,
                 width: item.width,
                 height: item.height,
-                backgroundColor: palette['--canvas-ui-popover-background'],
-                borderColor: palette['--canvas-ui-popover-border'],
+                backgroundColor: item.backgroundColor ?? palette['--canvas-ui-popover-background'],
+                borderColor: item.borderColor ?? palette['--canvas-ui-popover-border'],
                 borderWidth: 1,
                 borderRadius: 6,
                 overflow: 'hidden',
@@ -2979,6 +2996,15 @@ function NativeDialogOverlay({
     const { node, x, y, width, height, bodyWidth, bodyHeight } = dialog;
     const palette = nativePalette(nativeThemeFromClassName(className));
     const props = node.props;
+    const headerHeight = props.title == null ? 0 : 56;
+    const dialogBackground =
+        typeof props.backgroundColor === 'string'
+            ? props.backgroundColor
+            : palette['--canvas-ui-dialog-background'];
+    const dialogBorder =
+        typeof props.borderColor === 'string'
+            ? props.borderColor
+            : palette['--canvas-ui-dialog-border'];
     const onCancel =
         typeof props.onCancel === 'function' ? (props.onCancel as () => void) : undefined;
     const onConfirm =
@@ -3080,50 +3106,56 @@ function NativeDialogOverlay({
                 <View
                     role="dialog"
                     aria-modal
-                    aria-label={String(props.title ?? 'Confirm')}
+                    aria-label={props.title == null ? 'Dialog' : String(props.title)}
                     style={{
                         position: 'absolute',
                         left: x,
                         top: y,
                         width,
                         height,
-                        backgroundColor: palette['--canvas-ui-dialog-background'],
+                        backgroundColor: dialogBackground,
+                        borderColor: dialogBorder,
+                        borderWidth: 1,
                         borderRadius: 8,
                         overflow: 'hidden',
                     }}
                 >
-                    <NativeText
-                        numberOfLines={1}
-                        style={{
-                            position: 'absolute',
-                            left: 24,
-                            top: 0,
-                            width: Math.max(0, width - 48),
-                            height: 56,
-                            lineHeight: 56,
-                            color: palette['--canvas-ui-text-color'],
-                            fontSize: 16,
-                            fontWeight: '600',
-                        }}
-                    >
-                        {String(props.title ?? 'Confirm')}
-                    </NativeText>
-                    <View
-                        style={{
-                            position: 'absolute',
-                            left: 0,
-                            right: 0,
-                            top: 56,
-                            height: 1,
-                            backgroundColor: palette['--canvas-ui-dropdown-border'],
-                        }}
-                    />
+                    {props.title != null ? (
+                        <>
+                            <NativeText
+                                numberOfLines={1}
+                                style={{
+                                    position: 'absolute',
+                                    left: 24,
+                                    top: 0,
+                                    width: Math.max(0, width - 48),
+                                    height: 56,
+                                    lineHeight: 56,
+                                    color: palette['--canvas-ui-text-color'],
+                                    fontSize: 16,
+                                    fontWeight: '600',
+                                }}
+                            >
+                                {String(props.title)}
+                            </NativeText>
+                            <View
+                                style={{
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: 56,
+                                    height: 1,
+                                    backgroundColor: dialogBorder,
+                                }}
+                            />
+                        </>
+                    ) : null}
                     {bodyWidth > 0 && bodyHeight > 0 ? (
                         <View
                             style={{
                                 position: 'absolute',
                                 left: 12,
-                                top: 56,
+                                top: headerHeight,
                                 width: bodyWidth,
                                 height: bodyHeight,
                                 overflow: 'hidden',
@@ -3143,63 +3175,75 @@ function NativeDialogOverlay({
                             </CanvasImpl>
                         </View>
                     ) : null}
-                    <View
-                        style={{
-                            position: 'absolute',
-                            left: 0,
-                            right: 0,
-                            top: height - 56,
-                            height: 1,
-                            backgroundColor: palette['--canvas-ui-dropdown-border'],
-                        }}
-                    />
-                    {[
-                        {
-                            label: String(props.cancelText ?? 'Cancel'),
-                            action: () => cancelNativeDialog(props, false),
-                            right: 116,
-                        },
-                        { label: String(props.confirmText ?? 'OK'), action: onConfirm, right: 24 },
-                    ].map(({ label, action, right }) => (
-                        <Pressable
-                            key={right}
-                            accessibilityRole="button"
-                            accessibilityLabel={label}
-                            onPress={action}
-                            style={{
-                                position: 'absolute',
-                                right,
-                                bottom: 12,
-                                width: 80,
-                                height: 32,
-                                borderRadius: 6,
-                                borderWidth: 1,
-                                borderColor:
-                                    right === 24
-                                        ? palette['--canvas-ui-button-background']
-                                        : palette['--canvas-ui-dropdown-border'],
-                                backgroundColor:
-                                    right === 24
-                                        ? palette['--canvas-ui-button-background']
-                                        : palette['--canvas-ui-dialog-background'],
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <NativeText
-                                numberOfLines={1}
+                    {props.footer !== null ? (
+                        <>
+                            <View
                                 style={{
-                                    color:
-                                        right === 24
-                                            ? palette['--canvas-ui-button-color']
-                                            : palette['--canvas-ui-text-color'],
-                                    fontSize: 14,
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: height - 56,
+                                    height: 1,
+                                    backgroundColor: dialogBorder,
                                 }}
-                            >
-                                {label}
-                            </NativeText>
-                        </Pressable>
-                    ))}
+                            />
+                            {[
+                                ...(props.hideCancelButton === true
+                                    ? []
+                                    : [
+                                          {
+                                              label: String(props.cancelText ?? 'Cancel'),
+                                              action: () => cancelNativeDialog(props, false),
+                                              right: 116,
+                                          },
+                                      ]),
+                                {
+                                    label: String(props.confirmText ?? 'OK'),
+                                    action: onConfirm,
+                                    right: 24,
+                                },
+                            ].map(({ label, action, right }) => (
+                                <Pressable
+                                    key={right}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={label}
+                                    onPress={action}
+                                    style={{
+                                        position: 'absolute',
+                                        right,
+                                        bottom: 12,
+                                        width: 80,
+                                        height: 32,
+                                        borderRadius: 6,
+                                        borderWidth: 1,
+                                        borderColor:
+                                            right === 24
+                                                ? palette['--canvas-ui-button-background']
+                                                : palette['--canvas-ui-dropdown-border'],
+                                        backgroundColor:
+                                            right === 24
+                                                ? palette['--canvas-ui-button-background']
+                                                : palette['--canvas-ui-dialog-background'],
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    <NativeText
+                                        numberOfLines={1}
+                                        style={{
+                                            color:
+                                                right === 24
+                                                    ? palette['--canvas-ui-button-color']
+                                                    : palette['--canvas-ui-text-color'],
+                                            fontSize: 14,
+                                        }}
+                                    >
+                                        {label}
+                                    </NativeText>
+                                </Pressable>
+                            ))}
+                        </>
+                    ) : null}
                 </View>
             </View>
         </View>

@@ -52,6 +52,7 @@ export type NativeCanvasKind =
     | 'carouselItem'
     | 'progress'
     | 'pagination'
+    | 'counter'
     | 'table'
     | 'menu'
     | 'dialog'
@@ -138,6 +139,7 @@ export interface NativeTextLayer extends NativeTransformed {
     fontWeight: 'normal' | 'bold' | '600';
     textDecoration?: TextProps['textDecoration'];
     button: boolean;
+    centerVertically?: boolean;
     numberOfLines?: number;
     lineHeight?: number;
     textOffsetY?: number;
@@ -562,6 +564,210 @@ function colorToRgba(color: string): [number, number, number, number] {
     );
 }
 
+type NativeGradientStop = {
+    offset: number;
+    color: [number, number, number, number];
+};
+
+interface NativeRectGradient {
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+    width: number;
+    height: number;
+    stops: NativeGradientStop[];
+}
+
+interface NativeConicGradient {
+    stops: NativeGradientStop[];
+}
+
+interface NativeRadialGradient {
+    stops: NativeGradientStop[];
+}
+
+function nativeRectGradient(
+    value: unknown,
+    width: number,
+    height: number,
+): NativeRectGradient | undefined {
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('type' in value) ||
+        value.type !== 'linear'
+    )
+        return undefined;
+    if (!('stops' in value) || !Array.isArray(value.stops) || value.stops.length === 0)
+        throw new TypeError('Rect gradients require at least one color stop.');
+
+    const hasFrom = 'from' in value;
+    const hasTo = 'to' in value;
+    let from: { x: number; y: number };
+    let to: { x: number; y: number };
+    if (hasFrom || hasTo) {
+        if (
+            !hasFrom ||
+            !hasTo ||
+            !isNativeGradientPoint(value.from) ||
+            !isNativeGradientPoint(value.to)
+        )
+            throw new TypeError(
+                'Rect gradient from and to points must use coordinates from 0 to 1.',
+            );
+        from = value.from;
+        to = value.to;
+    } else {
+        const direction = 'direction' in value ? value.direction : undefined;
+        if (
+            direction !== undefined &&
+            direction !== 'vertical' &&
+            direction !== 'horizontal' &&
+            direction !== 'diagonal'
+        )
+            throw new TypeError(
+                'Rect gradient direction must be vertical, horizontal, or diagonal.',
+            );
+        from = { x: 0, y: 0 };
+        to =
+            direction === 'horizontal'
+                ? { x: 1, y: 0 }
+                : direction === 'diagonal'
+                  ? { x: 1, y: 1 }
+                  : { x: 0, y: 1 };
+    }
+    if (from.x === to.x && from.y === to.y)
+        throw new TypeError('Rect gradient from and to points must be different.');
+
+    const stops = value.stops.map((stop: unknown) => {
+        if (
+            typeof stop !== 'object' ||
+            stop === null ||
+            !('offset' in stop) ||
+            typeof stop.offset !== 'number' ||
+            !Number.isFinite(stop.offset) ||
+            stop.offset < 0 ||
+            stop.offset > 1 ||
+            !('color' in stop) ||
+            typeof stop.color !== 'string'
+        )
+            throw new TypeError('Rect gradient stops require a color and an offset from 0 to 1.');
+        return { offset: stop.offset, color: colorToRgba(stop.color) };
+    });
+    stops.sort((a, b) => a.offset - b.offset);
+    return { from, to, width, height, stops };
+}
+
+function nativeConicGradient(value: unknown): NativeConicGradient | undefined {
+    if (typeof value !== 'object' || value === null || !('type' in value) || value.type !== 'conic')
+        return undefined;
+    if (!('stops' in value) || !Array.isArray(value.stops) || value.stops.length === 0)
+        throw new TypeError('Circle conic gradients require at least one color stop.');
+    const stops = value.stops.map((stop: unknown) => {
+        if (
+            typeof stop !== 'object' ||
+            stop === null ||
+            !('offset' in stop) ||
+            typeof stop.offset !== 'number' ||
+            !Number.isFinite(stop.offset) ||
+            stop.offset < 0 ||
+            stop.offset > 1 ||
+            !('color' in stop) ||
+            typeof stop.color !== 'string'
+        )
+            throw new TypeError('Circle gradient stops require a color and an offset from 0 to 1.');
+        return { offset: stop.offset, color: colorToRgba(stop.color) };
+    });
+    stops.sort((a, b) => a.offset - b.offset);
+    return { stops };
+}
+
+function nativeRadialGradient(value: unknown): NativeRadialGradient | undefined {
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('type' in value) ||
+        value.type !== 'radial'
+    )
+        return undefined;
+    if (!('stops' in value) || !Array.isArray(value.stops) || value.stops.length === 0)
+        throw new TypeError('Circle radial gradients require at least one color stop.');
+    const stops = value.stops.map((stop: unknown) => {
+        if (
+            typeof stop !== 'object' ||
+            stop === null ||
+            !('offset' in stop) ||
+            typeof stop.offset !== 'number' ||
+            !Number.isFinite(stop.offset) ||
+            stop.offset < 0 ||
+            stop.offset > 1 ||
+            !('color' in stop) ||
+            typeof stop.color !== 'string'
+        )
+            throw new TypeError('Circle gradient stops require a color and an offset from 0 to 1.');
+        return { offset: stop.offset, color: colorToRgba(stop.color) };
+    });
+    stops.sort((a, b) => a.offset - b.offset);
+    return { stops };
+}
+
+function isNativeGradientPoint(value: unknown): value is { x: number; y: number } {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'x' in value &&
+        typeof value.x === 'number' &&
+        Number.isFinite(value.x) &&
+        value.x >= 0 &&
+        value.x <= 1 &&
+        'y' in value &&
+        typeof value.y === 'number' &&
+        Number.isFinite(value.y) &&
+        value.y >= 0 &&
+        value.y <= 1
+    );
+}
+
+function nativeRectGradientColor(
+    gradient: NativeRectGradient,
+    x: number,
+    y: number,
+): [number, number, number, number] {
+    const fromX = gradient.from.x * gradient.width;
+    const fromY = gradient.from.y * gradient.height;
+    const dx = (gradient.to.x - gradient.from.x) * gradient.width;
+    const dy = (gradient.to.y - gradient.from.y) * gradient.height;
+    const lengthSquared = dx * dx + dy * dy;
+    const pointX = x * gradient.width;
+    const pointY = y * gradient.height;
+    const position = Math.max(
+        0,
+        Math.min(1, ((pointX - fromX) * dx + (pointY - fromY) * dy) / lengthSquared),
+    );
+    return nativeGradientColorAt(gradient.stops, position);
+}
+
+function nativeGradientColorAt(
+    stops: NativeGradientStop[],
+    position: number,
+): [number, number, number, number] {
+    const first = stops[0];
+    if (position <= first.offset) return first.color;
+    for (let index = 1; index < stops.length; index++) {
+        const stop = stops[index];
+        if (position > stop.offset) continue;
+        const previous = stops[index - 1];
+        if (position === stop.offset) {
+            while (index + 1 < stops.length && stops[index + 1].offset === position) index++;
+            return stops[index].color;
+        }
+        const ratio = (position - previous.offset) / (stop.offset - previous.offset);
+        return previous.color.map(
+            (channel, channelIndex) => channel + (stop.color[channelIndex] - channel) * ratio,
+        ) as [number, number, number, number];
+    }
+    return stops[stops.length - 1].color;
+}
+
 function glassTrackColor(color: string): [number, number, number, number] {
     const rgba = colorToRgba(color);
     rgba[3] *= GLASS_ACTIVE_TRACK_OPACITY;
@@ -672,6 +878,7 @@ function createTextLayer(
                   ? 'center'
                   : 'left',
         fontWeight: props.fontWeight === 'bold' ? 'bold' : glassButton ? '600' : 'normal',
+        ...(props._counterValue === true ? { centerVertically: true } : {}),
         ...(node.type === 'text' &&
         (props.textDecoration === 'none' ||
             props.textDecoration === 'underline' ||
@@ -688,11 +895,13 @@ function createTextLayer(
             lines !== undefined && lines > 0 ? Math.max(1, Math.round(lines)) : undefined,
         lineHeight: textLineHeight,
         textOffsetY:
-            typeof props._textOffsetY === 'number' && Number.isFinite(props._textOffsetY)
-                ? props._textOffsetY
-                : textLineHeight === undefined
-                  ? undefined
-                  : -(textLineHeight - fontSize) / 2,
+            props._counterValue === true
+                ? 0
+                : typeof props._textOffsetY === 'number' && Number.isFinite(props._textOffsetY)
+                  ? props._textOffsetY
+                  : textLineHeight === undefined
+                    ? undefined
+                    : -(textLineHeight - fontSize) / 2,
         ...(node.type === 'text' &&
         (baseline === 'top' ||
             baseline === 'hanging' ||
@@ -721,6 +930,7 @@ function appendRoundedRect(
     angle = 0,
     strokeWidth = 0,
     antialias?: 'rounded' | { left: number; right: number },
+    gradient?: NativeRectGradient,
 ): void {
     if (width <= 0 || height <= 0 || clipWidth <= 0) return;
 
@@ -747,10 +957,13 @@ function appendRoundedRect(
     for (const [px, py, localX, localY] of vertices) {
         const scaledX = centerX + (px - centerX) * cos - (py - centerY) * sin;
         const scaledY = centerY + (py - centerY) * cos + (px - centerX) * sin;
+        const vertexColor = gradient
+            ? nativeRectGradientColor(gradient, localX / width, localY / height)
+            : color;
         output.push(
             (scaledX / canvasWidth) * 2 - 1,
             1 - (scaledY / canvasHeight) * 2,
-            ...color,
+            ...vertexColor,
             localX * pressScale,
             localY * pressScale,
             width * pressScale,
@@ -758,6 +971,120 @@ function appendRoundedRect(
             antialias && antialias !== 'rounded' ? -1 : clampedRadius * pressScale,
             glassEffect ? 1 : strokeWidth > 0 ? -strokeWidth : 0,
         );
+    }
+}
+
+const CONIC_GRADIENT_SEGMENTS = 256;
+const CONIC_GRADIENT_EFFECT = -2000;
+const RADIAL_GRADIENT_SEGMENTS = 64;
+const RADIAL_GRADIENT_EFFECT = -2001;
+
+function appendConicCircle(
+    output: number[],
+    x: number,
+    y: number,
+    radius: number,
+    gradient: NativeConicGradient,
+    canvasWidth: number,
+    canvasHeight: number,
+): void {
+    if (radius <= 0) return;
+    const size = radius * 2;
+    const appendVertex = (
+        localX: number,
+        localY: number,
+        color: [number, number, number, number],
+    ) => {
+        output.push(
+            ((x - radius + localX) / canvasWidth) * 2 - 1,
+            1 - ((y - radius + localY) / canvasHeight) * 2,
+            ...color,
+            localX,
+            localY,
+            size,
+            size,
+            radius,
+            CONIC_GRADIENT_EFFECT,
+        );
+    };
+    const angleStep = (2 * Math.PI) / CONIC_GRADIENT_SEGMENTS;
+    for (let index = 0; index < CONIC_GRADIENT_SEGMENTS; index++) {
+        const startAngle = -Math.PI / 2 + index * angleStep;
+        const endAngle = startAngle + angleStep;
+        const startOffset = index / CONIC_GRADIENT_SEGMENTS;
+        const endOffset = (index + 1) / CONIC_GRADIENT_SEGMENTS;
+        const middleOffset = (startOffset + endOffset) / 2;
+        appendVertex(radius, radius, nativeGradientColorAt(gradient.stops, middleOffset));
+        appendVertex(
+            radius + radius * Math.cos(startAngle),
+            radius + radius * Math.sin(startAngle),
+            nativeGradientColorAt(gradient.stops, startOffset),
+        );
+        appendVertex(
+            radius + radius * Math.cos(endAngle),
+            radius + radius * Math.sin(endAngle),
+            nativeGradientColorAt(gradient.stops, endOffset),
+        );
+    }
+}
+
+function appendRadialCircle(
+    output: number[],
+    x: number,
+    y: number,
+    radius: number,
+    gradient: NativeRadialGradient,
+    canvasWidth: number,
+    canvasHeight: number,
+): void {
+    if (radius <= 0) return;
+    const size = radius * 2;
+    const segmentPadding = 1 / Math.cos(Math.PI / RADIAL_GRADIENT_SEGMENTS);
+    const offsets = Array.from(new Set([0, ...gradient.stops.map((stop) => stop.offset), 1])).sort(
+        (a, b) => a - b,
+    );
+    const appendVertex = (
+        localX: number,
+        localY: number,
+        color: [number, number, number, number],
+    ) => {
+        output.push(
+            ((x - radius + localX) / canvasWidth) * 2 - 1,
+            1 - ((y - radius + localY) / canvasHeight) * 2,
+            ...color,
+            localX,
+            localY,
+            size,
+            size,
+            radius,
+            RADIAL_GRADIENT_EFFECT,
+        );
+    };
+    for (let ring = 1; ring < offsets.length; ring++) {
+        const innerOffset = offsets[ring - 1];
+        const outerOffset = offsets[ring];
+        const innerRadius = radius * innerOffset;
+        const outerRadius = outerOffset === 1 ? radius * segmentPadding : radius * outerOffset;
+        const innerColor = nativeGradientColorAt(gradient.stops, innerOffset);
+        const outerColor = nativeGradientColorAt(gradient.stops, outerOffset);
+        for (let segment = 0; segment < RADIAL_GRADIENT_SEGMENTS; segment++) {
+            const startAngle = (2 * Math.PI * segment) / RADIAL_GRADIENT_SEGMENTS;
+            const endAngle = (2 * Math.PI * (segment + 1)) / RADIAL_GRADIENT_SEGMENTS;
+            const innerStartX = radius + innerRadius * Math.cos(startAngle);
+            const innerStartY = radius + innerRadius * Math.sin(startAngle);
+            const outerStartX = radius + outerRadius * Math.cos(startAngle);
+            const outerStartY = radius + outerRadius * Math.sin(startAngle);
+            const outerEndX = radius + outerRadius * Math.cos(endAngle);
+            const outerEndY = radius + outerRadius * Math.sin(endAngle);
+            const innerEndX = radius + innerRadius * Math.cos(endAngle);
+            const innerEndY = radius + innerRadius * Math.sin(endAngle);
+            appendVertex(innerStartX, innerStartY, innerColor);
+            appendVertex(outerStartX, outerStartY, outerColor);
+            appendVertex(outerEndX, outerEndY, outerColor);
+            appendVertex(innerStartX, innerStartY, innerColor);
+            appendVertex(outerEndX, outerEndY, outerColor);
+            appendVertex(innerEndX, innerEndY, innerColor);
+        }
     }
 }
 
@@ -1119,6 +1446,9 @@ export function createNativeCanvasFrame(
         if (node.type === 'pagination') {
             throw new Error('React Native Pagination must be expanded before rendering.');
         }
+        if (node.type === 'counter') {
+            throw new Error('React Native Counter must be expanded before rendering.');
+        }
         if (node.type === 'alert') {
             validateAlert(props);
             const stateKey = node.stateKey ?? node.key;
@@ -1345,19 +1675,35 @@ export function createNativeCanvasFrame(
         }
         if (node.type === 'circle') {
             const radius = numberProp(props, 'radius', 10);
-            appendRoundedRect(
-                vertices,
-                x - radius,
-                y - radius,
-                radius * 2,
-                radius * 2,
-                radius,
-                colorToRgba(stringProp(props, 'color', '#e74c3c')),
-                canvasWidth,
-                canvasHeight,
-                false,
-                1,
-            );
+            const gradient = nativeConicGradient(props.color);
+            const radialGradient = nativeRadialGradient(props.color);
+            if (radialGradient) {
+                appendRadialCircle(
+                    vertices,
+                    x,
+                    y,
+                    radius,
+                    radialGradient,
+                    canvasWidth,
+                    canvasHeight,
+                );
+            } else if (gradient) {
+                appendConicCircle(vertices, x, y, radius, gradient, canvasWidth, canvasHeight);
+            } else {
+                appendRoundedRect(
+                    vertices,
+                    x - radius,
+                    y - radius,
+                    radius * 2,
+                    radius * 2,
+                    radius,
+                    colorToRgba(stringProp(props, 'color', '#e74c3c')),
+                    canvasWidth,
+                    canvasHeight,
+                    false,
+                    1,
+                );
+            }
             appendStroke(
                 vertices,
                 x - radius,
@@ -1947,6 +2293,8 @@ export function createNativeCanvasFrame(
             const buttonBackground = neutralPagination
                 ? nativeThemeTokens.base['--canvas-ui-dropdown-background']
                 : DEFAULT_BUTTON_COLOR;
+            const rectGradient =
+                node.type === 'rect' ? nativeRectGradient(props.color, width, height) : undefined;
             const color = glassButton
                 ? colorToRgba(
                       props.disabled === true ? '#ffffff12' : pressed ? '#ffffff50' : '#ffffff24',
@@ -1961,7 +2309,8 @@ export function createNativeCanvasFrame(
                               )
                             : stringProp(props, 'backgroundColor', buttonBackground),
                     )
-                  : colorToRgba(stringProp(props, 'color', DEFAULT_RECT_COLOR));
+                  : (rectGradient?.stops[0].color ??
+                    colorToRgba(stringProp(props, 'color', DEFAULT_RECT_COLOR)));
             const radius = numberProp(
                 props,
                 button ? 'borderRadius' : 'radius',
@@ -1980,6 +2329,11 @@ export function createNativeCanvasFrame(
                 canvasHeight,
                 glassButton || props._glass === true,
                 glassButton && pressed ? 0.975 : 1,
+                width,
+                0,
+                0,
+                undefined,
+                rectGradient,
             );
             if (glassButton || props._glass === true)
                 applyGlassOptions(vertices, glassStart, props);

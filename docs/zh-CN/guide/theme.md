@@ -12,21 +12,7 @@ title: '主题'
 @import '@web-canvas-ui/react/theme.css';
 ```
 
-上例使用 React 包；其他 Web 框架请将 `react` 替换为 `vue`、`svelte` 或 `angular`。修改 `theme.scss` 后运行 `npm run build:theme` 重新生成 CSS。编译后的 CSS 自定义属性与内置主题适用于各端，并提供 `.dark` 与 `[data-theme="dark"]` 深色主题。组件显式传入的颜色属性优先于主题变量。
-
-内置主色主题为蓝、绿、紫、橙、红，给 Canvas 外层容器添加对应 class 即可切换；可以与深色主题组合：
-
-```tsx
-<div className="theme-green">
-    <Canvas width={400} height={240}>
-        <Button>Green theme</Button>
-    </Canvas>
-</div>
-<p>--OR--</p>
-<Canvas width={400} height={240} className="theme-green">
-  <Button>Green theme</Button>
-</Canvas>
-```
+上例使用 React 包；其他 Web 框架请将 `react` 替换为 `vue`、`svelte` 或 `angular`。组件显式传入的颜色属性优先于主题变量。
 
 | 主题         | class          | 主色      |
 | ------------ | -------------- | --------- |
@@ -38,13 +24,14 @@ title: '主题'
 
 例如同时添加 `dark` 和 `theme-purple`，或添加 `data-theme="dark"` 与 `theme-purple`，即可使用紫色深色主题。所有主题的浅色/按压/深色强调色都根据对应主色由 Sass 统一派生，Collapse 标题栏的背景和边框也随主色变化。
 
-主题 class 或 `data-theme` 应设置在 Canvas 或其祖先元素上，而不是单个 Canvas 组件上。表单字段使用各控件自身的主题，FormItem 错误提示使用语义化错误颜色。视频控件在所有主题中保持中性色，以便在视频画面上清晰显示。
+主题 class 或 `data-theme` 应设置在 Canvas 或其祖先元素上，而不是单个 Canvas 组件上。
 
 | 组件                                        | CSS 自定义属性                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Alert                                       | `--canvas-ui-alert-color`、`--canvas-ui-alert-{info,success,warning,error}-{background,border,icon}`                                                                                                                                                                                                 |
 | Message                                     | Alert 颜色变量、`--canvas-ui-message-z-index`                                                                                                                                                                                                                                                        |
 | Button / Upload                             | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`、`--canvas-ui-button-pressed-background`                                                                                                                                                                    |
+| Counter                                     | `--canvas-ui-counter-button-background`、`--canvas-ui-counter-button-color`、`--canvas-ui-counter-button-pressed-background`                                                                                                                                                                         |
 | Carousel                                    | `--canvas-ui-carousel-arrow`、`--canvas-ui-carousel-dot`、`--canvas-ui-carousel-active-dot`                                                                                                                                                                                                          |
 | Radio / Checkbox                            | `--canvas-ui-choice-active`、`--canvas-ui-choice-border`、`--canvas-ui-choice-color`、`--canvas-ui-choice-disabled`、`--canvas-ui-choice-disabled-background`                                                                                                                                        |
 | Collapse                                    | `--canvas-ui-collapse-header-background`、`--canvas-ui-collapse-border`、`--canvas-ui-collapse-color`、`--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
@@ -61,12 +48,36 @@ title: '主题'
 | Tabs                                        | `--canvas-ui-tabs-background`、`--canvas-ui-tabs-color`、`--canvas-ui-tabs-active-color`、`--canvas-ui-tabs-indicator`、`--canvas-ui-tabs-disabled-color`                                                                                                                                            |
 | Video                                       | `--canvas-ui-video-controls-bar`、`--canvas-ui-video-controls-color`、`--canvas-ui-video-controls-track`                                                                                                                                                                                             |
 | ScrollView                                  | `--canvas-ui-scrollbar-track`、`--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
-{: .theme-properties }
+| {: .theme-properties }                      |
 
 共享 Canvas 渲染器中，GlassSlider 的已选轨道渐变取自 `--canvas-ui-slider-active`，
 GlassSwitch 的开启轨道渐变取自 `--canvas-ui-switch-on`；均从透明过渡到不透明，显式传入的
 `gradient` 优先于主题。默认主题色支持十六进制和 RGB，包括内置深色主题中的百分比 RGB 值。
 GlassTabs 使用 `--canvas-ui-text-color` 绘制标签，玻璃背景不自动应用主题色。
 
-自定义某个应用主题时，可在自己的 CSS 覆盖所需变量，例如 `.brand { --canvas-ui-button-background: #6d4aff; }`。Upload 的按钮复用按钮背景和文字变量，文件名及删除图标使用 `--canvas-ui-input-color`；只有传入 `borderColor` 时才绘制边框。
+## 使用 CSS 自定义属性
+
+先引入生成的主题 CSS，再通过 `:root` 为所有 Canvas 覆盖变量，或在指定 Canvas 的 class
+上覆盖变量。例如，以下样式只修改 Counter 按钮，不需要给 Counter 单独传颜色属性：
+
+```css
+/* 为未使用更具体主题 class 的 Canvas 全局覆盖按钮颜色 */
+:root {
+    --canvas-ui-button-background: #6d4aff;
+    --canvas-ui-button-color: #ffffff;
+}
+
+/* 也可以只覆盖指定 Canvas 中的 Counter 按钮 */
+.counter-theme {
+    --canvas-ui-counter-button-background: #6d4aff;
+    --canvas-ui-counter-button-color: #ffffff;
+    --canvas-ui-counter-button-pressed-background: #5438c7;
+}
+```
+
+```tsx
+<Canvas width={400} height={120} className="counter-theme">
+    <Counter x={24} y={24} value={3} />
+</Canvas>
+```
 {% endraw %}

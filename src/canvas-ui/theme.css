@@ -20,6 +20,9 @@
   --canvas-ui-button-color: #ffffff;
   --canvas-ui-button-border: #1668dc;
   --canvas-ui-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
+  --canvas-ui-counter-button-background: #1668dc;
+  --canvas-ui-counter-button-color: #ffffff;
+  --canvas-ui-counter-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
   --canvas-ui-carousel-arrow: #ffffff;
   --canvas-ui-carousel-dot: rgba(255, 255, 255, 0.65);
   --canvas-ui-carousel-active-dot: #1668dc;
@@ -115,6 +118,9 @@
   --canvas-ui-button-background: #1668dc;
   --canvas-ui-button-border: #1668dc;
   --canvas-ui-button-pressed-background: rgb(8.641426025%, 40.8503775725%, 86.4142602496%);
+  --canvas-ui-counter-button-background: #1668dc;
+  --canvas-ui-counter-button-color: #ffffff;
+  --canvas-ui-counter-button-pressed-background: rgb(8.641426025%, 40.8503775725%, 86.4142602496%);
   --canvas-ui-carousel-active-dot: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-choice-active: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-choice-border: #434343;
@@ -189,6 +195,8 @@
   --canvas-ui-button-background: #1668dc;
   --canvas-ui-button-border: #1668dc;
   --canvas-ui-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
+  --canvas-ui-counter-button-background: #1668dc;
+  --canvas-ui-counter-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
   --canvas-ui-carousel-active-dot: #1668dc;
   --canvas-ui-choice-active: #1668dc;
   --canvas-ui-collapse-header-background: rgb(93.6039215686%, 95.8549019608%, 99.0392156863%);
@@ -217,6 +225,8 @@
   --canvas-ui-button-background: #1668dc;
   --canvas-ui-button-border: #1668dc;
   --canvas-ui-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
+  --canvas-ui-counter-button-background: #1668dc;
+  --canvas-ui-counter-button-pressed-background: rgb(7.0745098039%, 33.4431372549%, 70.7450980392%);
   --canvas-ui-carousel-active-dot: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-choice-active: rgb(23.5650623886%, 52.0544482256%, 92.3565062389%);
   --canvas-ui-collapse-header-background: rgb(13.9215686275%, 19.2549019608%, 26.9803921569%);
@@ -242,6 +252,8 @@
   --canvas-ui-button-background: #389e0d;
   --canvas-ui-button-border: #389e0d;
   --canvas-ui-button-pressed-background: rgb(18.0078431373%, 50.8078431373%, 4.1803921569%);
+  --canvas-ui-counter-button-background: #389e0d;
+  --canvas-ui-counter-button-pressed-background: rgb(18.0078431373%, 50.8078431373%, 4.1803921569%);
   --canvas-ui-carousel-active-dot: #389e0d;
   --canvas-ui-choice-active: #389e0d;
   --canvas-ui-collapse-header-background: rgb(94.537254902%, 97.337254902%, 93.3568627451%);
@@ -270,6 +282,8 @@
   --canvas-ui-button-background: #389e0d;
   --canvas-ui-button-border: #389e0d;
   --canvas-ui-button-pressed-background: rgb(18.0078431373%, 50.8078431373%, 4.1803921569%);
+  --canvas-ui-counter-button-background: #389e0d;
+  --canvas-ui-counter-button-pressed-background: rgb(18.0078431373%, 50.8078431373%, 4.1803921569%);
   --canvas-ui-carousel-active-dot: rgb(30.6680426557%, 86.5276917785%, 7.1193670451%);
   --canvas-ui-choice-active: rgb(30.6680426557%, 86.5276917785%, 7.1193670451%);
   --canvas-ui-collapse-header-background: rgb(15.2549019608%, 21.3725490196%, 18.862745098%);
@@ -295,6 +309,8 @@
   --canvas-ui-button-background: #722ed1;
   --canvas-ui-button-border: #722ed1;
   --canvas-ui-button-pressed-background: rgb(36.6588235294%, 14.7921568627%, 67.2078431373%);
+  --canvas-ui-counter-button-background: #722ed1;
+  --canvas-ui-counter-button-pressed-background: rgb(36.6588235294%, 14.7921568627%, 67.2078431373%);
   --canvas-ui-carousel-active-dot: #722ed1;
   --canvas-ui-choice-active: #722ed1;
   --canvas-ui-collapse-header-background: rgb(96.1294117647%, 94.262745098%, 98.737254902%);
@@ -323,6 +339,8 @@
   --canvas-ui-button-background: #722ed1;
   --canvas-ui-button-border: #722ed1;
   --canvas-ui-button-pressed-background: rgb(36.6588235294%, 14.7921568627%, 67.2078431373%);
+  --canvas-ui-counter-button-background: #722ed1;
+  --canvas-ui-counter-button-pressed-background: rgb(36.6588235294%, 14.7921568627%, 67.2078431373%);
   --canvas-ui-carousel-active-dot: rgb(55.7647058824%, 34.431372549%, 85.568627451%);
   --canvas-ui-choice-active: rgb(55.7647058824%, 34.431372549%, 85.568627451%);
   --canvas-ui-collapse-header-background: rgb(17.5294117647%, 16.9803921569%, 26.5490196078%);
@@ -348,6 +366,8 @@
   --canvas-ui-button-background: #d46b08;
   --canvas-ui-button-border: #d46b08;
   --canvas-ui-button-pressed-background: rgb(68.1725490196%, 34.4078431373%, 2.5725490196%);
+  --canvas-ui-counter-button-background: #d46b08;
+  --canvas-ui-counter-button-pressed-background: rgb(68.1725490196%, 34.4078431373%, 2.5725490196%);
   --canvas-ui-carousel-active-dot: #d46b08;
   --canvas-ui-choice-active: #d46b08;
   --canvas-ui-collapse-header-background: rgb(98.8196078431%, 95.937254902%, 93.2196078431%);
@@ -376,6 +396,8 @@
   --canvas-ui-button-background: #d46b08;
   --canvas-ui-button-border: #d46b08;
   --canvas-ui-button-pressed-background: rgb(68.1725490196%, 34.4078431373%, 2.5725490196%);
+  --canvas-ui-counter-button-background: #d46b08;
+  --canvas-ui-counter-button-pressed-background: rgb(68.1725490196%, 34.4078431373%, 2.5725490196%);
   --canvas-ui-carousel-active-dot: rgb(96.6916221034%, 53.2691622103%, 12.3279857398%);
   --canvas-ui-choice-active: rgb(96.6916221034%, 53.2691622103%, 12.3279857398%);
   --canvas-ui-collapse-header-background: rgb(21.3725490196%, 19.3725490196%, 18.6666666667%);
@@ -401,6 +423,8 @@
   --canvas-ui-button-background: #cf1322;
   --canvas-ui-button-border: #cf1322;
   --canvas-ui-button-pressed-background: rgb(66.5647058824%, 6.1098039216%, 10.9333333333%);
+  --canvas-ui-counter-button-background: #cf1322;
+  --canvas-ui-counter-button-pressed-background: rgb(66.5647058824%, 6.1098039216%, 10.9333333333%);
   --canvas-ui-carousel-active-dot: #cf1322;
   --canvas-ui-choice-active: #cf1322;
   --canvas-ui-collapse-header-background: rgb(98.6823529412%, 93.5215686275%, 93.9333333333%);
@@ -429,6 +453,8 @@
   --canvas-ui-button-background: #cf1322;
   --canvas-ui-button-border: #cf1322;
   --canvas-ui-button-pressed-background: rgb(66.5647058824%, 6.1098039216%, 10.9333333333%);
+  --canvas-ui-counter-button-background: #cf1322;
+  --canvas-ui-counter-button-pressed-background: rgb(66.5647058824%, 6.1098039216%, 10.9333333333%);
   --canvas-ui-carousel-active-dot: rgb(92.5094568801%, 18.3925039042%, 24.3060905778%);
   --canvas-ui-choice-active: rgb(92.5094568801%, 18.3925039042%, 24.3060905778%);
   --canvas-ui-collapse-header-background: rgb(21.1764705882%, 15.9215686275%, 19.6862745098%);

@@ -503,12 +503,17 @@ function createComponentGuideSnapshot(scene: SceneNode): ComponentGuideSnapshotE
                 const currentBounds = bounds;
                 if (!currentBounds) break;
                 if (ancestor.type === 'dialog') {
+                    const headerHeight = ancestor.props.title == null ? 0 : 56;
+                    const footerHeight = ancestor.props.footer === null ? 0 : 56;
                     const dialogBounds = transformBounds(
                         nodeTransform(ancestor),
                         number(ancestor.props._dialogPanelX, 0) + 12,
-                        number(ancestor.props._dialogPanelY, 0) + 56,
+                        number(ancestor.props._dialogPanelY, 0) + headerHeight,
                         Math.max(0, number(ancestor.props.width, 420) - 24),
-                        Math.max(0, number(ancestor.props.height, 240) - 112),
+                        Math.max(
+                            0,
+                            number(ancestor.props.height, 240) - headerHeight - footerHeight,
+                        ),
                     );
                     bounds = dialogBounds ? intersectBounds(currentBounds, dialogBounds) : null;
                     break;

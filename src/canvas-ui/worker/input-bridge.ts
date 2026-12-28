@@ -15,6 +15,7 @@ type BridgeEventHandler = (...args: unknown[]) => void;
 export class WorkerInputBridge implements WebInputBridge {
     readonly deferImageErrors = true;
     readonly nativeEmailCaret = true;
+    readonly requiresNumberStepperControls = true;
     private readonly inputEvents = new Map<string, InputEvents>();
     private readonly inputRevisions = new Map<string, number>();
     private readonly unchangedInputs = new Map<

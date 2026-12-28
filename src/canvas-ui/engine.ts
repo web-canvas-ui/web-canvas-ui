@@ -124,6 +124,7 @@ export class CanvasEngine {
     private scrollViewTransformsDirty = false;
     private listeningForPopups = false;
     private hadPopupOverlays = false;
+    private hadNumberStepperControls = false;
     private accessibilityRevision = -1;
     private accessibilityEnabled: boolean;
     private staticCacheEnabled = false;
@@ -216,8 +217,13 @@ export class CanvasEngine {
             this.syncAccessibility();
         } else {
             this.core.inputBridge.prepareAccessibility?.(undefined);
-            if (this.core.inputBridge.requiresFunctionalControls) this.syncAccessibility();
-            else this.core.inputBridge.syncAccessibility?.({ controls: [], order: [] });
+            if (
+                this.core.inputBridge.requiresFunctionalControls ||
+                this.core.inputBridge.requiresNumberStepperControls
+            ) {
+                this.hadNumberStepperControls = true;
+                this.syncAccessibility();
+            } else this.core.inputBridge.syncAccessibility?.({ controls: [], order: [] });
         }
     }
 
@@ -232,6 +238,7 @@ export class CanvasEngine {
         this.state.activeFormKeys.clear();
         this.state.activeTableKeys.clear();
         this.state.activePaginationKeys.clear();
+        this.state.activeCounterKeys.clear();
         const normalized = prepare(
             this.core,
             this.state,
@@ -260,6 +267,9 @@ export class CanvasEngine {
         }
         for (const key of this.state.paginationWindows.keys()) {
             if (!this.state.activePaginationKeys.has(key)) this.state.paginationWindows.delete(key);
+        }
+        for (const key of this.state.counterValues.keys()) {
+            if (!this.state.activeCounterKeys.has(key)) this.state.counterValues.delete(key);
         }
         for (const key of this.state.popupOpen.keys()) {
             if (!this.state.activePopupKeys.has(key)) {
@@ -530,15 +540,26 @@ export class CanvasEngine {
                 mounted.layout = { ...mounted.layout, transform: nodeTransform(mounted.node) };
             updateTextControlVisibility(this.core, this.state);
         }
-        if (this.accessibilityEnabled || this.core.inputBridge.requiresFunctionalControls)
-            this.core.inputBridge.syncAccessibility?.(
-                accessibilitySnapshot(
-                    this.core,
-                    this.state,
-                    () => this.syncAccessibility(),
-                    !this.accessibilityEnabled,
-                ),
+        const numberSteppersOnly =
+            !this.accessibilityEnabled &&
+            !this.core.inputBridge.requiresFunctionalControls &&
+            this.core.inputBridge.requiresNumberStepperControls === true;
+        if (
+            this.accessibilityEnabled ||
+            this.core.inputBridge.requiresFunctionalControls ||
+            (numberSteppersOnly &&
+                (this.state.numberInputs.size > 0 || this.hadNumberStepperControls))
+        ) {
+            const snapshot = accessibilitySnapshot(
+                this.core,
+                this.state,
+                () => this.syncAccessibility(),
+                !this.accessibilityEnabled,
+                numberSteppersOnly,
             );
+            this.core.inputBridge.syncAccessibility?.(snapshot);
+            this.hadNumberStepperControls = numberSteppersOnly && snapshot.controls.length > 0;
+        }
         if (
             this.core.inputBridge.syncPopupOverlays &&
             (this.state.activePopupKeys.size || this.hadPopupOverlays)
@@ -835,6 +856,8 @@ export class CanvasEngine {
         this.state.paginationStates.clear();
         this.state.paginationWindows.clear();
         this.state.activePaginationKeys.clear();
+        this.state.counterValues.clear();
+        this.state.activeCounterKeys.clear();
         this.state.activeScrollViewKeys.clear();
         this.state.activeStackKeys.clear();
         this.state.activeFlexKeys.clear();

@@ -1259,6 +1259,7 @@ function toggleCollapseItem(
 }
 
 function handleDialogPointer(node: SceneNode, x: number, y: number): void {
+    if (node.props.footer === null) return;
     const width = number(node.props.width, 420);
     const height = number(node.props.height, 240);
     const panelX = number(node.props._dialogPanelX, 0);
@@ -1278,7 +1279,11 @@ function handleDialogPointer(node: SceneNode, x: number, y: number): void {
     if (!inPanel || localY < buttonY || localY > buttonY + 32) return;
     if (localX >= panelX + width - 104 && localX <= panelX + width - 24) {
         (node.props.onConfirm as (() => void) | undefined)?.();
-    } else if (localX >= panelX + width - 196 && localX <= panelX + width - 116) {
+    } else if (
+        node.props.hideCancelButton !== true &&
+        localX >= panelX + width - 196 &&
+        localX <= panelX + width - 116
+    ) {
         (node.props.onCancel as (() => void) | undefined)?.();
     }
 }

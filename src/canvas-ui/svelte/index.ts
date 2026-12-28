@@ -38,6 +38,7 @@ export { default as Dialog } from './Dialog.svelte';
 export { default as Progress } from './Progress.svelte';
 export { default as Table } from './Table.svelte';
 export { default as Pagination } from './Pagination.svelte';
+export { default as Counter } from './Counter.svelte';
 export { default as Tooltip } from './Tooltip.svelte';
 export { default as Popover } from './Popover.svelte';
 export { default as PopoverContent } from './PopoverContent.svelte';
@@ -56,8 +57,11 @@ export type {
     CanvasFrameHandler,
     CanvasFrameNode,
     CanvasFrameNodeTransform,
+    CanvasConicGradient,
+    CanvasGradientPoint,
     CanvasLinearGradient,
     CanvasPaint,
+    CanvasRadialGradient,
     GroupProps,
     FormProps,
     FormItemProps,
@@ -82,6 +86,7 @@ export type {
     TableProps,
     TableRow,
     PaginationProps,
+    CounterProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,

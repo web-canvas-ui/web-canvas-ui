@@ -55,6 +55,7 @@ export type TextDrawProps = TextProps & {
     _availableHeight?: number;
     _formErrorText?: boolean;
     _tableBodyCell?: boolean;
+    _counterValue?: boolean;
 };
 
 const DEFAULT_FONT_SIZE = 16;
@@ -107,7 +108,7 @@ export function measureTextBox(props: TextDrawProps): TextBox {
 export function drawText(context: CanvasRenderingContext2D, props: TextDrawProps): void {
     const fontSize = number(props.fontSize, DEFAULT_FONT_SIZE);
     context.font = textFont(props, fontSize);
-    context.textBaseline = props.baseline ?? 'top';
+    context.textBaseline = props._counterValue ? 'alphabetic' : (props.baseline ?? 'top');
     const textAlign =
         props.textAlign === 'center' || props.textAlign === 'right' ? props.textAlign : 'left';
     context.textAlign = textAlign;
@@ -121,9 +122,11 @@ export function drawText(context: CanvasRenderingContext2D, props: TextDrawProps
     const anchorX = textAlign === 'center' ? box.width / 2 : textAlign === 'right' ? box.width : 0;
     box.lines.forEach((line, index) => {
         const lineY = index * fontSize * TEXT_LINE_HEIGHT;
-        const textY = props._tableBodyCell
-            ? glyphCenteredY(context, line, lineY + (fontSize * TEXT_LINE_HEIGHT) / 2, lineY)
-            : lineY;
+        const textY = props._counterValue
+            ? glyphCenteredY(context, line, lineY + number(props.height, box.height) / 2, lineY)
+            : props._tableBodyCell
+              ? glyphCenteredY(context, line, lineY + (fontSize * TEXT_LINE_HEIGHT) / 2, lineY)
+              : lineY;
         context.fillText(line, anchorX, textY);
     });
     const decorations = new Set(props.textDecoration?.split(' '));

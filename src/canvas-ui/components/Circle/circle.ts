@@ -1,10 +1,10 @@
-import type { TransformProps } from '../../types';
-import { number, string, themeColor } from '../draw-utils';
+import type { CanvasConicGradient, CanvasRadialGradient, TransformProps } from '../../types';
+import { conicPaint, number, radialPaint, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface CircleProps extends TransformProps {
     radius?: number;
-    color?: string;
+    color?: string | CanvasConicGradient | CanvasRadialGradient;
     stroke?: string;
     strokeWidth?: number;
 }
@@ -15,10 +15,13 @@ export function drawCircle(context: CanvasRenderingContext2D, props: CircleProps
     const radius = number(props.radius, 10);
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
-    context.fillStyle = string(
-        props.color,
-        themeColor(context, '--canvas-ui-circle-background', '#e74c3c'),
-    );
+    const fill = themeColor(context, '--canvas-ui-circle-background', '#e74c3c');
+    context.fillStyle =
+        typeof props.color === 'string'
+            ? props.color
+            : props.color?.type === 'radial'
+              ? radialPaint(context, props.color, -radius, -radius, radius * 2, radius * 2, fill)
+              : conicPaint(context, props.color, -radius, -radius, radius * 2, radius * 2, fill);
     context.fill();
     if (props.stroke) {
         context.strokeStyle = string(

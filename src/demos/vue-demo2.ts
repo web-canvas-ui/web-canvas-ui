@@ -48,6 +48,7 @@ import {
     Tooltip,
     Upload,
     Video,
+    Counter
 } from '../canvas-ui/vue';
 import { createCarouselController, message } from '../canvas-ui/apis';
 import { vueTableColumns, vueTableWidth } from './vue-table-columns';
@@ -330,6 +331,12 @@ const DemoApp = defineComponent({
                                             y: 128,
                                             text: 'Click me',
                                             onClick: increment,
+                                        }),
+                                        h(Counter, {
+                                            x: 540,
+                                            y: 128,
+                                            value: volume.value,
+                                            onChange: setVolume,
                                         }),
                                         h(Slider, {
                                             x: 40,

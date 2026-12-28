@@ -6,7 +6,7 @@
 
 Canvas 2D ベースの宣言的コンポーネントライブラリで、**React**、**Vue 3**、**Svelte 5+**、**Angular 17+**、**uni-app x** のアダプターを提供します。各フレームワークは専用のエントリからインポートし、ネイティブのコンポーネント／テンプレート構文を使用します。内部の Canvas エンジンとコントロール描画ロジックは共通で、コントロールの外観は Canvas が描画します。
 
-![仮想 DOM・実 DOM・Canvas UI の描画性能比較](./docs/assets/performance-comparison-chart.ja.png)
+![仮想 DOM・実 DOM・Canvas UI の描画性能比較](./docs/assets/performance-comparison-chart.en.png)
 
 | 指標                              | 実 DOM   | 仮想 DOM | Canvas UI | 優位性                                                     |
 | --------------------------------- | -------- | -------- | --------- | ---------------------------------------------------------- |

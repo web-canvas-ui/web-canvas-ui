@@ -17,6 +17,7 @@ export { Tabs, TabItem } from './Tabs';
 export { Collapse, CollapseItem } from './Collapse';
 export { Carousel, CarouselItem } from './Carousel';
 export { Pagination } from './Pagination';
+export { Counter } from './Counter';
 export { Table } from './Table';
 export { Menu } from './Menu';
 export { Dialog } from './Dialog';
@@ -70,6 +71,7 @@ export type {
     CarouselItemProps,
     AlertProps,
     PaginationProps,
+    CounterProps,
     TableProps,
     TableCellNode,
     TableCellValue,

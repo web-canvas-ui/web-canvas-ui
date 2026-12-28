@@ -82,6 +82,7 @@ export function overlayTextStyle(
 
 export class WebInputBridge implements WebInputBridgeContract {
     readonly nativeEmailCaret = true;
+    readonly requiresNumberStepperControls = true;
     private readonly mounted = new Map<string, MountedInput>();
     private readonly radioGroupPrefix = `canvas-ui-${++nextRadioGroupId}:`;
     private readonly accessible = new Map<string, MountedAccessible>();

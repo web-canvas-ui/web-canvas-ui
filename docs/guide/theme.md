@@ -12,21 +12,8 @@ Theme colors are centralized in [`theme.scss`](https://github.com/web-canvas-ui/
 @import '@web-canvas-ui/react/theme.css';
 ```
 
-Replace `react` with `vue`, `svelte`, or `angular` for the other web packages. After editing `theme.scss`, run `npm run build:theme` to regenerate the CSS. The compiled CSS custom properties and built-in themes apply across targets, including `.dark` and `[data-theme="dark"]` dark themes. Colors passed explicitly to a component take precedence over theme variables.
-
-Five built-in primary palettes are provided: blue, green, purple, orange, and red. Add the corresponding class to the outer Canvas container to switch palettes; they also combine with the dark theme:
-
-```tsx
-<div className="theme-green">
-    <Canvas width={400} height={240}>
-        <Button>Green theme</Button>
-    </Canvas>
-</div>
-<p>--OR--</p>
-<Canvas width={400} height={240} className="theme-green">
-    <Button>Green theme</Button>
-</Canvas>
-```
+Replace `react` with `vue`, `svelte`, or `angular` for the other web packages. Explicit component
+color props take precedence over theme variables.
 
 | Palette        | class          | Primary   |
 | -------------- | -------------- | --------- |
@@ -38,13 +25,15 @@ Five built-in primary palettes are provided: blue, green, purple, orange, and re
 
 For example, adding both `dark` and `theme-purple` — or `data-theme="dark"` and `theme-purple` — enables the purple dark theme. In every palette, the light / pressed / dark accent variants and Collapse header colors are derived from the corresponding primary color by Sass.
 
-The class or `data-theme` belongs on the Canvas or an ancestor, not individual Canvas components. Form fields use their own control themes; FormItem error messages use a semantic error color. Video controls retain contrasting neutral colors over video frames in every palette.
+The theme class or `data-theme` belongs on the Canvas or an ancestor, not individual Canvas
+components.
 
 | Component                                   | CSS custom properties                                                                                                                                                                                                                                                                                |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Alert                                       | `--canvas-ui-alert-color`, `--canvas-ui-alert-{info,success,warning,error}-{background,border,icon}`                                                                                                                                                                                                 |
 | Message                                     | Alert color variables, `--canvas-ui-message-z-index`                                                                                                                                                                                                                                                 |
 | Button / Upload                             | `--canvas-ui-button-background`, `--canvas-ui-button-color`, `--canvas-ui-button-border`, `--canvas-ui-button-pressed-background`                                                                                                                                                                    |
+| Counter                                     | `--canvas-ui-counter-button-background`, `--canvas-ui-counter-button-color`, `--canvas-ui-counter-button-pressed-background`                                                                                                                                                                         |
 | Carousel                                    | `--canvas-ui-carousel-arrow`, `--canvas-ui-carousel-dot`, `--canvas-ui-carousel-active-dot`                                                                                                                                                                                                          |
 | Radio / Checkbox                            | `--canvas-ui-choice-active`, `--canvas-ui-choice-border`, `--canvas-ui-choice-color`, `--canvas-ui-choice-disabled`, `--canvas-ui-choice-disabled-background`                                                                                                                                        |
 | Collapse                                    | `--canvas-ui-collapse-header-background`, `--canvas-ui-collapse-border`, `--canvas-ui-collapse-color`, `--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
@@ -61,7 +50,7 @@ The class or `data-theme` belongs on the Canvas or an ancestor, not individual C
 | Tabs                                        | `--canvas-ui-tabs-background`, `--canvas-ui-tabs-color`, `--canvas-ui-tabs-active-color`, `--canvas-ui-tabs-indicator`, `--canvas-ui-tabs-disabled-color`                                                                                                                                            |
 | Video                                       | `--canvas-ui-video-controls-bar`, `--canvas-ui-video-controls-color`, `--canvas-ui-video-controls-track`                                                                                                                                                                                             |
 | ScrollView                                  | `--canvas-ui-scrollbar-track`, `--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
-{: .theme-properties }
+| {: .theme-properties }                      |
 
 In the shared Canvas renderer, GlassSlider derives its active-track gradient from
 `--canvas-ui-slider-active`, and GlassSwitch derives its checked-track gradient from
@@ -70,5 +59,31 @@ the theme. Their default theme colors accept hex and RGB values, including perce
 from the built-in dark palettes. GlassTabs uses `--canvas-ui-text-color` for labels and does not
 apply a theme color to its glass background.
 
-To customize the theme for a specific application, override only the variables you need in your own CSS, e.g. `.brand { --canvas-ui-button-background: #6d4aff; }`. Upload uses the button background and color variables and `--canvas-ui-input-color` for file names and removal icons. Its border is drawn only when `borderColor` is supplied.
+## Customize CSS properties
+
+Import the generated theme CSS first, then override the custom properties on `:root` for all
+Canvases or on a class applied to a specific Canvas. For example, this scoped override changes the
+Counter buttons without adding color props to the Counter:
+
+```css
+/* Global override for Canvases that do not use a more specific theme class. */
+:root {
+    --canvas-ui-button-background: #6d4aff;
+    --canvas-ui-button-color: #ffffff;
+}
+
+/* Optional per-Canvas override for Counter buttons only. */
+.counter-theme {
+    --canvas-ui-counter-button-background: #6d4aff;
+    --canvas-ui-counter-button-color: #ffffff;
+    --canvas-ui-counter-button-pressed-background: #5438c7;
+}
+```
+
+```tsx
+<Canvas width={400} height={120} className="counter-theme">
+    <Counter x={24} y={24} value={3} />
+</Canvas>
+```
+
 {% endraw %}

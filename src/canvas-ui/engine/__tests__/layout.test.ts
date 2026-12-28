@@ -451,7 +451,7 @@ describe('prepare · dialog', () => {
         const tree = [
             vnode(
                 'dialog',
-                { width: 200, height: 100, open: true },
+                { width: 200, height: 100, open: true, title: 'Confirm' },
                 [vnode('rect', { x: 0, y: 0 }, [], 'c')],
                 'd',
             ),
@@ -519,6 +519,21 @@ describe('prepare · tabs', () => {
 // --- collapse ---------------------------------------------------------------
 
 describe('prepare · collapse', () => {
+    it('passes the configured border radius to each item header', () => {
+        const state = new EngineState();
+        const tree = [
+            vnode(
+                'collapse',
+                { borderRadius: 14 },
+                [vnode('collapseItem', { id: 'a' }, [], 'i0')],
+                'c',
+            ),
+        ];
+        const out = prepare(makeCore(), state, tree, [1, 0, 0, 1, 0, 0], true, 'root', []);
+
+        expect(out[0].children[0].props._collapseBorderRadius).toBe(14);
+    });
+
     it('stacks items and expands only the active key', () => {
         const state = new EngineState();
         const tree = [

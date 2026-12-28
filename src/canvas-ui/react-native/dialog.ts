@@ -31,7 +31,12 @@ export function activeNativeDialog(nodes: NativeCanvasNode[], width: number, hei
         width: panelWidth,
         height: panelHeight,
         bodyWidth: Math.max(0, panelWidth - 24),
-        bodyHeight: Math.max(0, panelHeight - 112),
+        bodyHeight: Math.max(
+            0,
+            panelHeight -
+                (node.props.title == null ? 0 : 56) -
+                (node.props.footer === null ? 0 : 56),
+        ),
     };
 }
 

@@ -16,6 +16,13 @@ export type {
     CanvasUIPointerEvent,
     CanvasUIWheelEvent,
 } from '../types';
+export type {
+    CanvasConicGradient,
+    CanvasGradientPoint,
+    CanvasLinearGradient,
+    CanvasPaint,
+    CanvasRadialGradient,
+} from '../types';
 export {
     Rect,
     Circle,

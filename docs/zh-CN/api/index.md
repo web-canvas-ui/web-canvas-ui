@@ -43,7 +43,7 @@ description: >-
 
 ## 表单与输入
 
-- [Button](button.html) · [DatePicker](date-picker.html) · [Dropdown](dropdown.html) · [Form 与 FormItem](form.html)
+- [Button](button.html) · [Counter](counter.html) · [DatePicker](date-picker.html) · [Dropdown](dropdown.html) · [Form 与 FormItem](form.html)
 - [Input](input.html) · [InputNumber](input-number.html) · [Radio 与 Checkbox](choice.html)
 - [Slider](slider.html) · [Switch](switch.html) · [Textarea](textarea.html) · [Upload](upload.html)
 

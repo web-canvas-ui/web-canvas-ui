@@ -16,6 +16,7 @@ Headers use a soft tint of the selected theme color in light and dark modes. The
 | `Collapse`     | `activeKeys` / `defaultActiveKeys`              | `string[]`                 | Controlled expanded items / uncontrolled initial expanded items.                                                    |
 | `Collapse`     | `accordion`                                     | `boolean`                  | Default `false`; when `true` only one item can be expanded at a time.                                               |
 | `Collapse`     | `headerHeight`                                  | `number`                   | Header bar height; default `40`.                                                                                    |
+| `Collapse`     | `borderRadius`                                  | `number`                   | Header corner radius; default `8`.                                                                                  |
 | `Collapse`     | `backgroundColor` / `textColor` / `borderColor` | `string`                   | Default background, text, and border colors for all headers.                                                        |
 | `Collapse`     | `onChange`                                      | `(keys: string[]) => void` | Fires when the expanded set changes.                                                                                |
 | `CollapseItem` | `id` / `title`                                  | `string`                   | Unique panel identifier and title; required.                                                                        |
@@ -24,7 +25,7 @@ Headers use a soft tint of the selected theme color in light and dark modes. The
 | `CollapseItem` | `backgroundColor` / `textColor` / `borderColor` | `string`                   | Overrides the corresponding colors for this item's header.                                                          |
 
 ```tsx
-<Collapse width={320} defaultActiveKeys={['details']} accordion>
+<Collapse width={320} defaultActiveKeys={['details']} accordion borderRadius={12}>
     <CollapseItem id="details" title="Details" height={72}>
         <Text x={12} y={8} text="Panel content" />
     </CollapseItem>

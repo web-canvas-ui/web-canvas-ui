@@ -4,6 +4,10 @@ import { popupPosition } from '../components/Popup/placement';
 import type { NativeCanvasNode } from './scene';
 import { nativeTooltips, type NativeTooltip } from './tooltip';
 
+function contains(bounds: NonNullable<NativeTooltip['bounds']>, x: number, y: number) {
+    return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+}
+
 export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewhere: boolean) {
     const tooltips = useMemo(() => nativeTooltips(nodes), [nodes]);
     const current = useRef(tooltips);
@@ -13,6 +17,7 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
     const focus = useRef(new Set<string>());
     const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
     const sequence = useRef(0);
+    const keyboardTrigger = useRef<string | null>(null);
     const [, redraw] = useState(0);
 
     const clearTimer = useCallback((key: string) => {
@@ -48,9 +53,12 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
         (keys: string[]) => {
             const next = new Set(keys);
             for (const key of hover.current) {
-                if (!next.has(key)) scheduleClose(key);
+                const item = current.current.find((entry) => entry.key === key);
+                if (!next.has(key) && item?.trigger === 'hover') scheduleClose(key);
             }
             for (const key of next) {
+                const item = current.current.find((entry) => entry.key === key);
+                if (item?.trigger !== 'hover') continue;
                 if (hover.current.has(key)) continue;
                 clearTimer(key);
                 request(key, true);
@@ -62,7 +70,12 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
     const setFocus = useCallback(
         (key: string, focused: boolean) => {
             const node = nodes.find((item) => item.key === key);
+            if (node?.type === 'button' || node?.type === 'glassButton') {
+                keyboardTrigger.current = focused ? (node.tooltipKeys?.at(-1) ?? null) : null;
+            }
             for (const tooltipKey of node?.tooltipKeys ?? []) {
+                const item = current.current.find((entry) => entry.key === tooltipKey);
+                if (item?.trigger !== 'hover') continue;
                 if (focused) {
                     focus.current.add(tooltipKey);
                     clearTimer(tooltipKey);
@@ -96,6 +109,7 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
                     const box = tooltip.bounds;
                     return (
                         !tooltip.disabled &&
+                        tooltip.trigger === 'hover' &&
                         box &&
                         x >= box.left &&
                         x <= box.right &&
@@ -118,6 +132,32 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
         sequence.current += 1;
         setHover([]);
     }, [setHover]);
+    const onPointerUp = useCallback(
+        (event: PointerEvent, root: View | null) => {
+            if (!root) return;
+            const snapshot = current.current
+                .filter((item) => item.trigger === 'click')
+                .map((item) => ({
+                    item,
+                    open: item.open ?? states.current.get(item.key) ?? item.defaultOpen,
+                }));
+            const { clientX, clientY } = event.nativeEvent;
+            root.measureInWindow((left, top) => {
+                const x = clientX - left;
+                const y = clientY - top;
+                const selected = [...snapshot]
+                    .reverse()
+                    .find(
+                        ({ item }) => !item.disabled && item.bounds && contains(item.bounds, x, y),
+                    );
+                for (const entry of snapshot) {
+                    if (entry !== selected && entry.open) request(entry.item.key, false);
+                }
+                if (selected) request(selected.item.key, !selected.open);
+            });
+        },
+        [request],
+    );
     const dismiss = useCallback(() => {
         const open = current.current.filter(
             (item) =>
@@ -132,11 +172,20 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
             if (event.key === 'Escape' && dismiss()) {
                 event.preventDefault();
                 event.stopPropagation();
+            } else if (
+                (event.key === 'Enter' || event.key === ' ') &&
+                !event.repeat &&
+                keyboardTrigger.current
+            ) {
+                const item = current.current.find((entry) => entry.key === keyboardTrigger.current);
+                const open =
+                    item && (item.open ?? states.current.get(item.key) ?? item.defaultOpen);
+                if (item?.trigger === 'click' && !item.disabled) request(item.key, !open);
             }
         };
         document.addEventListener('keydown', onKeyDown, true);
         return () => document.removeEventListener('keydown', onKeyDown, true);
-    }, [dismiss, escapeHandledElsewhere]);
+    }, [dismiss, escapeHandledElsewhere, request]);
     useEffect(() => {
         const keys = new Set(tooltips.map((item) => item.key));
         for (const key of states.current.keys()) {
@@ -170,6 +219,7 @@ export function useNativeTooltips(nodes: NativeCanvasNode[], escapeHandledElsewh
         setFocus,
         onPointerMove,
         onPointerLeave,
+        onPointerUp,
         dismiss,
     };
 }

@@ -40,6 +40,7 @@ import type {
     DialogProps,
     ProgressProps,
     PaginationProps,
+    CounterProps,
     TooltipProps,
     PopoverProps,
     PopoverContentProps,
@@ -118,6 +119,7 @@ export const Dialog = createComponent<DialogProps>('dialog');
 export const Progress = createComponent<ProgressProps>('progress');
 export const Table = createComponent<TableProps>('table');
 export const Pagination = createComponent<PaginationProps>('pagination');
+export const Counter = createComponent<CounterProps>('counter');
 export const Tooltip = createComponent<Omit<TooltipProps, 'children'>>('tooltip');
 export const Popover = createComponent<Omit<PopoverProps, 'children'>>('popover');
 export const PopoverContent =

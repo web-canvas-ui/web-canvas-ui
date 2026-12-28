@@ -16,6 +16,7 @@ title: 'Collapse 和 CollapseItem'
 | `Collapse`     | `activeKeys` / `defaultActiveKeys`              | `string[]`                 | 受控展开项 / 非受控初始展开项。                                              |
 | `Collapse`     | `accordion`                                     | `boolean`                  | 默认 `false`；为 `true` 时单项展开。                                         |
 | `Collapse`     | `headerHeight`                                  | `number`                   | 标题栏高度，默认 `40`。                                                      |
+| `Collapse`     | `borderRadius`                                  | `number`                   | 标题栏圆角半径，默认 `8`。                                                   |
 | `Collapse`     | `backgroundColor` / `textColor` / `borderColor` | `string`                   | 所有标题栏的默认背景、文字和边框颜色。                                       |
 | `Collapse`     | `onChange`                                      | `(keys: string[]) => void` | 展开项变化回调。                                                             |
 | `CollapseItem` | `id` / `title`                                  | `string`                   | 面板唯一标识和标题，必需。                                                   |
@@ -24,7 +25,7 @@ title: 'Collapse 和 CollapseItem'
 | `CollapseItem` | `backgroundColor` / `textColor` / `borderColor` | `string`                   | 覆盖该项标题栏的颜色。                                                       |
 
 ```tsx
-<Collapse width={320} defaultActiveKeys={['details']} accordion>
+<Collapse width={320} defaultActiveKeys={['details']} accordion borderRadius={12}>
     <CollapseItem id="details" title="Details" height={72}>
         <Text x={12} y={8} text="Panel content" />
     </CollapseItem>

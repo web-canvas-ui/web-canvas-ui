@@ -337,12 +337,13 @@ export function expandNativeComposites(
                     const color = disabled
                         ? palette['--canvas-ui-collapse-disabled-color']
                         : (textColor ?? p.textColor ?? palette['--canvas-ui-collapse-color']);
+                    const borderRadius = Math.max(0, number(p.borderRadius, 8));
                     const { showIndicator } = collapseHeaderLayout(width, header);
                     add('rect', `border:${value}`, {
                         y: y + top,
                         height: header,
                         color: border,
-                        radius: 8,
+                        radius: borderRadius,
                     });
                     button(
                         `header:${value}`,
@@ -363,7 +364,7 @@ export function expandNativeComposites(
                             textAlign: 'left',
                             _labelPadding: 15,
                             _labelRightPadding: showIndicator ? 35 : 8,
-                            borderRadius: 7,
+                            borderRadius: Math.max(0, borderRadius - 1),
                             backgroundColor:
                                 backgroundColor ??
                                 p.backgroundColor ??

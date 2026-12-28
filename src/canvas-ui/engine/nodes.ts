@@ -9,6 +9,7 @@ import { glassTabsSize } from '../glass-components/GlassTabs';
 import { textInputHeight } from '../components/Input';
 import { componentHeight, componentWidth } from '../components/size';
 import { uploadHeight } from '../components/Upload';
+import { counterSize } from '../components/Counter';
 import { invertPoint, nodeTransform } from './transform';
 
 /**
@@ -107,6 +108,7 @@ export function setTreeVisibility(node: SceneNode, visible: boolean): void {
 }
 
 export function controlSize(node: SceneNode): { width: number; height: number } {
+    if (node.type === 'counter') return counterSize();
     if (node.type === 'progress' && node.props.type === 'circle') {
         const { width, height } = circleProgressGeometry(node.props);
         return { width, height };
@@ -317,7 +319,9 @@ export function textControlLayout(
             const transform = nodeTransform(ancestor);
             const dialog = ancestor === modal;
             const left = dialog ? number(ancestor.props._dialogPanelX, 0) + 12 : 0;
-            const top = dialog ? number(ancestor.props._dialogPanelY, 0) + 56 : 0;
+            const headerHeight = dialog && ancestor.props.title != null ? 56 : 0;
+            const footerHeight = dialog && ancestor.props.footer !== null ? 56 : 0;
+            const top = dialog ? number(ancestor.props._dialogPanelY, 0) + headerHeight : 0;
             const right =
                 left +
                 Math.max(
@@ -336,7 +340,7 @@ export function textControlLayout(
                     number(
                         ancestor.props.height,
                         dialog ? 240 : ancestor.type === 'carousel' ? 180 : 0,
-                    ) - (dialog ? 112 : 0),
+                    ) - (dialog ? headerHeight + footerHeight : 0),
                 );
             const points = polygon.map((point) => {
                 const world = transformPoint(point, layout.transform);

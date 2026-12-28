@@ -8,6 +8,7 @@ export type {
 } from './CanvasView';
 export type { CarouselItemProps, CarouselProps } from './Carousel';
 export type { CheckboxProps } from './Checkbox';
+export type { CounterProps } from './Counter';
 export type { FormProps, FormItemProps, FormRule, FormErrors } from './Form';
 export type { ChoiceGroupProps, ChoiceOption } from './ChoiceGroup';
 export type { CircleProps } from './Circle';

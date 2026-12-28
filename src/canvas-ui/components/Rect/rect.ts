@@ -1,11 +1,11 @@
-import type { TransformProps } from '../../types';
-import { roundRectPath, number, string, themeColor } from '../draw-utils';
+import type { CanvasPaint, TransformProps } from '../../types';
+import { roundRectPath, number, paint, string, themeColor } from '../draw-utils';
 import { createComponent } from '../shared';
 
 export interface RectProps extends TransformProps {
     width?: number;
     height?: number;
-    color?: string;
+    color?: CanvasPaint;
     radius?: number;
     stroke?: string;
     strokeWidth?: number;
@@ -32,7 +32,7 @@ export function drawRect(context: CanvasRenderingContext2D, props: RectDrawProps
               : props._tablePart === 'border'
                 ? themeColor(context, '--canvas-ui-table-border', '#e5e7eb')
                 : themeColor(context, '--canvas-ui-rect-background', 'transparent');
-    context.fillStyle = string(props.color, fill);
+    context.fillStyle = paint(context, props.color, 0, 0, width, height, fill);
     context.fill();
     if (props.stroke) {
         context.strokeStyle = string(

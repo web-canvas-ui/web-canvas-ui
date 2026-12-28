@@ -124,14 +124,125 @@ export function paint(
         !value.stops.length
     )
         return fallback;
-    const direction =
-        'direction' in value && typeof value.direction === 'string' ? value.direction : 'vertical';
-    const gradient =
-        direction === 'horizontal'
-            ? context.createLinearGradient(x, y, x + width, y)
-            : direction === 'diagonal'
-              ? context.createLinearGradient(x, y, x + width, y + height)
-              : context.createLinearGradient(x, y, x, y + height);
+    const hasFrom = 'from' in value;
+    const hasTo = 'to' in value;
+    let gradient: CanvasGradient;
+    if (hasFrom || hasTo) {
+        if (!hasFrom || !hasTo || !isGradientPoint(value.from) || !isGradientPoint(value.to))
+            return fallback;
+        const fromX = x + value.from.x * width;
+        const fromY = y + value.from.y * height;
+        const toX = x + value.to.x * width;
+        const toY = y + value.to.y * height;
+        if (fromX === toX && fromY === toY) return fallback;
+        gradient = context.createLinearGradient(fromX, fromY, toX, toY);
+    } else {
+        const direction =
+            'direction' in value && typeof value.direction === 'string'
+                ? value.direction
+                : 'vertical';
+        gradient =
+            direction === 'horizontal'
+                ? context.createLinearGradient(x, y, x + width, y)
+                : direction === 'diagonal'
+                  ? context.createLinearGradient(x, y, x + width, y + height)
+                  : context.createLinearGradient(x, y, x, y + height);
+    }
+    for (const stop of value.stops) {
+        if (
+            typeof stop !== 'object' ||
+            stop === null ||
+            typeof stop.offset !== 'number' ||
+            !Number.isFinite(stop.offset) ||
+            stop.offset < 0 ||
+            stop.offset > 1 ||
+            typeof stop.color !== 'string'
+        )
+            return fallback;
+        gradient.addColorStop(stop.offset, stop.color);
+    }
+    return gradient;
+}
+
+function isGradientPoint(value: unknown): value is { x: number; y: number } {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'x' in value &&
+        typeof value.x === 'number' &&
+        Number.isFinite(value.x) &&
+        value.x >= 0 &&
+        value.x <= 1 &&
+        'y' in value &&
+        typeof value.y === 'number' &&
+        Number.isFinite(value.y) &&
+        value.y >= 0 &&
+        value.y <= 1
+    );
+}
+
+export function conicPaint(
+    context: CanvasRenderingContext2D,
+    value: unknown,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    fallback: string,
+): string | CanvasGradient {
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('type' in value) ||
+        value.type !== 'conic' ||
+        !('stops' in value) ||
+        !Array.isArray(value.stops) ||
+        value.stops.length === 0 ||
+        typeof context.createConicGradient !== 'function'
+    )
+        return fallback;
+    const gradient = context.createConicGradient(-Math.PI / 2, x + width / 2, y + height / 2);
+    for (const stop of value.stops) {
+        if (
+            typeof stop !== 'object' ||
+            stop === null ||
+            typeof stop.offset !== 'number' ||
+            !Number.isFinite(stop.offset) ||
+            stop.offset < 0 ||
+            stop.offset > 1 ||
+            typeof stop.color !== 'string'
+        )
+            return fallback;
+        gradient.addColorStop(stop.offset, stop.color);
+    }
+    return gradient;
+}
+
+export function radialPaint(
+    context: CanvasRenderingContext2D,
+    value: unknown,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    fallback: string,
+): string | CanvasGradient {
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('type' in value) ||
+        value.type !== 'radial' ||
+        !('stops' in value) ||
+        !Array.isArray(value.stops) ||
+        value.stops.length === 0 ||
+        typeof context.createRadialGradient !== 'function'
+    )
+        return fallback;
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
+    const radius = Math.max(Math.abs(width), Math.abs(height)) / 2;
+    if (radius === 0) return fallback;
+    const gradient = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
     for (const stop of value.stops) {
         if (
             typeof stop !== 'object' ||

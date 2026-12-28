@@ -254,6 +254,22 @@ describe('React Native WebGPU scene', () => {
                 100,
             ),
         ).toEqual({ gradient: 'linear-gradient(90deg, #000 0%, #fff 100%)' });
+        expect(
+            nativeScrollbarPaint(
+                {
+                    type: 'linear',
+                    from: { x: 0.25, y: 0.5 },
+                    to: { x: 0.75, y: 0.5 },
+                    stops: [
+                        { offset: 0, color: '#000' },
+                        { offset: 1, color: '#fff' },
+                    ],
+                },
+                '#aaa',
+                100,
+                40,
+            ),
+        ).toEqual({ gradient: 'linear-gradient(90deg, #000 25%, #fff 75%)' });
         expect(() =>
             nativeScrollbarPaint(
                 { type: 'linear', stops: [{ offset: 1.1, color: '#000' }] },
@@ -262,6 +278,125 @@ describe('React Native WebGPU scene', () => {
                 100,
             ),
         ).toThrow(/offset/);
+    });
+
+    it('renders Rect gradients between custom normalized points', () => {
+        const frame = createNativeCanvasFrame(
+            [
+                {
+                    type: 'rect',
+                    key: 'gradient',
+                    props: {
+                        x: 10,
+                        y: 20,
+                        width: 80,
+                        height: 60,
+                        color: {
+                            type: 'linear',
+                            from: { x: 0.25, y: 0.25 },
+                            to: { x: 0.75, y: 0.75 },
+                            stops: [
+                                { offset: 0, color: '#ff0000' },
+                                { offset: 1, color: '#0000ff' },
+                            ],
+                        },
+                    },
+                },
+            ],
+            120,
+            100,
+        );
+        const vertexColor = (vertex: number) =>
+            Array.from(
+                frame.vertices.slice(
+                    vertex * FLOATS_PER_VERTEX + 2,
+                    vertex * FLOATS_PER_VERTEX + 6,
+                ),
+            );
+
+        expect(vertexColor(0)).toEqual([1, 0, 0, 1]);
+        expect(vertexColor(1)[0]).toBeCloseTo(0.22, 5);
+        expect(vertexColor(1)[2]).toBeCloseTo(0.78, 5);
+        expect(vertexColor(2)).toEqual([0, 0, 1, 1]);
+        expect(vertexColor(5)[0]).toBeCloseTo(0.78, 5);
+        expect(vertexColor(5)[2]).toBeCloseTo(0.22, 5);
+    });
+
+    it('renders Circle conic gradients around the fixed center', () => {
+        const frame = createNativeCanvasFrame(
+            [
+                {
+                    type: 'circle',
+                    key: 'gradient',
+                    props: {
+                        x: 50,
+                        y: 50,
+                        radius: 20,
+                        color: {
+                            type: 'conic',
+                            stops: [
+                                { offset: 0, color: '#ff0000' },
+                                { offset: 1, color: '#0000ff' },
+                            ],
+                        },
+                    },
+                },
+            ],
+            100,
+            100,
+        );
+        const vertexColor = (vertex: number) =>
+            Array.from(
+                frame.vertices.slice(
+                    vertex * FLOATS_PER_VERTEX + 2,
+                    vertex * FLOATS_PER_VERTEX + 6,
+                ),
+            );
+
+        expect(vertexColor(1)).toEqual([1, 0, 0, 1]);
+        expect(vertexColor(64 * 3)).toEqual([
+            expect.closeTo(0.75, 2),
+            0,
+            expect.closeTo(0.25, 2),
+            1,
+        ]);
+        expect(frame.vertices.length).toBeGreaterThan(6 * FLOATS_PER_VERTEX);
+    });
+
+    it('renders Circle radial gradients from the center to the edge', () => {
+        const frame = createNativeCanvasFrame(
+            [
+                {
+                    type: 'circle',
+                    key: 'radial',
+                    props: {
+                        x: 50,
+                        y: 50,
+                        radius: 20,
+                        color: {
+                            type: 'radial',
+                            stops: [
+                                { offset: 0, color: '#ff0000' },
+                                { offset: 1, color: '#0000ff' },
+                            ],
+                        },
+                    },
+                },
+            ],
+            100,
+            100,
+        );
+        const vertexColor = (vertex: number) =>
+            Array.from(
+                frame.vertices.slice(
+                    vertex * FLOATS_PER_VERTEX + 2,
+                    vertex * FLOATS_PER_VERTEX + 6,
+                ),
+            );
+
+        expect(vertexColor(0)).toEqual([1, 0, 0, 1]);
+        expect(vertexColor(1)).toEqual([0, 0, 1, 1]);
+        expect(frame.vertices.length).toBeGreaterThan(6 * FLOATS_PER_VERTEX);
     });
 
     it('keeps ScrollView children in a clipped, independently positioned viewport', () => {
@@ -340,6 +475,7 @@ describe('React Native WebGPU scene', () => {
         expect(tooltips).toHaveLength(1);
         expect(tooltips[0]).toMatchObject({
             text: 'Helpful text',
+            trigger: 'hover',
             bounds: { left: 15, top: 27, right: 95, bottom: 57 },
         });
         const frame = createNativeCanvasFrame(nodes, 200, 100);
@@ -347,6 +483,17 @@ describe('React Native WebGPU scene', () => {
         expect(nodes.find((node) => node.type === 'button')?.tooltipKeys).toContain(
             tooltips[0].key,
         );
+    });
+
+    it('preserves click trigger mode for native tooltips', () => {
+        const nodes = compileChildren(
+            React.createElement(
+                Tooltip,
+                { text: 'Helpful text', trigger: 'click' },
+                React.createElement(Button, { width: 80, height: 30, text: 'Help' }),
+            ),
+        );
+        expect(nativeTooltips(nodes)[0].trigger).toBe('click');
     });
 
     it('ignores hidden children when calculating tooltip bounds', () => {
@@ -421,6 +568,11 @@ describe('React Native WebGPU scene', () => {
                 { type: 'tooltip', key: 'bad', props: { text: 'Help', placement: 'up' } },
             ]),
         ).toThrow(/placement/);
+        expect(() =>
+            nativeTooltips([
+                { type: 'tooltip', key: 'bad', props: { text: 'Help', trigger: 'focus' } },
+            ]),
+        ).toThrow(/trigger/);
     });
 
     it('flips and constrains tooltip positions at canvas edges', () => {
@@ -1673,14 +1825,24 @@ describe('React Native WebGPU scene', () => {
                 React.createElement(Button, { text: 'Open', width: 100 }),
                 React.createElement(
                     PopoverContent,
-                    { width: 100, height: 50 },
+                    {
+                        width: 100,
+                        height: 50,
+                        backgroundColor: '#f0f0f0',
+                        borderColor: '#123456',
+                    },
                     React.createElement(Text, { x: 2, y: 3, text: 'Details' }),
                 ),
             ),
         );
         expect(nodes.find((node) => node.type === 'text')).toBeUndefined();
         const marker = nodes.find((node) => node.type === 'popover');
-        expect(marker?.props).toMatchObject({ contentWidth: 100, contentHeight: 50 });
+        expect(marker?.props).toMatchObject({
+            contentWidth: 100,
+            contentHeight: 50,
+            contentBackgroundColor: '#f0f0f0',
+            contentBorderColor: '#123456',
+        });
         expect(marker?.popoverChildren).toBeDefined();
         expect(nodes.find((node) => node.type === 'button')?.popoverKeys).toContain(
             marker?.stateKey,
@@ -1692,6 +1854,8 @@ describe('React Native WebGPU scene', () => {
                 trigger: 'click',
                 width: 100,
                 height: 50,
+                backgroundColor: '#f0f0f0',
+                borderColor: '#123456',
             },
         ]);
     });
@@ -1754,6 +1918,8 @@ describe('React Native WebGPU scene', () => {
                     open: true,
                     width: 200,
                     height: 160,
+                    title: null,
+                    footer: null,
                     onCancel: cancel,
                     onConfirm: confirm,
                 },
@@ -1770,7 +1936,7 @@ describe('React Native WebGPU scene', () => {
             width: 200,
             height: 160,
             bodyWidth: 176,
-            bodyHeight: 48,
+            bodyHeight: 160,
             node: {
                 key: nodes[1].key,
                 dialogChildren: content,
@@ -1800,6 +1966,7 @@ describe('React Native WebGPU scene', () => {
             y: 80,
             width: 420,
             height: 240,
+            bodyHeight: 184,
         });
         nodes[0].props.width = -1;
         expect(() => activeNativeDialog(nodes, 600, 400)).toThrow(/positive finite/);
@@ -2665,9 +2832,9 @@ describe('React Native WebGPU scene', () => {
         const nodes = render({ fontSize: 20, ariaLabel: 'Period' });
         expect(nodes.find((node) => node.key.endsWith(':track'))?.props.width).toBe(288);
         expect(nodes.find((node) => node.key.endsWith(':track'))?.props.height).toBe(44);
-        expect(render({ height: 60 }).find((node) => node.key.endsWith(':track'))?.props.height).toBe(
-            60,
-        );
+        expect(
+            render({ height: 60 }).find((node) => node.key.endsWith(':track'))?.props.height,
+        ).toBe(60);
         expect(nodes.some((node) => node.key.endsWith(':lens'))).toBe(false);
         const frame = createNativeCanvasFrame(nodes, 400, 100);
         expect(frame.textLayers.map((layer) => layer.fontSize)).toEqual([20, 20, 20]);
@@ -2770,7 +2937,9 @@ describe('React Native WebGPU scene', () => {
             size: 16,
             color: '#abcdef',
         });
-        expect(icon('glass:icon:b')?.color).toBe(nativePalette()['--canvas-ui-tabs-disabled-color']);
+        expect(icon('glass:icon:b')?.color).toBe(
+            nativePalette()['--canvas-ui-tabs-disabled-color'],
+        );
         expect(icon('tabs:icon:a')).toMatchObject({ name: 'home', x: 10, y: 62, size: 16 });
         const frame = createNativeCanvasFrame(nodes, 300, 180);
         expect(frame.textLayers.find((layer) => layer.key === 'glass:tab:a')?.textOffsetY).toBe(9);
@@ -2781,12 +2950,30 @@ describe('React Native WebGPU scene', () => {
         expect(frame.buttons.map((button) => button.label)).toEqual(['A', 'B', 'A', 'B']);
         expect(frame.choiceLabels).toContainEqual({ key: '["A",14]', text: 'A', fontSize: 14 });
         const iconOnly = nodes.filter((node) => node.key === 'tabs:icon:a');
-        const narrow = createNativeCanvasFrame(iconOnly, 300, 180, null, {}, {}, {}, {
-            '["A",14]': 20,
-        });
-        const wide = createNativeCanvasFrame(iconOnly, 300, 180, null, {}, {}, {}, {
-            '["A",14]': 40,
-        });
+        const narrow = createNativeCanvasFrame(
+            iconOnly,
+            300,
+            180,
+            null,
+            {},
+            {},
+            {},
+            {
+                '["A",14]': 20,
+            },
+        );
+        const wide = createNativeCanvasFrame(
+            iconOnly,
+            300,
+            180,
+            null,
+            {},
+            {},
+            {},
+            {
+                '["A",14]': 40,
+            },
+        );
         expect(narrow.vertices[0] - wide.vertices[0]).toBeCloseTo(20 / 300);
     });
 

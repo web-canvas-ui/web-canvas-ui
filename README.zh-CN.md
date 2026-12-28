@@ -6,7 +6,7 @@
 
 基于 Canvas 2D 的声明式组件库，提供 **React**、**Vue 3**、**Svelte 5+**、**Angular 17+** 和 **uni-app x** 适配器。各框架从独立入口导入并使用原生组件/模板语法；底层 Canvas engine 和控件绘制逻辑共用。控件外观由 Canvas 绘制。
 
-![虚拟 DOM、真实 DOM 与 Canvas UI 渲染性能对比](./docs/assets/performance-comparison-chart.zh-CN.png)
+![虚拟 DOM、真实 DOM 与 Canvas UI 渲染性能对比](./docs/assets/performance-comparison-chart.en.png)
 
 | 指标               | 真实 DOM | 虚拟 DOM | Canvas UI | 优势                                   |
 | ------------------ | -------- | -------- | --------- | -------------------------------------- |

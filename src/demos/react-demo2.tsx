@@ -41,6 +41,7 @@ import {
     Table,
     ScrollView,
     Pagination,
+    Counter,
     GlassButton,
     GlassTabs,
     GlassCard,
@@ -363,7 +364,7 @@ function DemoApp() {
                 width={width}
                 height={height}
                 staticCache
-                accessibility={true}
+                accessibility={false}
                 touchEnabled={false}
                 onFrame={(time, context) => {
                     const stats = context.renderStats;
@@ -439,7 +440,7 @@ function DemoApp() {
                         placeholder="Type a name…"
                         value={name}
                         onChange={setName}
-                        color={'#333'}
+                        color={'#ff0000'}
                         clearable
                     />
                     <Button
@@ -448,7 +449,14 @@ function DemoApp() {
                         text="Click me"
                         onClick={() => setCount((c) => c + 1)}
                     />
-
+                    <Counter
+                        x={540}
+                        y={128}
+                        min={0}
+                        max={10}
+                        value={count}
+                        onChange={setCount}
+                    />
                     <Slider
                         x={40}
                         y={196}
@@ -468,7 +476,6 @@ function DemoApp() {
                     </Button>
                     <Dialog
                         open={open}
-                        title="Delete item?"
                         width={320}
                         closeOnBackdrop={false}
                         onConfirm={onBtnClick}

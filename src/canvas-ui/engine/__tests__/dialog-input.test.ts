@@ -14,6 +14,63 @@ function node(
 }
 
 describe('dialog text input overlays', () => {
+    it('hides the default title and places content at the top of the panel', () => {
+        const layouts = new Map<string, InputLayout>();
+        const bridge: WebInputBridge = {
+            mount: (_id, props, layout) => {
+                layouts.set(props.placeholder ?? '', layout);
+                return () => {};
+            },
+            update: (_id, props, layout) => layouts.set(props.placeholder ?? '', layout),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        };
+        const canvas = {
+            width: 800,
+            height: 600,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+        } as unknown as HTMLCanvasElement;
+        const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+
+        engine.update([
+            node('dialog', { open: true }, [node('input', { placeholder: 'no-title' })]),
+        ]);
+
+        expect(layouts.get('no-title')?.transform[5]).toBe(188);
+        engine.destroy();
+    });
+
+    it('extends the dialog content area when the footer is hidden', () => {
+        const layouts = new Map<string, InputLayout>();
+        const bridge: WebInputBridge = {
+            mount: (_id, props, layout) => {
+                layouts.set(props.placeholder ?? '', layout);
+                return () => {};
+            },
+            update: (_id, props, layout) => layouts.set(props.placeholder ?? '', layout),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        };
+        const canvas = {
+            width: 800,
+            height: 600,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+        } as unknown as HTMLCanvasElement;
+        const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+
+        engine.update([
+            node('dialog', { open: true, footer: null }, [
+                node('input', { placeholder: 'footer-free', y: 140 }),
+            ]),
+        ]);
+
+        expect(layouts.get('footer-free')?.visible).toBe(true);
+        expect(layouts.get('footer-free')?.clipPath).toBeUndefined();
+        engine.destroy();
+    });
+
     it('shows only the top dialog inputs, clips them to its body, and restores background inputs', () => {
         const layouts = new Map<string, InputLayout>();
         const save = (_id: string, props: TextControlProps, layout: InputLayout) => {
@@ -57,18 +114,18 @@ describe('dialog text input overlays', () => {
         engine.update([background, group]);
         expect(layouts.get('background')?.visible).toBe(false);
         expect(layouts.get('inside')?.visible).toBe(true);
-        expect(layouts.get('inside')?.transform.slice(4)).toEqual([214, 244]);
+        expect(layouts.get('inside')?.transform.slice(4)).toEqual([214, 188]);
         const input = engine.scene.children[1].children[0].children[0];
         expect(
             localPoint(
                 { scene: engine.scene, pixelRatio: 1 } as EngineCore,
                 canvas,
                 214,
-                244,
+                188,
                 input,
             ),
         ).toEqual({ x: 0, y: 0 });
-        expect(layouts.get('partial')?.clipPath).toContain('10px');
+        expect(layouts.get('partial')?.clipPath).toContain('polygon');
         expect(layouts.get('outside')?.visible).toBe(false);
 
         engine.update([background, group, second]);
@@ -102,10 +159,10 @@ describe('dialog text input overlays', () => {
             node('grid', { width: 100, height: 100, columns: 1, cellHeight: 100 }, [dialog]),
         ]);
         const button = engine.scene.children[0].children[0].children[0];
-        expect(isWithinClip(core, canvas, 220, 250, button)).toBe(true);
-        expect(findHit(core, canvas, 220, 250)?.node).toBe(button);
+        expect(isWithinClip(core, canvas, 220, 200, button)).toBe(true);
+        expect(findHit(core, canvas, 220, 200)?.node).toBe(button);
 
         engine.update([node('dialog', { open: false }, [node('button', { text: 'Hidden' })])]);
-        expect(findHit(core, canvas, 220, 250)).toBeNull();
+        expect(findHit(core, canvas, 220, 200)).toBeNull();
     });
 });

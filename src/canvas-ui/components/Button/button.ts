@@ -33,6 +33,7 @@ export type ButtonDrawProps = ButtonProps & {
     pressed?: boolean;
     _paginationButton?: boolean;
     _paginationSelected?: boolean;
+    _counterButton?: boolean;
 };
 
 export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawProps): void {
@@ -41,6 +42,18 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
     const radius = number(props.borderRadius, 6);
     const pagination = props._paginationButton === true;
     const selected = pagination && props._paginationSelected === true;
+    const counterButton = props._counterButton === true;
+    const backgroundToken = counterButton
+        ? '--canvas-ui-counter-button-background'
+        : '--canvas-ui-button-background';
+    const colorToken = counterButton
+        ? '--canvas-ui-counter-button-color'
+        : '--canvas-ui-button-color';
+    const pressedBackgroundToken = counterButton
+        ? '--canvas-ui-counter-button-pressed-background'
+        : '--canvas-ui-button-pressed-background';
+    const backgroundFallback = themeColor(context, '--canvas-ui-button-background', '#1677ff');
+    const colorFallback = themeColor(context, '--canvas-ui-button-color', '#fff');
     context.beginPath();
     roundRectPath(context, 0, 0, width, height, radius);
     context.fillStyle = pagination
@@ -48,11 +61,12 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
             ? themeColor(context, '--canvas-ui-button-background', '#1677ff')
             : themeColor(context, '--canvas-ui-dropdown-background', '#fff')
         : props.pressed
-          ? themeColor(context, '--canvas-ui-button-pressed-background', '#0958d9')
-          : string(
-                props.backgroundColor,
-                themeColor(context, '--canvas-ui-button-background', '#1677ff'),
-            );
+          ? themeColor(
+                context,
+                pressedBackgroundToken,
+                themeColor(context, '--canvas-ui-button-pressed-background', '#0958d9'),
+            )
+          : string(props.backgroundColor, themeColor(context, backgroundToken, backgroundFallback));
     context.fill();
     if ((pagination && !selected) || props.borderColor) {
         context.strokeStyle = pagination
@@ -76,7 +90,7 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
         ? selected
             ? themeColor(context, '--canvas-ui-button-color', '#fff')
             : themeColor(context, '--canvas-ui-text-color', '#333')
-        : string(props.fontColor, themeColor(context, '--canvas-ui-button-color', '#fff'));
+        : string(props.fontColor, themeColor(context, colorToken, colorFallback));
     const text = fitText(context, String(props.text ?? ''), Math.max(0, width - 16));
     const textY = glyphCenteredY(context, text, height / 2);
     context.fillText(text, width / 2, textY);

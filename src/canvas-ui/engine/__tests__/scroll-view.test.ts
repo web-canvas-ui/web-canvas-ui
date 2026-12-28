@@ -464,7 +464,7 @@ describe('ScrollView', () => {
         expect(layouts.get('In dialog')?.clipPath).toContain('10px');
         wheel(130, 120, 100);
         expect(layouts.get('In dialog')?.visible).toBe(true);
-        expect(layouts.get('In dialog')?.transform[5]).toBeCloseTo(159.1);
+        expect(layouts.get('In dialog')?.transform[5]).toBeCloseTo(103.1);
         expect(layouts.get('In dialog')?.clipPath).toContain('150px');
     });
 

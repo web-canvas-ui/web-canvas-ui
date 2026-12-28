@@ -6,7 +6,7 @@
 
 基於 Canvas 2D 的宣告式元件庫，提供 **React**、**Vue 3**、**Svelte 5+**、**Angular 17+** 和 **uni-app x** 介面卡。各框架從獨立入口匯入並使用原生元件/範本語法；底層 Canvas engine 和控制項繪製邏輯共用，控制項外觀由 Canvas 繪製。
 
-![虛擬 DOM、真實 DOM 與 Canvas UI 繪製效能比較](./docs/assets/performance-comparison-chart.zh-TW.png)
+![虛擬 DOM、真實 DOM 與 Canvas UI 繪製效能比較](./docs/assets/performance-comparison-chart.en.png)
 
 | 指標                  | 真實 DOM | 虛擬 DOM | Canvas UI | 優勢                                      |
 | --------------------- | -------- | -------- | --------- | ----------------------------------------- |

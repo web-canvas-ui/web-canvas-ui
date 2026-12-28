@@ -125,6 +125,8 @@ export class EngineState {
     readonly paginationStates = new Map<string, { current: number; pageSize: number }>();
     readonly paginationWindows = new Map<string, () => VNode[]>();
     readonly activePaginationKeys = new Set<string>();
+    readonly counterValues = new Map<string, number>();
+    readonly activeCounterKeys = new Set<string>();
     readonly closedAlerts = new Set<string>();
     readonly popupOpen = new Map<string, boolean>();
     readonly activePopupKeys = new Set<string>();

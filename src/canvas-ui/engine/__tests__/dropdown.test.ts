@@ -113,6 +113,33 @@ describe('Dropdown search, clearing and scrolling', () => {
         expect(fills).toContain('rgba(22, 119, 255, 0.1)');
     });
 
+    it('keeps the selected option highlighted alongside a hovered option', () => {
+        const fills: string[] = [];
+        const context = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            beginPath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            fillStyle: '#000',
+            fillRect(this: { fillStyle: string }) {
+                fills.push(this.fillStyle);
+            },
+            fillText: vi.fn(),
+            measureText: (text: string) => ({ width: text.length * 5 }),
+            strokeRect: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        drawDropdownOptions(context, {
+            options: [
+                { label: 'First', value: 'first' },
+                { label: 'Selected', value: 'selected' },
+            ],
+            value: 'selected',
+            _hoverOption: 0,
+        });
+        expect(fills.filter((fill) => fill === 'rgba(22, 119, 255, 0.1)')).toHaveLength(2);
+    });
+
     it('filters labels without exposing list rows as keyboard buttons', () => {
         const changed = vi.fn();
         const test = setup({
