@@ -169,6 +169,14 @@ describe('input bridge', () => {
         vi.stubGlobal('HTMLSelectElement', TestSelect);
         vi.stubGlobal('HTMLElement', TestElement);
         const bridge = new WebInputBridge(overlay as unknown as HTMLElement);
+        expect(overlay.children[0]).toHaveProperty(
+            'textContent',
+            expect.stringContaining('background: var(--canvas-ui-input-focus-border, #1677ff)'),
+        );
+        expect(overlay.children[0]).toHaveProperty(
+            'textContent',
+            expect.stringContaining('[data-canvas-ui-pressed-feedback]:not(:disabled):active'),
+        );
         const snapshot: AccessibilitySnapshot = {
             controls: [
                 {

@@ -96,6 +96,7 @@ interface FlexEntry {
     base: number;
     size: number;
     min: number;
+    stroke: number;
     grow: number;
     shrink: number;
 }
@@ -127,7 +128,10 @@ function layoutFlex(node: SceneNode): boolean {
                   'image',
                   'input',
                   'glassInput',
+                  'inputNumber',
                   'textarea',
+                  'slider',
+                  'glassSlider',
                   'datePicker',
                   'dropdown',
                   'video',
@@ -139,6 +143,8 @@ function layoutFlex(node: SceneNode): boolean {
                   'button',
                   'glassButton',
                   'image',
+                  'slider',
+                  'glassSlider',
                   'datePicker',
                   'dropdown',
                   'video',
@@ -151,10 +157,9 @@ function layoutFlex(node: SceneNode): boolean {
             if (
                 number(child.props.rotation, 0) !== 0 ||
                 number(child.props.scaleX, 1) !== 1 ||
-                number(child.props.scaleY, 1) !== 1 ||
-                (child.type === 'rect' && child.props.stroke)
+                number(child.props.scaleY, 1) !== 1
             )
-                throw new Error('Flex cannot resize transformed or stroked children.');
+                throw new Error('Flex cannot resize transformed children.');
         }
         const bounds = boundsOf(child);
         const measured = horizontal ? bounds.right - bounds.left : bounds.bottom - bounds.top;
@@ -163,7 +168,20 @@ function layoutFlex(node: SceneNode): boolean {
         else bounds.bottom = bounds.top + base;
         const minimum =
             child.type === 'datePicker' || child.type === 'dropdown' ? (horizontal ? 40 : 20) : 0;
-        return { child, bounds, base, size: base, min: Math.min(base, minimum), grow, shrink };
+        const stroke =
+            child.type === 'rect' && child.props.stroke
+                ? Math.max(0, number(child.props.strokeWidth, 1))
+                : 0;
+        return {
+            child,
+            bounds,
+            base,
+            size: base,
+            min: Math.min(base, Math.max(minimum, stroke)),
+            stroke,
+            grow,
+            shrink,
+        };
     });
     const rows: FlexEntry[][] = [];
     let rowUsed = 0;
@@ -253,7 +271,7 @@ function layoutFlex(node: SceneNode): boolean {
             if (entry.grow || entry.shrink) {
                 patch._flexBaseMain = entry.base;
                 patch._flexDimension = dimension;
-                patch[dimension] = entry.size;
+                patch[dimension] = Math.max(0, entry.size - entry.stroke);
             }
             if (Object.entries(patch).some(([key, value]) => entry.child.props[key] !== value)) {
                 entry.child.setProps(patch);

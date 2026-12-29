@@ -78,6 +78,7 @@ const names = [
     'carousel-active-dot',
     'carousel-arrow',
     'dialog-background',
+    'dialog-border',
     'tooltip-background',
     'tooltip-color',
     'popover-background',

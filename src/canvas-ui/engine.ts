@@ -60,6 +60,8 @@ import {
 } from './engine/hit-test';
 import { DEFAULT_GRID_CELL_HEIGHT, visibleGridChildren } from './engine/vnodes';
 import { paginationWidth } from './components/Pagination';
+import { menuMetrics } from './components/Menu/logic';
+import type { MenuDrawProps } from './components/Menu';
 import type { TextControlDescription } from './engine/state';
 import { EngineState } from './engine/state';
 import { attachForm, disposeForm } from './engine/forms';
@@ -232,6 +234,7 @@ export class CanvasEngine {
         const descriptions: TextControlDescription[] = [];
         this.state.activeVirtualGridKeys.clear();
         this.state.activeScrollViewKeys.clear();
+        this.state.activeRequestedScrollKeys.clear();
         this.state.activeStackKeys.clear();
         this.state.activeFlexKeys.clear();
         this.state.activePopupKeys.clear();
@@ -255,6 +258,12 @@ export class CanvasEngine {
         for (const key of this.state.scrollViewPositions.keys()) {
             if (!this.state.activeScrollViewKeys.has(key))
                 this.state.scrollViewPositions.delete(key);
+        }
+        for (const key of this.state.requestedScrollPositions.keys()) {
+            if (!this.state.activeRequestedScrollKeys.has(key)) {
+                this.state.requestedScrollPositions.delete(key);
+                this.state.scrollAnimations.delete(key);
+            }
         }
         for (const key of this.state.tableSelections.keys()) {
             if (!this.state.activeTableKeys.has(key)) this.state.tableSelections.delete(key);
@@ -339,6 +348,8 @@ export class CanvasEngine {
             if (this.state.hoveredGlassButton === removed) this.state.hoveredGlassButton = null;
             this.state.glassButtonHoverSprings.delete(removed);
             this.state.glassSliderDragSprings.delete(removed);
+            if (this.state.activeGridScroll?.node === removed) this.state.activeGridScroll = null;
+            if (this.state.activeMenuScroll?.node === removed) this.state.activeMenuScroll = null;
             if (this.state.activeSlider === removed) {
                 this.state.activeSlider = null;
                 this.state.activeSliderPointerId = null;
@@ -661,6 +672,45 @@ export class CanvasEngine {
         context.restore();
     }
 
+    private advanceScrollAnimations(deltaTime: number): void {
+        if (!this.state.scrollAnimations.size) return;
+        this.scene.traverse((node) => {
+            let key: string;
+            let positions: Map<string, number>;
+            let path: string;
+            let maxScroll: number;
+            if (node.type === 'menu') {
+                path = String(node.props._menuStateKey);
+                key = String(node.props._menuScrollRequestKey);
+                positions = this.state.menuScrollPositions;
+                maxScroll = menuMetrics(node.props as unknown as MenuDrawProps).maxScroll;
+            } else if (node.type === 'grid' || node.type === 'scrollView') {
+                path = String(node.props._gridStateKey);
+                key =
+                    node.type === 'scrollView' && node.props._tableVirtual === true
+                        ? `table:${String(node.parent?.props._tableStateKey)}`
+                        : `${node.type}:${path}`;
+                positions =
+                    node.type === 'scrollView'
+                        ? this.state.scrollViewPositions
+                        : this.state.gridScrollPositions;
+                maxScroll = Math.max(
+                    0,
+                    number(node.props._gridContentHeight, 0) - number(node.props.height, 0),
+                );
+            } else return;
+            const animation = this.state.scrollAnimations.get(key);
+            if (!animation) return;
+            animation.elapsed = Math.min(animation.duration, animation.elapsed + deltaTime);
+            const progress = animation.elapsed / animation.duration;
+            const from = Math.min(maxScroll, animation.from);
+            const to = Math.min(maxScroll, animation.to);
+            positions.set(path, from + (to - from) * progress);
+            if (progress === 1 || from === to) this.state.scrollAnimations.delete(key);
+        });
+        this.reconcile();
+    }
+
     start(afterRender?: () => void): void {
         if (this.running) return;
         this.running = true;
@@ -688,6 +738,7 @@ export class CanvasEngine {
             const rawDelta = lastFrameTime === undefined ? 0 : Math.max(0, time - lastFrameTime);
             const deltaTime = Math.min(rawDelta, 100);
             lastFrameTime = time;
+            this.advanceScrollAnimations(rawDelta);
             advanceGlassButtonHover(this.state, deltaTime);
             advanceGlassTabs(this.core, this.state, deltaTime);
             advanceGlassSwitches(this.core, this.state, deltaTime);
@@ -850,6 +901,9 @@ export class CanvasEngine {
         this.state.collapseSelections.clear();
         this.state.gridScrollPositions.clear();
         this.state.scrollViewPositions.clear();
+        this.state.requestedScrollPositions.clear();
+        this.state.scrollAnimations.clear();
+        this.state.activeRequestedScrollKeys.clear();
         this.state.tableSelections.clear();
         this.state.tableWindows.clear();
         this.state.activeTableKeys.clear();
@@ -879,6 +933,7 @@ export class CanvasEngine {
         this.state.activeSlider = null;
         this.state.activeButton = null;
         this.state.activeGridScroll = null;
+        this.state.activeMenuScroll = null;
         this.state.activeDropdownScroll = null;
         this.state.hoveredDropdown = null;
         this.state.activeVideo = null;

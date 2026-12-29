@@ -73,14 +73,12 @@ export function nativeScrollbarPaint(
     });
     stops.sort((a, b) => a.offset - b.offset);
     if (stops.length === 1) stops.push(stops[0]);
-    const hasFrom = 'from' in value;
-    const hasTo = 'to' in value;
     let angle: number;
     let positionedStops = stops;
-    if (hasFrom || hasTo) {
-        const from = value.from;
-        const to = value.to;
-        if (!hasFrom || !hasTo || !isScrollbarGradientPoint(from) || !isScrollbarGradientPoint(to))
+    if ('from' in value || 'to' in value) {
+        const from = 'from' in value ? value.from : undefined;
+        const to = 'to' in value ? value.to : undefined;
+        if (!isScrollbarGradientPoint(from) || !isScrollbarGradientPoint(to))
             throw new TypeError(
                 'Scrollbar gradient from and to points must use coordinates from 0 to 1.',
             );

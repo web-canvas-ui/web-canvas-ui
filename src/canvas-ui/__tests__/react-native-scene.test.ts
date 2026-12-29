@@ -49,6 +49,7 @@ import {
     Popover,
     PopoverContent,
     ScrollView,
+    Slider,
     Stack,
     Switch,
     Rect,
@@ -278,6 +279,16 @@ describe('React Native WebGPU scene', () => {
                 100,
             ),
         ).toThrow(/offset/);
+        for (const point of [{ from: { x: 0, y: 0 } }, { to: { x: 1, y: 1 } }]) {
+            expect(() =>
+                nativeScrollbarPaint(
+                    { type: 'linear', ...point, stops: [{ offset: 0, color: '#000' }] },
+                    '#aaa',
+                    10,
+                    100,
+                ),
+            ).toThrow(/from and to points/);
+        }
     });
 
     it('renders Rect gradients between custom normalized points', () => {
@@ -461,6 +472,237 @@ describe('React Native WebGPU scene', () => {
                 React.createElement(ScrollView, { width: 100, height: 60, contentHeight: -1 }),
             ),
         ).toThrow(/contentHeight/);
+        expect(() =>
+            compileChildren(
+                React.createElement(ScrollView, { width: 100, height: 60, scrollTop: -1 }),
+            ),
+        ).toThrow(/scrollTop/);
+        expect(
+            compileChildren(
+                React.createElement(ScrollView, { width: 100, height: 60, scrollTop: 40 }),
+            )[0].props.scrollTop,
+        ).toBe(40);
+        expect(() =>
+            compileChildren(
+                React.createElement(Grid, {
+                    columns: 1,
+                    width: 100,
+                    height: 60,
+                    scrollTop: Infinity,
+                }),
+            ),
+        ).toThrow(/scrollTop/);
+        expect(() =>
+            compileChildren(
+                React.createElement(ScrollView, { width: 100, height: 60, scrollDuration: -1 }),
+            ),
+        ).toThrow(/scrollDuration/);
+        expect(
+            compileChildren(
+                React.createElement(Grid, {
+                    columns: 1,
+                    width: 100,
+                    height: 60,
+                    scrollTop: 40,
+                    scrollDuration: 300,
+                }),
+            )[0].props.scrollDuration,
+        ).toBe(300);
+        for (const root of [
+            { type: 'menu' as const, key: 'menu', props: { items: [], scrollDuration: NaN } },
+            {
+                type: 'table' as const,
+                key: 'table',
+                props: { width: 100, height: 80, columns: [], rows: [], scrollDuration: -1 },
+            },
+        ]) {
+            expect(() => expandNativeComposites([root], new Map(), vi.fn())).toThrow(
+                /scrollDuration/,
+            );
+        }
+    });
+
+    it('scrolls native Menu rows and preserves selection and expansion callbacks', () => {
+        const selected = vi.fn();
+        const update = vi.fn();
+        const items = Array.from({ length: 10 }, (_, index) => ({
+            key: String(index),
+            label: `Item ${index}`,
+        }));
+        const { nodes } = expandNativeComposites(
+            [
+                {
+                    type: 'menu',
+                    key: 'menu',
+                    props: {
+                        width: 160,
+                        height: 72,
+                        items,
+                        scrollTop: 72,
+                        scrollDuration: 300,
+                        showScrollbar: false,
+                        onSelect: selected,
+                    },
+                },
+            ],
+            new Map(),
+            update,
+        );
+        const viewport = nodes.find((node) => node.type === 'scrollView');
+        expect(viewport?.props).toMatchObject({
+            width: 160,
+            height: 72,
+            contentHeight: 360,
+            scrollTop: 72,
+            scrollDuration: 300,
+            showScrollbar: false,
+        });
+        if (!viewport?.scrollChildrenAt) throw new Error('Missing Menu viewport.');
+        const visible = expandNativeComposites(
+            compileChildren(viewport.scrollChildrenAt(72)),
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        const frame = createNativeCanvasFrame(visible, 160, 72);
+        expect(frame.buttons.map((button) => button.label)).toEqual(['Item 2', 'Item 3']);
+        hitTestNativeButton(frame.buttons, 20, 10)?.onClick?.();
+        expect(selected).toHaveBeenCalledWith('2', items[2]);
+        expect(update).toHaveBeenCalledWith('menu', { selected: '2' });
+        const partial = expandNativeComposites(
+            compileChildren(viewport.scrollChildrenAt(90)),
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        const partialFrame = createNativeCanvasFrame(partial, 160, 72);
+        expect(partialFrame.buttons.map((button) => button.label)).toEqual([
+            'Item 2',
+            'Item 3',
+            'Item 4',
+        ]);
+        expect(hitTestNativeButton(partialFrame.buttons, 20, 5)?.label).toBe('Item 2');
+        expect(hitTestNativeButton(partialFrame.buttons, 20, 70)?.label).toBe('Item 4');
+        const last = expandNativeComposites(
+            compileChildren(viewport.scrollChildrenAt(288)),
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        expect(
+            createNativeCanvasFrame(last, 160, 72).buttons.map((button) => button.label),
+        ).toEqual(['Item 8', 'Item 9']);
+    });
+
+    it('updates the native Menu scroll range when an item expands', () => {
+        const change = vi.fn();
+        const states = new Map<string, CompositeState>();
+        const update = (key: string, patch: CompositeState) =>
+            states.set(key, { ...states.get(key), ...patch });
+        const root: NativeCanvasNode = {
+            type: 'menu',
+            key: 'menu',
+            props: {
+                width: 160,
+                height: 72,
+                items: [
+                    {
+                        key: 'parent',
+                        label: 'Parent',
+                        children: [{ key: 'child', label: 'Child' }],
+                    },
+                    { key: 'other', label: 'Other' },
+                    { key: 'last', label: 'Last' },
+                ],
+                onExpandedChange: change,
+            },
+        };
+        const viewport = expandNativeComposites([root], states, update).nodes.find(
+            (node) => node.type === 'scrollView',
+        );
+        if (!viewport?.scrollChildrenAt) throw new Error('Missing Menu viewport.');
+        expect(viewport.props.contentHeight).toBe(108);
+        const visible = expandNativeComposites(
+            compileChildren(viewport.scrollChildrenAt(0)),
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        hitTestNativeButton(createNativeCanvasFrame(visible, 160, 72).buttons, 20, 10)?.onClick?.();
+        expect(change).toHaveBeenCalledWith(['parent']);
+        expect(
+            expandNativeComposites([root], states, update).nodes.find(
+                (node) => node.type === 'scrollView',
+            )?.props.contentHeight,
+        ).toBe(144);
+    });
+
+    it('keeps native Table headers fixed and virtualizes a scrollable body', () => {
+        const update = vi.fn();
+        const changed = vi.fn();
+        const { nodes } = expandNativeComposites(
+            [
+                {
+                    type: 'table',
+                    key: 'table',
+                    props: {
+                        width: 200,
+                        height: 120,
+                        selectable: true,
+                        columns: [{ key: 'name', title: 'Name', width: 120 }],
+                        rows: Array.from({ length: 100 }, (_, index) => ({
+                            key: String(index),
+                            name: `Row ${index}`,
+                        })),
+                        scrollTop: 120,
+                        scrollDuration: 300,
+                        onSelectionChange: changed,
+                    },
+                },
+            ],
+            new Map(),
+            update,
+        );
+        expect(nodes.find((node) => node.key.endsWith(':table:header:background'))?.props.y).toBe(
+            0,
+        );
+        const viewport = nodes.find((node) => node.type === 'scrollView');
+        expect(viewport?.props).toMatchObject({
+            y: 40,
+            height: 80,
+            contentHeight: 4000,
+            scrollTop: 120,
+            scrollDuration: 300,
+        });
+        if (!viewport?.scrollChildrenAt) throw new Error('Missing Table viewport.');
+        const visible = expandNativeComposites(
+            compileChildren(viewport.scrollChildrenAt(120)),
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        const frame = createNativeCanvasFrame(visible, 200, 80);
+        expect(frame.textLayers.some((layer) => layer.text === 'Row 3')).toBe(true);
+        expect(frame.textLayers.some((layer) => layer.text === 'Row 0')).toBe(false);
+        expect(visible.length).toBeLessThan(30);
+        const row = frame.choices.find((choice) => choice.label.includes('Select row 3'));
+        if (row?.kind !== 'checkbox') throw new Error('Missing row checkbox.');
+        row.onChange?.(['3']);
+        expect(changed).toHaveBeenCalledWith(['3']);
+        expect(update).toHaveBeenCalledWith('table', { keys: ['3'] });
+        const last = expandNativeComposites(
+            compileChildren(viewport.scrollChildrenAt(3920)),
+            new Map(),
+            vi.fn(),
+        ).nodes;
+        expect(
+            createNativeCanvasFrame(last, 200, 80).textLayers.some(
+                (layer) => layer.text === 'Row 99',
+            ),
+        ).toBe(true);
+        const selectAll = createNativeCanvasFrame(nodes, 200, 120).choices.find(
+            (choice) => choice.option.value === '__select_all__',
+        );
+        if (selectAll?.kind !== 'checkbox') throw new Error('Missing header select-all checkbox.');
+        selectAll.onChange?.(['__select_all__']);
+        expect(changed).toHaveBeenLastCalledWith(
+            Array.from({ length: 100 }, (_, index) => String(index)),
+        );
     });
 
     it('compiles a tooltip around its original trigger and calculates its bounds', () => {
@@ -663,6 +905,54 @@ describe('React Native WebGPU scene', () => {
         const shrunk = createNativeCanvasFrame(compileChildren(tree(150)), 400, 200);
         expect(shrunk.inputs[0]).toMatchObject({ x: 10, width: 60 });
         expect(shrunk.buttons[0]).toMatchObject({ x: 80, width: 80 });
+    });
+
+    it('resizes number inputs and slider hit regions in Flex', () => {
+        const tree = (width: number) =>
+            React.createElement(
+                Flex,
+                { width, gap: 10 },
+                React.createElement(InputNumber, { width: 100, flexGrow: 1, flexShrink: 1 }),
+                React.createElement(Slider, { width: 100, flexGrow: 1, flexShrink: 1 }),
+            );
+        const grown = createNativeCanvasFrame(compileChildren(tree(300)), 400, 200);
+        expect(grown.inputs[0].width).toBe(145);
+        expect(grown.sliders[0]).toMatchObject({ x: 155, width: 145 });
+        const shrunk = createNativeCanvasFrame(compileChildren(tree(100)), 400, 200);
+        expect(shrunk.inputs[0].width).toBe(45);
+        expect(shrunk.sliders[0]).toMatchObject({ x: 55, width: 45 });
+        const vertical = createNativeCanvasFrame(
+            compileChildren(
+                React.createElement(
+                    Flex,
+                    { direction: 'vertical', height: 100, gap: 10 },
+                    React.createElement(GlassSlider, { width: 80, height: 20, flexGrow: 1 }),
+                    React.createElement(Rect, { width: 20, height: 30 }),
+                ),
+            ),
+            200,
+            200,
+        );
+        expect(vertical.sliders[0]).toMatchObject({ y: 0, height: 60 });
+    });
+
+    it('accounts for rectangle strokes when resizing Flex children', () => {
+        const nodes = compileChildren(
+            React.createElement(
+                Flex,
+                { width: 100, gap: 5 },
+                React.createElement(Rect, {
+                    width: 20,
+                    height: 10,
+                    stroke: '#000',
+                    strokeWidth: 4,
+                    flexGrow: 1,
+                }),
+                React.createElement(Rect, { width: 50, height: 10 }),
+            ),
+        );
+        expect(nodes[0].props).toMatchObject({ x: 2, width: 41 });
+        expect(nodes[1].props.x).toBe(50);
     });
 
     it('wraps Flex children before distributing remaining space', () => {
@@ -2428,6 +2718,47 @@ describe('React Native WebGPU scene', () => {
         const light = applyNativeTheme(nodes, { mode: 'light', color: 'green' });
         expect(light[1].props.activeColor).toBe('#389e0d');
         expect(light[0].props.backgroundColor).toBe('#123456');
+    });
+
+    it('derives pressed button colors from explicit and theme backgrounds', () => {
+        const nodes: NativeCanvasNode[] = [
+            { type: 'button', key: 'custom', props: { backgroundColor: '#ff800080' } },
+            { type: 'button', key: 'default', props: {} },
+        ];
+        const themed = applyNativeTheme(nodes, { color: 'green' });
+        const custom = createNativeCanvasFrame(themed.slice(0, 1), 200, 100, 'custom');
+        expect(Array.from(custom.vertices.slice(2, 6))).toEqual([
+            expect.closeTo(0.82),
+            expect.closeTo((128 / 255) * 0.82),
+            0,
+            expect.closeTo(128 / 255),
+        ]);
+        const standard = createNativeCanvasFrame(themed.slice(1), 200, 100, 'default');
+        expect(Array.from(standard.vertices.slice(2, 5))).toEqual([
+            expect.closeTo((0x38 / 255) * 0.82),
+            expect.closeTo((0x9e / 255) * 0.82),
+            expect.closeTo((0x0d / 255) * 0.82),
+        ]);
+        const purple = applyNativeTheme(nodes.slice(1), { color: 'purple' });
+        const purplePressed = createNativeCanvasFrame(purple, 200, 100, 'default');
+        expect(Array.from(purplePressed.vertices.slice(2, 5))).toEqual([
+            expect.closeTo((0x72 / 255) * 0.82),
+            expect.closeTo((0x2e / 255) * 0.82),
+            expect.closeTo((0xd1 / 255) * 0.82),
+        ]);
+        const disabled = createNativeCanvasFrame(
+            [
+                {
+                    type: 'button',
+                    key: 'disabled',
+                    props: { backgroundColor: '#ff0000', disabled: true },
+                },
+            ],
+            200,
+            100,
+            'disabled',
+        );
+        expect(Array.from(disabled.vertices.slice(2, 5))).toEqual([1, 0, 0]);
     });
 
     it('uses GlassInput highlight borders while retaining explicit colors', () => {

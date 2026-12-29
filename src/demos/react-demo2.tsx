@@ -137,6 +137,7 @@ function DemoApp() {
     const [flexNarrow, setFlexNarrow] = useState(false);
     const [showGridGuides, setShowGridGuides] = useState(false);
     const [showComponentBounds, setShowComponentBounds] = useState(false);
+    const [scrollTop, setScrollTop] = useState(0);
 
     const performanceRef = useRef<HTMLSpanElement>(null);
     const performanceSamplesRef = useRef({
@@ -152,7 +153,7 @@ function DemoApp() {
     const border = dark ? '#444' : '#e5e5e5';
     const fg = dark ? '#f5f5f5' : '#222';
     const muted = dark ? '#aaa' : '#666';
-    const width = 1000;
+    const width = 1200;
     const height = 6200;
     const [theme, setTheme] = useState('theme-blue');
     const [span2Width, setSpan2Width] = useState(100);
@@ -365,7 +366,7 @@ function DemoApp() {
                 height={height}
                 staticCache
                 accessibility={false}
-                touchEnabled={false}
+                touchEnabled={true}
                 onFrame={(time, context) => {
                     const stats = context.renderStats;
                     const samples = performanceSamplesRef.current;
@@ -668,6 +669,7 @@ function DemoApp() {
                         controller={carouselController}
                         onChange={setActiveIndex}
                         autoplay={false}
+                        showArrows={false}
                     >
                         <CarouselItem>
                             <Image
@@ -700,11 +702,20 @@ function DemoApp() {
                         text="下一张"
                         onClick={carouselController.next}
                     />
+                    <Button
+                        x={705}
+                        y={840}
+                        text="滚动位置"
+                        onClick={() => setScrollTop(6909)}
+                    />
                     <ScrollView
                         x={831}
                         y={650}
                         width={280}
                         height={380}
+                        scrollTop={scrollTop}
+                        scrollDuration={1000}
+                        showScrollbar={true}
                         scrollbarWidth={10}
                         scrollbarThumbColor="red"
                         scrollbarTrackColor={{

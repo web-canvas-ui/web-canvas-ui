@@ -111,7 +111,7 @@ export function createCounterChildren(
                 text: String(value),
                 textAlign: 'center',
                 _counterValue: true,
-                color: props.color ?? '#000000',
+                ...(props.color !== undefined ? { color: props.color } : {}),
             },
             children: [],
         },

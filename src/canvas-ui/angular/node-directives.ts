@@ -62,6 +62,8 @@ const PROP_KEYS = [
   'width',
   'height',
   'contentHeight',
+  'scrollTop',
+  'scrollDuration',
   'showScrollbar',
   'scrollbarWidth',
   'scrollbarThumbMinHeight',
@@ -110,6 +112,10 @@ const PROP_KEYS = [
   'onColor',
   'offColor',
   'thumbColor',
+  'onText',
+  'offText',
+  'onIcon',
+  'offIcon',
   'trackColor',
   'activeColor',
   'backgroundColor',
@@ -261,6 +267,8 @@ export abstract class CanvasNodeDirective {
   @AngularInput() width?: CanvasNodePropValue<'width'>;
   @AngularInput() height?: CanvasNodePropValue<'height'>;
   @AngularInput() contentHeight?: CanvasNodePropValue<'contentHeight'>;
+  @AngularInput() scrollTop?: CanvasNodePropValue<'scrollTop'>;
+  @AngularInput() scrollDuration?: CanvasNodePropValue<'scrollDuration'>;
   @AngularInput() showScrollbar?: CanvasNodePropValue<'showScrollbar'>;
   @AngularInput() scrollbarWidth?: CanvasNodePropValue<'scrollbarWidth'>;
   @AngularInput() scrollbarThumbMinHeight?: CanvasNodePropValue<'scrollbarThumbMinHeight'>;
@@ -311,6 +319,10 @@ export abstract class CanvasNodeDirective {
   @AngularInput() onColor?: CanvasNodePropValue<'onColor'>;
   @AngularInput() offColor?: CanvasNodePropValue<'offColor'>;
   @AngularInput() thumbColor?: CanvasNodePropValue<'thumbColor'>;
+  @AngularInput() onText?: CanvasNodePropValue<'onText'>;
+  @AngularInput() offText?: CanvasNodePropValue<'offText'>;
+  @AngularInput() onIcon?: CanvasNodePropValue<'onIcon'>;
+  @AngularInput() offIcon?: CanvasNodePropValue<'offIcon'>;
   @AngularInput() trackColor?: CanvasNodePropValue<'trackColor'>;
   @AngularInput() activeColor?: CanvasNodePropValue<'activeColor'>;
   @AngularInput() backgroundColor?: CanvasNodePropValue<'backgroundColor'>;

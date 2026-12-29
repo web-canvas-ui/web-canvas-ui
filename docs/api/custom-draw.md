@@ -6,7 +6,9 @@ title: 'CustomDraw'
 {% raw %}
 # `<CustomDraw>`
 
-When built-in components cannot cover your drawing needs, use `CustomDraw` to provide a Canvas 2D drawing callback. It runs on every scene redraw (including image export); the callback's origin is the component's top-left corner, and it can use all common position/rotation/scale props.
+When built-in components cannot cover your drawing needs, use `CustomDraw` to provide a Canvas 2D drawing callback. The callback's origin is the component's top-left corner, and it can use all common position/rotation/scale props.
+
+In Web Worker mode, the callback runs on scene updates or `requestRender()` to produce a bitmap. Export uses the current canvas without rerunning the callback. When external data used by the callback changes, call `requestRender()` and wait for the redraw. With Canvas `staticCache` enabled, bitmap updates with unchanged size and transform can be repainted locally; other cases may fall back to a full redraw.
 
 | Prop               | Type                                                                                   | Required | Description                                                                                                                                                 |
 | ------------------ | -------------------------------------------------------------------------------------- | -------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |

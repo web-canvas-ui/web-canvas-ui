@@ -1951,6 +1951,70 @@ describe('static layer cache', () => {
         expect(renderer.getLastRenderStats()?.mode).toBe('full');
     });
 
+    it.each(['scrollView', 'grid', 'menu'] as const)(
+        'locally repaints the expanded %s scrollbar during touch and release',
+        (type) => {
+            const { context } = makeContext();
+            context.canvas.width = 800;
+            context.canvas.height = 800;
+            const root = new SceneNode('root');
+            root.syncChildren(
+                [
+                    {
+                        type,
+                        key: 'scroll',
+                        props: {
+                            x: 100,
+                            y: 100,
+                            width: 200,
+                            height: 100,
+                            _gridContentHeight: 400,
+                            _scrollTop: 0,
+                            _menuScrollTop: 0,
+                            items: Array.from({ length: 10 }, (_, index) => ({
+                                key: String(index),
+                                label: String(index),
+                            })),
+                        },
+                        children:
+                            type === 'menu'
+                                ? []
+                                : [
+                                      {
+                                          type: 'rect',
+                                          key: 'content',
+                                          props: { y: 0, width: 100, height: 400 },
+                                          children: [],
+                                      },
+                                  ],
+                    },
+                ],
+                () => {},
+            );
+            const renderer = new CanvasRenderer();
+            renderer.setStaticCacheEnabled(true);
+            renderer.render(context, root);
+            const scroll = root.children[0];
+            const checkRegion = (checkTop: boolean, checkBottom: boolean) => {
+                renderer.render(context, root);
+                expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+                expect(renderer.getLastRenderStats()!.paintPixels).toBeLessThan(800 * 800 * 0.08);
+                const calls = vi.mocked(context.clearRect).mock.calls;
+                const [x, y, width, height] = calls[calls.length - 1];
+                expect(x + width).toBeGreaterThanOrEqual(317);
+                if (checkTop) expect(y).toBeLessThanOrEqual(84);
+                if (checkBottom) expect(y + height).toBeGreaterThanOrEqual(216);
+            };
+            scroll.setProps({ _scrollbarDragProgress: 1 });
+            checkRegion(true, false);
+            scroll.setProps(type === 'menu' ? { _menuScrollTop: 300 } : { _scrollTop: 300 });
+            if (type !== 'menu') scroll.children[0].setProps({ y: -300 });
+            checkRegion(true, true);
+            scroll.setProps({ _scrollbarDragProgress: 0 });
+            checkRegion(false, true);
+        },
+    );
+
     it('does not repaint unchanged flex and stack layouts after a scene update', () => {
         const { context } = makeContext();
         context.canvas.width = 800;
@@ -2224,6 +2288,170 @@ describe('static layer cache', () => {
         root.children[1].setProps({ checked: true });
         renderer.render(context, root);
         expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+    });
+
+    it('repaints controlled Counter values and limit states locally', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        context.lineWidth = 1;
+        context.measureText = measureInk;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const tree = (value: number, fontSize = 16): VNode[] => [
+            {
+                type: 'counter',
+                key: 'counter',
+                props: { x: 100, y: 100, min: 0, max: 2, value, fontSize },
+                children: [],
+            },
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree(0));
+        engine.render();
+        for (const value of [1, 2, 1, 0]) {
+            engine.update(tree(value));
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(8000);
+        }
+        engine.update(tree(1, 24));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+        engine.destroy();
+    });
+
+    it('repaints uncontrolled Counter changes after pointer activation', () => {
+        const { context } = makeContext();
+        Object.assign(context.canvas, {
+            width: 800,
+            height: 600,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+            setPointerCapture: vi.fn(),
+            releasePointerCapture: vi.fn(),
+            hasPointerCapture: () => false,
+        });
+        context.lineWidth = 1;
+        context.measureText = measureInk;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const onChange = vi.fn();
+        engine.setStaticCacheEnabled(true);
+        engine.update([
+            {
+                type: 'counter',
+                key: 'counter',
+                props: { x: 100, y: 100, defaultValue: 0, min: 0, max: 2, onChange },
+                children: [],
+            },
+        ]);
+        engine.render();
+        const pointer: CanvasPointerEvent = {
+            currentTarget: context.canvas,
+            clientX: 190,
+            clientY: 114,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        for (const [value, clientX] of [
+            [1, 190],
+            [2, 190],
+            [1, 110],
+            [0, 110],
+        ]) {
+            engine.pointerDown({ ...pointer, clientX });
+            engine.pointerUp({ ...pointer, clientX });
+            expect(onChange).toHaveBeenLastCalledWith(value);
+            engine.render();
+            expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+            expect(engine.renderer.getLastRenderStats()!.paintPixels).toBeLessThan(8000);
+        }
+        engine.destroy();
+    });
+
+    it('falls back when Counter text ink bounds are unavailable', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        context.lineWidth = 1;
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const tree = (value: number): VNode[] => [
+            {
+                type: 'counter',
+                key: 'counter',
+                props: { x: 100, y: 100, value },
+                children: [],
+            },
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree(1));
+        engine.render();
+        engine.update(tree(2));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('full');
+        engine.destroy();
+    });
+
+    it('includes Counter glyphs extending beyond its nominal height', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        context.lineWidth = 1;
+        context.measureText = (text) =>
+            context.font.startsWith('100px')
+                ? ({
+                      width: 30,
+                      actualBoundingBoxLeft: 15,
+                      actualBoundingBoxRight: 15,
+                      actualBoundingBoxAscent: 80,
+                      actualBoundingBoxDescent: 20,
+                  } as TextMetrics)
+                : measureInk(text);
+        const engine = new CanvasEngine(context, {
+            mount: () => () => {},
+            update: vi.fn(),
+            pickFiles: vi.fn(),
+            setOverlayVisible: vi.fn(),
+            destroy: vi.fn(),
+        });
+        const tree = (value: number): VNode[] => [
+            {
+                type: 'counter',
+                key: 'counter',
+                props: { x: 100, y: 100, fontSize: 100, value },
+                children: [],
+            },
+        ];
+        engine.setStaticCacheEnabled(true);
+        engine.update(tree(1));
+        engine.render();
+        vi.mocked(context.clearRect).mockClear();
+        engine.update(tree(2));
+        engine.render();
+        expect(engine.renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(
+            vi
+                .mocked(context.clearRect)
+                .mock.calls.some(([, y, , height]) => y <= 64 && y + height >= 164),
+        ).toBe(true);
+        engine.destroy();
     });
 
     it('repaints both thumb positions of a narrow ordinary switch without excessive padding', () => {
@@ -3292,6 +3520,129 @@ describe('static layer cache', () => {
         expect(draw).toHaveBeenCalledTimes(3);
         expect(document.createElement).toHaveBeenCalledTimes(createdAfterWarmup);
         expect(fill).toHaveBeenCalledTimes(fillsAfterWarmup);
+    });
+
+    it('partially repaints changed worker custom bitmaps and preserves geometry fallbacks', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'customDraw',
+                    key: 'custom',
+                    props: {
+                        x: 400,
+                        y: 300,
+                        width: 100,
+                        height: 80,
+                        _workerDrawBitmap: {},
+                    },
+                    children: [],
+                },
+                {
+                    type: 'slider',
+                    key: 'slider',
+                    props: { x: 20, y: 20, width: 160, value: 30 },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        const bitmap = {};
+        root.children[0].setProps({ _workerDrawBitmap: bitmap });
+        root.children[1].setProps({ value: 40 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(renderer.getLastRenderStats()?.paintPixels).toBeLessThan(20000);
+        expect(context.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 100, 80);
+        expect(
+            vi
+                .mocked(context.clearRect)
+                .mock.calls.some(
+                    ([x, y, width, height]) =>
+                        x <= 400 && y <= 300 && x + width >= 500 && y + height >= 380,
+                ),
+        ).toBe(true);
+
+        root.children[0].setProps({ width: 110, _workerDrawBitmap: {} });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
+    });
+
+    it('includes transformed worker custom bitmap bounds in the partial frame', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'group',
+                    key: 'group',
+                    props: { x: 200, y: 200, rotation: Math.PI / 2 },
+                    children: [
+                        {
+                            type: 'customDraw',
+                            key: 'custom',
+                            props: {
+                                x: 10,
+                                y: 15,
+                                width: 100,
+                                height: 80,
+                                _workerDrawBitmap: {},
+                            },
+                            children: [],
+                        },
+                    ],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].children[0].setProps({ _workerDrawBitmap: {} });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        expect(
+            vi
+                .mocked(context.clearRect)
+                .mock.calls.some(
+                    ([x, y, width, height]) =>
+                        x <= 105 && y <= 210 && x + width >= 185 && y + height >= 310,
+                ),
+        ).toBe(true);
+    });
+
+    it('keeps unrestricted custom callbacks on the full redraw path', () => {
+        const { context } = makeContext();
+        context.canvas.width = 800;
+        context.canvas.height = 600;
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'customDraw',
+                    key: 'custom',
+                    props: { x: 400, y: 300, width: 100, height: 80, draw: () => {} },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        root.children[0].setProps({ draw: () => {} });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('full');
     });
 
     it('rebuilds cached pixels when the loaded font set changes', () => {

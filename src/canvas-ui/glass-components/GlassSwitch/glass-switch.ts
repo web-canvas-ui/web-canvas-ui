@@ -4,7 +4,10 @@ import { createComponent } from '../../components/shared';
 import { drawGlassButton } from '../GlassButton';
 import { glassThemeGradient, type GlassSurfaceProps } from '../glass-options';
 
-export type GlassSwitchProps = Omit<SwitchProps, 'onColor' | 'offColor' | 'thumbColor'> &
+export type GlassSwitchProps = Omit<
+    SwitchProps,
+    'onColor' | 'offColor' | 'thumbColor' | 'onText' | 'offText' | 'onIcon' | 'offIcon'
+> &
     GlassSurfaceProps;
 export type GlassSwitchDrawProps = GlassSwitchProps & {
     _glassPosition?: number;

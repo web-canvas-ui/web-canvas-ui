@@ -55,7 +55,12 @@ import { SceneNode, sceneNodesByType } from './scene';
 import { controlSize } from './engine/nodes';
 import { nodeTransform } from './engine/transform';
 import { gridScrollbarMetrics } from './engine/vnodes';
-import { drawVerticalScrollbar } from './components/Scrollbar';
+import {
+    drawVerticalScrollbar,
+    scrollbarGeometry,
+    scrollbarThumbVisual,
+} from './components/Scrollbar';
+import { menuMetrics } from './components/Menu/logic';
 import type { CanvasRenderStats, ComponentKind, Transform } from './types';
 import { choiceOptions, optionLayoutWidth } from './components/ChoiceGroup';
 import type { RectProps } from './components/Rect';
@@ -238,6 +243,11 @@ const STATIC_LAYER_TYPES = new Set<SceneNode['type']>([
 const STATIC_LAYER_PIXEL_LIMIT = 8 * 1024 * 1024;
 const STATIC_LAYER_COUNT_LIMIT = 2;
 const TABLE_HOVER_PARTIAL_PROPS = new Set(['color']);
+const WORKER_CUSTOM_DRAW_PARTIAL_PROPS = new Set([
+    '_workerDrawBitmap',
+    '_workerHitTestId',
+    'hitTest',
+]);
 const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
     'glassButton',
     'glassTabs',
@@ -548,12 +558,11 @@ function choicePaintBounds(
 function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
     if (!node.previousProps) return null;
     if (node.type === 'menu') {
-        return {
-            x: -2,
-            y: -2,
-            width: number(node.props.width, 240) + 4,
-            height: number(node.props.height, 320) + 4,
-        };
+        return scrollbarPaintBounds(
+            node,
+            number(node.props.width, 240),
+            number(node.props.height, 320),
+        );
     }
     if (node.type === 'glassSlider' || node.type === 'slider') {
         const glassSlider = node.type === 'glassSlider';
@@ -605,6 +614,39 @@ function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
         };
     }
     return null;
+}
+
+function scrollbarPaintBounds(node: SceneNode, width: number, height: number): LocalPaintBounds {
+    let left = -2;
+    let top = -2;
+    let right = width + 2;
+    let bottom = height + 2;
+    for (const props of [node.previousProps, node.props]) {
+        if (!props || number(props._scrollbarDragProgress, 0) <= 0) continue;
+        const geometry =
+            node.type === 'menu'
+                ? (() => {
+                      const metrics = menuMetrics(props as unknown as MenuDrawProps);
+                      return scrollbarGeometry(
+                          metrics.width,
+                          metrics.height,
+                          metrics.contentHeight,
+                          metrics.scrollTop,
+                          props,
+                      );
+                  })()
+                : gridScrollbarMetrics(props);
+        const thumb = scrollbarThumbVisual(
+            geometry,
+            props,
+            number(props._scrollbarDragProgress, 0),
+        );
+        left = Math.min(left, thumb.x - 2);
+        top = Math.min(top, thumb.y - 2);
+        right = Math.max(right, thumb.x + thumb.width + 2);
+        bottom = Math.max(bottom, thumb.y + thumb.height + 2);
+    }
+    return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 function changedOnly(node: SceneNode, allowed: ReadonlySet<string>): boolean {
@@ -660,6 +702,9 @@ const VISIBILITY_PARTIAL_PROPS = new Set(['visible']);
 const SCROLL_SUBTREE_PARTIAL_PROPS = new Set(['visible', '_gridContentHeight', '_scrollTop']);
 const COLLAPSE_PARTIAL_PROPS = new Set(['activeKeys', '_activeKeys']);
 const COLLAPSE_ITEM_PARTIAL_PROPS = new Set(['y', '_expanded']);
+const COUNTER_PARTIAL_PROPS = new Set(['value']);
+const COUNTER_BUTTON_PARTIAL_PROPS = new Set(['disabled', 'pressed']);
+const COUNTER_TEXT_PARTIAL_PROPS = new Set(['text', '_textWidth', '_textHeight']);
 const LAYOUT_SIZE_PARTIAL_PROPS = new Set([
     '_flexWidth',
     '_flexHeight',
@@ -687,6 +732,7 @@ function subtreePaintBounds(
     previous: boolean,
     cache: WeakMap<CanvasRenderingContext2D, Map<string, TextMetrics>>,
     movedRoot = false,
+    counterRoot = false,
 ): { bounds: Bounds | null } | null {
     if (
         context.globalCompositeOperation !== 'source-over' ||
@@ -744,18 +790,19 @@ function subtreePaintBounds(
         );
     };
     const visit = (item: SceneNode, parent: Transform, root: boolean): boolean => {
-        if (
-            item.selfDirty &&
-            !changedOnly(
-                item,
-                root && movedRoot
-                    ? LAYOUT_POSITION_PARTIAL_PROPS
-                    : item.type === 'scrollView'
-                      ? SCROLL_SUBTREE_PARTIAL_PROPS
-                      : VISIBILITY_PARTIAL_PROPS,
-            )
-        )
-            return false;
+        const allowed =
+            counterRoot && root
+                ? COUNTER_PARTIAL_PROPS
+                : counterRoot && item.type === 'button' && item.props._counterButton === true
+                  ? COUNTER_BUTTON_PARTIAL_PROPS
+                  : counterRoot && item.type === 'text' && item.props._counterValue === true
+                    ? COUNTER_TEXT_PARTIAL_PROPS
+                    : root && movedRoot
+                      ? LAYOUT_POSITION_PARTIAL_PROPS
+                      : item.type === 'scrollView'
+                        ? SCROLL_SUBTREE_PARTIAL_PROPS
+                        : VISIBILITY_PARTIAL_PROPS;
+        if (item.selfDirty && !changedOnly(item, allowed)) return false;
         const props = previous ? (item.previousProps ?? item.props) : item.props;
         if (props.visible === false) return true;
         const transform = multiplyTransform(parent, props);
@@ -1175,7 +1222,21 @@ export class CanvasRenderer {
         if (!dirty.length) return null;
         const repaintNodes = new Set<SceneNode>();
         const movedLayoutNodes = new Set<SceneNode>();
+        const counterNodes = new Set<SceneNode>();
         for (const node of dirty) {
+            if (
+                node.type === 'customDraw' &&
+                node.props._workerDrawBitmap &&
+                node.previousProps?._workerDrawBitmap &&
+                node.children.length === 0 &&
+                changedOnly(node, WORKER_CUSTOM_DRAW_PARTIAL_PROPS)
+            ) {
+                for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+                    if (ancestor.selfDirty) return null;
+                }
+                repaintNodes.add(node);
+                continue;
+            }
             if (node.type === 'alert' || node.type === 'video') {
                 if (
                     node.children.length ||
@@ -1215,6 +1276,29 @@ export class CanvasRenderer {
                     if (ancestor.selfDirty || ancestor.type === 'popoverContent') return null;
                 }
                 repaintNodes.add(node);
+                continue;
+            }
+            const counter =
+                node.type === 'counter'
+                    ? node
+                    : node.parent?.type === 'counter'
+                      ? node.parent
+                      : null;
+            if (
+                counter &&
+                typeof counter.props._counterStateKey === 'string' &&
+                (counter.selfDirty ||
+                    !node.paintOnlyDirty ||
+                    (node.type === 'text' && node.props._counterValue === true))
+            ) {
+                if (
+                    root !== this.lastRoot ||
+                    root.structureRevision !== this.lastStructureRevision ||
+                    !stableLayoutAncestors(counter.parent)
+                )
+                    return null;
+                repaintNodes.add(counter);
+                counterNodes.add(counter);
                 continue;
             }
             let tabs: SceneNode | null = node;
@@ -1336,6 +1420,7 @@ export class CanvasRenderer {
                     Object.keys({ ...scrollView.previousProps, ...scrollView.props }).some(
                         (key) =>
                             key !== '_scrollTop' &&
+                            key !== '_scrollbarDragProgress' &&
                             scrollView.previousProps?.[key] !== scrollView.props[key],
                     )
                 )
@@ -1371,10 +1456,37 @@ export class CanvasRenderer {
                 repaintNodes.add(node);
             }
         }
+        for (const node of repaintNodes) {
+            if (node.parent && counterNodes.has(node.parent)) repaintNodes.delete(node);
+        }
         const canvasTransform = contextTransform(context);
         if (!canvasTransform) return null;
         const regions: Bounds[] = [];
         for (const node of repaintNodes) {
+            if (node.type === 'customDraw') {
+                if (
+                    context.globalCompositeOperation !== 'source-over' ||
+                    context.filter !== 'none' ||
+                    context.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+                    context.shadowBlur !== 0 ||
+                    context.shadowOffsetX !== 0 ||
+                    context.shadowOffsetY !== 0
+                )
+                    return null;
+                const width = number(node.props.width, 0);
+                const height = number(node.props.height, 0);
+                if (width <= 0 || height <= 0) return null;
+                const transform = composeTransform(canvasTransform, nodeTransform(node));
+                const bounds = transformBounds(transform, 0, 0, width, height);
+                if (!bounds) return null;
+                regions.push({
+                    left: bounds.left - 2,
+                    top: bounds.top - 2,
+                    right: bounds.right + 2,
+                    bottom: bounds.bottom + 2,
+                });
+                continue;
+            }
             if (
                 node.type === 'switch' ||
                 node.type === 'glassSwitch' ||
@@ -1413,7 +1525,7 @@ export class CanvasRenderer {
                 regions.push(bounds);
                 continue;
             }
-            if (movedLayoutNodes.has(node)) {
+            if (movedLayoutNodes.has(node) || counterNodes.has(node)) {
                 if (!node.parent) return null;
                 let left = Infinity;
                 let top = Infinity;
@@ -1430,7 +1542,8 @@ export class CanvasRenderer {
                         parentTransform,
                         previous,
                         this.paintMetrics,
-                        true,
+                        movedLayoutNodes.has(node),
+                        counterNodes.has(node),
                     );
                     if (!result) return null;
                     if (!result.bounds) continue;
@@ -1551,7 +1664,7 @@ export class CanvasRenderer {
                 const width = number(node.props._gridWidth, number(node.props.width, 0));
                 const height = number(node.props.height, 0);
                 if (width <= 0 || height <= 0) return null;
-                boundsLocal = { x: -2, y: -2, width: width + 4, height: height + 4 };
+                boundsLocal = scrollbarPaintBounds(node, width, height);
             } else if (node.type === 'carousel') {
                 const width = number(node.props.width, 300);
                 const height = number(node.props.height, 180);
@@ -2365,6 +2478,7 @@ export class CanvasRenderer {
         if (
             !this.cacheEnabled ||
             node.props.virtual !== true ||
+            number(node.props._scrollbarDragProgress, 0) > 0 ||
             typeof context.getTransform !== 'function' ||
             (!context.canvas.ownerDocument && typeof OffscreenCanvas === 'undefined') ||
             context.globalAlpha !== 1 ||
@@ -2960,6 +3074,7 @@ function outsideViewport(
 function hasDynamicGridContent(node: SceneNode): boolean {
     for (const child of node.children) {
         if (
+            number(child.props._scrollbarDragProgress, 0) > 0 ||
             child.type === 'video' ||
             child.type === 'image' ||
             child.type === 'customDraw' ||
@@ -2997,6 +3112,9 @@ function drawGridScrollbar(context: CanvasRenderingContext2D, node: SceneNode): 
         metrics,
         'rgba(0, 0, 0, 0.08)',
         'rgba(0, 0, 0, 0.35)',
+        '--canvas-ui-scrollbar-track',
+        '--canvas-ui-scrollbar-thumb',
+        number(node.props._scrollbarDragProgress, 0),
     );
 }
 

@@ -43,6 +43,7 @@ export type MenuDrawProps = MenuProps & {
     _menuHoveredKey?: string;
     _menuSelectedKey?: string;
     _menuScrollTop?: number;
+    _scrollbarDragProgress?: number;
 };
 
 export const Menu = createComponent<MenuProps>('menu');
@@ -154,6 +155,8 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
         );
     }
 
+    context.restore();
+
     if (scrollbar) {
         drawVerticalScrollbar(
             context,
@@ -172,10 +175,9 @@ export function drawMenu(context: CanvasRenderingContext2D, props: MenuDrawProps
             themeColor(context, '--canvas-ui-menu-scrollbar', 'rgba(0, 0, 0, 0.3)'),
             '--canvas-ui-scrollbar-track',
             '--canvas-ui-menu-scrollbar',
+            props._scrollbarDragProgress,
         );
     }
-    context.restore();
-
     context.strokeStyle = string(
         props.borderColor,
         themeColor(context, '--canvas-ui-menu-border', '#e3e7ed'),

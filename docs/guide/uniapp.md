@@ -50,7 +50,7 @@ function handleClick() {
 The component-slot example above is not supported on mini programs. Use the `WCanvas.uvue` entry
 below for mini programs.
 Keep Canvas scene components from `@web-canvas-ui/uniapp` inside its `<Canvas>` component; do not
-mix components from the React, Vue, Svelte, or Angular entries into the same scene. 
+mix components from the React, Vue, Svelte, or Angular entries into the same scene.
 
 For ref methods on `Canvas` and `WCanvas`, see the [Canvas API](../api/canvas.html#canvas-ref).
 For image export, see the [image export guide](export.html#uni-app-x).

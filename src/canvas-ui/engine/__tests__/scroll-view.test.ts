@@ -5,6 +5,7 @@ import { CanvasEngine } from '../../engine';
 import { compileChildren, Rect, ScrollView } from '../../react/components';
 import { compileVueChildren } from '../../vue/compile';
 import { gridScrollbarMetrics } from '../vnodes';
+import { drawVerticalScrollbar, scrollbarThumbVisual } from '../../components/Scrollbar';
 import { createUniTouchScroll } from '../../uniapp/touch-scroll';
 import { createWebTouch } from '../../web/touch';
 import { uniScrollRegions } from '../../uniapp/scroll-regions';
@@ -27,7 +28,7 @@ function node(
     return { type, key: null, props, children };
 }
 
-function setup() {
+function setup(scheduler: ConstructorParameters<typeof CanvasEngine>[6] = {}) {
     const layouts = new Map<string, InputLayout>();
     const events = new Map<string, InputEvents>();
     let snapshot: AccessibilitySnapshot = { controls: [], order: [] };
@@ -55,7 +56,15 @@ function setup() {
         releasePointerCapture: vi.fn(),
         hasPointerCapture: () => false,
     } as unknown as HTMLCanvasElement;
-    const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+    const engine = new CanvasEngine(
+        { canvas } as CanvasRenderingContext2D,
+        bridge,
+        undefined,
+        1,
+        undefined,
+        false,
+        scheduler,
+    );
     engine.setAccessibilityEnabled(true);
     const wheel = (x: number, y: number, deltaY: number) => {
         const preventDefault = vi.fn();
@@ -95,6 +104,346 @@ function setup() {
 }
 
 describe('ScrollView', () => {
+    it.each(['scrollView', 'grid', 'table', 'menu'] as const)(
+        'instantly enlarges the %s scrollbar while an enabled touch holds its thumb',
+        (type) => {
+            let frame: FrameRequestCallback | undefined;
+            const { engine, pointer } = setup({
+                requestAnimationFrame: (callback) => {
+                    frame = callback;
+                    return 1;
+                },
+                cancelAnimationFrame: vi.fn(),
+            });
+            vi.spyOn(engine, 'render').mockImplementation(() => {});
+            const rows = Array.from({ length: 6 }, (_, index) => ({
+                key: String(index),
+                label: String(index),
+            }));
+            const tree = () => [
+                type === 'grid'
+                    ? node(
+                          'grid',
+                          { columns: 1, width: 200, height: 80, cellWidth: 200, cellHeight: 40 },
+                          rows.map(() => node('rect')),
+                      )
+                    : type === 'table'
+                      ? node('table', {
+                            width: 200,
+                            height: 120,
+                            columns: [{ key: 'label', title: 'Label', width: 200 }],
+                            rows,
+                        })
+                      : type === 'menu'
+                        ? node('menu', { width: 200, height: 80, itemHeight: 40, items: rows })
+                        : node('scrollView', { width: 200, height: 80, contentHeight: 240 }),
+            ];
+            engine.update(tree());
+            const scrollNode =
+                type === 'table' ? engine.scene.children[0].children[1] : engine.scene.children[0];
+            const y = type === 'table' ? 48 : 8;
+            const touch = (atY: number) => ({
+                ...pointer(197, atY),
+                pointerType: 'touch',
+                touchDragEnabled: true,
+            });
+            const step = (time: number) => {
+                if (!frame) throw new Error('Missing animation frame.');
+                frame(time);
+            };
+            const webTouch = createWebTouch(engine);
+            engine.start();
+            step(0);
+            webTouch.down(touch(y));
+            expect(scrollNode.props._scrollbarDragProgress).toBe(1);
+            engine.update(tree());
+            expect(scrollNode.props._scrollbarDragProgress).toBe(1);
+            webTouch.move(touch(y + 15));
+            expect(
+                Number(
+                    type === 'menu' ? scrollNode.props._menuScrollTop : scrollNode.props._scrollTop,
+                ),
+            ).toBeGreaterThan(0);
+            webTouch.up(touch(y + 15), true);
+            expect(scrollNode.props._scrollbarDragProgress).toBe(0);
+            engine.destroy();
+        },
+    );
+
+    it('does not expand the thumb for mouse or disabled touch gestures', () => {
+        let frame: FrameRequestCallback | undefined;
+        const { engine, pointer } = setup({
+            requestAnimationFrame: (callback) => {
+                frame = callback;
+                return 1;
+            },
+            cancelAnimationFrame: vi.fn(),
+        });
+        vi.spyOn(engine, 'render').mockImplementation(() => {});
+        engine.update([node('scrollView', { width: 200, height: 80, contentHeight: 240 })]);
+        engine.start();
+        if (!frame) throw new Error('Missing animation frame.');
+        frame(0);
+        const thumb = engine.scene.children[0];
+        const mouse = pointer(197, 8);
+        engine.pointerDown(mouse);
+        frame(16);
+        expect(thumb.props._scrollbarDragProgress).toBeUndefined();
+        engine.pointerUp(mouse);
+        const touch = { ...mouse, pointerType: 'touch', touchDragEnabled: false };
+        engine.pointerDown(touch);
+        frame(32);
+        expect(thumb.props._scrollbarDragProgress).toBeUndefined();
+        engine.pointerUp(touch);
+        engine.setReducedMotion(true);
+        const enabledTouch = { ...touch, touchDragEnabled: true };
+        engine.pointerDown(enabledTouch);
+        frame(48);
+        expect(thumb.props._scrollbarDragProgress).toBe(1);
+        engine.pointerUp({ ...enabledTouch, pointerId: 2 }, true);
+        frame(64);
+        expect(thumb.props._scrollbarDragProgress).toBe(1);
+        engine.pointerUp(enabledTouch, true);
+        frame(80);
+        expect(thumb.props._scrollbarDragProgress).toBe(0);
+        engine.update([
+            node('menu', {
+                width: 200,
+                height: 80,
+                itemHeight: 40,
+                items: Array.from({ length: 6 }, (_, index) => ({
+                    key: String(index),
+                    label: String(index),
+                })),
+            }),
+        ]);
+        engine.pointerDown({ ...enabledTouch, clientY: 60 });
+        frame(96);
+        expect(engine.scene.children[0].props._scrollbarDragProgress).toBeUndefined();
+        engine.pointerUp({ ...enabledTouch, clientY: 60 });
+        engine.destroy();
+    });
+
+    it('expands only the thumb around its center, including at either end', () => {
+        const props = { scrollbarWidth: 12, scrollbarThumbInset: 1 };
+        const top = gridScrollbarMetrics({
+            width: 200,
+            height: 100,
+            _gridContentHeight: 400,
+            ...props,
+        });
+        const normal = scrollbarThumbVisual(top, props);
+        const enlarged = scrollbarThumbVisual(top, props, 1);
+        expect(normal.width).toBe(10);
+        expect(normal.height).toBe(25);
+        expect(enlarged.width).toBe(40);
+        expect(enlarged.height).toBe(56);
+        expect(enlarged.radius).toBe(20);
+        const halfway = scrollbarThumbVisual(top, props, 0.5);
+        expect(halfway.width).toBe(25);
+        expect(halfway.height).toBe(40.5);
+        expect(enlarged.x + enlarged.width / 2).toBe(normal.x + normal.width / 2);
+        expect(enlarged.y + enlarged.height / 2).toBe(normal.y + normal.height / 2);
+        const bottom = scrollbarThumbVisual({ ...top, thumbY: top.trackRange }, props, 1);
+        expect(bottom.y + bottom.height / 2).toBe(top.trackRange + top.thumbHeight / 2);
+        const small = scrollbarThumbVisual(
+            gridScrollbarMetrics({ width: 20, height: 30, _gridContentHeight: 120 }),
+            {},
+            1,
+        );
+        expect(small.width).toBe(20);
+        expect(small.height).toBe(30);
+        expect(small.x + small.width / 2).toBe(17);
+        expect(small.y + small.height / 2).toBe(9);
+
+        const context = {
+            canvas: {},
+            fillRect: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        drawVerticalScrollbar(context, props, top, '#eee', '#888', undefined, undefined, 1);
+        expect(context.fillRect).toHaveBeenNthCalledWith(1, top.trackX, 0, top.trackWidth, 100);
+        expect(context.fillRect).toHaveBeenNthCalledWith(
+            2,
+            enlarged.x,
+            enlarged.y,
+            enlarged.width,
+            enlarged.height,
+        );
+    });
+
+    it('animates all scrollable components for the specified duration and clamps the target', () => {
+        let frame: FrameRequestCallback | undefined;
+        const { engine } = setup({
+            requestAnimationFrame: (callback) => {
+                frame = callback;
+                return 1;
+            },
+            cancelAnimationFrame: vi.fn(),
+        });
+        vi.spyOn(engine, 'render').mockImplementation(() => {});
+        const duration = { scrollTop: 999, scrollDuration: 200 };
+        engine.update([
+            node('scrollView', { width: 100, height: 80, contentHeight: 240, ...duration }),
+            node(
+                'grid',
+                { columns: 1, width: 100, height: 80, cellWidth: 100, cellHeight: 40, ...duration },
+                Array.from({ length: 6 }, () => node('rect')),
+            ),
+            node('table', {
+                width: 100,
+                height: 120,
+                columns: [{ key: 'name', title: 'Name', width: 100 }],
+                rows: Array.from({ length: 6 }, (_, index) => ({ key: String(index) })),
+                ...duration,
+            }),
+            node('menu', {
+                width: 100,
+                height: 80,
+                itemHeight: 40,
+                items: Array.from({ length: 6 }, (_, index) => ({
+                    key: String(index),
+                    label: String(index),
+                })),
+                ...duration,
+            }),
+        ]);
+        const positions = () => [
+            engine.scene.children[0].props._scrollTop,
+            engine.scene.children[1].props._scrollTop,
+            engine.scene.children[2].children[1].props._scrollTop,
+            engine.scene.children[3].props._menuScrollTop,
+        ];
+        const step = (time: number) => {
+            if (!frame) throw new Error('Missing animation frame.');
+            frame(time);
+        };
+        expect(positions()).toEqual([0, 0, 0, 0]);
+        engine.start();
+        step(0);
+        step(100);
+        expect(positions()).toEqual([80, 80, 80, 80]);
+        step(200);
+        expect(positions()).toEqual([160, 160, 160, 160]);
+        engine.destroy();
+    });
+
+    it('finishes an animation despite manual scrolling and retargets from the current position', () => {
+        let frame: FrameRequestCallback | undefined;
+        const { engine, wheel } = setup({
+            requestAnimationFrame: (callback) => {
+                frame = callback;
+                return 1;
+            },
+            cancelAnimationFrame: vi.fn(),
+        });
+        vi.spyOn(engine, 'render').mockImplementation(() => {});
+        const props = {
+            width: 200,
+            height: 100,
+            contentHeight: 300,
+            scrollTop: 160,
+            scrollDuration: 200,
+            onScroll: vi.fn(),
+        };
+        engine.update([node('scrollView', props)]);
+        engine.start();
+        const step = (time: number) => {
+            if (!frame) throw new Error('Missing animation frame.');
+            frame(time);
+        };
+        step(0);
+        step(100);
+        expect(engine.scene.children[0].props._scrollTop).toBe(80);
+        wheel(30, 30, 20);
+        expect(engine.scene.children[0].props._scrollTop).toBe(80);
+        engine.update([node('scrollView', props)]);
+        engine.update([node('scrollView', { ...props, scrollTop: 20 })]);
+        step(200);
+        expect(engine.scene.children[0].props._scrollTop).toBe(50);
+        step(300);
+        expect(engine.scene.children[0].props._scrollTop).toBe(20);
+        expect(props.onScroll).not.toHaveBeenCalled();
+        wheel(30, 30, 20);
+        expect(engine.scene.children[0].props._scrollTop).toBe(40);
+        engine.update([node('scrollView', { ...props, scrollTop: 20, scrollDuration: 400 })]);
+        step(400);
+        expect(engine.scene.children[0].props._scrollTop).toBe(40);
+        expect(() => engine.update([node('scrollView', { ...props, scrollDuration: -1 })])).toThrow(
+            'ScrollView scrollDuration',
+        );
+        engine.destroy();
+    });
+
+    it('animates to the measured content boundary with a hidden scrollbar', () => {
+        let frame: FrameRequestCallback | undefined;
+        const { engine } = setup({
+            requestAnimationFrame: (callback) => {
+                frame = callback;
+                return 1;
+            },
+            cancelAnimationFrame: vi.fn(),
+        });
+        vi.spyOn(engine, 'render').mockImplementation(() => {});
+        engine.update([
+            node(
+                'scrollView',
+                {
+                    width: 200,
+                    height: 100,
+                    scrollTop: 999,
+                    scrollDuration: 200,
+                    showScrollbar: false,
+                },
+                [node('rect', { y: 200, width: 20, height: 50 })],
+            ),
+        ]);
+        engine.start();
+        const step = (time: number) => {
+            if (!frame) throw new Error('Missing animation frame.');
+            frame(time);
+        };
+        step(0);
+        step(100);
+        expect(engine.scene.children[0].props._scrollTop).toBe(75);
+        step(200);
+        expect(engine.scene.children[0].props._scrollTop).toBe(150);
+        engine.destroy();
+    });
+
+    it('jumps when scrollTop changes without preventing later user scrolling', () => {
+        const { engine, wheel } = setup();
+        const onScroll = vi.fn();
+        const props = { width: 200, height: 100, contentHeight: 300, scrollTop: 70, onScroll };
+        engine.update([node('scrollView', props)]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(70);
+        expect(onScroll).not.toHaveBeenCalled();
+        wheel(30, 30, 20);
+        expect(engine.scene.children[0].props._scrollTop).toBe(90);
+        engine.update([node('scrollView', props)]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(90);
+        engine.update([node('scrollView', { ...props, scrollTop: 500 })]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(200);
+        engine.update([]);
+        engine.update([node('scrollView', props)]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(70);
+        expect(() => engine.update([node('scrollView', { ...props, scrollTop: NaN })])).toThrow(
+            'ScrollView scrollTop',
+        );
+        engine.destroy();
+    });
+
+    it('applies the requested position after automatic content measurement', () => {
+        const { engine } = setup();
+        engine.update([
+            node('scrollView', { width: 200, height: 100, scrollTop: 150 }, [
+                node('rect', { y: 200, width: 20, height: 50 }),
+            ]),
+        ]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(150);
+        expect(engine.scene.children[0].children[0].props.y).toBe(50);
+        engine.destroy();
+    });
+
     it('disables web touch scrollbar dragging without affecting mouse dragging', () => {
         const { engine, pointer } = setup();
         engine.update([node('scrollView', { width: 200, height: 100, contentHeight: 300 })]);

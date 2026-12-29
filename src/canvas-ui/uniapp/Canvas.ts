@@ -624,7 +624,7 @@ export const Canvas = defineComponent({
         } satisfies UniAppCanvasHandle);
 
         const syncTheme = () => {
-            if (nativeTextControls) inputRevision.value++;
+            inputRevision.value++;
             if (!context) return;
             setCanvasThemeColors(context.canvas, resolveUniThemePalette(props.class));
             engine?.requestRender();
@@ -912,7 +912,7 @@ export const Canvas = defineComponent({
                                       control.pressedFeedback &&
                                       !control.disabled &&
                                       pressedControl.value === control.id
-                                          ? '1'
+                                          ? '0.18'
                                           : '0.001',
                                   padding: '0',
                                   border: '0',
@@ -921,7 +921,9 @@ export const Canvas = defineComponent({
                                       control.pressedFeedback &&
                                       !control.disabled &&
                                       pressedControl.value === control.id
-                                          ? 'rgba(22, 119, 255, 0.18)'
+                                          ? resolveUniThemePalette(props.class)[
+                                                '--canvas-ui-input-focus-border'
+                                            ]
                                           : 'transparent',
                                   zIndex: control.layout.popupLayer ?? 1,
                                   pointerEvents:

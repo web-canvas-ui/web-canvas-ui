@@ -8,16 +8,16 @@ title: 'Common props'
 
 Every visible component except `<Canvas>` supports the following transform props:
 
-| Prop       | Type               | Default | Description                                                                                                                                                                                                   |
-| ---------- | ------------------ | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `x`        | `number`           |     `0` | Horizontal position relative to the parent.                                                                                                                                                                   |
-| `y`        | `number`           |     `0` | Vertical position relative to the parent.                                                                                                                                                                     |
-| `rotation` | `number`           |     `0` | Rotation in radians.                                                                                                                                                                                          |
-| `scaleX`   | `number`           |     `1` | Horizontal transform scale.                                                                                                                                                                                   |
-| `scaleY`   | `number`           |     `1` | Vertical transform scale.                                                                                                                                                                                     |
-| `visible`  | `boolean`          |  `true` | Whether the component is drawn; when `false`, its children are also hidden and do not respond to clicks.                                                                                                      |
-| `key`      | `string \| number` |       — | Stable node key for reconciliation and for `onFrame` lookups (`getNode` / `setNodeTransform`). React, Vue, and uni-app x use their native `key` prop; Svelte and Angular accept it as a component prop/input. |
-{: .common-properties }
+| Prop                    | Type               | Default | Description                                                                                                                                                                                                   |
+| ----------------------- | ------------------ | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `x`                     | `number`           |     `0` | Horizontal position relative to the parent.                                                                                                                                                                   |
+| `y`                     | `number`           |     `0` | Vertical position relative to the parent.                                                                                                                                                                     |
+| `rotation`              | `number`           |     `0` | Rotation in radians.                                                                                                                                                                                          |
+| `scaleX`                | `number`           |     `1` | Horizontal transform scale.                                                                                                                                                                                   |
+| `scaleY`                | `number`           |     `1` | Vertical transform scale.                                                                                                                                                                                     |
+| `visible`               | `boolean`          |  `true` | Whether the component is drawn; when `false`, its children are also hidden and do not respond to clicks.                                                                                                      |
+| `key`                   | `string \| number` |       — | Stable node key for reconciliation and for `onFrame` lookups (`getNode` / `setNodeTransform`). React, Vue, and uni-app x use their native `key` prop; Svelte and Angular accept it as a component prop/input. |
+| {: .common-properties } |
 
 React Native canvas-drawn colors currently accept hex (`#RGB`, `#RRGGBB`, `#RRGGBBAA`),
 `transparent`, `black`, and `white`; other CSS color formats are not supported.

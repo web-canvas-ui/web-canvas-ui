@@ -119,6 +119,12 @@ export class EngineState {
     readonly collapseSelections = new Map<string, Set<string>>();
     readonly gridScrollPositions = new Map<string, number>();
     readonly scrollViewPositions = new Map<string, number>();
+    readonly requestedScrollPositions = new Map<string, number>();
+    readonly scrollAnimations = new Map<
+        string,
+        { from: number; to: number; duration: number; elapsed: number }
+    >();
+    readonly activeRequestedScrollKeys = new Set<string>();
     readonly tableSelections = new Map<string, string[]>();
     readonly tableWindows = new Map<string, (scrollTop: number) => VNode[]>();
     readonly activeTableKeys = new Set<string>();

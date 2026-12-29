@@ -122,6 +122,25 @@ function drawContext(): CanvasRenderingContext2D {
 }
 
 describe('Menu recursive navigation', () => {
+    it('jumps on scrollTop changes and preserves manual scroll between updates', () => {
+        const props = {
+            width: 160,
+            height: 72,
+            items: Array.from({ length: 10 }, (_, i) => ({ key: String(i), label: String(i) })),
+            scrollTop: 36,
+        };
+        const { engine, wheel, node } = setup(props);
+        expect(node().props._menuScrollTop).toBe(36);
+        wheel(30, 36);
+        engine.update([{ type: 'menu', key: null, props, children: [] }]);
+        expect(node().props._menuScrollTop).toBe(72);
+        engine.update([
+            { type: 'menu', key: null, props: { ...props, scrollTop: 9999 }, children: [] },
+        ]);
+        expect(node().props._menuScrollTop).toBe(288);
+        engine.destroy();
+    });
+
     it.each(['light', 'dark'] as const)(
         'draws menu states with the %s theme and respects explicit colors',
         (mode) => {
@@ -187,6 +206,26 @@ describe('Menu recursive navigation', () => {
             expect(context.strokeStyle).toBe('#080808');
         },
     );
+
+    it('draws the expanded touch thumb outside the menu content clip', () => {
+        const context = drawContext();
+        drawMenu(context, {
+            width: 160,
+            height: 100,
+            items: Array.from({ length: 10 }, (_, index) => ({
+                key: String(index),
+                label: String(index),
+            })),
+            _scrollbarDragProgress: 1,
+        });
+        const fills = vi.mocked(context.fillRect);
+        const thumb = fills.mock.calls[fills.mock.calls.length - 1];
+        expect(thumb[0] + thumb[2]).toBeGreaterThan(160);
+        expect(thumb[1]).toBeLessThan(0);
+        expect(vi.mocked(context.restore).mock.invocationCallOrder[0]).toBeLessThan(
+            fills.mock.invocationCallOrder[fills.mock.invocationCallOrder.length - 1],
+        );
+    });
 
     it('updates worker scroll regions when expanding or collapsing changes overflow', () => {
         const test = setup({

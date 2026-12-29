@@ -24,6 +24,54 @@ function item(index: number, keyed = true): VNode {
 }
 
 describe('virtual grid scrolling', () => {
+    it('updates the visible virtual window when scrollTop changes', () => {
+        const canvas = {
+            width: 100,
+            height: 100,
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
+        } as HTMLCanvasElement;
+        const bridge = {
+            setOverlayVisible: () => {},
+            destroy: () => {},
+        } as unknown as WebInputBridge;
+        const engine = new CanvasEngine({ canvas } as CanvasRenderingContext2D, bridge);
+        const grid: VNode = {
+            type: 'grid',
+            key: 'grid',
+            props: {
+                columns: 1,
+                width: 100,
+                height: 100,
+                cellHeight: 20,
+                virtual: true,
+                scrollTop: 200,
+            },
+            children: Array.from({ length: 30 }, (_, i) => ({
+                type: 'rect',
+                key: String(i),
+                props: { width: 20, height: 20 },
+                children: [],
+            })),
+        };
+        engine.update([grid]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(200);
+        expect(
+            engine.scene.children[0].children.some((child) => child.props._gridVirtualIndex === 10),
+        ).toBe(true);
+        engine.wheel({
+            currentTarget: canvas,
+            clientX: 50,
+            clientY: 50,
+            deltaY: 20,
+            preventDefault: vi.fn(),
+        });
+        engine.update([grid]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(220);
+        engine.update([{ ...grid, props: { ...grid.props, scrollTop: 9999 } }]);
+        expect(engine.scene.children[0].props._scrollTop).toBe(500);
+        engine.destroy();
+    });
+
     it('uses the default cell height for virtual layout and scrolling overscan', () => {
         const canvas = {
             width: 100,

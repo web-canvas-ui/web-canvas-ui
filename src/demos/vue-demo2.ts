@@ -263,6 +263,7 @@ const DemoApp = defineComponent({
                         staticCache: true,
                         accessibility: true,
                         ariaLabel: 'Vue canvas demo',
+                        touchEnabled: true,
                         showGridGuides: showGridGuides.value,
                         showComponentBounds: showComponentBounds.value,
                         class: `${dark.value ? 'dark' : 'theme-light'} theme-purple`,

@@ -22,14 +22,13 @@ Web 端的滑块、滚动条、菜单、下拉列表、GlassTabs 和视频进度
 | `ariaLabel`                                                   | `string`                                                                                   |   否 |                                                                                                `"Canvas"` | Canvas 的无障碍标签。                                                                                      |
 | `accessibility`                                               | `boolean`                                                                                  |   否 |                                                                                                   `false` | 为辅助技术创建 DOM 无障碍控件。                                                                            |
 | `staticCache`                                                 | `boolean`                                                                                  |   否 |                                                                                                   `false` | 可选择在局部场景更新时缓存未变化的静态子树。                                                               |
-| `touchEnabled`                                                | `boolean`                                                                                  |   否 |                                                                                                   `false` | 开启内容滚动和触摸拖动。                                                                             |
+| `touchEnabled`                                                | `boolean`                                                                                  |   否 |                                                                                                   `false` | 开启内容滚动和触摸拖动。                                                                                   |
 | `showGridGuides`                                              | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示对齐网格和坐标刻度。                                                                       |
 | `showComponentBounds`                                         | `boolean`                                                                                  |   否 |                                                                                                   `false` | 仅开发环境：显示组件边框和逻辑尺寸。                                                                       |
 | `onReady`                                                     | `() => void`                                                                               |   否 |                                                                                                         — | Web 在 Worker 首次绘制后调用；uni-app x 在 Canvas 引擎初始化后调用。远程媒体可能仍在加载。                 |
 | `onFrame`                                                     | `(time: number, context: CanvasFrameContext) => void`                                      |   否 |                                                                                                         — | 在每帧渲染前执行的回调；`time` 为动画帧时间戳，`context` 提供 `deltaTime` 与按 `key` 操作节点的方法。      |
 | `onEvent`                                                     | `(event: CanvasUIEvent) => void`                                                           |   否 |                                                                                                         — | Canvas 统一事件入口，接收 `pointerdown`、`pointermove`、`pointerup`、`pointercancel`、`click` 和 `wheel`。 |
 | 子组件                                                        | React children / Vue 与 uni-app x 默认 slot / Svelte children / Angular content projection |   否 |                                                                                                         — | Canvas UI 组件树。                                                                                         |
-
 
 ```tsx
 <Canvas width={400} height={300} showGridGuides showComponentBounds>
@@ -47,32 +46,28 @@ React 示例：
 function NameInputs() {
     return (
         <>
-            <Input
-                x={40}
-                y={130}
-                width={280}
-                placeholder="请输入姓名"
-                value="Ada"
-            />
+            <Input x={40} y={130} width={280} placeholder="请输入姓名" value="Ada" />
             <Button x={340} y={130} text="提交" />
         </>
     );
 }
 
 <Canvas width={480} height={220}>
-    <Group x={16} y={16}>{NameInputs()}</Group>
-</Canvas>
+    <Group x={16} y={16}>
+        {NameInputs()}
+    </Group>
+</Canvas>;
 ```
 
 ## Canvas ref
 
 通过组件实例调用以下方法；图片导出方法请参阅[图片导出指南](../guide/export.html)。
 
-| 方法 | 支持的适配器 | 说明 |
-| --- | --- | --- |
-| `getCanvas()` | 所有适配器 | 返回当前画布对象；对象不可用时返回 `null`，具体类型和能力依平台而异。 |
-| `getContext()` | uni-app x | 无需参数，返回已获取的 2D 绘图上下文；初始化前或卸载后返回 `null`。 |
-| `requestRender()` | 所有适配器 | 请求重新绘制场景，无返回值；例如源 Canvas 更新后，可请求使用它的 Canvas 重绘。 |
+| 方法              | 支持的适配器 | 说明                                                                           |
+| ----------------- | ------------ | ------------------------------------------------------------------------------ |
+| `getCanvas()`     | 所有适配器   | 返回当前画布对象；对象不可用时返回 `null`，具体类型和能力依平台而异。          |
+| `getContext()`    | uni-app x    | 无需参数，返回已获取的 2D 绘图上下文；初始化前或卸载后返回 `null`。            |
+| `requestRender()` | 所有适配器   | 请求重新绘制场景，无返回值；例如源 Canvas 更新后，可请求使用它的 Canvas 重绘。 |
 
 `getCanvas()` 的返回值：
 

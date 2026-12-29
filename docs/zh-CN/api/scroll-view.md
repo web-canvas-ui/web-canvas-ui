@@ -8,12 +8,26 @@ title: 'ScrollView 滚动容器'
 
 `ScrollView` 将子组件裁剪在固定视口内并支持纵向滚动。子组件继续使用相对于容器的 `x`、`y` 定位；容器不会自动排列它们。
 
+`scrollTop` 可设置非负有限的逻辑像素偏移，首次挂载或属性值变化时跳转，并自动限制在可滚动范围内。跳转后仍可手动滚动，重复传入相同的值不会再次跳转。
+
+设置正数 `scrollDuration` 可按指定毫秒数平滑滚动，默认 `0` 为瞬移。动画期间暂不响应手动滚动；若 `scrollTop` 再次变化，将从当前位置滚向新目标，单独修改时长不会重新触发。
+
+Canvas 开启 `touchEnabled` 后，触摸按住滚动条滑块时滑块会以中心点瞬间放大为圆润按钮（空间允许时至少为 40 × 56 逻辑像素），可能超出滚动区域；松开或取消后立即恢复，滚动范围不变。
+
 绘制边界可确定时，会跳过视口外的 Rect、Circle、Switch、不显示文字的 Progress 以及符合条件的 Group 子树。变换或嵌套的 ScrollView 使用保守的视口边界；自定义绘制、边界不确定或继承绘制特效时仍正常绘制。该优化不会卸载子组件，也不能替代 Grid 虚拟化。
 
 滚动时，持续处于视口外的文本控件覆盖层会跳过详细裁剪和重复更新；重新进入视口时会同步。启用 `staticCache` 后，符合条件的滚动只重绘视口区域；全局变化和弹层等情况仍可能触发全画布重绘。所有子组件仍保持挂载，因此首次更新 Worker 时仍会传输完整子树。
 
 ```tsx
-<ScrollView x={20} y={20} width={280} height={180} onScroll={(top) => console.log(top)}>
+<ScrollView
+    x={20}
+    y={20}
+    width={280}
+    height={180}
+    scrollTop={60}
+    scrollDuration={600}
+    onScroll={(top) => console.log(top)}
+>
     <Text x={12} y={12} text="联系方式" />
     <Input x={12} y={60} placeholder="姓名" />
     <Input x={12} y={220} placeholder="邮箱" />
@@ -25,6 +39,8 @@ title: 'ScrollView 滚动容器'
 | `width`                   | `number`                         | 是   | 视口宽度，单位为逻辑像素，必须是有限正数。    |
 | `height`                  | `number`                         | 是   | 视口高度，单位为逻辑像素，必须是有限正数。    |
 | `contentHeight`           | `number`                         | 否   | 覆盖自动计算的内容高度，必须是非负有限数。    |
+| `scrollTop`               | `number`                         | 否   | 目标逻辑像素偏移，必须是非负有限数。          |
+| `scrollDuration`          | `number`                         | 否   | 动画时长，单位毫秒，非负有限数，默认 `0`。    |
 | `showScrollbar`           | `boolean`                        | 否   | 是否显示并允许拖动纵向滚动条，默认 `true`。   |
 | `scrollbarWidth`          | `number`                         | 否   | 滚动条轨道宽度，单位逻辑像素，默认 `6`。      |
 | `scrollbarThumbMinHeight` | `number`                         | 否   | 滚动条滑块最小高度，单位逻辑像素，默认 `18`。 |

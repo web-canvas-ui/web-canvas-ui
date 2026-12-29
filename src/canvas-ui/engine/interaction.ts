@@ -135,7 +135,12 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
     }
     if (scrollbar && specialNode === scrollbar.node) {
         if (event.pointerType !== 'touch' || event.touchDragEnabled !== false) {
+            if (state.activeGridScroll) {
+                event.preventDefault();
+                return;
+            }
             state.activeGridScroll = { ...scrollbar, pointerId: event.pointerId };
+            if (event.pointerType === 'touch') setScrollbarDragging(scrollbar.node, true);
             event.currentTarget.setPointerCapture(event.pointerId);
         }
         event.preventDefault();
@@ -158,10 +163,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
         return;
     } else if (isSliderKind(node.type)) {
         if (state.activeSlider && state.activeSliderPointerId !== event.pointerId) return;
-        if (
-            event.pointerType === 'touch' &&
-            event.touchDragEnabled === false
-        ) {
+        if (event.pointerType === 'touch' && event.touchDragEnabled === false) {
             updateSlider(node, x);
             event.currentTarget.setPointerCapture(event.pointerId);
             event.preventDefault();
@@ -248,6 +250,7 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
             onScrollbar &&
             y >= scrollbar.thumbTop &&
             y <= scrollbar.thumbTop + scrollbar.thumbHeight;
+        if (state.activeMenuScroll) return;
         const scrollRatio =
             scrollbar && scrollbar.trackRange > 0 ? metrics.maxScroll / scrollbar.trackRange : 0;
         let scrollTop = metrics.scrollTop;
@@ -275,6 +278,8 @@ export function pointerDown(core: EngineCore, state: EngineState, event: CanvasP
             onScrollbar,
             moved: onScrollbar && !draggingThumb,
         };
+        if (draggingThumb && event.pointerType === 'touch' && event.touchDragEnabled !== false)
+            setScrollbarDragging(node, true);
     } else if (node.type === 'dialog') {
         handleDialogPointer(node, x, y);
         event.preventDefault();
@@ -460,7 +465,7 @@ export function pointerMove(core: EngineCore, state: EngineState, event: CanvasP
         }
         return;
     }
-    if (state.activeGridScroll) {
+    if (state.activeGridScroll?.pointerId === event.pointerId) {
         const active = state.activeGridScroll;
         const localPosition = localPoint(
             core,
@@ -568,6 +573,7 @@ export function pointerUp(
     const menuScroll = state.activeMenuScroll;
     if (menuScroll && menuScroll.pointerId === event.pointerId) {
         state.activeMenuScroll = null;
+        if (menuScroll.onScrollbar) setScrollbarDragging(menuScroll.node, false);
         if (
             !cancelled &&
             !menuScroll.onScrollbar &&
@@ -672,7 +678,10 @@ export function pointerUp(
         state.activeSliderPointerId = null;
     }
     state.activeVideo = null;
-    state.activeGridScroll = null;
+    if (state.activeGridScroll?.pointerId === event.pointerId) {
+        setScrollbarDragging(state.activeGridScroll.node, false);
+        state.activeGridScroll = null;
+    }
     if (event.pointerType !== 'touch') {
         const rect = event.currentTarget.getBoundingClientRect();
         const inside =
@@ -776,6 +785,11 @@ function setGlassSliderDragging(state: EngineState, node: SceneNode, dragging: b
             target,
         });
     }
+}
+
+function setScrollbarDragging(node: SceneNode, dragging: boolean): void {
+    if (dragging || number(node.props._scrollbarDragProgress, 0) > 0)
+        node.setProps({ _scrollbarDragProgress: dragging ? 1 : 0 });
 }
 
 export function advanceGlassButtonHover(state: EngineState, deltaTime: number): void {
@@ -1144,6 +1158,12 @@ export function setGridScroll(
     grid: SceneNode,
     nextScrollTop: number,
 ): boolean {
+    const id = String(grid.props._gridStateKey ?? '');
+    const animationKey =
+        grid.type === 'scrollView' && grid.props._tableVirtual === true
+            ? `table:${String(grid.parent?.props._tableStateKey)}`
+            : `${grid.type}:${id}`;
+    if (state.scrollAnimations.has(animationKey)) return true;
     const maxScroll = Math.max(
         0,
         number(grid.props._gridContentHeight, 0) - number(grid.props.height, 0),
@@ -1151,7 +1171,6 @@ export function setGridScroll(
     const scrollTop = Math.max(0, Math.min(maxScroll, nextScrollTop));
     if (scrollTop === grid.props._scrollTop) return false;
     grid.setProps({ _scrollTop: scrollTop });
-    const id = String(grid.props._gridStateKey ?? '');
     if (grid.type === 'scrollView') state.scrollViewPositions.set(id, scrollTop);
     else state.gridScrollPositions.set(id, scrollTop);
     if (grid.props._tableVirtual === true && core.refreshTableWindow) {
@@ -1225,10 +1244,11 @@ export function activateMenuRow(state: EngineState, node: SceneNode, item: MenuI
 }
 
 function setMenuScroll(state: EngineState, node: SceneNode, scrollTop: number): void {
+    const stateKey = String(node.props._menuStateKey ?? '');
+    if (state.scrollAnimations.has(String(node.props._menuScrollRequestKey))) return;
     const metrics = menuMetrics(node.props as unknown as MenuDrawProps);
     const next = Math.max(0, Math.min(metrics.maxScroll, scrollTop));
     if (next === metrics.scrollTop) return;
-    const stateKey = String(node.props._menuStateKey ?? '');
     state.menuScrollPositions.set(stateKey, next);
     node.setProps({ _menuScrollTop: next });
 }

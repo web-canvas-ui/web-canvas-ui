@@ -23,8 +23,8 @@ On web canvases, the switch also controls touch dragging of sliders, scrollbars,
 | `accessibility`                                              | `boolean`                                                                                      |       No |                                                                                               `false` | Create DOM-backed accessibility controls for assistive technology.                                                                               |
 | `staticCache`                                                | `boolean`                                                                                      |       No |                                                                                               `false` | Opt into caching unchanged static subtrees during partial scene updates.                                                                         |
 | `touchEnabled`                                               | `boolean`                                                                                      |       No |                                                                                               `false` | Enable content scrolling and touch dragging.                                                                                                     |
-| `showGridGuides`                                             | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show an alignment grid with coordinate labels.                                                                                  |
-| `showComponentBounds`                                        | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show component outlines and logical dimensions.                                                                                 |
+| `showGridGuides`                                             | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show an alignment grid with coordinate labels.                                                                                 |
+| `showComponentBounds`                                        | `boolean`                                                                                      |       No |                                                                                               `false` | Development only: show component outlines and logical dimensions.                                                                                |
 | `onReady`                                                    | `() => void`                                                                                   |       No |                                                                                                     — | Web: called after the first Worker render. Uni-app x: called after Canvas engine initialization; remote media may still be loading.              |
 | `onFrame`                                                    | `(time: number, context: CanvasFrameContext) => void`                                          |       No |                                                                                                     — | Per-frame callback executed before rendering; `time` is the animation-frame timestamp and `context` provides `deltaTime` and keyed node helpers. |
 | `onEvent`                                                    | `(event: CanvasUIEvent) => void`                                                               |       No |                                                                                                     — | Unified event entry point for the Canvas, receiving `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, and `wheel`.            |
@@ -46,21 +46,17 @@ Example in React:
 function NameInputs() {
     return (
         <>
-            <Input
-                x={40}
-                y={130}
-                width={280}
-                placeholder="Type a name..."
-                value="Ada"
-            />
+            <Input x={40} y={130} width={280} placeholder="Type a name..." value="Ada" />
             <Button x={340} y={130} text="Submit" />
         </>
     );
 }
 
 <Canvas width={480} height={220}>
-    <Group x={16} y={16}>{NameInputs()}</Group>
-</Canvas>
+    <Group x={16} y={16}>
+        {NameInputs()}
+    </Group>
+</Canvas>;
 ```
 
 ## Canvas ref
@@ -68,11 +64,11 @@ function NameInputs() {
 Call these methods on the component instance. For image export methods, see the
 [image export guide](../guide/export.html).
 
-| Method | Adapters | Description |
-| --- | --- | --- |
-| `getCanvas()` | All | Returns the current canvas object, or `null` when unavailable. Its type and capabilities depend on the platform. |
-| `getContext()` | uni-app x | Takes no arguments and returns the acquired 2D drawing context, or `null` before initialization or after unmount. |
-| `requestRender()` | All | Requests a scene redraw and returns no value. For example, request a redraw of a Canvas after its source Canvas updates. |
+| Method            | Adapters  | Description                                                                                                              |
+| ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `getCanvas()`     | All       | Returns the current canvas object, or `null` when unavailable. Its type and capabilities depend on the platform.         |
+| `getContext()`    | uni-app x | Takes no arguments and returns the acquired 2D drawing context, or `null` before initialization or after unmount.        |
+| `requestRender()` | All       | Requests a scene redraw and returns no value. For example, request a redraw of a Canvas after its source Canvas updates. |
 
 `getCanvas()` return values:
 

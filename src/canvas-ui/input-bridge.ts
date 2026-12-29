@@ -128,9 +128,9 @@ export class WebInputBridge implements WebInputBridgeContract {
                 padding: 0;
                 background: transparent;
             }
-            [data-canvas-ui-pressed-feedback]:active {
-                opacity: 1 !important;
-                background: rgba(22, 119, 255, 0.18);
+            [data-canvas-ui-pressed-feedback]:not(:disabled):active {
+                opacity: 0.18 !important;
+                background: var(--canvas-ui-input-focus-border, #1677ff);
             }
         `;
         overlay.appendChild(this.selectionStyle);

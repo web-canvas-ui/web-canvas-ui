@@ -8,24 +8,32 @@ title: 'Grid'
 
 按顺序将子组件放入固定尺寸单元格，填满指定列数后换到下一行。`Grid` 不绘制背景；它是布局容器，可像 `Group` 一样使用变换属性。
 
+`scrollTop` 可设置非负有限的逻辑像素偏移，首次挂载或属性值变化时跳转，并自动限制在可滚动范围内。跳转后仍可手动滚动，重复传入相同的值不会再次跳转。
+
+设置正数 `scrollDuration` 可按指定毫秒数平滑滚动，默认 `0` 为瞬移。动画期间暂不响应手动滚动；若 `scrollTop` 再次变化，将从当前位置滚向新目标，单独修改时长不会重新触发。
+
+Canvas 开启 `touchEnabled` 后，触摸按住滚动条滑块时滑块会放大，松开或取消后恢复；滚动范围不变。
+
 React Native 使用独立原生画布层支持滚动、虚拟化、跨行跨列及 Grid 变换。固定高度时内容和弹层会被滚动视口裁剪；这些画布层不包含在父 Canvas 导出中，层级也可能与 Canvas 内容不同。未设置固定高度的变换还受设备 WebGPU 纹理尺寸上限限制。
 
-| 属性         | 类型                          | 必需 |  默认值 | 说明                                                                                                               |
-| ------------ | ----------------------------- | ---: | ------: | ------------------------------------------------------------------------------------------------------------------ |
-| `columns`    | `number`                      |   是 |       — | 每行列数，必须是正整数。                                                                                           |
-| `width`      | `number`                      |   否 |       — | Grid 总宽度。未传 `cellWidth` 时必需，扣除列间 gap 后平均分配给各列；传入 `cellWidth` 时也可省略，宽度按列数计算。 |
-| `height`     | `number`                      |   否 |       — | 固定可视高度。超出部分裁剪，并显示滚动条；可在 Grid 内滚轮滚动。                                                   |
-| `cellWidth`  | `number`                      |   否 |       — | 固定单元格逻辑宽度；传入时优先于 `width` 自动分配。必须为正数。                                                    |
-| `cellHeight` | `number`                      |   否 |    `50` | 单元格逻辑高度，必须为正数。                                                                                       |
-| `gap`        | `number`                      |   否 |     `0` | 行和列之间相同的间距，不能为负数。                                                                                 |
-| `virtual`    | `boolean`                     |   否 | `false` | 开启虚拟化，必须设置 `height`。                                                                                    |
-| `onScroll`   | `(scrollTop: number) => void` |   否 |       — | 滚动位置变化回调，单位为逻辑像素。                                                                                 |
-| `showScrollbar` | `boolean` | 否 | `true` | 是否显示并允许拖动纵向滚动条。 |
-| `scrollbarWidth` | `number` | 否 | `6` | 滚动条轨道宽度，单位逻辑像素。 |
-| `scrollbarThumbMinHeight` | `number` | 否 | `18` | 滚动条滑块最小高度。 |
-| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint` | 否 | 主题 | 滚动条轨道和滑块颜色或渐变。 |
-| `scrollbarRadius` | `number` | 否 | `3` | 滚动条轨道和滑块圆角。 |
-| `scrollbarThumbInset` | `number` | 否 | `1` | 滑块水平内缩。 |
+| 属性                                          | 类型                          | 必需 |  默认值 | 说明                                                                                                               |
+| --------------------------------------------- | ----------------------------- | ---: | ------: | ------------------------------------------------------------------------------------------------------------------ |
+| `columns`                                     | `number`                      |   是 |       — | 每行列数，必须是正整数。                                                                                           |
+| `width`                                       | `number`                      |   否 |       — | Grid 总宽度。未传 `cellWidth` 时必需，扣除列间 gap 后平均分配给各列；传入 `cellWidth` 时也可省略，宽度按列数计算。 |
+| `height`                                      | `number`                      |   否 |       — | 固定可视高度。超出部分裁剪，并显示滚动条；可在 Grid 内滚轮滚动。                                                   |
+| `cellWidth`                                   | `number`                      |   否 |       — | 固定单元格逻辑宽度；传入时优先于 `width` 自动分配。必须为正数。                                                    |
+| `cellHeight`                                  | `number`                      |   否 |    `50` | 单元格逻辑高度，必须为正数。                                                                                       |
+| `gap`                                         | `number`                      |   否 |     `0` | 行和列之间相同的间距，不能为负数。                                                                                 |
+| `virtual`                                     | `boolean`                     |   否 | `false` | 开启虚拟化，必须设置 `height`。                                                                                    |
+| `onScroll`                                    | `(scrollTop: number) => void` |   否 |       — | 滚动位置变化回调，单位为逻辑像素。                                                                                 |
+| `scrollTop`                                   | `number`                      |   否 |       — | 目标逻辑像素偏移，必须是非负有限数。                                                                               |
+| `scrollDuration`                              | `number`                      |   否 |     `0` | 动画时长，单位毫秒，必须是非负有限数。                                                                             |
+| `showScrollbar`                               | `boolean`                     |   否 |  `true` | 是否显示并允许拖动纵向滚动条。                                                                                     |
+| `scrollbarWidth`                              | `number`                      |   否 |     `6` | 滚动条轨道宽度，单位逻辑像素。                                                                                     |
+| `scrollbarThumbMinHeight`                     | `number`                      |   否 |    `18` | 滚动条滑块最小高度。                                                                                               |
+| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint`       |   否 |    主题 | 滚动条轨道和滑块颜色或渐变。                                                                                       |
+| `scrollbarRadius`                             | `number`                      |   否 |     `3` | 滚动条轨道和滑块圆角。                                                                                             |
+| `scrollbarThumbInset`                         | `number`                      |   否 |     `1` | 滑块水平内缩。                                                                                                     |
 
 直接子组件保留自己的 `x`、`y`，并叠加所在单元格偏移。未传 `cellWidth` 时按 `(width - gap * (columns - 1)) / columns` 计算等宽列；子组件本身的尺寸不会自动拉伸。
 

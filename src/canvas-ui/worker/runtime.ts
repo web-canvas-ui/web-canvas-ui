@@ -42,6 +42,7 @@ const formControllers = new Map<string, FormController>();
 const activeFormControllerIds = new Set<string>();
 const virtualGridCache = new Map<number, VNode>();
 const pointerCaptures = new Set<number>();
+let captureGestureId: number | undefined;
 const hitResults = new Map<number, boolean>();
 const inputBridge = new WorkerInputBridge((message) => scope.postMessage(message));
 let engine: CanvasEngine | null = null;
@@ -153,6 +154,7 @@ function createCanvasTarget(width: number, height: number, ratio: number): Canva
                 type: 'bridge',
                 method: 'pointer-capture',
                 pointerId,
+                captureGestureId,
                 captured: true,
             });
         },
@@ -165,6 +167,7 @@ function createCanvasTarget(width: number, height: number, ratio: number): Canva
                 type: 'bridge',
                 method: 'pointer-capture',
                 pointerId,
+                captureGestureId,
                 captured: false,
             });
         },
@@ -530,9 +533,11 @@ scope.onmessage = ({ data }) => {
                     scope.postMessage({ type: 'refresh-complete', id: data.refreshId });
             }
         } else if (data.type === 'pointer') {
+            captureGestureId = data.event.captureGestureId;
             try {
                 handlePointer(data.action, data.event);
             } finally {
+                captureGestureId = undefined;
                 if (data.gestureId !== undefined && data.action === 'down') {
                     scope.postMessage({
                         type: 'pointer-down-result',

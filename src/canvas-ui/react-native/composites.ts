@@ -1,3 +1,4 @@
+import React from 'react';
 import { carouselIndex } from '../components/Carousel/logic';
 import { ICON_NAMES } from '../components/Icon/icon';
 import { tabIconLayout, tabIndicatorBounds } from '../components/Tabs/logic';
@@ -8,7 +9,12 @@ import {
     toggleMenuKeys,
     validateMenuProps,
 } from '../components/Menu/logic';
-import { createTableChildren, validateTableProps } from '../components/Table/table';
+import {
+    createTableChildren,
+    tableCellHeight,
+    validateTableProps,
+} from '../components/Table/table';
+import { validateScrollDuration, validateScrollTop } from '../components/Scrollbar';
 import { number } from '../components/draw-utils';
 import {
     GLASS_TABS_DEFAULT_FONT_SIZE,
@@ -28,6 +34,10 @@ import {
 import type { NativeCarouselTouchRegion } from './touch';
 import { carouselItemOffset } from '../engine/vnodes';
 import { nativeContentHeight } from './scroll-view';
+import { createComponent } from './components/shared';
+
+const MenuViewport = createComponent<Record<string, unknown>>('menu');
+const TableViewport = createComponent<Record<string, unknown>>('table');
 
 export interface CompositeState {
     selected?: string;
@@ -160,6 +170,41 @@ export function expandNativeComposites(
                 },
                 glassTab,
             );
+        const scrollViewport = (
+            id: string,
+            top: number,
+            viewportWidth: number,
+            viewportHeight: number,
+            contentHeight: number,
+            scrollChildrenAt: (scrollTop: number) => React.ReactNode,
+            thumbFallback?: string,
+        ) => {
+            nodes.push({
+                type: 'scrollView',
+                key: `${key}:${id}`,
+                hidden,
+                clip,
+                tooltipKeys: node.tooltipKeys,
+                popoverKeys: node.popoverKeys,
+                props: {
+                    x,
+                    y: y + top,
+                    width: viewportWidth,
+                    height: viewportHeight,
+                    contentHeight,
+                    scrollTop: p.scrollTop,
+                    scrollDuration: p.scrollDuration,
+                    showScrollbar: p.showScrollbar,
+                    scrollbarWidth: p.scrollbarWidth,
+                    scrollbarThumbMinHeight: p.scrollbarThumbMinHeight,
+                    scrollbarTrackColor: p.scrollbarTrackColor,
+                    scrollbarThumbColor: p.scrollbarThumbColor ?? thumbFallback,
+                    scrollbarRadius: p.scrollbarRadius,
+                    scrollbarThumbInset: p.scrollbarThumbInset,
+                },
+                scrollChildrenAt,
+            });
+        };
         const content = (
             item: NativeCanvasNode,
             top: number,
@@ -548,11 +593,57 @@ export function expandNativeComposites(
             }
             case 'menu': {
                 validateMenuProps(p);
+                validateScrollTop(p.scrollTop, 'Menu');
+                validateScrollDuration(p.scrollDuration, 'Menu');
                 const menu = p;
                 const expanded = menu.expandedKeys ?? state?.keys ?? menu.defaultExpandedKeys ?? [];
                 const selected = menu.selectedKey ?? state?.selected ?? menu.defaultSelectedKey;
                 const selectedKeys = menuSelectedKeys(menu.items, selected);
-                const metrics = menuMetrics({ ...menu, expandedKeys: expanded });
+                const metrics = menuMetrics({
+                    ...menu,
+                    expandedKeys: expanded,
+                    _menuScrollTop: number(p._nativeMenuScrollTop, 0),
+                });
+                if (
+                    p._nativeMenuViewport !== true &&
+                    (metrics.maxScroll > 0 || p.scrollTop !== undefined)
+                ) {
+                    scrollViewport(
+                        'menu-scroll',
+                        0,
+                        metrics.width,
+                        metrics.height,
+                        Math.max(metrics.height, metrics.contentHeight),
+                        (scrollTop) =>
+                            React.createElement(MenuViewport, {
+                                ...p,
+                                x: 0,
+                                y: 0,
+                                rotation: undefined,
+                                scaleX: undefined,
+                                scaleY: undefined,
+                                scrollTop: undefined,
+                                _nativeMenuViewport: true,
+                                _nativeMenuScrollTop: scrollTop,
+                                expandedKeys: expanded,
+                                selectedKey: selected,
+                                onExpandedChange: (keys: string[]) => {
+                                    if (menu.expandedKeys === undefined) update(key, { keys });
+                                    menu.onExpandedChange?.(keys);
+                                },
+                                onSelect: (
+                                    selectedKey: string,
+                                    item: (typeof menu.items)[number],
+                                ) => {
+                                    if (menu.selectedKey === undefined)
+                                        update(key, { selected: selectedKey });
+                                    menu.onSelect?.(selectedKey, item);
+                                },
+                            }),
+                        menu.scrollbarColor ?? palette['--canvas-ui-menu-scrollbar'],
+                    );
+                    break;
+                }
                 const { itemHeight, indent } = metrics;
                 add('rect', 'border', {
                     width: metrics.width,
@@ -567,7 +658,8 @@ export function expandNativeComposites(
                     color: menu.backgroundColor ?? palette['--canvas-ui-menu-background'],
                 });
                 metrics.rows.forEach(({ item, depth, hasChildren }, i) => {
-                    if (i * itemHeight >= metrics.height) return;
+                    const localY = i * itemHeight - metrics.scrollTop;
+                    if (localY >= metrics.height || localY + itemHeight <= 0) return;
                     const disabled = menu.disabled || item.disabled;
                     const active = selectedKeys.has(item.key);
                     const color = disabled
@@ -575,7 +667,7 @@ export function expandNativeComposites(
                         : active
                           ? (menu.selectedColor ?? palette['--canvas-ui-menu-selected'])
                           : (menu.textColor ?? palette['--canvas-ui-menu-color']);
-                    const rowY = y + i * itemHeight;
+                    const rowY = y + localY;
                     const icon = ICON_NAMES.find((name) => name === item.icon);
                     button(
                         `row:${item.key}`,
@@ -602,7 +694,7 @@ export function expandNativeComposites(
                             _labelRightPadding: hasChildren ? 28 : 12,
                             _textOffsetY: icon ? 1 : undefined,
                             width: metrics.width - 2,
-                            height: Math.min(itemHeight, metrics.height - i * itemHeight) - 2,
+                            height: Math.min(itemHeight, metrics.height - localY) - 2,
                             fontSize: menu.fontSize ?? 14,
                             fontColor: color,
                             pressedBackgroundColor:
@@ -638,7 +730,14 @@ export function expandNativeComposites(
             }
             case 'table': {
                 validateTableProps(p);
+                validateScrollTop(p.scrollTop, 'Table');
+                validateScrollDuration(p.scrollDuration, 'Table');
                 const selected = p.selectedRowKeys ?? state?.keys ?? p.defaultSelectedRowKeys ?? [];
+                const headerHeight = tableCellHeight(p.compact);
+                const bodyHeight = p.height - headerHeight;
+                const contentHeight = Math.max(bodyHeight, p.rows.length * headerHeight);
+                const bodyOnly = p._nativeTableBodyOnly === true;
+                const bodyOffset = bodyOnly ? number(p._nativeTableScrollTop, 0) : 0;
                 const sections = createTableChildren(
                     { ...p, borderColor: p.borderColor ?? palette['--canvas-ui-table-border'] },
                     selected,
@@ -646,7 +745,7 @@ export function expandNativeComposites(
                         if (p.selectedRowKeys === undefined) update(key, { keys });
                         p.onSelectionChange?.(keys);
                     },
-                    0,
+                    bodyOffset,
                 );
                 const cell = (
                     child: VNode,
@@ -704,7 +803,43 @@ export function expandNativeComposites(
                         );
                     }
                 };
-                for (const section of sections) cell(section, 'table', 0);
+                if (bodyOnly) {
+                    cell(
+                        sections[1],
+                        `${key}:table`,
+                        -headerHeight - bodyOffset,
+                        0,
+                        intersectNativeClip(clip, { x, y, width, height: bodyHeight }),
+                    );
+                } else {
+                    cell(sections[0], `${key}:table`, 0);
+                    if (contentHeight > bodyHeight || p.scrollTop !== undefined) {
+                        scrollViewport(
+                            'table-scroll',
+                            headerHeight,
+                            width,
+                            bodyHeight,
+                            contentHeight,
+                            (scrollTop) =>
+                                React.createElement(TableViewport, {
+                                    ...p,
+                                    x: 0,
+                                    y: 0,
+                                    rotation: undefined,
+                                    scaleX: undefined,
+                                    scaleY: undefined,
+                                    scrollTop: undefined,
+                                    _nativeTableBodyOnly: true,
+                                    _nativeTableScrollTop: scrollTop,
+                                    selectedRowKeys: selected,
+                                    onSelectionChange: (keys: string[]) => {
+                                        if (p.selectedRowKeys === undefined) update(key, { keys });
+                                        p.onSelectionChange?.(keys);
+                                    },
+                                }),
+                        );
+                    } else cell(sections[1], `${key}:table`, 0);
+                }
                 break;
             }
             default:

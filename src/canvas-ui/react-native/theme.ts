@@ -38,21 +38,16 @@ export function applyNativeTheme(
                     node.props._paginationButton === true && node.props._paginationSelected !== true
                         ? {
                               backgroundColor: palette['--canvas-ui-dropdown-background'],
-                              pressedBackgroundColor: palette['--canvas-ui-dropdown-background'],
                               borderColor: palette['--canvas-ui-dropdown-border'],
                               fontColor: palette['--canvas-ui-text-color'],
                           }
                         : node.props._counterButton === true
                           ? {
                                 backgroundColor: palette['--canvas-ui-counter-button-background'],
-                                pressedBackgroundColor:
-                                    palette['--canvas-ui-counter-button-pressed-background'],
                                 fontColor: palette['--canvas-ui-counter-button-color'],
                             }
                           : {
                                 backgroundColor: palette['--canvas-ui-button-background'],
-                                pressedBackgroundColor:
-                                    palette['--canvas-ui-button-pressed-background'],
                                 fontColor: palette['--canvas-ui-button-color'],
                             };
                 break;
@@ -90,6 +85,8 @@ export function applyNativeTheme(
                     onColor: palette['--canvas-ui-switch-on'],
                     offColor: palette['--canvas-ui-switch-off'],
                     thumbColor: palette['--canvas-ui-switch-thumb'],
+                    _switchOnTextColor: palette['--canvas-ui-button-color'],
+                    _switchOffTextColor: palette['--canvas-ui-text-color'],
                 };
                 break;
             case 'glassSwitch':

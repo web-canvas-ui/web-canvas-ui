@@ -46,6 +46,31 @@ function vnode(type: VNode['type'], props: Record<string, unknown>, key = 'compo
 }
 
 describe('table and pagination integration', () => {
+    it('jumps table rows on scrollTop changes but preserves manual scrolling', () => {
+        const { engine, canvas } = setup();
+        const props = {
+            width: 200,
+            height: 120,
+            columns: [{ key: 'name', title: 'Name', width: 120 }],
+            rows: Array.from({ length: 20 }, (_, i) => ({ key: String(i), name: `Row ${i}` })),
+            scrollTop: 80,
+        };
+        engine.update([vnode('table', props)]);
+        expect(engine.scene.children[0].children[1].props._scrollTop).toBe(80);
+        engine.wheel({
+            currentTarget: canvas,
+            clientX: 50,
+            clientY: 80,
+            deltaY: 40,
+            preventDefault: vi.fn(),
+        });
+        engine.update([vnode('table', props)]);
+        expect(engine.scene.children[0].children[1].props._scrollTop).toBe(120);
+        engine.update([vnode('table', { ...props, scrollTop: 5000 })]);
+        expect(engine.scene.children[0].children[1].props._scrollTop).toBe(720);
+        engine.destroy();
+    });
+
     it.each([
         ['uni-app', (engine: CanvasEngine) => createUniTouchScroll(() => engine)],
         ['web', (engine: CanvasEngine) => createWebTouch(engine)],

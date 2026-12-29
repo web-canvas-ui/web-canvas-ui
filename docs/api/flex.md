@@ -25,9 +25,9 @@ Arrange children horizontally or vertically, optionally growing or shrinking the
 
 Direct children accept `flexGrow` and `flexShrink`, non-negative finite numbers defaulting to `0`. Remaining space is distributed by grow ratios; shrink uses the product of shrink factor and original size. Sizes generally shrink to zero; DatePicker and Dropdown retain a minimum width of 40 and height of 20, or their original size if smaller. Fixed children retain their size; any remaining overflow is not clipped. Wrapping groups children by their original sizes before each line distributes space. A child's `x` and `y` offset its final position without changing its slot.
 
-Resizable dimensions in this version: horizontally, the width of Rect, Button, Image, Input, Textarea, DatePicker, Dropdown, Video, CustomDraw and CanvasView; vertically, the height of Rect, Button, Image, DatePicker, Dropdown, Video, CustomDraw and CanvasView. Other components can be fixed-size children. Enabling resizing on an unsupported dimension, a rotated or scaled child, or a stroked Rect throws an error. For Image, `objectFit` determines how the image fits its resized area.
+Resizable dimensions in this version: horizontally, the width of Rect, Button, GlassButton, Image, Input, GlassInput, InputNumber, Textarea, Slider, GlassSlider, DatePicker, Dropdown, Video, CustomDraw and CanvasView; vertically, the height of Rect, Button, GlassButton, Image, Slider, GlassSlider, DatePicker, Dropdown, Video, CustomDraw and CanvasView. Other components can be fixed-size children. A Rect's stroke is included in its occupied space and cannot shrink. Enabling resizing on an unsupported dimension or a rotated or scaled child throws an error. For Image, `objectFit` determines how the image fits its resized area.
 
-React Native uses its rendered text box (default 100 × 40) for layout instead of intrinsic text measurement. 
+React Native uses its rendered text box (default 100 × 40) for layout instead of intrinsic text measurement.
 
 Content and state changes trigger layout recalculation; many children, deep nesting or per-frame changes increase cost. This is not a virtual list. Import `Flex` from the appropriate Vue or Svelte entry. In Angular use `<canvas-flex [width]="400">` and `[flexGrow]="1"` on a child.
 {% endraw %}

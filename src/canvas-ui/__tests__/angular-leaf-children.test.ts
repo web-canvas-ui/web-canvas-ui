@@ -215,6 +215,27 @@ describe('Angular leaf children', () => {
         vi.stubGlobal('Node', { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 });
     });
 
+    it('passes Switch state labels to the shared component', () => {
+        const Switch = directives.Switch as new (ref: angular.ElementRef<HTMLElement>) => {
+            onText: string;
+            offText: string;
+            onIcon: string;
+            offIcon: string;
+        };
+        const switchNode = element();
+        const control = attach(switchNode, Switch);
+        control.onText = '开';
+        control.offText = '关';
+        control.onIcon = 'check';
+        control.offIcon = 'close';
+        expect(compile(element(switchNode))[0].props).toMatchObject({
+            onText: '开',
+            offText: '关',
+            onIcon: 'check',
+            offIcon: 'close',
+        });
+    });
+
     it('reuses unchanged virtual grids and invalidates their layout when content changes', () => {
         const gridNode = element();
         const textNode = element();

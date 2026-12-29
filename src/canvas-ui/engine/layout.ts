@@ -8,6 +8,7 @@ import { validateAlert } from '../components/Alert/alert';
 import { textInputHeight } from '../components/Input';
 import { isCheckboxKind, isInputKind, isRadioKind } from '../components/shared';
 import { NUMBER_BUTTON_WIDTH, validateInputNumber } from '../components/InputNumber';
+import { validateScrollDuration, validateScrollTop } from '../components/Scrollbar';
 import type { TextBox, TextDrawProps } from '../components/Text';
 import { multiplyTransform } from './transform';
 import { setTreeVisibility } from './nodes';
@@ -86,6 +87,32 @@ function keyForState(props: Record<string, unknown>, key: string): string {
     const value = props[key];
     if (Array.isArray(value)) return value.join(',');
     return typeof value === 'string' ? value : '';
+}
+
+function requestedScrollTop(
+    state: EngineState,
+    key: string,
+    component: string,
+    value: unknown,
+    duration: unknown,
+    current: number,
+): number {
+    validateScrollTop(value, component);
+    validateScrollDuration(duration, component);
+    state.activeRequestedScrollKeys.add(key);
+    if (value === undefined) {
+        state.requestedScrollPositions.delete(key);
+        state.scrollAnimations.delete(key);
+        return current;
+    }
+    if (state.requestedScrollPositions.get(key) === value) return current;
+    state.requestedScrollPositions.set(key, value);
+    state.scrollAnimations.delete(key);
+    if (duration && value !== current) {
+        state.scrollAnimations.set(key, { from: current, to: value, duration, elapsed: 0 });
+        return current;
+    }
+    return value;
 }
 
 function activeTabKey(
@@ -265,10 +292,15 @@ export function prepare(
             const cellHeight = tableCellHeight(props.compact);
             const bodyHeight = props.height - cellHeight;
             const maxScroll = Math.max(0, props.rows.length * cellHeight - bodyHeight);
-            const scrollTop = Math.max(
-                0,
-                Math.min(maxScroll, state.scrollViewPositions.get(bodyPath) ?? 0),
+            const requested = requestedScrollTop(
+                state,
+                `table:${path}`,
+                'Table',
+                props.scrollTop,
+                props.scrollDuration,
+                state.scrollViewPositions.get(bodyPath) ?? 0,
             );
+            const scrollTop = Math.max(0, Math.min(maxScroll, requested));
             state.scrollViewPositions.set(bodyPath, scrollTop);
             const selectionChange = (next: string[]) => {
                 if (props.selectedRowKeys === undefined) {
@@ -495,7 +527,15 @@ export function prepare(
                     'ScrollView contentHeight must be a non-negative finite number.',
                 );
             state.activeScrollViewKeys.add(path);
-            const scrollTop = state.scrollViewPositions.get(path) ?? 0;
+            const scrollTop = requestedScrollTop(
+                state,
+                `scrollView:${path}`,
+                'ScrollView',
+                props.scrollTop,
+                props.scrollDuration,
+                state.scrollViewPositions.get(path) ?? 0,
+            );
+            state.scrollViewPositions.set(path, scrollTop);
             nextProps._gridStateKey = path;
             nextProps._gridWidth = props.width;
             nextProps._scrollTop = scrollTop;
@@ -528,10 +568,15 @@ export function prepare(
                 typeof props.height === 'number'
                     ? Math.max(0, layout.contentHeight - props.height)
                     : 0;
-            const scrollTop = Math.max(
-                0,
-                Math.min(maxScroll, state.gridScrollPositions.get(stateKey) ?? 0),
+            const requested = requestedScrollTop(
+                state,
+                `grid:${path}`,
+                'Grid',
+                props.scrollTop,
+                props.scrollDuration,
+                state.gridScrollPositions.get(stateKey) ?? 0,
             );
+            const scrollTop = Math.max(0, Math.min(maxScroll, requested));
             state.gridScrollPositions.set(stateKey, scrollTop);
             nextProps._gridStateKey = stateKey;
             nextProps._gridWidth = layout.width;
@@ -750,9 +795,17 @@ export function prepare(
                 state.menuSelectedKeys.set(stateKey, selectedKey);
 
             nextProps._menuStateKey = stateKey;
+            nextProps._menuScrollRequestKey = `menu:${path}`;
             nextProps._menuExpandedKeys = [...expandedKeys];
             nextProps._menuSelectedKey = selectedKey;
-            nextProps._menuScrollTop = state.menuScrollPositions.get(stateKey) ?? 0;
+            nextProps._menuScrollTop = requestedScrollTop(
+                state,
+                `menu:${path}`,
+                'Menu',
+                props.scrollTop,
+                props.scrollDuration,
+                state.menuScrollPositions.get(stateKey) ?? 0,
+            );
             const metrics = menuMetrics(nextProps as unknown as MenuDrawProps);
             nextProps._menuScrollTop = metrics.scrollTop;
             state.menuScrollPositions.set(stateKey, metrics.scrollTop);

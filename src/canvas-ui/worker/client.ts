@@ -157,6 +157,7 @@ export class WorkerCanvasEngine {
     private readyNotified = false;
     private readonly options: WorkerCanvasOptions;
     private themeObserver: MutationObserver | null = null;
+    private lastThemeColors: Record<string, string> | null = null;
     private popupListenerDocument: Document | null = null;
     private readonly feedbackElement: HTMLDivElement;
     private readonly guidesAvailable: boolean;
@@ -178,6 +179,8 @@ export class WorkerCanvasEngine {
     private pressedPointerId: number | null = null;
     private nextGestureId = 1;
     private readonly pointerGestures = new Map<number, PointerGesture>();
+    private readonly activePointers = new Map<number, { id: number; event: WorkerPointer }>();
+    private readonly capturedPointers = new Map<number, number>();
     private readonly motionPreference: MediaQueryList | undefined;
     private readonly onMotionPreferenceChange = (event: MediaQueryListEvent): void => {
         this.post({ type: 'motion-preference', reduced: event.matches });
@@ -450,6 +453,8 @@ export class WorkerCanvasEngine {
         this.treeNodes.clear();
         this.activeVirtualGridIds.clear();
         this.pointerGestures.clear();
+        this.activePointers.clear();
+        this.capturedPointers.clear();
     }
 
     private readonly handleTouchStart = (event: TouchEvent): void => {
@@ -524,8 +529,20 @@ export class WorkerCanvasEngine {
                 latest: null,
             };
             this.pointerGestures.set(pointerId, gesture);
-            this.post({ ...request, gestureId: gesture.id });
+            const event = { ...request.event, captureGestureId: gesture.id };
+            this.activePointers.set(pointerId, { id: gesture.id, event });
+            this.post({ ...request, event, gestureId: gesture.id });
             return;
+        }
+        const active = this.activePointers.get(pointerId);
+        if (active) {
+            request = {
+                ...request,
+                event: { ...request.event, captureGestureId: active.id },
+            };
+            active.event = request.event;
+            if (request.action === 'up' || request.action === 'cancel')
+                this.activePointers.delete(pointerId);
         }
         const gesture = this.pointerGestures.get(pointerId);
         if (!gesture) {
@@ -907,10 +924,15 @@ export class WorkerCanvasEngine {
 
     private syncThemeColors = (): void => {
         invalidateThemeColors();
-        this.post({
-            type: 'set-theme-colors',
-            colors: collectWorkerThemeColors(this.options.canvas),
-        });
+        const colors = collectWorkerThemeColors(this.options.canvas);
+        const previous = this.lastThemeColors;
+        if (
+            !previous ||
+            Object.keys(colors).length !== Object.keys(previous).length ||
+            Object.keys(colors).some((key) => colors[key] !== previous[key])
+        ) {
+            if (this.post({ type: 'set-theme-colors', colors })) this.lastThemeColors = colors;
+        }
         this.syncMedia();
     };
 
@@ -1438,10 +1460,43 @@ export class WorkerCanvasEngine {
 
     private handleBridge(message: Extract<WorkerResponse, { type: 'bridge' }>): void {
         if (message.method === 'pointer-capture') {
-            const pointerId = message.pointerId;
-            if (message.captured) this.options.canvas.setPointerCapture(pointerId);
-            else if (this.options.canvas.hasPointerCapture(pointerId))
-                this.options.canvas.releasePointerCapture(pointerId);
+            const { pointerId, captureGestureId } = message;
+            if (captureGestureId === undefined) return;
+            if (message.captured) {
+                const active = this.activePointers.get(pointerId);
+                if (!active || active.id !== captureGestureId) return;
+                try {
+                    this.options.canvas.setPointerCapture(pointerId);
+                    this.capturedPointers.set(pointerId, captureGestureId);
+                } catch (error) {
+                    if (!(error instanceof DOMException) || error.name !== 'NotFoundError')
+                        throw error;
+                    this.activePointers.delete(pointerId);
+                    if (this.pointerGestures.get(pointerId)?.id === captureGestureId)
+                        this.pointerGestures.delete(pointerId);
+                    if (this.pressedPointerId === pointerId) {
+                        this.pressedHit = null;
+                        this.pressedPointerId = null;
+                        this.updateInstantFeedback();
+                    }
+                    this.post({
+                        type: 'pointer',
+                        action: 'cancel',
+                        event: { ...active.event, buttons: 0, pressure: 0 },
+                    });
+                }
+            } else if (this.capturedPointers.get(pointerId) === captureGestureId) {
+                this.capturedPointers.delete(pointerId);
+                const active = this.activePointers.get(pointerId);
+                if (active && active.id !== captureGestureId) return;
+                try {
+                    if (this.options.canvas.hasPointerCapture(pointerId))
+                        this.options.canvas.releasePointerCapture(pointerId);
+                } catch (error) {
+                    if (!(error instanceof DOMException) || error.name !== 'NotFoundError')
+                        throw error;
+                }
+            }
             return;
         }
         const id = 'id' in message ? message.id : '';

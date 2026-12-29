@@ -6,13 +6,7 @@ title: 'Menu'
 {% raw %}
 # `<Menu>`
 
-A nested, collapsible side menu. Each item can contain `children` to any depth. Parent items
-can use `icon` to show a built-in icon to the left of the label. Parent items expand or collapse,
-with their indicators aligned to the right. Mouse hover highlights enabled rows; selecting a leaf
-highlights its ancestors' text and icons without changing their backgrounds. A menu with a fixed
-`height` scrolls by wheel or content drag, and its scrollbar thumb is draggable. 
-
-Menu colors follow the active light/dark and primary-color theme unless overridden by color props.
+A nested, collapsible side menu.
 
 | Prop                                               | Type                       |     Default | Description                                                                      |
 | -------------------------------------------------- | -------------------------- | ----------: | -------------------------------------------------------------------------------- |
@@ -29,12 +23,14 @@ Menu colors follow the active light/dark and primary-color theme unless overridd
 | `hoverBackgroundColor`                             | `string`                   |       theme | Background color for the row under the mouse.                                    |
 | `selectedColor` / `selectedBackgroundColor`        | `string`                   |       theme | Selected text/icon color; only the selected leaf gets a background.              |
 | `disabledColor` / `borderColor` / `scrollbarColor` | `string`                   |       theme | Disabled text, border, and legacy scrollbar thumb color.                         |
-| `showScrollbar`                                   | `boolean`                  |       `true` | Whether to show and drag the scrollbar.                                          |
-| `scrollbarWidth`                                  | `number`                   |         `6` | Scrollbar track width in logical pixels.                                         |
-| `scrollbarThumbMinHeight`                         | `number`                   |        `18` | Minimum scrollbar thumb height in logical pixels.                                |
-| `scrollbarTrackColor` / `scrollbarThumbColor`     | `string \| CanvasPaint`    |       theme | Scrollbar track and thumb colors or gradients.                                   |
-| `scrollbarRadius`                                 | `number`                   |         `3` | Scrollbar track and thumb corner radius.                                         |
-| `scrollbarThumbInset`                             | `number`                   |         `1` | Horizontal thumb inset.                                                          |
+| `showScrollbar`                                    | `boolean`                  |      `true` | Whether to show and drag the scrollbar.                                          |
+| `scrollTop`                                        | `number`                   |           — | Requested offset in logical pixels; non-negative and finite.                     |
+| `scrollDuration`                                   | `number`                   |         `0` | Animation duration in milliseconds; non-negative and finite.                     |
+| `scrollbarWidth`                                   | `number`                   |         `6` | Scrollbar track width in logical pixels.                                         |
+| `scrollbarThumbMinHeight`                          | `number`                   |        `18` | Minimum scrollbar thumb height in logical pixels.                                |
+| `scrollbarTrackColor` / `scrollbarThumbColor`      | `string \| CanvasPaint`    |       theme | Scrollbar track and thumb colors or gradients.                                   |
+| `scrollbarRadius`                                  | `number`                   |         `3` | Scrollbar track and thumb corner radius.                                         |
+| `scrollbarThumbInset`                              | `number`                   |         `1` | Horizontal thumb inset.                                                          |
 | `fontSize`                                         | `number`                   |        `14` | Item label font size.                                                            |
 | `onSelect`                                         | `(key, item) => void`      |           — | Fires when a leaf item is selected.                                              |
 | `onExpandedChange`                                 | `(keys: string[]) => void` |           — | Fires when an item's expanded state changes.                                     |

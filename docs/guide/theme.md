@@ -32,8 +32,8 @@ components.
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Alert                                       | `--canvas-ui-alert-color`, `--canvas-ui-alert-{info,success,warning,error}-{background,border,icon}`                                                                                                                                                                                                 |
 | Message                                     | Alert color variables, `--canvas-ui-message-z-index`                                                                                                                                                                                                                                                 |
-| Button / Upload                             | `--canvas-ui-button-background`, `--canvas-ui-button-color`, `--canvas-ui-button-border`, `--canvas-ui-button-pressed-background`                                                                                                                                                                    |
-| Counter                                     | `--canvas-ui-counter-button-background`, `--canvas-ui-counter-button-color`, `--canvas-ui-counter-button-pressed-background`                                                                                                                                                                         |
+| Button / Upload                             | `--canvas-ui-button-background`, `--canvas-ui-button-color`, `--canvas-ui-button-border`                                                                                                                                                                                                             |
+| Counter                                     | `--canvas-ui-counter-button-background`, `--canvas-ui-counter-button-color`                                                                                                                                                                                                                          |
 | Carousel                                    | `--canvas-ui-carousel-arrow`, `--canvas-ui-carousel-dot`, `--canvas-ui-carousel-active-dot`                                                                                                                                                                                                          |
 | Radio / Checkbox                            | `--canvas-ui-choice-active`, `--canvas-ui-choice-border`, `--canvas-ui-choice-color`, `--canvas-ui-choice-disabled`, `--canvas-ui-choice-disabled-background`                                                                                                                                        |
 | Collapse                                    | `--canvas-ui-collapse-header-background`, `--canvas-ui-collapse-border`, `--canvas-ui-collapse-color`, `--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
@@ -51,6 +51,8 @@ components.
 | Video                                       | `--canvas-ui-video-controls-bar`, `--canvas-ui-video-controls-color`, `--canvas-ui-video-controls-track`                                                                                                                                                                                             |
 | ScrollView                                  | `--canvas-ui-scrollbar-track`, `--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
 | {: .theme-properties }                      |
+
+Button and Counter press feedback is derived from their actual background color.
 
 In the shared Canvas renderer, GlassSlider derives its active-track gradient from
 `--canvas-ui-slider-active`, and GlassSwitch derives its checked-track gradient from
@@ -76,7 +78,6 @@ Counter buttons without adding color props to the Counter:
 .counter-theme {
     --canvas-ui-counter-button-background: #6d4aff;
     --canvas-ui-counter-button-color: #ffffff;
-    --canvas-ui-counter-button-pressed-background: #5438c7;
 }
 ```
 

@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
     AccessibilityInfo,
+    Animated,
     BackHandler,
     PixelRatio,
     Platform,
@@ -38,6 +39,7 @@ import { NativeFormTouchContext } from './CanvasTouchRoot';
 import { checkboxSelection, radioSelection } from '../components/ChoiceGroup/logic';
 import { number } from '../components/draw-utils';
 import { gridScrollbarMetrics } from '../engine/vnodes';
+import { scrollbarThumbVisual } from '../components/Scrollbar';
 import { stepNumber } from '../components/InputNumber/logic';
 import { NumberInputOverlay } from './NumberInputOverlay';
 import { VideoOverlay } from './VideoOverlay';
@@ -754,7 +756,7 @@ function NativeTextContent({
                     : 'auto'
             }
             numberOfLines={layer.numberOfLines}
-            ellipsizeMode="tail"
+            ellipsizeMode={layer.ellipsizeMode ?? 'tail'}
             onTextLayout={
                 nativeAlphabetic
                     ? (event) => {
@@ -2685,11 +2687,21 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
     accessibility: boolean;
 }) {
     const [measuredHeight, setMeasuredHeight] = useState(0);
+    const [contentReady, setContentReady] = useState(false);
+    const [animatingScroll, setAnimatingScroll] = useState(false);
     const inTransformedLayer = React.useContext(TransformedLayerContext);
+    const touchEnabled = React.useContext(TouchEnabledContext);
+    const reducedMotion = useReducedMotion();
+    const thumbExpansion = useRef(new Animated.Value(0)).current;
+    const thumbPressed = useRef(false);
     const [scrollTop, setScrollTop] = useState(0);
     const scrollRef = useRef<NativeScrollView>(null);
     const thumbRef = useRef<View>(null);
     const scrollPosition = useRef(0);
+    const appliedScrollTop = useRef<number | undefined>(undefined);
+    const programmaticScroll = useRef<number | null>(null);
+    const scrollAnimation = useRef<number | null>(null);
+    const scrollLimit = useRef(0);
     const drag = useRef<{ pageY: number; scrollTop: number; ratio: number } | null>(null);
     const { x, y, width, height, contentHeight, showScrollbar, onScroll } = node.props;
     if (typeof width !== 'number' || typeof height !== 'number')
@@ -2698,6 +2710,76 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
         height,
         typeof contentHeight === 'number' ? contentHeight : measuredHeight,
     );
+    scrollLimit.current = canvasHeight - height;
+    useEffect(
+        () => () => {
+            if (scrollAnimation.current !== null) cancelAnimationFrame(scrollAnimation.current);
+            thumbExpansion.stopAnimation();
+        },
+        [thumbExpansion],
+    );
+    useEffect(() => {
+        if (!touchEnabled || reducedMotion) {
+            thumbExpansion.stopAnimation();
+            if (!touchEnabled) thumbPressed.current = false;
+            thumbExpansion.setValue(thumbPressed.current ? 1 : 0);
+        }
+    }, [touchEnabled, reducedMotion, thumbExpansion]);
+    useLayoutEffect(() => {
+        const requested = node.props.scrollTop;
+        if (typeof requested !== 'number') {
+            appliedScrollTop.current = undefined;
+            if (scrollAnimation.current !== null) {
+                cancelAnimationFrame(scrollAnimation.current);
+                scrollAnimation.current = null;
+                setAnimatingScroll(false);
+            }
+            return;
+        }
+        if (appliedScrollTop.current === requested) return;
+        if (!contentReady || (contentHeight === undefined && measuredHeight === 0)) return;
+        const next = Math.max(0, Math.min(canvasHeight - height, requested));
+        appliedScrollTop.current = requested;
+        if (scrollAnimation.current !== null) cancelAnimationFrame(scrollAnimation.current);
+        scrollAnimation.current = null;
+        const from = scrollPosition.current;
+        const duration = number(node.props.scrollDuration, 0);
+        if (duration > 0 && from !== next) {
+            const started = performance.now();
+            programmaticScroll.current = null;
+            setAnimatingScroll(true);
+            const tick = (time: number) => {
+                const progress = Math.min(1, Math.max(0, (time - started) / duration));
+                const target = Math.min(scrollLimit.current, requested);
+                const top =
+                    Math.min(scrollLimit.current, from) * (1 - progress) + target * progress;
+                scrollPosition.current = top;
+                setScrollTop(top);
+                scrollRef.current?.scrollTo({ y: top, animated: false });
+                if (progress < 1) scrollAnimation.current = requestAnimationFrame(tick);
+                else {
+                    scrollAnimation.current = null;
+                    programmaticScroll.current = target;
+                    setAnimatingScroll(false);
+                }
+            };
+            scrollAnimation.current = requestAnimationFrame(tick);
+            return;
+        }
+        setAnimatingScroll(false);
+        programmaticScroll.current = scrollPosition.current === next ? null : next;
+        scrollPosition.current = next;
+        setScrollTop(next);
+        scrollRef.current?.scrollTo({ y: next, animated: false });
+    }, [
+        node.props.scrollTop,
+        node.props.scrollDuration,
+        canvasHeight,
+        height,
+        contentHeight,
+        measuredHeight,
+        contentReady,
+    ]);
     const visibleScrollTop = Math.max(0, Math.min(canvasHeight - height, scrollTop));
     const metrics = gridScrollbarMetrics({
         ...node.props,
@@ -2713,6 +2795,35 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
         Math.min(number(node.props.scrollbarThumbInset, 1), metrics.trackWidth / 2),
     );
     const thumbWidth = Math.max(0, metrics.trackWidth - inset * 2);
+    useEffect(() => {
+        if (showScrollbar === false || node.hidden || metrics.maxScroll <= 0 || thumbWidth <= 0) {
+            thumbPressed.current = false;
+            thumbExpansion.stopAnimation();
+            thumbExpansion.setValue(0);
+        }
+    }, [showScrollbar, node.hidden, metrics.maxScroll, thumbWidth, thumbExpansion]);
+    const thumbBase = scrollbarThumbVisual(metrics, node.props);
+    const thumbExpanded = scrollbarThumbVisual(metrics, node.props, 1);
+    const thumbTransform = (from: number, to: number) =>
+        thumbExpansion.interpolate({
+            inputRange: [0, 1],
+            outputRange: [from, to],
+            extrapolate: 'clamp',
+        });
+    const animateThumb = (pressed: boolean) => {
+        thumbExpansion.stopAnimation();
+        if (reducedMotion) {
+            thumbExpansion.setValue(pressed ? 1 : 0);
+            return;
+        }
+        Animated.spring(thumbExpansion, {
+            toValue: pressed ? 1 : 0,
+            stiffness: 280,
+            damping: 24,
+            mass: 1,
+            useNativeDriver: Platform.OS !== 'web',
+        }).start();
+    };
     const palette = nativePalette(nativeThemeFromClassName(className));
     const trackPaint = nativeScrollbarPaint(
         node.props.scrollbarTrackColor,
@@ -2733,6 +2844,7 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
                 : { experimental_backgroundImage: paint.gradient }
             : { backgroundColor: paint.color };
     const moveTo = (top: number) => {
+        if (scrollAnimation.current !== null) return;
         const next = Math.max(0, Math.min(metrics.maxScroll, top));
         scrollPosition.current = next;
         scrollRef.current?.scrollTo({
@@ -2745,6 +2857,10 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
         const element = thumbRef.current;
         if (!(element instanceof HTMLElement)) return;
         const onWheel = (event: WheelEvent) => {
+            if (scrollAnimation.current !== null) {
+                event.preventDefault();
+                return;
+            }
             const delta =
                 event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1);
             const current = Math.max(0, Math.min(metrics.maxScroll, scrollPosition.current));
@@ -2798,15 +2914,23 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
             <NativeScrollView
                 ref={scrollRef}
                 nestedScrollEnabled
+                scrollEnabled={!animatingScroll}
                 showsVerticalScrollIndicator={false}
+                onContentSizeChange={() => setContentReady(true)}
                 scrollEventThrottle={16}
                 onScroll={(event) => {
+                    if (scrollAnimation.current !== null) return;
                     const top = Math.max(
                         0,
                         Math.min(canvasHeight - height, event.nativeEvent.contentOffset.y),
                     );
                     scrollPosition.current = top;
                     setScrollTop(top);
+                    if (programmaticScroll.current !== null) {
+                        const requested = programmaticScroll.current;
+                        programmaticScroll.current = null;
+                        if (Math.abs(top - requested) < 0.5) return;
+                    }
                     if (typeof onScroll === 'function') onScroll(top);
                 }}
                 style={{ width, height }}
@@ -2863,7 +2987,7 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
                     ]}
                 >
                     {thumbWidth > 0 ? (
-                        <View
+                        <Animated.View
                             {...keyboard}
                             ref={thumbRef}
                             role="scrollbar"
@@ -2887,7 +3011,7 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
                             aria-valuemax={metrics.maxScroll}
                             aria-valuenow={Math.max(0, Math.min(metrics.maxScroll, scrollTop))}
                             tabIndex={0}
-                            onStartShouldSetResponder={() => true}
+                            onStartShouldSetResponder={() => scrollAnimation.current === null}
                             onResponderGrant={(event) => {
                                 drag.current = {
                                     pageY: event.nativeEvent.pageY,
@@ -2897,6 +3021,14 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
                                             ? metrics.maxScroll / (height - metrics.thumbHeight)
                                             : 0,
                                 };
+                                if (
+                                    touchEnabled &&
+                                    (Platform.OS !== 'web' ||
+                                        (event.nativeEvent.touches?.length ?? 0) > 0)
+                                ) {
+                                    thumbPressed.current = true;
+                                    animateThumb(true);
+                                }
                             }}
                             onResponderMove={(event) => {
                                 const start = drag.current;
@@ -2908,9 +3040,17 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
                             }}
                             onResponderRelease={() => {
                                 drag.current = null;
+                                if (thumbPressed.current) {
+                                    thumbPressed.current = false;
+                                    animateThumb(false);
+                                }
                             }}
                             onResponderTerminate={() => {
                                 drag.current = null;
+                                if (thumbPressed.current) {
+                                    thumbPressed.current = false;
+                                    animateThumb(false);
+                                }
                             }}
                             style={[
                                 {
@@ -2920,6 +3060,42 @@ const NativeScrollViewOverlay = React.memo(function NativeScrollViewOverlay({
                                     width: thumbWidth,
                                     height: metrics.thumbHeight,
                                     borderRadius: Math.max(0, radius - inset),
+                                    transform: [
+                                        {
+                                            translateX: thumbTransform(
+                                                0,
+                                                thumbExpanded.x +
+                                                    thumbExpanded.width / 2 -
+                                                    thumbBase.x -
+                                                    thumbBase.width / 2,
+                                            ),
+                                        },
+                                        {
+                                            translateY: thumbTransform(
+                                                0,
+                                                thumbExpanded.y +
+                                                    thumbExpanded.height / 2 -
+                                                    thumbBase.y -
+                                                    thumbBase.height / 2,
+                                            ),
+                                        },
+                                        {
+                                            scaleX: thumbTransform(
+                                                1,
+                                                thumbBase.width > 0
+                                                    ? thumbExpanded.width / thumbBase.width
+                                                    : 1,
+                                            ),
+                                        },
+                                        {
+                                            scaleY: thumbTransform(
+                                                1,
+                                                thumbBase.height > 0
+                                                    ? thumbExpanded.height / thumbBase.height
+                                                    : 1,
+                                            ),
+                                        },
+                                    ],
                                 },
                                 paintStyle(thumbPaint),
                             ]}

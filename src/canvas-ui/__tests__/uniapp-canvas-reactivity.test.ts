@@ -962,9 +962,20 @@ describe('uni-app Canvas', () => {
     });
 
     it('shows and clears numeric stepper press feedback for pointer and touch', async () => {
-        vi.stubGlobal('uni', { getDeviceInfo: () => ({ devicePixelRatio: 1 }) });
+        let mode = 'light';
+        let onThemeChange: (() => void) | undefined;
+        vi.stubGlobal('uni', {
+            getDeviceInfo: () => ({ devicePixelRatio: 1 }),
+            getAppBaseInfo: () => ({ appTheme: mode }),
+            onAppThemeChange: (listener: () => void) => {
+                onThemeChange = listener;
+            },
+        });
         const root = node();
-        const app = renderer.createApp({ render: () => h(Canvas, { width: 200, height: 100 }) });
+        const theme = ref('theme-green');
+        const app = renderer.createApp({
+            render: () => h(Canvas, { width: 200, height: 100, class: theme.value }),
+        });
         app.mount(root);
         await nextTick();
         await nextTick();
@@ -1025,15 +1036,25 @@ describe('uni-app Canvas', () => {
         (button.props.onPointerdown as () => void)();
         await nextTick();
         expect(button.props.style).toMatchObject({
-            opacity: '1',
-            background: 'rgba(22, 119, 255, 0.18)',
+            opacity: '0.18',
+            background: '#389e0d',
         });
+        theme.value = 'theme-purple';
+        await nextTick();
+        await nextTick();
+        expect(button.props.style).toMatchObject({ background: '#722ed1' });
+        theme.value = '';
+        await nextTick();
+        mode = 'dark';
+        onThemeChange?.();
+        await nextTick();
+        expect(button.props.style).toMatchObject({ background: '#3c85ec' });
         (button.props.onPointercancel as () => void)();
         await nextTick();
         expect(button.props.style).toMatchObject({ opacity: '0.001', background: 'transparent' });
         (button.props.onTouchstart as () => void)();
         await nextTick();
-        expect(button.props.style).toMatchObject({ opacity: '1' });
+        expect(button.props.style).toMatchObject({ opacity: '0.18' });
         (button.props.onTouchend as () => void)();
         (button.props.onClick as () => void)();
         await nextTick();
@@ -1041,7 +1062,7 @@ describe('uni-app Canvas', () => {
         expect(activate).toHaveBeenCalledOnce();
         (button.props.onKeydown as (event: unknown) => void)({ key: ' ' });
         await nextTick();
-        expect(button.props.style).toMatchObject({ opacity: '1' });
+        expect(button.props.style).toMatchObject({ opacity: '0.18' });
         (button.props.onBlur as () => void)();
         await nextTick();
         expect(button.props.style).toMatchObject({ opacity: '0.001' });

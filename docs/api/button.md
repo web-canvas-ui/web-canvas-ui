@@ -8,6 +8,8 @@ title: 'Button'
 
 Canvas-drawn button. Supports [Common Props](common.html).
 
+The pressed color is derived from the background, whether themed or set with `backgroundColor`.
+
 | Prop               | Type               |             Default | Description                                                |
 | ------------------ | ------------------ | ------------------: | ---------------------------------------------------------- |
 | `width` / `height` | `number`           |        `120` / `40` | Button size.                                               |

@@ -22,6 +22,7 @@ const PAINT_ONLY_PROPS = new Set([
     '_glassHoverIndex',
     '_dragging',
     '_dragProgress',
+    '_scrollbarDragProgress',
     '_dragVelocity',
     'checked',
     'ariaLabel',
@@ -211,7 +212,9 @@ function isPaintOnlyProp(type: SceneNode['type'], key: string): boolean {
                 key === 'paused' ||
                 key === 'currentTime')) ||
         (type === 'menu' &&
-            (key === '_menuHoveredKey' || key === '_menuSelectedKey' || key === '_menuScrollTop')) ||
+            (key === '_menuHoveredKey' ||
+                key === '_menuSelectedKey' ||
+                key === '_menuScrollTop')) ||
         ((isInputKind(type) ||
             type === 'textarea' ||
             type === 'inputNumber' ||
@@ -384,6 +387,11 @@ export class SceneNode {
                 _key: key,
                 ...(vnode.key !== null ? { _rawKey: vnode.key } : {}),
             };
+            if (
+                matched &&
+                (vnode.type === 'grid' || vnode.type === 'scrollView' || vnode.type === 'menu')
+            )
+                props._scrollbarDragProgress = matched.props._scrollbarDragProgress;
             if (vnode.type === 'popoverContent' && matched) {
                 for (const key of ['_popupX', '_popupY', '_popupLayer']) {
                     if (key in matched.props) props[key] = matched.props[key];

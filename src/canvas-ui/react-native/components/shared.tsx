@@ -9,6 +9,7 @@ import type { VirtualGridLayout } from '../../engine/vnodes';
 import { layoutStacks, validateStackProps } from '../../engine/stack';
 import { SceneNode } from '../../scene';
 import { number } from '../../components/draw-utils';
+import { validateScrollDuration, validateScrollTop } from '../../components/Scrollbar';
 import { nativeContentHeight } from '../scroll-view';
 import type { VNode } from '../../types';
 import type { NativeCanvasKind, NativeCanvasNode } from '../scene';
@@ -568,6 +569,8 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
         }
         if (kind === 'scrollView') {
             const { width, height, contentHeight, showScrollbar, onScroll } = props;
+            validateScrollTop(props.scrollTop, 'ScrollView');
+            validateScrollDuration(props.scrollDuration, 'ScrollView');
             if (
                 typeof width !== 'number' ||
                 !Number.isFinite(width) ||
@@ -600,6 +603,8 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
             ];
         }
         if (kind === 'grid') {
+            validateScrollTop(props.scrollTop, 'Grid');
+            validateScrollDuration(props.scrollDuration, 'Grid');
             const virtualWindow = props._nativeVirtualWindow as VirtualWindow | undefined;
             const cacheKey =
                 !virtualWindow && props.virtual === true && typeof childrenProp === 'object'

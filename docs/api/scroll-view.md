@@ -8,12 +8,26 @@ title: 'ScrollView'
 
 `ScrollView` clips its children to a fixed viewport and scrolls vertically. Children keep their own `x` and `y` positions relative to the container; it does not arrange them.
 
+Set `scrollTop` to a non-negative finite offset in logical pixels to jump on mount or when the value changes. The offset is clamped to the scrollable range. Users can still scroll afterwards; passing the same value again does not repeat the jump.
+
+Set `scrollDuration` to a positive number of milliseconds to animate the change; the default `0` jumps immediately. Manual scrolling is temporarily blocked during the animation. A new `scrollTop` animates from the current position; changing the duration alone does not restart it.
+
+When Canvas `touchEnabled` is enabled, touching the scrollbar thumb instantly enlarges it around its center into a rounded button (at least 40 × 56 logical pixels when space permits). It may extend beyond the scroll view and instantly returns to normal on release or cancellation without changing the scroll range.
+
 When their paint bounds are known, offscreen Rect, Circle, Switch, Progress without text, and eligible Group subtrees are skipped during drawing. Transformed and nested ScrollViews use conservative viewport bounds. Custom drawing, uncertain bounds, and inherited effects fall back to normal drawing; this optimization does not unmount children or replace Grid virtualization.
 
 During scrolling, text overlays that remain outside the viewport avoid detailed clipping and redundant updates; they are synchronized when they re-enter. With `staticCache` enabled, eligible scrolls repaint the viewport rather than the whole Canvas; global changes and overlays can still require a full repaint. All children are still mounted, so initial Worker updates include the full subtree.
 
 ```tsx
-<ScrollView x={20} y={20} width={280} height={180} onScroll={(top) => console.log(top)}>
+<ScrollView
+    x={20}
+    y={20}
+    width={280}
+    height={180}
+    scrollTop={60}
+    scrollDuration={600}
+    onScroll={(top) => console.log(top)}
+>
     <Text x={12} y={12} text="Contact details" />
     <Input x={12} y={60} placeholder="Name" />
     <Input x={12} y={220} placeholder="Email" />
@@ -25,6 +39,8 @@ During scrolling, text overlays that remain outside the viewport avoid detailed 
 | `width`                   | `number`                         | Yes      | Viewport width in logical pixels; positive and finite.                       |
 | `height`                  | `number`                         | Yes      | Viewport height in logical pixels; positive and finite.                      |
 | `contentHeight`           | `number`                         | No       | Override the automatically measured content height; non-negative and finite. |
+| `scrollTop`               | `number`                         | No       | Requested offset in logical pixels; non-negative and finite.                 |
+| `scrollDuration`          | `number`                         | No       | Animation duration in milliseconds; non-negative and finite, default `0`.    |
 | `showScrollbar`           | `boolean`                        | No       | Whether to draw and drag the vertical scrollbar; defaults to `true`.         |
 | `scrollbarWidth`          | `number`                         | No       | Scrollbar track width in logical pixels; defaults to `6`.                    |
 | `scrollbarThumbMinHeight` | `number`                         | No       | Minimum thumb height in logical pixels; defaults to `18`.                    |

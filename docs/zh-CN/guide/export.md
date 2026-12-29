@@ -32,7 +32,9 @@ export function Example() {
     return (
         <>
             <Canvas ref={canvasRef} width={420} height={300} onReady={() => setReady(true)} />
-            <button disabled={!ready} onClick={exportImage}>导出图片</button>
+            <button disabled={!ready} onClick={exportImage}>
+                导出图片
+            </button>
             {image && <img src={image} alt="导出结果" />}
         </>
     );
@@ -132,8 +134,14 @@ function exportImage() {
 </script>
 
 <template>
-    <WCanvas ref="canvasRef" canvas-id="export-demo" :width="320" :height="180"
-        :nodes="[]" @ready="ready = true" />
+    <WCanvas
+        ref="canvasRef"
+        canvas-id="export-demo"
+        :width="320"
+        :height="180"
+        :nodes="[]"
+        @ready="ready = true"
+    />
     <button :disabled="!ready" @click="exportImage">导出图片</button>
     <image v-if="image" :src="image" mode="aspectFit" />
 </template>

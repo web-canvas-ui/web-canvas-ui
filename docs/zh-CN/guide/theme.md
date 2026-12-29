@@ -30,8 +30,8 @@ title: '主题'
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Alert                                       | `--canvas-ui-alert-color`、`--canvas-ui-alert-{info,success,warning,error}-{background,border,icon}`                                                                                                                                                                                                 |
 | Message                                     | Alert 颜色变量、`--canvas-ui-message-z-index`                                                                                                                                                                                                                                                        |
-| Button / Upload                             | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`、`--canvas-ui-button-pressed-background`                                                                                                                                                                    |
-| Counter                                     | `--canvas-ui-counter-button-background`、`--canvas-ui-counter-button-color`、`--canvas-ui-counter-button-pressed-background`                                                                                                                                                                         |
+| Button / Upload                             | `--canvas-ui-button-background`、`--canvas-ui-button-color`、`--canvas-ui-button-border`                                                                                                                                                                                                             |
+| Counter                                     | `--canvas-ui-counter-button-background`、`--canvas-ui-counter-button-color`                                                                                                                                                                                                                          |
 | Carousel                                    | `--canvas-ui-carousel-arrow`、`--canvas-ui-carousel-dot`、`--canvas-ui-carousel-active-dot`                                                                                                                                                                                                          |
 | Radio / Checkbox                            | `--canvas-ui-choice-active`、`--canvas-ui-choice-border`、`--canvas-ui-choice-color`、`--canvas-ui-choice-disabled`、`--canvas-ui-choice-disabled-background`                                                                                                                                        |
 | Collapse                                    | `--canvas-ui-collapse-header-background`、`--canvas-ui-collapse-border`、`--canvas-ui-collapse-color`、`--canvas-ui-collapse-disabled-color`                                                                                                                                                         |
@@ -49,6 +49,8 @@ title: '主题'
 | Video                                       | `--canvas-ui-video-controls-bar`、`--canvas-ui-video-controls-color`、`--canvas-ui-video-controls-track`                                                                                                                                                                                             |
 | ScrollView                                  | `--canvas-ui-scrollbar-track`、`--canvas-ui-scrollbar-thumb`                                                                                                                                                                                                                                         |
 | {: .theme-properties }                      |
+
+Button 和 Counter 的按压反馈根据实际背景色生成。
 
 共享 Canvas 渲染器中，GlassSlider 的已选轨道渐变取自 `--canvas-ui-slider-active`，
 GlassSwitch 的开启轨道渐变取自 `--canvas-ui-switch-on`；均从透明过渡到不透明，显式传入的
@@ -71,7 +73,6 @@ GlassTabs 使用 `--canvas-ui-text-color` 绘制标签，玻璃背景不自动�
 .counter-theme {
     --canvas-ui-counter-button-background: #6d4aff;
     --canvas-ui-counter-button-color: #ffffff;
-    --canvas-ui-counter-button-pressed-background: #5438c7;
 }
 ```
 

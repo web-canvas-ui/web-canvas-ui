@@ -8,6 +8,14 @@ title: 'Table'
 
 `Table` 显示字符串和数字单元格，可选择显示行复选框。表头文字固定加粗，表头固定，表体支持纵向滚动；超出宽度的列会被裁剪，不支持横向滚动。
 
+`scrollTop` 可设置表体的非负有限逻辑像素偏移，首次挂载或属性值变化时跳转，并自动限制在可滚动范围内。跳转后仍可手动滚动，重复传入相同的值不会再次跳转。
+
+设置正数 `scrollDuration` 可按指定毫秒数平滑滚动，默认 `0` 为瞬移。动画期间暂不响应手动滚动；若 `scrollTop` 再次变化，将从当前位置滚向新目标，单独修改时长不会重新触发。
+
+Canvas 开启 `touchEnabled` 后，触摸按住滚动条滑块时滑块会放大，松开或取消后恢复；滚动范围不变。
+
+React Native 中，表体内容溢出或设置了 `scrollTop` 时使用原生滚动视口和独立 WebGPU 画布，表头保持固定。表体内容和弹层会被视口裁剪，不包含在父 Canvas 导出中，层级也可能与 Canvas 内容不同。
+
 列配置可通过 `renderCell(value, row, rowIndex)` 渲染自定义内容。React 中可以直接返回 JSX 组件树；Vue 中可通过内置的 `h()` 返回 VNode；其他适配器可返回跨框架共用的 Canvas 节点描述。节点坐标相对于该单元格；请为按钮等内容设置合适的 `x`、`y`、`width` 和 `height`。
 
 表头、文字和默认边框跟随当前主题；复选框使用公共控件配色，表体保持透明。
@@ -58,28 +66,30 @@ function Example() {
 }
 ```
 
-| 属性                     | 类型                                                 | 说明                                                                                                        |
-| ------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `width`、`height`        | `number`                                             | 必填，正的有限尺寸。                                                                                        |
-| `columns`                | `TableColumn[]`                                      | 必填；列 key 唯一，宽度为正的有限数；可选 `renderCell(value, row, rowIndex)` 返回文本或自定义 Canvas 组件。 |
-| `rows`                   | `{ key: string; [field: string]: TableCellValue }[]` | 必填；行 key 唯一且稳定，数字必须有限；普通单元格值可为空。                                                 |
-| `selectable`             | `boolean`                                            | 显示多选框，默认为 `false`。选择列固定宽 56 画布单位，计入表格宽度；复选框图形为 16 × 16 画布单位，尺寸不可通过属性调整。 |
-| `selectedRowKeys`        | `string[]`                                           | 受控选中值；保留当前数据中不存在的 key。                                                                    |
-| `defaultSelectedRowKeys` | `string[]`                                           | 非受控选中值的初始值。                                                                                      |
-| `onSelectionChange`      | `(keys: string[]) => void`                           | 返回新的选中 key 数组。                                                                                     |
-| `compact`                | `boolean`                                            | 紧凑模式，默认 `false`；表头和行高默认为 40，开启后均为 32。表格高度必须大于表头高度。                      |
-| `emptyText`              | `string`                                             | 空数据提示，默认 `No data`。                                                                                |
-| `disabled`               | `boolean`                                            | 禁用行选择。                                                                                                |
-| `borderColor`            | `string`                                             | 边框颜色，默认跟随当前主题。                                                                                |
-| `borderWidth`            | `number`                                             | 非负有限边框宽度，默认 1；为 0 时不显示边框。                                                               |
-| `showRowBorder`          | `boolean`                                            | 显示表头及行的横向边框，默认 `false`。                                                                      |
-| `showVerticalBorder`     | `boolean`                                            | 显示列的纵向边框，默认 `true`。                                                                             |
-| `showScrollbar`          | `boolean`                                            | 是否显示并允许拖动表体滚动条，默认 `true`。                                                                 |
-| `scrollbarWidth`         | `number`                                             | 滚动条轨道宽度，单位逻辑像素，默认 `6`。                                                                   |
-| `scrollbarThumbMinHeight`| `number`                                             | 滚动条滑块最小高度，默认 `18`。                                                                             |
-| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint`                         | 滚动条轨道和滑块颜色或渐变，默认跟随主题。                                                                   |
-| `scrollbarRadius`        | `number`                                             | 滚动条轨道和滑块圆角，默认 `3`。                                                                           |
-| `scrollbarThumbInset`    | `number`                                             | 滑块水平内缩，默认 `1`。                                                                                    |
+| 属性                                          | 类型                                                 | 说明                                                                                                                      |
+| --------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `width`、`height`                             | `number`                                             | 必填，正的有限尺寸。                                                                                                      |
+| `columns`                                     | `TableColumn[]`                                      | 必填；列 key 唯一，宽度为正的有限数；可选 `renderCell(value, row, rowIndex)` 返回文本或自定义 Canvas 组件。               |
+| `rows`                                        | `{ key: string; [field: string]: TableCellValue }[]` | 必填；行 key 唯一且稳定，数字必须有限；普通单元格值可为空。                                                               |
+| `selectable`                                  | `boolean`                                            | 显示多选框，默认为 `false`。选择列固定宽 56 画布单位，计入表格宽度；复选框图形为 16 × 16 画布单位，尺寸不可通过属性调整。 |
+| `selectedRowKeys`                             | `string[]`                                           | 受控选中值；保留当前数据中不存在的 key。                                                                                  |
+| `defaultSelectedRowKeys`                      | `string[]`                                           | 非受控选中值的初始值。                                                                                                    |
+| `onSelectionChange`                           | `(keys: string[]) => void`                           | 返回新的选中 key 数组。                                                                                                   |
+| `compact`                                     | `boolean`                                            | 紧凑模式，默认 `false`；表头和行高默认为 40，开启后均为 32。表格高度必须大于表头高度。                                    |
+| `emptyText`                                   | `string`                                             | 空数据提示，默认 `No data`。                                                                                              |
+| `disabled`                                    | `boolean`                                            | 禁用行选择。                                                                                                              |
+| `borderColor`                                 | `string`                                             | 边框颜色，默认跟随当前主题。                                                                                              |
+| `borderWidth`                                 | `number`                                             | 非负有限边框宽度，默认 1；为 0 时不显示边框。                                                                             |
+| `showRowBorder`                               | `boolean`                                            | 显示表头及行的横向边框，默认 `false`。                                                                                    |
+| `showVerticalBorder`                          | `boolean`                                            | 显示列的纵向边框，默认 `true`。                                                                                           |
+| `showScrollbar`                               | `boolean`                                            | 是否显示并允许拖动表体滚动条，默认 `true`。                                                                               |
+| `scrollTop`                                   | `number`                                             | 表体目标逻辑像素偏移，必须是非负有限数。                                                                                  |
+| `scrollDuration`                              | `number`                                             | 动画时长，单位毫秒，非负有限数，默认 `0`。                                                                                |
+| `scrollbarWidth`                              | `number`                                             | 滚动条轨道宽度，单位逻辑像素，默认 `6`。                                                                                  |
+| `scrollbarThumbMinHeight`                     | `number`                                             | 滚动条滑块最小高度，默认 `18`。                                                                                           |
+| `scrollbarTrackColor` / `scrollbarThumbColor` | `string \| CanvasPaint`                              | 滚动条轨道和滑块颜色或渐变，默认跟随主题。                                                                                |
+| `scrollbarRadius`                             | `number`                                             | 滚动条轨道和滑块圆角，默认 `3`。                                                                                          |
+| `scrollbarThumbInset`                         | `number`                                             | 滑块水平内缩，默认 `1`。                                                                                                  |
 
 `TableColumn.renderCell` 接收单元格值、行数据和行索引。React 中可以直接返回嵌套组件：
 

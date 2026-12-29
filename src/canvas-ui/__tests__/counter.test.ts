@@ -46,7 +46,7 @@ describe('Counter', () => {
         expect(node(children, 'increase').props.ariaLabel).toBe('Increase value');
         expect(node(children, 'decrease').props._counterButton).toBe(true);
         expect(node(children, 'decrease').props.backgroundColor).toBeUndefined();
-        expect(node(children, 'value').props.color).toBe('#000000');
+        expect(node(children, 'value').props.color).toBeUndefined();
         expect(node(createCounterChildren({ min: 0 }, 0, onStep), 'decrease').props.disabled).toBe(
             true,
         );
@@ -119,6 +119,50 @@ describe('Counter', () => {
         expect(node(children, 'value').props).toMatchObject({ color: '#222222', fontSize: 22 });
     });
 
+    it('draws the value in the current theme text color unless explicitly set', () => {
+        const context = {
+            canvas: {},
+            fillStyle: '',
+            measureText: () => ({ width: 10 }),
+            fillText: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        const value = node(
+            createCounterChildren({}, 3, () => {}),
+            'value',
+        ).props;
+
+        setWorkerThemeColors({ '--canvas-ui-text-color': '#333333' });
+        drawText(context, { ...value });
+        expect(context.fillStyle).toBe('#333333');
+        setWorkerThemeColors({ '--canvas-ui-text-color': '#eeeeee' });
+        drawText(context, { ...value });
+        expect(context.fillStyle).toBe('#eeeeee');
+        drawText(context, {
+            ...node(
+                createCounterChildren({ color: '#123456' }, 3, () => {}),
+                'value',
+            ).props,
+        });
+        expect(context.fillStyle).toBe('#123456');
+    });
+
+    it('uses the native theme text color for the value while preserving explicit colors', () => {
+        const items: NativeCanvasNode[] = [
+            { type: 'counter', key: 'default', props: { value: 3 } },
+            { type: 'counter', key: 'custom', props: { value: 4, color: '#123456' } },
+        ];
+        const expanded = expandNativeCounter(items, new Map(), () => {});
+
+        for (const mode of ['light', 'dark'] as const) {
+            const theme = { mode, color: 'green' as const };
+            const frame = createNativeCanvasFrame(applyNativeTheme(expanded, theme), 300, 100);
+            expect(frame.textLayers.find((layer) => layer.text === '3')?.color).toBe(
+                nativePalette(theme)['--canvas-ui-text-color'],
+            );
+            expect(frame.textLayers.find((layer) => layer.text === '4')?.color).toBe('#123456');
+        }
+    });
+
     it('centers the number by its measured glyph bounds', () => {
         const fillText = vi.fn();
         const context = {
@@ -147,7 +191,7 @@ describe('Counter', () => {
         expect(fillText).toHaveBeenCalledWith('3', 24, 18);
     });
 
-    it('uses Counter-specific theme tokens without changing ordinary Buttons', () => {
+    it('derives Button and Counter press feedback from their theme backgrounds', () => {
         setWorkerThemeColors({
             '--canvas-ui-button-background': '#111111',
             '--canvas-ui-button-color': '#eeeeee',
@@ -179,9 +223,45 @@ describe('Counter', () => {
         drawButton(context, { _counterButton: true, text: '+' });
         drawButton(context, { text: 'Regular' });
         drawButton(context, { _counterButton: true, text: '+', pressed: true });
+        drawButton(context, { text: 'Regular', pressed: true });
+        drawButton(context, { text: 'Disabled', pressed: true, disabled: true });
 
-        expect(fills).toEqual(['#abcdef', '#111111', '#765432']);
-        expect(textColors).toEqual(['#123456', '#eeeeee', '#123456']);
+        expect(fills).toEqual([
+            '#abcdef',
+            '#111111',
+            '#abcdef',
+            'rgba(0, 0, 0, 0.18)',
+            '#111111',
+            'rgba(0, 0, 0, 0.18)',
+            '#111111',
+        ]);
+        expect(textColors).toEqual(['#123456', '#eeeeee', '#123456', '#eeeeee', '#eeeeee']);
+
+        setWorkerThemeColors({
+            '--canvas-ui-button-background': '#389e0d',
+            '--canvas-ui-button-color': '#ffffff',
+        });
+        drawButton(context, { text: 'Regular', pressed: true });
+        expect(fills.slice(-2)).toEqual(['#389e0d', 'rgba(0, 0, 0, 0.18)']);
+    });
+
+    it('keeps a custom button background when pressed', () => {
+        setWorkerThemeColors({ '--canvas-ui-button-pressed-background': '#0000ff' });
+        const fills: CanvasRenderingContext2D['fillStyle'][] = [];
+        const context = {
+            canvas: {},
+            fillStyle: '',
+            beginPath: () => {},
+            roundRect: () => {},
+            fill: () => fills.push(context.fillStyle),
+            fillText: () => {},
+            measureText: () => ({ width: 0 }),
+        } as unknown as CanvasRenderingContext2D;
+
+        drawButton(context, { backgroundColor: '#f00' });
+        drawButton(context, { backgroundColor: '#f00', pressed: true });
+
+        expect(fills).toEqual(['#f00', '#f00', 'rgba(0, 0, 0, 0.18)']);
     });
 
     it('applies corner radius while keeping compact dimensions and visible symbols', () => {

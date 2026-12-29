@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CanvasWheelEvent, VNode } from '../types';
+import type { CanvasPointerEvent, CanvasWheelEvent, VNode } from '../types';
 import type {
     WorkerBridgeRequest,
     WorkerMediaLayout,
@@ -182,6 +182,7 @@ function mediaFixture(
         showComponentBounds?: boolean;
         touchEnabled?: boolean;
     } = {},
+    setupDocument?: (document: object) => void,
 ) {
     const worker = new MockWorker();
     const videos: MockVideo[] = [];
@@ -228,6 +229,7 @@ function mediaFixture(
         createElementNS: (_namespace: string, tag: string) =>
             Object.assign(new MockElement(), { ownerDocument: document, tagName: tag }),
     });
+    setupDocument?.(document);
     const overlay = Object.assign(new MockElement(), { ownerDocument: document });
     const surface = { width: 100, height: 100, getContext: () => ({ setTransform: vi.fn() }) };
     const canvas = Object.assign(new MockElement(), {
@@ -243,6 +245,9 @@ function mediaFixture(
         }),
         getContext: () => ({}),
         transferControlToOffscreen: () => surface,
+        setPointerCapture: vi.fn(),
+        hasPointerCapture: vi.fn(() => false),
+        releasePointerCapture: vi.fn(),
     });
     vi.stubGlobal('document', document);
     vi.stubGlobal('HTMLImageElement', MockImage);
@@ -411,6 +416,35 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
+    it('ignores a release for a pointer that is no longer active', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        canvas.hasPointerCapture.mockReturnValue(true);
+        canvas.releasePointerCapture.mockImplementation(() => {
+            throw new DOMException('Pointer is no longer active', 'NotFoundError');
+        });
+        engine.pointerDown({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        const bridge = {
+            type: 'bridge' as const,
+            method: 'pointer-capture' as const,
+            pointerId: 1,
+            captureGestureId: down.gestureId,
+        };
+        worker.emit({ ...bridge, captured: true });
+        expect(() => worker.emit({ ...bridge, captured: false })).not.toThrow();
+        expect(canvas.releasePointerCapture).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
     it('enables web gestures from the initial worker options', async () => {
         const { engine, scope } = await workerRuntimeFixture(true);
         scope.onmessage?.({
@@ -523,6 +557,47 @@ describe('worker component transport', () => {
         });
 
         expect(mocks.requestRender).toHaveBeenCalledOnce();
+    });
+
+    it('sends theme colors only when the computed tokens change', () => {
+        let notifyMutation: () => void = () => {
+            throw new Error('Theme observer was not installed.');
+        };
+        let color = '#123456';
+        const { worker, engine } = mediaFixture(undefined, false, {}, (document) => {
+            Object.assign(document, {
+                styleSheets: [
+                    {
+                        cssRules: [{ style: { length: 1, item: () => '--canvas-ui-primary' } }],
+                    },
+                ],
+                defaultView: {
+                    MutationObserver: class {
+                        constructor(callback: () => void) {
+                            notifyMutation = callback;
+                        }
+                        observe() {}
+                        disconnect() {}
+                    },
+                    getComputedStyle: () => ({ getPropertyValue: () => color }),
+                },
+            });
+        });
+        const themeMessages = () =>
+            worker.messages.filter((message) => message.type === 'set-theme-colors');
+        expect(themeMessages()).toMatchObject([{ colors: { '--canvas-ui-primary': '#123456' } }]);
+        notifyMutation();
+        expect(themeMessages()).toHaveLength(1);
+        color = '#abcdef';
+        notifyMutation();
+        expect(themeMessages()).toHaveLength(2);
+        expect(themeMessages()[1]).toMatchObject({
+            colors: { '--canvas-ui-primary': '#abcdef' },
+        });
+        color = '';
+        notifyMutation();
+        expect(themeMessages()[2]).toMatchObject({ colors: {} });
+        engine.destroy();
     });
 
     it('does not send non-serializable event callback return values to the worker', async () => {
@@ -967,6 +1042,73 @@ describe('worker component transport', () => {
         engine.destroy();
     });
 
+    it('tags worker capture and release messages with their pointer gesture', async () => {
+        const { worker, engine, scope, canvas } = await workerRuntimeFixture();
+        mocks.pointerDown.mockImplementationOnce((event: CanvasPointerEvent) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+        });
+        mocks.pointerMove.mockImplementationOnce((event: CanvasPointerEvent) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+        });
+        mocks.pointerUp.mockImplementationOnce((event: CanvasPointerEvent) => {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+        });
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        engine.pointerDown(pointer);
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        scope.onmessage?.({ data: down });
+        expect(scope.postMessage).toHaveBeenCalledWith({
+            type: 'bridge',
+            method: 'pointer-capture',
+            pointerId: 1,
+            captureGestureId: down.gestureId,
+            captured: true,
+        });
+        worker.emit({
+            type: 'pointer-down-result',
+            pointerId: 1,
+            gestureId: down.gestureId,
+            coalescible: false,
+        });
+        engine.pointerMove({ ...pointer, clientX: 30 });
+        const move = worker.messages.at(-1);
+        if (!move || move.type !== 'pointer') throw new Error('Missing pointer move.');
+        scope.onmessage?.({ data: move });
+        expect(
+            scope.postMessage.mock.calls.filter(
+                ([message]) => message.method === 'pointer-capture' && message.captured,
+            ),
+        ).toHaveLength(2);
+        expect(scope.postMessage).toHaveBeenLastCalledWith({
+            type: 'bridge',
+            method: 'pointer-capture',
+            pointerId: 1,
+            captureGestureId: down.gestureId,
+            captured: true,
+        });
+        engine.pointerUp(pointer);
+        const up = worker.messages.at(-1);
+        if (!up || up.type !== 'pointer') throw new Error('Missing pointer up.');
+        scope.onmessage?.({ data: up });
+        expect(scope.postMessage).toHaveBeenCalledWith({
+            type: 'bridge',
+            method: 'pointer-capture',
+            pointerId: 1,
+            captureGestureId: down.gestureId,
+            captured: false,
+        });
+        engine.destroy();
+    });
+
     it('acknowledges slider moves immediately so the latest position can reach the next frame', async () => {
         const { worker, engine, scope, canvas } = await workerRuntimeFixture();
         const requestFrame = vi.fn();
@@ -1174,6 +1316,153 @@ describe('worker component transport', () => {
             ['up', 20],
             ['move', 30],
         ]);
+        engine.destroy();
+    });
+
+    it('ignores a capture request delivered after the pointer has been released', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'touch',
+            preventDefault: vi.fn(),
+        };
+        engine.pointerDown(pointer);
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        engine.pointerUp(pointer);
+        worker.emit({
+            type: 'bridge',
+            method: 'pointer-capture',
+            pointerId: 1,
+            captureGestureId: down.gestureId,
+            captured: true,
+        });
+        expect(canvas.setPointerCapture).not.toHaveBeenCalled();
+        worker.emit({
+            type: 'pointer-down-result',
+            pointerId: 1,
+            gestureId: down.gestureId,
+            coalescible: false,
+        });
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toMatchObject([
+            { action: 'down' },
+            { action: 'up', event: { captureGestureId: down.gestureId } },
+        ]);
+        engine.destroy();
+    });
+
+    it('does not apply stale capture or release requests to a reused pointer ID', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        canvas.hasPointerCapture.mockReturnValue(true);
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        };
+        const capture = (id: number, captured: boolean) =>
+            worker.emit({
+                type: 'bridge',
+                method: 'pointer-capture',
+                pointerId: 1,
+                captureGestureId: id,
+                captured,
+            });
+        engine.pointerDown(pointer);
+        const first = worker.messages.find((message) => message.type === 'pointer');
+        if (!first || first.type !== 'pointer' || first.gestureId === undefined)
+            throw new Error('Missing first pointer down.');
+        capture(first.gestureId, true);
+        engine.pointerUp(pointer);
+        engine.pointerDown(pointer);
+        const second = worker.messages.filter((message) => message.type === 'pointer').at(-1);
+        if (!second || second.type !== 'pointer' || second.gestureId === undefined)
+            throw new Error('Missing second pointer down.');
+        capture(first.gestureId, false);
+        expect(canvas.releasePointerCapture).not.toHaveBeenCalled();
+        capture(first.gestureId, true);
+        capture(second.gestureId, true);
+        expect(canvas.setPointerCapture).toHaveBeenCalledTimes(2);
+        capture(first.gestureId, false);
+        expect(canvas.releasePointerCapture).not.toHaveBeenCalled();
+        capture(second.gestureId, false);
+        expect(canvas.releasePointerCapture).toHaveBeenCalledOnce();
+        engine.destroy();
+    });
+
+    it('cancels the worker gesture when the browser pointer has already ended', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        canvas.setPointerCapture.mockImplementation(() => {
+            throw new DOMException('Pointer is no longer active', 'NotFoundError');
+        });
+        const pointer = {
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'touch',
+            preventDefault: vi.fn(),
+        };
+        engine.pointerDown(pointer);
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        engine.pointerMove({ ...pointer, clientY: 30 });
+        expect(() =>
+            worker.emit({
+                type: 'bridge',
+                method: 'pointer-capture',
+                pointerId: 1,
+                captureGestureId: down.gestureId,
+                captured: true,
+            }),
+        ).not.toThrow();
+        expect(worker.messages.at(-1)).toMatchObject({
+            type: 'pointer',
+            action: 'cancel',
+            event: { pointerId: 1, y: 30, captureGestureId: down.gestureId, buttons: 0 },
+        });
+        worker.emit({
+            type: 'pointer-down-result',
+            pointerId: 1,
+            gestureId: down.gestureId,
+            coalescible: true,
+        });
+        expect(worker.messages.filter((message) => message.type === 'pointer')).toHaveLength(2);
+        engine.destroy();
+    });
+
+    it('propagates unexpected pointer capture errors', () => {
+        const { worker, engine, canvas } = mediaFixture();
+        canvas.setPointerCapture.mockImplementation(() => {
+            throw new DOMException('Unexpected failure', 'SecurityError');
+        });
+        engine.pointerDown({
+            currentTarget: canvas as unknown as HTMLCanvasElement,
+            clientX: 20,
+            clientY: 20,
+            pointerId: 1,
+            pointerType: 'mouse',
+            preventDefault: vi.fn(),
+        });
+        const down = worker.messages.find((message) => message.type === 'pointer');
+        if (!down || down.type !== 'pointer' || down.gestureId === undefined)
+            throw new Error('Missing pointer down.');
+        expect(() =>
+            worker.emit({
+                type: 'bridge',
+                method: 'pointer-capture',
+                pointerId: 1,
+                captureGestureId: down.gestureId,
+                captured: true,
+            }),
+        ).toThrow('Unexpected failure');
         engine.destroy();
     });
 

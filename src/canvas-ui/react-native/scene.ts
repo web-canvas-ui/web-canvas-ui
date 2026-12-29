@@ -1,7 +1,14 @@
 import { sliderValueAt } from '../components/Slider/logic';
 import type { ReactNode } from 'react';
 import { textInputHeight } from '../components/Input/size';
-import { SWITCH_HEIGHT, SWITCH_WIDTH } from '../components/Switch/switch';
+import {
+    SWITCH_HEIGHT,
+    SWITCH_WIDTH,
+    switchIconSize,
+    switchTextBounds,
+    validateSwitchIcons,
+    validateSwitchText,
+} from '../components/Switch/switch';
 import { nativeIconSegments, nativeSolidIcon } from './icon';
 import { validateInputNumber } from '../components/InputNumber/logic';
 import {
@@ -141,6 +148,7 @@ export interface NativeTextLayer extends NativeTransformed {
     button: boolean;
     centerVertically?: boolean;
     numberOfLines?: number;
+    ellipsizeMode?: 'clip';
     lineHeight?: number;
     textOffsetY?: number;
     baseline?: CanvasTextBaseline;
@@ -1595,6 +1603,10 @@ export function createNativeCanvasFrame(
         }
         if (node.type === 'switch' || node.type === 'glassSwitch') {
             const glass = node.type === 'glassSwitch';
+            if (!glass) {
+                validateSwitchText(props.onText, props.offText);
+                validateSwitchIcons(props.onIcon, props.offIcon);
+            }
             const width = numberProp(props, 'width', SWITCH_WIDTH);
             const height = numberProp(props, 'height', SWITCH_HEIGHT);
             const controlled = typeof props.checked === 'boolean';
@@ -1655,6 +1667,50 @@ export function createNativeCanvasFrame(
                 1,
             );
             if (glass) applyGlassOptions(vertices, glassStart, { ...props, frosted: false });
+            if (!glass) {
+                const text = checked ? props.onText : props.offText;
+                const icon = checked ? props.onIcon : props.offIcon;
+                const bounds = switchTextBounds(width, height, checked);
+                const iconSize = switchIconSize(bounds.width, height);
+                const color = checked
+                    ? stringProp(props, '_switchOnTextColor', '#ffffff')
+                    : stringProp(props, '_switchOffTextColor', '#333333');
+                if (typeof icon === 'string' && iconSize > 0) {
+                    drawIcon(
+                        icon,
+                        x + bounds.x + (bounds.width - iconSize) / 2,
+                        y + (height - iconSize) / 2,
+                        iconSize,
+                        color,
+                        1.5,
+                    );
+                } else if (
+                    icon === undefined &&
+                    typeof text === 'string' &&
+                    text &&
+                    bounds.width > 0 &&
+                    bounds.fontSize > 0
+                ) {
+                    textLayers.push({
+                        key: `${node.key}:switch-text`,
+                        text,
+                        x: x + bounds.x,
+                        y,
+                        width: bounds.width,
+                        height,
+                        fontSize: bounds.fontSize,
+                        fontFamily: 'sans-serif',
+                        color,
+                        textAlign: 'center',
+                        fontWeight: 'normal',
+                        button: false,
+                        centerVertically: true,
+                        numberOfLines: 1,
+                        ellipsizeMode: 'clip',
+                        accessibilityHidden: true,
+                    });
+                }
+            }
             switches.push({
                 key: node.key,
                 order,
@@ -2295,20 +2351,34 @@ export function createNativeCanvasFrame(
                 : DEFAULT_BUTTON_COLOR;
             const rectGradient =
                 node.type === 'rect' ? nativeRectGradient(props.color, width, height) : undefined;
+            const derivedPressedColor =
+                button &&
+                !glassButton &&
+                pressed &&
+                !props.disabled &&
+                props.pressedBackgroundColor === undefined
+                    ? colorToRgba(stringProp(props, 'backgroundColor', buttonBackground))
+                    : undefined;
+            if (derivedPressedColor) {
+                derivedPressedColor[0] *= 0.82;
+                derivedPressedColor[1] *= 0.82;
+                derivedPressedColor[2] *= 0.82;
+            }
             const color = glassButton
                 ? colorToRgba(
                       props.disabled === true ? '#ffffff12' : pressed ? '#ffffff50' : '#ffffff24',
                   )
                 : button
-                  ? colorToRgba(
-                        pressedKey === node.key
+                  ? (derivedPressedColor ??
+                    colorToRgba(
+                        pressed && !props.disabled
                             ? stringProp(
                                   props,
                                   'pressedBackgroundColor',
                                   neutralPagination ? buttonBackground : PRESSED_BUTTON_COLOR,
                               )
                             : stringProp(props, 'backgroundColor', buttonBackground),
-                    )
+                    ))
                   : (rectGradient?.stops[0].color ??
                     colorToRgba(stringProp(props, 'color', DEFAULT_RECT_COLOR)));
             const radius = numberProp(

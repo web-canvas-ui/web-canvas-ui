@@ -590,6 +590,75 @@ describe('Flex', () => {
         engine.destroy();
     });
 
+    it('resizes number inputs and sliders along their supported axes', () => {
+        const { engine, layouts } = setup();
+        const tree = (width: number) => [
+            node('flex', { width, gap: 10 }, [
+                node('inputNumber', { width: 100, flexGrow: 1, flexShrink: 1 }),
+                node('slider', { width: 100, flexGrow: 1, flexShrink: 1 }),
+            ]),
+        ];
+        engine.update(tree(300));
+        let children = engine.scene.children[0].children;
+        expect(children[0].props.width).toBe(145);
+        expect([...layouts.values()][0].width).toBe(145);
+        expect(children[1].props).toMatchObject({ x: 155, width: 145 });
+        engine.update(tree(100));
+        children = engine.scene.children[0].children;
+        expect(children[0].props.width).toBe(45);
+        expect([...layouts.values()][0].width).toBe(45);
+        expect(children[1].props).toMatchObject({ x: 55, width: 45 });
+
+        engine.update([
+            node('flex', { direction: 'vertical', height: 100, gap: 10 }, [
+                node('glassSlider', { width: 80, height: 20, flexGrow: 1 }),
+                node('rect', { width: 20, height: 30 }),
+            ]),
+        ]);
+        children = engine.scene.children[0].children;
+        expect(children[0].props.height).toBe(60);
+        expect(children[1].props.y).toBe(70);
+        engine.destroy();
+    });
+
+    it('includes a resized rectangle stroke in its occupied space', () => {
+        const { engine } = setup();
+        const tree = (width: number) => [
+            node('flex', { width, gap: 5 }, [
+                node('rect', {
+                    width: 20,
+                    height: 10,
+                    stroke: '#000',
+                    strokeWidth: 4,
+                    flexGrow: 1,
+                    flexShrink: 1,
+                }),
+                node('rect', { width: 50, height: 10 }),
+            ]),
+        ];
+        engine.update(tree(100));
+        expect(engine.scene.children[0].children[0].props).toMatchObject({ x: 2, width: 41 });
+        expect(engine.scene.children[0].children[1].props.x).toBe(50);
+        engine.update(tree(30));
+        expect(engine.scene.children[0].children[0].props.width).toBe(0);
+        expect(engine.scene.children[0].children[1].props.x).toBe(9);
+        engine.update([
+            node('flex', { direction: 'vertical', height: 100, gap: 5 }, [
+                node('rect', {
+                    width: 10,
+                    height: 20,
+                    stroke: '#000',
+                    strokeWidth: 4,
+                    flexGrow: 1,
+                }),
+                node('rect', { width: 10, height: 50 }),
+            ]),
+        ]);
+        expect(engine.scene.children[0].children[0].props).toMatchObject({ y: 2, height: 41 });
+        expect(engine.scene.children[0].children[1].props.y).toBe(50);
+        engine.destroy();
+    });
+
     it('wraps and distributes growth per line, ignoring hidden children', () => {
         const { engine } = setup();
         engine.update([

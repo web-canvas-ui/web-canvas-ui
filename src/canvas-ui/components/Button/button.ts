@@ -49,9 +49,6 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
     const colorToken = counterButton
         ? '--canvas-ui-counter-button-color'
         : '--canvas-ui-button-color';
-    const pressedBackgroundToken = counterButton
-        ? '--canvas-ui-counter-button-pressed-background'
-        : '--canvas-ui-button-pressed-background';
     const backgroundFallback = themeColor(context, '--canvas-ui-button-background', '#1677ff');
     const colorFallback = themeColor(context, '--canvas-ui-button-color', '#fff');
     context.beginPath();
@@ -60,14 +57,12 @@ export function drawButton(context: CanvasRenderingContext2D, props: ButtonDrawP
         ? selected
             ? themeColor(context, '--canvas-ui-button-background', '#1677ff')
             : themeColor(context, '--canvas-ui-dropdown-background', '#fff')
-        : props.pressed
-          ? themeColor(
-                context,
-                pressedBackgroundToken,
-                themeColor(context, '--canvas-ui-button-pressed-background', '#0958d9'),
-            )
-          : string(props.backgroundColor, themeColor(context, backgroundToken, backgroundFallback));
+        : string(props.backgroundColor, themeColor(context, backgroundToken, backgroundFallback));
     context.fill();
+    if (props.pressed && !props.disabled) {
+        context.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        context.fill();
+    }
     if ((pagination && !selected) || props.borderColor) {
         context.strokeStyle = pagination
             ? themeColor(

@@ -106,6 +106,7 @@ export interface WorkerPointer {
     x: number;
     y: number;
     pointerId: number;
+    captureGestureId?: number;
     pointerType?: string;
     pressure?: number;
     isPrimary?: boolean;
@@ -166,7 +167,13 @@ export type WorkerResponse =
     | { type: 'hit-snapshot'; snapshot: HitSnapshot }
     | { type: 'media-layout'; items: WorkerMediaLayout[] }
     | WorkerBridgeRequest
-    | { type: 'bridge'; method: 'pointer-capture'; pointerId: number; captured: boolean }
+    | {
+          type: 'bridge';
+          method: 'pointer-capture';
+          pointerId: number;
+          captureGestureId?: number;
+          captured: boolean;
+      }
     | { type: 'custom-hit-descriptors'; descriptors: CustomHitDescriptor[] };
 
 export interface WorkerMediaLayout {

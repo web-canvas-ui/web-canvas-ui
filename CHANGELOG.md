@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Released — 2.3.0
 
 ### Added
 
@@ -9,23 +9,34 @@
 - Added `Collapse.borderRadius`, `PopoverContent` background and border colors, and a click trigger for `Tooltip`.
 - Added linear gradients with configurable endpoints to `Rect`, and conic and radial gradients to `Circle`.
 - Added theme variables for Counter buttons.
+- Added `scrollTop` and `scrollDuration` to `ScrollView`, `Grid`, `Menu`, and `Table` for requested scroll positions and optional animated transitions.
+- Added optional `onText`, `offText`, `onIcon`, and `offIcon` to `Switch`.
+- Added Flex resizing support for `InputNumber`, `Slider`, `GlassSlider`, and stroked rectangles on supported axes.
 
 ### Changed
 
 - Dialog headers are now shown only when `title` is supplied.
+- Scrollbar thumbs instantly expand around their center while held by touch and return to normal on release or cancellation.
+- Button and Counter press feedback now derives from their actual background colors; Counter values default to the theme text color.
+- Improved partial repainting for scrollbar interactions, Counter updates, and Worker `CustomDraw` bitmap updates when `staticCache` is enabled and safe.
+- React Native Menu supports scrolling, and overflowing Table bodies use a separate native scrolling viewport with a fixed header.
 
 ### Fixed
 
 - Highlighted the selected `Dropdown` option when its menu is open.
 - Restored `InputNumber` stepper clicks when accessibility is disabled, with the same press feedback as when it is enabled.
+- Fixed stale Worker pointer-capture requests affecting completed or reused pointer gestures.
+- Fixed Flex sizing and hit regions for supported resizable controls and accounted for rectangle strokes.
 
 ### Compatibility notes
 
 - Dialog no longer displays the default `Confirm` title. Set `title` explicitly to display a header.
+- A `scrollTop` change requests a clamped position; manual scrolling is temporarily blocked during a `scrollDuration` transition.
+- React Native Table's separate scrolling body is clipped to its viewport, excluded from parent Canvas exports, and may stack differently from Canvas content.
 
 ### Docs
 
-- Added Counter documentation and updated the English and Chinese component and theme guides.
+- Added Counter documentation and updated the English and Chinese component and theme guides, including scrolling, Switch labels, and partial repaint behavior.
 
 ## Released — 2.2.0
 
