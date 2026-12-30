@@ -8,6 +8,7 @@ import {
 } from './components/shared';
 
 const PAINT_ONLY_PROPS = new Set([
+    '_characterTime',
     'color',
     'backgroundColor',
     'text',

@@ -21,6 +21,7 @@ export const kindSymbol = Symbol.for('rnative55.web-canvas-ui.kind');
 const transformLayerKinds = new Set<NativeCanvasKind>([
     'rect',
     'circle',
+    'character',
     'text',
     'button',
     'input',
@@ -103,6 +104,7 @@ function isCanvasKind(value: unknown): value is NativeCanvasKind {
         [
             'rect',
             'circle',
+            'character',
             'text',
             'button',
             'glassButton',

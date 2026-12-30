@@ -26,6 +26,7 @@ export type {
 export {
     Rect,
     Circle,
+    Character,
     Text,
     Button,
     GlassButton,

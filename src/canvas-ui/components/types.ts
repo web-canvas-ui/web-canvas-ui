@@ -12,6 +12,19 @@ export type { CounterProps } from './Counter';
 export type { FormProps, FormItemProps, FormRule, FormErrors } from './Form';
 export type { ChoiceGroupProps, ChoiceOption } from './ChoiceGroup';
 export type { CircleProps } from './Circle';
+export type {
+    CharacterAnimation,
+    CharacterAction,
+    CharacterDirection,
+    CharacterFacing,
+    CharacterHand,
+    CharacterPart,
+    CharacterParts,
+    CharacterPose,
+    CharacterProps,
+    CharacterWeapon,
+    CharacterWeapons,
+} from './Character';
 export type { CollapseItemProps, CollapseProps } from './Collapse';
 export type {
     CustomDrawClickEvent,

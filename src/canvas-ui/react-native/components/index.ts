@@ -5,6 +5,7 @@ export { GlassButton } from './GlassButton';
 export { Input } from './Input';
 export { Switch } from './Switch';
 export { Circle } from './Circle';
+export { Character } from './Character';
 export { Slider } from './Slider';
 export { Textarea } from './Textarea';
 export { InputNumber } from './InputNumber';
@@ -54,6 +55,17 @@ export type {
     SwitchProps,
     CanvasProps,
     CircleProps,
+    CharacterAnimation,
+    CharacterAction,
+    CharacterDirection,
+    CharacterFacing,
+    CharacterHand,
+    CharacterPart,
+    CharacterParts,
+    CharacterPose,
+    CharacterProps,
+    CharacterWeapon,
+    CharacterWeapons,
     SliderProps,
     TextareaProps,
     InputNumberProps,

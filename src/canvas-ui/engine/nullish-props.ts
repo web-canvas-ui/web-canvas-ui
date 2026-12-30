@@ -113,6 +113,8 @@ export function nullishPropProblem(
             return required(type, props, ['name']) ?? optional(type, props, ['variant']);
         case 'canvasView':
             return required(type, props, ['source', 'width', 'height']);
+        case 'character':
+            return required(type, props, ['parts', 'width', 'height']);
         case 'customDraw':
             return required(
                 type,

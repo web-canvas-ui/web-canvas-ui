@@ -35,10 +35,19 @@ import { nativeThemeTokens } from './theme-tokens';
 import { GLASS_ACTIVE_TRACK_OPACITY } from '../glass-components/glass-theme';
 import { glassGradient } from '../glass-components/glass-options';
 import { tabIconStart } from '../components/Tabs/logic';
+import {
+    characterLayers,
+    characterPose,
+    validateCharacter,
+    type CharacterProps,
+} from '../components/Character';
+import { multiplyTransform } from '../engine/transform';
+import { composeNativeTransforms } from './transform';
 
 export type NativeCanvasKind =
     | 'rect'
     | 'circle'
+    | 'character'
     | 'text'
     | 'button'
     | 'glassButton'
@@ -1406,6 +1415,47 @@ export function createNativeCanvasFrame(
             return;
         }
         if (node.hidden === true || props.visible === false) return;
+        if (node.type === 'character') {
+            validateCharacter(props);
+            const character = props as unknown as CharacterProps & {
+                _characterTime?: number;
+                _characterAnimationTime?: number;
+            };
+            const pose = characterPose(
+                character.action ?? 'idle',
+                character._characterTime ?? 0,
+                character.direction ?? 'forward',
+            );
+            const root: Transform =
+                character.facing === 'left'
+                    ? [-1, 0, 0, 1, x + character.width, y]
+                    : [1, 0, 0, 1, x, y];
+            characterLayers(
+                character.parts,
+                pose,
+                character.weapons,
+                character.facing ?? 'right',
+                character.animation,
+                character._characterAnimationTime,
+            ).forEach(({ part, transforms }, index) => {
+                let transform = root;
+                for (const step of transforms) transform = multiplyTransform(transform, step);
+                transform = multiplyTransform(transform, { x: -part.pivotX, y: -part.pivotY });
+                images.push({
+                    key: `${node.key}:part:${index}`,
+                    order,
+                    src: part.src,
+                    x: 0,
+                    y: 0,
+                    width: part.width,
+                    height: part.height,
+                    objectFit: 'fill',
+                    transform,
+                    onError: character.onError,
+                });
+            });
+            return;
+        }
         if (node.type === 'image') {
             if (typeof props.src !== 'string' || !props.src) return;
             const width = numberProp(props, 'width', 0);
@@ -2519,7 +2569,12 @@ export function createNativeCanvasFrame(
         }
         const attach = (layers: NativeTransformed[], start: number) => {
             for (let i = start; i < layers.length; i++) {
-                if (transform) layers[i].transform = transform;
+                if (transform) {
+                    const childTransform = layers[i].transform;
+                    layers[i].transform = childTransform
+                        ? composeNativeTransforms(transform, childTransform)
+                        : transform;
+                }
                 if (node.clip) layers[i].clip = node.clip;
             }
         };

@@ -11,6 +11,7 @@ import type {
     GlassCheckboxProps,
     GlassInputProps,
     CircleProps,
+    CharacterProps,
     ComponentKind,
     DropdownProps,
     DatePickerProps,
@@ -90,6 +91,7 @@ export const Flex = createComponent<Omit<FlexProps, 'children'>>('flex');
 export const GridItem = createComponent<Omit<GridItemProps, 'children'>>('gridItem');
 export const Rect = createComponent<RectProps>('rect');
 export const Circle = createComponent<CircleProps>('circle');
+export const Character = createComponent<CharacterProps>('character');
 export const Icon = createComponent<IconProps>('icon');
 export const Menu = createComponent<MenuProps>('menu');
 export const Text = createComponent<TextProps>('text');

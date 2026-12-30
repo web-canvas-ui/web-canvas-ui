@@ -103,6 +103,17 @@ export class EngineState {
     readonly inputValues = new Map<string, string>();
     readonly numberInputs = new Map<string, NumberInputState>();
     readonly imageSubscriptions = new Map<string, () => void>();
+    readonly characterAnimations = new Map<
+        SceneNode,
+        {
+            action: string;
+            elapsed: number;
+            animationName?: string;
+            animationHand?: string;
+            animationTrigger?: string | number;
+            animationElapsed: number;
+        }
+    >();
     /** Dedicated video element per scene node, so same-src nodes stay independently controllable. */
     readonly videoElements = new Map<SceneNode, ManagedVideo>();
     readonly videoFrames = new Map<SceneNode, VideoFrameTracker>();

@@ -33,6 +33,10 @@ description: >-
 
 - [Pagination](pagination.html) · [Progress](progress.html) · [Table](table.html)
 
+## 动画组件
+
+- [Character](character.html) — 可配置关节位置的侧视角色动画，支持走、跑、跳和手持武器。
+
 ## 基础绘制
 
 - [Circle](circle.html) · [Icon](icon.html) · [Rect](rect.html) · [Text](text.html)

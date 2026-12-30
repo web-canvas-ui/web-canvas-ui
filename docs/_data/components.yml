@@ -9,6 +9,11 @@
       - { name: Pagination, page: pagination }
       - { name: Progress, page: progress }
       - { name: Table, page: table }
+- en: Animation
+  zh: 动画组件
+  sidebar_only: true
+  items:
+      - { name: Character, page: character }
 - en: Drawing
   zh: 基础绘制
   items:

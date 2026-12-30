@@ -26,11 +26,14 @@
 
     <nav class="gallery-navigation" aria-label="{% if gallery_lang == 'zh-CN' %}组件分类{% else %}Component categories{% endif %}">
         {% for group in site.data.components %}
+        {% unless group.sidebar_only %}
         <a href="#gallery-group-{{ forloop.index }}">{% if gallery_lang == 'zh-CN' %}{{ group.zh }}{% else %}{{ group.en }}{% endif %}</a>
+        {% endunless %}
         {% endfor %}
     </nav>
 
     {% for group in site.data.components %}
+    {% unless group.sidebar_only %}
     <section class="gallery-group" id="gallery-group-{{ forloop.index }}">
         <div class="gallery-group-heading">
             <div>
@@ -56,6 +59,7 @@
             {% endfor %}
         </div>
     </section>
+    {% endunless %}
     {% endfor %}
 </div>
 <script type="module" src="{{ '/assets/component-gallery.js' | relative_url }}?v={{ site.time | date: '%Y%m%d%H%M%S' }}"></script>

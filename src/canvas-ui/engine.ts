@@ -23,6 +23,7 @@ import {
     updateTextControlVisibility,
 } from './engine/text-controls';
 import { syncImages } from './engine/images';
+import { advanceCharacters } from './engine/character';
 import { advanceVideos, syncVideos } from './engine/videos';
 import { prepare } from './engine/layout';
 import { advanceCarousels } from './engine/carousel';
@@ -336,6 +337,7 @@ export class CanvasEngine {
 
     private removeSceneNode(node: SceneNode): void {
         node.traverse((removed) => {
+            this.state.characterAnimations.delete(removed);
             removeTextControls(this.state, removed);
             if (
                 removed.parent?.type === 'pagination' &&
@@ -739,6 +741,7 @@ export class CanvasEngine {
             const deltaTime = Math.min(rawDelta, 100);
             lastFrameTime = time;
             this.advanceScrollAnimations(rawDelta);
+            advanceCharacters(this.scene, this.state, deltaTime);
             advanceGlassButtonHover(this.state, deltaTime);
             advanceGlassTabs(this.core, this.state, deltaTime);
             advanceGlassSwitches(this.core, this.state, deltaTime);

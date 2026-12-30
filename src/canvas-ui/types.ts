@@ -13,6 +13,7 @@ import type {
     CarouselProps,
     CheckboxProps,
     CircleProps,
+    CharacterProps,
     CollapseItemProps,
     CollapseProps,
     CounterProps,
@@ -65,6 +66,7 @@ export type ComponentKind =
     | 'gridItem'
     | 'rect'
     | 'circle'
+    | 'character'
     | 'text'
     | 'input'
     | 'glassInput'
@@ -180,6 +182,17 @@ export type {
     CheckboxProps,
     ChoiceOption,
     CircleProps,
+    CharacterAnimation,
+    CharacterAction,
+    CharacterDirection,
+    CharacterFacing,
+    CharacterHand,
+    CharacterPart,
+    CharacterParts,
+    CharacterPose,
+    CharacterProps,
+    CharacterWeapon,
+    CharacterWeapons,
     CollapseItemProps,
     CollapseProps,
     ComponentSize,
@@ -252,6 +265,7 @@ export interface CanvasComponentProps {
     gridItem: Omit<GridItemProps, 'children'>;
     rect: RectProps;
     circle: CircleProps;
+    character: CharacterProps;
     text: TextProps;
     input: InputProps;
     glassInput: GlassInputProps;

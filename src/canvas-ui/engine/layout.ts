@@ -24,6 +24,7 @@ import {
 import { transitionProgress } from './carousel';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 import { prepareForm } from './forms';
+import { validateCharacter } from '../components/Character';
 import { createTableChildren, tableCellHeight, validateTableProps } from '../components/Table';
 import {
     createPaginationChildren,
@@ -205,6 +206,7 @@ export function prepare(
             }
         }
         if (vnode.type === 'alert') validateAlert(props);
+        if (vnode.type === 'character') validateCharacter(props);
         if (vnode.type === 'formItem' && props._formItemManaged !== true) {
             throw new Error('<FormItem> must be used inside <Form>.');
         }

@@ -16,6 +16,7 @@ import type { GlassInputDrawProps } from './glass-components/GlassInput';
 import { alertSize, drawAlert } from './components/Alert';
 import { drawDialog } from './components/Dialog';
 import { drawCircle } from './components/Circle';
+import { characterLayers, characterPose, drawCharacter } from './components/Character';
 import { drawCustomDraw } from './components/CustomDraw';
 import { drawCanvasView } from './components/CanvasView';
 import { drawCollapseItem } from './components/Collapse';
@@ -65,6 +66,12 @@ import type { CanvasRenderStats, ComponentKind, Transform } from './types';
 import { choiceOptions, optionLayoutWidth } from './components/ChoiceGroup';
 import type { RectProps } from './components/Rect';
 import type { CircleProps } from './components/Circle';
+import type {
+    CharacterAnimation,
+    CharacterParts,
+    CharacterProps,
+    CharacterWeapons,
+} from './components/Character';
 import type { CustomDrawProps } from './components/CustomDraw';
 import type { CanvasViewProps } from './components/CanvasView';
 import type { TextDrawProps, TextProps } from './components/Text';
@@ -112,6 +119,7 @@ interface DrawPropsMap {
     alert: AlertProps;
     rect: RectProps;
     circle: CircleProps;
+    character: CharacterProps;
     customDraw: CustomDrawProps;
     canvasView: CanvasViewProps;
     text: TextProps;
@@ -155,6 +163,7 @@ const drawComponent: DrawRegistry = {
     alert: drawAlert,
     rect: drawRect,
     circle: drawCircle,
+    character: drawCharacter,
     customDraw: drawCustomDraw,
     canvasView: drawCanvasView,
     text: drawText,
@@ -249,6 +258,7 @@ const WORKER_CUSTOM_DRAW_PARTIAL_PROPS = new Set([
     'hitTest',
 ]);
 const PARTIAL_REPAINT_TYPES = new Set<SceneNode['type']>([
+    'character',
     'glassButton',
     'glassTabs',
     'glassSlider',
@@ -557,6 +567,58 @@ function choicePaintBounds(
 
 function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
     if (!node.previousProps) return null;
+    if (node.type === 'character') {
+        const bounds: Bounds[] = [];
+        for (const props of [node.previousProps, node.props]) {
+            const parts = props.parts as CharacterParts;
+            const weapons = props.weapons as CharacterWeapons | undefined;
+            const animation = props.animation as CharacterAnimation | undefined;
+            const animationTime = number(props._characterAnimationTime, 0);
+            const action = props.action;
+            const direction = props.direction;
+            const pose = characterPose(
+                action === 'walk' || action === 'run' || action === 'jump' || action === 'fall'
+                    ? action
+                    : 'idle',
+                number(props._characterTime, 0),
+                direction === 'backward' ? 'backward' : 'forward',
+            );
+            const facingTransform: Transform =
+                props.facing === 'left'
+                    ? [-1, 0, 0, 1, number(props.width, 0), 0]
+                    : [1, 0, 0, 1, 0, 0];
+            for (const layer of characterLayers(
+                parts,
+                pose,
+                weapons,
+                props.facing === 'left' ? 'left' : 'right',
+                animation,
+                animationTime,
+            )) {
+                let transform = facingTransform;
+                for (const step of layer.transforms) transform = multiplyTransform(transform, step);
+                transform = multiplyTransform(transform, {
+                    x: -layer.part.pivotX,
+                    y: -layer.part.pivotY,
+                });
+                const partBounds = transformBounds(
+                    transform,
+                    0,
+                    0,
+                    layer.part.width,
+                    layer.part.height,
+                );
+                if (!partBounds) return null;
+                bounds.push(partBounds);
+            }
+        }
+        if (!bounds.length) return null;
+        const left = Math.min(...bounds.map((bound) => bound.left)) - 2;
+        const top = Math.min(...bounds.map((bound) => bound.top)) - 2;
+        const right = Math.max(...bounds.map((bound) => bound.right)) + 2;
+        const bottom = Math.max(...bounds.map((bound) => bound.bottom)) + 2;
+        return { x: left, y: top, width: right - left, height: bottom - top };
+    }
     if (node.type === 'menu') {
         return scrollbarPaintBounds(
             node,

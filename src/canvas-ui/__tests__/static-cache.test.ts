@@ -7,6 +7,7 @@ import { advanceVideos, syncVideos } from '../engine/videos';
 import { nodeTransform } from '../engine/transform';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { EngineState } from '../engine/state';
+import { registerCanvasImageProvider } from '../image-assets';
 import { GlassSwitch, Slider, Switch, Table } from '../uniapp/components';
 import { compileVueChildren } from '../uniapp/compile';
 import { UniInputBridge } from '../uniapp/runtime';
@@ -111,6 +112,84 @@ function measureInk(text: string): TextMetrics {
 }
 
 describe('static layer cache', () => {
+    it('repaints animated character parts inside a local damage region', () => {
+        const { context } = makeContext();
+        context.canvas.width = 1200;
+        context.canvas.height = 900;
+        const part = {
+            src: 'character-part.png',
+            x: 10,
+            y: 20,
+            width: 24,
+            height: 36,
+            pivotX: 12,
+            pivotY: 4,
+        };
+        const parts = {
+            head: part,
+            body: part,
+            backUpperArm: part,
+            backLowerArm: part,
+            frontUpperArm: part,
+            frontLowerArm: part,
+            backUpperLeg: part,
+            backLowerLeg: part,
+            frontUpperLeg: part,
+            frontLowerLeg: part,
+        };
+        const dispose = registerCanvasImageProvider(context, {
+            get: () => ({}) as CanvasImageSource,
+            subscribe: () => () => {},
+        });
+        const root = new SceneNode('root');
+        root.syncChildren(
+            [
+                {
+                    type: 'character',
+                    key: 'character',
+                    props: {
+                        x: 100,
+                        y: 100,
+                        width: 180,
+                        height: 150,
+                        parts,
+                        action: 'walk',
+                        weapons: {
+                            right: {
+                                src: 'sword.png',
+                                width: 28,
+                                height: 96,
+                                pivotX: 14,
+                                pivotY: 82,
+                                gripX: 12,
+                                gripY: 20,
+                                rotation: 0.5,
+                            },
+                        },
+                    },
+                    children: [],
+                },
+            ],
+            () => {},
+        );
+        const renderer = new CanvasRenderer();
+        renderer.setStaticCacheEnabled(true);
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+
+        root.children[0].setProps({ _characterTime: 100 });
+        renderer.render(context, root);
+
+        const stats = renderer.getLastRenderStats();
+        expect(stats?.mode).toBe('partial');
+        expect(stats!.paintPixels).toBeLessThan(1200 * 900 * 0.1);
+        expect(vi.mocked(context.clearRect)).toHaveBeenCalledTimes(1);
+        const [, , width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        expect(width).toBeLessThan(300);
+        expect(height).toBeLessThan(250);
+        dispose();
+    });
+
     it.each([
         { secondY: 850, scale: 1, expectedRegions: 2, maxPixels: 24000 },
         { secondY: 50, scale: 1, expectedRegions: 1, maxPixels: 24000 },

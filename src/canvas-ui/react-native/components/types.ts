@@ -13,6 +13,19 @@ import type { TextareaProps as SharedTextareaProps } from '../../components/Text
 import type { TextProps as SharedTextProps } from '../../components/Text';
 import type { RectProps as SharedRectProps } from '../../components/Rect';
 import type { CircleProps as SharedCircleProps } from '../../components/Circle';
+import type { CharacterProps as SharedCharacterProps } from '../../components/Character';
+export type {
+    CharacterAnimation,
+    CharacterAction,
+    CharacterDirection,
+    CharacterFacing,
+    CharacterHand,
+    CharacterPart,
+    CharacterParts,
+    CharacterPose,
+    CharacterWeapon,
+    CharacterWeapons,
+} from '../../components/Character';
 import type { CustomDrawProps as SharedCustomDrawProps } from '../../components/CustomDraw';
 import type { CanvasViewProps as SharedCanvasViewProps } from '../../components/CanvasView';
 import type {
@@ -86,6 +99,7 @@ export type InputProps = SharedInputProps;
 export type SwitchProps = SharedSwitchProps;
 
 export type CircleProps = SharedCircleProps;
+export type CharacterProps = SharedCharacterProps;
 
 export type SliderProps = SharedSliderProps;
 

@@ -34,6 +34,10 @@ rendered by the same Canvas 2D engine and available in all five adapter entries.
 
 - [Pagination](pagination.html) · [Progress](progress.html) · [Table](table.html)
 
+## Animation
+
+- [Character](character.html) — side-view character animation with configurable joints, walking, running, jumping, and weapons.
+
 ## Drawing
 
 - [Circle](circle.html) · [Icon](icon.html) · [Rect](rect.html) · [Text](text.html)

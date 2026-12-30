@@ -148,6 +148,12 @@ export function controlSize(node: SceneNode): { width: number; height: number } 
             height: componentHeight(node.props, number(node.props._textHeight, 0)),
         };
     }
+    if (node.type === 'character') {
+        return {
+            width: number(node.props.width, 0),
+            height: number(node.props.height, 0),
+        };
+    }
     if (node.type === 'video') {
         // Without explicit width/height the draw path uses the element's intrinsic size, so
         // hit testing and pointer events fall back to the same numbers via the `_videoElement`

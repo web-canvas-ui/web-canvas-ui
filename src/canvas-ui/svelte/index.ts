@@ -10,6 +10,7 @@ export { default as Flex } from './Flex.svelte';
 export { default as GridItem } from './GridItem.svelte';
 export { default as Rect } from './Rect.svelte';
 export { default as Circle } from './Circle.svelte';
+export { default as Character } from './Character.svelte';
 export { default as Text } from './Text.svelte';
 export { default as Input } from './Input.svelte';
 export { default as InputNumber } from './InputNumber.svelte';
@@ -107,6 +108,17 @@ export type {
     VideoProps,
     RectProps,
     CircleProps,
+    CharacterAnimation,
+    CharacterAction,
+    CharacterDirection,
+    CharacterFacing,
+    CharacterHand,
+    CharacterPart,
+    CharacterParts,
+    CharacterPose,
+    CharacterProps,
+    CharacterWeapon,
+    CharacterWeapons,
     TextProps,
     InputProps,
     InputNumberProps,

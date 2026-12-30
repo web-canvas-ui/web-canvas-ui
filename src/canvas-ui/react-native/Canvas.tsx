@@ -73,6 +73,8 @@ import {
 import { nativeImageBounds } from './image';
 import { nativeAlphabeticTextTranslation, nativeWebTextBaselineOffset } from './text-baseline';
 import { NativeFrameScene } from './frame';
+import { CHARACTER_SWING_DURATION } from '../components/Character';
+import type { CharacterAnimation, CharacterHand } from '../components/Character';
 import { NativeGuides } from './guides';
 import { hitNativeCanvas, NativeEventSequence } from './events';
 import {
@@ -1193,6 +1195,90 @@ function CanvasImpl({
             ),
         [roots, compositeStates, theme, carouselMotion, carouselMotionVersion, touchEnabled],
     );
+    const characterAnimations = useRef(
+        new Map<
+            string,
+            {
+                action: string;
+                elapsed: number;
+                animationName?: string;
+                animationHand?: CharacterHand;
+                animationTrigger?: string | number;
+                animationElapsed: number;
+            }
+        >(),
+    ).current;
+    const [characterVersion, setCharacterVersion] = useState(0);
+    useEffect(() => {
+        const characters = compiled.filter((node) => node.type === 'character');
+        const presentKeys = new Set(characters.map((node) => node.key));
+        for (const key of characterAnimations.keys()) {
+            if (!presentKeys.has(key)) characterAnimations.delete(key);
+        }
+        for (const node of characters) {
+            const action = typeof node.props.action === 'string' ? node.props.action : 'idle';
+            const request = node.props.animation as CharacterAnimation | undefined;
+            const hand = request?.hand ?? 'right';
+            let playback = characterAnimations.get(node.key);
+            if (!playback) {
+                playback = { action, elapsed: 0, animationElapsed: 0 };
+                characterAnimations.set(node.key, playback);
+            } else if (playback.action !== action) {
+                playback.action = action;
+                playback.elapsed = 0;
+            }
+            if (
+                playback.animationName !== request?.name ||
+                playback.animationHand !== (request ? hand : undefined) ||
+                playback.animationTrigger !== request?.trigger
+            ) {
+                playback.animationName = request?.name;
+                playback.animationHand = request ? hand : undefined;
+                playback.animationTrigger = request?.trigger;
+                playback.animationElapsed = 0;
+            }
+        }
+        const active = characters.filter((node) => {
+            const playback = characterAnimations.get(node.key);
+            const locomotion = node.props.action === 'walk' || node.props.action === 'run';
+            const oneShot =
+                playback?.animationName === 'swing' &&
+                playback.animationElapsed < CHARACTER_SWING_DURATION;
+            return (
+                !node.hidden &&
+                node.props.visible !== false &&
+                node.props.paused !== true &&
+                node.props.speed !== 0 &&
+                (locomotion || oneShot)
+            );
+        });
+        if (active.length === 0) return;
+        let last: number | undefined;
+        let handle: number;
+        const tick = (time: number) => {
+            const delta = last === undefined ? 0 : Math.min(100, Math.max(0, time - last));
+            last = time;
+            for (const node of active) {
+                const playback = characterAnimations.get(node.key);
+                if (!playback) continue;
+                const speed = typeof node.props.speed === 'number' ? node.props.speed : 1;
+                if (node.props.action === 'walk' || node.props.action === 'run')
+                    playback.elapsed = (playback.elapsed + delta * speed) % (Math.PI * 1000);
+                if (
+                    playback.animationName === 'swing' &&
+                    playback.animationElapsed < CHARACTER_SWING_DURATION
+                )
+                    playback.animationElapsed = Math.min(
+                        CHARACTER_SWING_DURATION,
+                        playback.animationElapsed + delta * speed,
+                    );
+            }
+            if (delta > 0) setCharacterVersion((version) => version + 1);
+            handle = requestAnimationFrame(tick);
+        };
+        handle = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(handle);
+    }, [compiled, characterAnimations]);
     useLayoutEffect(() => {
         if (carouselMotion.sync(carousels, performance.now(), reducedMotion))
             setCarouselMotionVersion((version) => version + 1);
@@ -1249,8 +1335,34 @@ function CanvasImpl({
         const expanded = expandNativeCounter(withPagination, counterStates, (key, value) =>
             setCounterStates((previous) => new Map(previous).set(key, value)),
         );
-        return theme ? applyNativeTheme(expanded, theme) : expanded;
-    }, [compiled, theme, paginationStates, updatePagination, counterStates]);
+        const animated = expanded.map((node) => {
+            if (node.type !== 'character') return node;
+            const animation = characterAnimations.get(node.key);
+            const action = typeof node.props.action === 'string' ? node.props.action : 'idle';
+            const request = node.props.animation as CharacterAnimation | undefined;
+            const sameAnimation =
+                animation?.animationName === request?.name &&
+                animation?.animationHand === (request ? (request.hand ?? 'right') : undefined) &&
+                animation?.animationTrigger === request?.trigger;
+            return {
+                ...node,
+                props: {
+                    ...node.props,
+                    _characterTime: animation?.action === action ? animation.elapsed : 0,
+                    _characterAnimationTime: sameAnimation ? animation.animationElapsed : 0,
+                },
+            };
+        });
+        return theme ? applyNativeTheme(animated, theme) : animated;
+    }, [
+        compiled,
+        theme,
+        paginationStates,
+        updatePagination,
+        counterStates,
+        characterAnimations,
+        characterVersion,
+    ]);
     useEffect(() => {
         const measured = nodes.map((node) => {
             const size = mediaSizes[node.key];

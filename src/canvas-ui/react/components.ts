@@ -21,6 +21,7 @@ export { Flex } from '../components/Flex';
 export { GridItem } from '../components/GridItem';
 export { Rect } from '../components/Rect';
 export { Circle } from '../components/Circle';
+export { Character } from '../components/Character';
 export { Text } from '../components/Text';
 export { Input } from '../components/Input';
 export { InputNumber } from '../components/InputNumber';
