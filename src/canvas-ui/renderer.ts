@@ -594,6 +594,7 @@ function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
                 props.facing === 'left' ? 'left' : 'right',
                 animation,
                 animationTime,
+                { width: number(props.width, 0), height: number(props.height, 0) },
             )) {
                 let transform = facingTransform;
                 for (const step of layer.transforms) transform = multiplyTransform(transform, step);

@@ -34,7 +34,7 @@ interface ResolvedCharacterPart extends CharacterPart {
 
 export interface CharacterParts {
     head: CharacterJointPart;
-    body: CharacterPart;
+    body: CharacterJointPart;
     backUpperArm: CharacterJointPart;
     backLowerArm: CharacterJointPart;
     frontUpperArm: CharacterJointPart;
@@ -125,11 +125,18 @@ function resolvePartPivot(
 
 function resolveLowerPart(part: CharacterJointPart, upper: ResolvedCharacterPart) {
     const tip = lowerArmTip(upper);
+    const horizontal = upper.width >= upper.height;
     return resolvePartPivot(
         {
             ...part,
             x: part.x ?? tip.x - upper.pivotX,
             y: part.y ?? tip.y - upper.pivotY,
+            pivotX:
+                part.pivotX ??
+                (horizontal ? (tip.x === upper.width ? 0 : part.width) : part.width / 2),
+            pivotY:
+                part.pivotY ??
+                (horizontal ? part.height / 2 : tip.y === upper.height ? 0 : part.height),
         },
         'limb',
     );
@@ -186,7 +193,7 @@ export function validateCharacter(props: Record<string, unknown>): void {
             throw new TypeError(`Character parts.${name}.src must be a non-empty string.`);
         for (const key of ['x', 'y', 'width', 'height', 'pivotX', 'pivotY'] as const) {
             const value = fields[key];
-            if (name !== 'body' && (key === 'x' || key === 'y') && value === undefined) continue;
+            if ((key === 'x' || key === 'y') && value === undefined) continue;
             if ((key === 'pivotX' || key === 'pivotY') && value === undefined) continue;
             if (
                 typeof value !== 'number' ||
@@ -361,9 +368,9 @@ const swingKeyframes: { time: number; pose: CharacterSwingPose }[] = [
     {
         time: 100,
         pose: {
-            arm: -1.15,
+            arm: -2.15,
             elbow: -0.4,
-            weapon: -0.4,
+            weapon: 2.1,
             bodyLean: 0.12,
             frontLeg: -0.25,
             backLeg: 0.18,
@@ -374,9 +381,9 @@ const swingKeyframes: { time: number; pose: CharacterSwingPose }[] = [
     {
         time: 190,
         pose: {
-            arm: -1.5,
-            elbow: 0.35,
-            weapon: 2.37,
+            arm: -0.8,
+            elbow: 0.45,
+            weapon: 2,
             bodyLean: 0.18,
             frontLeg: -0.4,
             backLeg: 0.25,
@@ -387,9 +394,9 @@ const swingKeyframes: { time: number; pose: CharacterSwingPose }[] = [
     {
         time: 310,
         pose: {
-            arm: -0.4,
-            elbow: 0.2,
-            weapon: 0.4,
+            arm: -0.2,
+            elbow: 0.35,
+            weapon: 1,
             bodyLean: 0.1,
             frontLeg: -0.2,
             backLeg: 0.12,
@@ -461,6 +468,7 @@ export function characterLayers(
     facing: CharacterFacing = 'right',
     animation?: CharacterAnimation,
     animationTime = 0,
+    size?: Pick<CharacterProps, 'width' | 'height'>,
 ): CharacterLayer[] {
     const swing = animation?.name === 'swing' ? characterSwingPose(animationTime) : undefined;
     const swingHand = animation?.hand ?? 'right';
@@ -482,7 +490,14 @@ export function characterLayers(
             { part: lower, transforms: [joint, { x: lower.x, y: lower.y, rotation: bend }] },
         ];
     };
-    const body = resolvePartPivot(parts.body, 'body');
+    let bodyX = parts.body.x;
+    let bodyY = parts.body.y;
+    if (bodyX === undefined || bodyY === undefined) {
+        if (!size) throw new Error('Character dimensions are required for default body position.');
+        bodyX = bodyX ?? size.width / 2;
+        bodyY = bodyY ?? size.height * 0.4;
+    }
+    const body = resolvePartPivot({ ...parts.body, x: bodyX, y: bodyY }, 'body');
     const bodyLeft = body.x - body.pivotX;
     const bodyTop = body.y - body.pivotY;
     const waistOffsetX = body.width / 2 - body.pivotX;
@@ -587,7 +602,7 @@ export function characterLayers(
                     x: (item.gripX ?? lowerArmTip(lowerArm).x) - lowerArm.pivotX,
                     y: (item.gripY ?? lowerArmTip(lowerArm).y) - lowerArm.pivotY,
                     rotation:
-                        (item.rotation ?? 0) +
+                        (item.rotation ?? (item.type === 'shield' ? 0 : Math.PI / 2)) +
                         (swing && item.type !== 'shield' && item.hand === swingHand
                             ? swing.weapon
                             : 0),
@@ -632,10 +647,10 @@ export function characterLayers(
         ],
     };
     return [
+        ...backShields,
         backArms[0],
         ...backWeapons,
         backArms[1],
-        ...backShields,
         ...backLegs,
         bodyLayer,
         ...frontLegs,
@@ -668,6 +683,7 @@ export function drawCharacter(
         props.facing ?? 'right',
         props.animation,
         props._characterAnimationTime,
+        props,
     )) {
         const image = getCanvasImage(part.src, context);
         if (!image) continue;

@@ -3,8 +3,9 @@ https://opengameart.org/content/platformer-characters-1-5-characters
 License: Creative Commons CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
-These are the original, unmodified Player limb images. The arms and legs
-are not separated at the elbows or knees.
+The original Player images are unmodified. upper-arm.svg, lower-arm.svg, and
+upper-leg.svg are original project demo illustrations matching their colors;
+the corresponding PNG files are rasterized from these SVGs.
 
 sword.png and shield.png are original project demo illustrations and are not part
 of the Kenney asset pack.

@@ -1437,6 +1437,7 @@ export function createNativeCanvasFrame(
                 character.facing ?? 'right',
                 character.animation,
                 character._characterAnimationTime,
+                character,
             ).forEach(({ part, transforms }, index) => {
                 let transform = root;
                 for (const step of transforms) transform = multiplyTransform(transform, step);

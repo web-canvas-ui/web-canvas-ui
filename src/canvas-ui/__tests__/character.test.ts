@@ -90,6 +90,93 @@ describe('Character', () => {
         expect(() => validateCharacter({ ...props, weapons: { center: weapon } })).toThrow(/entry/);
     });
 
+    it('defaults body coordinates independently from character dimensions', () => {
+        const joint = { src: part.src, width: 12, height: 24 };
+        const defaultParts: CharacterParts = {
+            ...parts,
+            body: joint,
+            head: joint,
+            backUpperArm: joint,
+            frontUpperArm: joint,
+            backUpperLeg: joint,
+            frontUpperLeg: joint,
+        };
+        const size = { width: 80, height: 210 };
+        expect(() => validateCharacter({ ...props, ...size, parts: defaultParts })).not.toThrow();
+        const layers = characterLayers(
+            defaultParts,
+            characterPose('idle', 0),
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            size,
+        );
+        expect(layers[4].part).toMatchObject({ x: 40, y: 84 });
+        expect(layers[7].part).toMatchObject({ x: 40, y: 84 });
+        expect(layers[0].part.x).toBe(40);
+        expect(layers[0].part.y).toBeCloseTo(86.4);
+        expect(layers[2].part).toMatchObject({ x: 40, y: 108 });
+
+        for (const [body, expected] of [
+            [
+                { ...joint, x: 0 },
+                { x: 0, y: 84 },
+            ],
+            [
+                { ...joint, y: 0 },
+                { x: 40, y: 0 },
+            ],
+            [
+                { ...joint, x: 12, y: 18 },
+                { x: 12, y: 18 },
+            ],
+        ] as const) {
+            const result = characterLayers(
+                { ...defaultParts, body },
+                characterPose('idle', 0),
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                size,
+            );
+            expect(result[4].part).toMatchObject(expected);
+        }
+        expect(() =>
+            validateCharacter({ ...props, parts: { ...defaultParts, body: { ...joint, x: NaN } } }),
+        ).toThrow(/body.x/);
+    });
+
+    it('uses the default body position for canvas and native rendering', () => {
+        const defaultParts: CharacterParts = {
+            ...parts,
+            body: { src: part.src, width: 12, height: 24 },
+        };
+        const context = {
+            save: vi.fn(),
+            restore: vi.fn(),
+            translate: vi.fn(),
+            rotate: vi.fn(),
+            scale: vi.fn(),
+            drawImage: vi.fn(),
+        } as unknown as CanvasRenderingContext2D;
+        const dispose = registerCanvasImageProvider(context, {
+            get: () => ({}) as CanvasImageSource,
+            subscribe: () => () => {},
+        });
+        drawCharacter(context, { ...props, parts: defaultParts });
+        expect(context.translate).toHaveBeenCalledWith(50, 84);
+        dispose();
+
+        const frame = createNativeCanvasFrame(
+            [{ type: 'character', key: 'player', props: { ...props, parts: defaultParts } }],
+            320,
+            200,
+        );
+        expect(frame.images[4].transform).toEqual([1, 0, 0, 1, 44, 60]);
+    });
+
     it('defaults unspecified head, shoulder and hip joints from the body bounds', () => {
         const unpositionedPart = {
             src: part.src,
@@ -139,11 +226,95 @@ describe('Character', () => {
         expect(layers[0].part.pivotX).toBe(6);
         expect(layers[0].part.pivotY).toBeCloseTo(2.4);
         expect(layers[1].part.pivotX).toBe(6);
-        expect(layers[1].part.pivotY).toBeCloseTo(2.4);
+        expect(layers[1].part.pivotY).toBe(0);
         expect(layers[1].transforms[1].x).toBe(0);
         expect(layers[1].transforms[1].y).toBeCloseTo(21.6);
         expect(layers[4].part).toMatchObject({ pivotX: 6, pivotY: 0 });
         expect(layers[7].part).toMatchObject({ pivotX: 6, pivotY: 24 });
+    });
+
+    it('aligns the lower-arm top-center pivot with the upper-arm end center', () => {
+        const partsWithElbowPivots: CharacterParts = {
+            ...parts,
+            backUpperArm: { ...part, pivotY: 2 },
+            backLowerArm: {
+                src: part.src,
+                width: part.width,
+                height: part.height,
+            },
+        };
+        const [upperArm, lowerArm] = characterLayers(
+            partsWithElbowPivots,
+            characterPose('idle', 0),
+        );
+        const upperEndX = upperArm.transforms[0].x + upperArm.part.width / 2 - upperArm.part.pivotX;
+        const upperEndY = upperArm.transforms[0].y + upperArm.part.height - upperArm.part.pivotY;
+        const lowerTopX =
+            lowerArm.transforms[0].x +
+            lowerArm.transforms[1].x +
+            lowerArm.part.width / 2 -
+            lowerArm.part.pivotX;
+        const lowerTopY =
+            lowerArm.transforms[0].y + lowerArm.transforms[1].y - lowerArm.part.pivotY;
+
+        expect(lowerTopX).toBeCloseTo(upperEndX);
+        expect(lowerTopY).toBeCloseTo(upperEndY);
+        expect(lowerArm.part.pivotX).toBe(upperArm.part.width / 2);
+        expect(lowerArm.part.pivotY).toBe(0);
+    });
+
+    it('keeps both elbow endpoints together during rotation and facing changes', () => {
+        const jointParts: CharacterParts = {
+            ...parts,
+            backUpperArm: { src: part.src, width: 17, height: 24, pivotX: 6, pivotY: 3 },
+            backLowerArm: { src: part.src, width: 13, height: 21 },
+            frontUpperArm: { src: part.src, width: 21, height: 30, pivotX: 8, pivotY: 4 },
+            frontLowerArm: { src: part.src, width: 15, height: 26 },
+        };
+        const worldPoint = (
+            layer: ReturnType<typeof characterLayers>[number],
+            x: number,
+            y: number,
+            facing: 'left' | 'right',
+        ) => {
+            let point = { x: x - layer.part.pivotX, y: y - layer.part.pivotY };
+            for (const transform of [...layer.transforms].reverse()) {
+                const cosine = Math.cos(transform.rotation);
+                const sine = Math.sin(transform.rotation);
+                point = {
+                    x: transform.x + point.x * cosine - point.y * sine,
+                    y: transform.y + point.x * sine + point.y * cosine,
+                };
+            }
+            return { x: facing === 'left' ? props.width - point.x : point.x, y: point.y };
+        };
+
+        for (const facing of ['left', 'right'] as const) {
+            for (const time of [0, 100, 190, 310, 450]) {
+                const layers = characterLayers(
+                    jointParts,
+                    characterPose('run', time),
+                    undefined,
+                    facing,
+                    { name: 'swing', hand: 'right', trigger: 1 },
+                    time,
+                );
+                for (const [upper, lower] of [
+                    [layers[0], layers[1]],
+                    [layers[8], layers[9]],
+                ]) {
+                    const upperEnd = worldPoint(
+                        upper,
+                        upper.part.width / 2,
+                        upper.part.height,
+                        facing,
+                    );
+                    const lowerStart = worldPoint(lower, lower.part.width / 2, 0, facing);
+                    expect(lowerStart.x).toBeCloseTo(upperEnd.x);
+                    expect(lowerStart.y).toBeCloseTo(upperEnd.y);
+                }
+            }
+        }
     });
 
     it('keeps the selected anatomical hand across facing changes', () => {
@@ -181,12 +352,36 @@ describe('Character', () => {
 
         const dualLayers = characterLayers(parts, characterPose('idle', 0), weapons, 'right');
         expect(dualLayers).toHaveLength(12);
-        expect(dualLayers[1].part).toMatchObject(parts.backLowerArm);
-        expect(dualLayers[2].part.src).toBe('shield.png');
-        expect(dualLayers[2].part).toMatchObject({ pivotX: 20, pivotY: 24 });
-        expect(dualLayers[2].transforms[2]).toMatchObject({ x: 0, y: 22 });
+        expect(dualLayers[0].part.src).toBe('shield.png');
+        expect(dualLayers[0].part).toMatchObject({ pivotX: 20, pivotY: 24 });
+        expect(dualLayers[0].transforms[2]).toMatchObject({ x: 0, y: 22 });
+        expect(dualLayers[1].part).toMatchObject(parts.backUpperArm);
+        expect(dualLayers[2].part).toMatchObject(parts.backLowerArm);
         expect(dualLayers[9].part.src).toBe('sword.png');
         expect(dualLayers[11].part).toMatchObject(parts.frontLowerArm);
+    });
+
+    it('defaults weapons to a right angle from the forearm without rotating shields', () => {
+        const defaultWeapon: CharacterWeapon = {
+            src: weapon.src,
+            width: weapon.width,
+            height: weapon.height,
+        };
+        const weaponLayers = characterLayers(
+            parts,
+            characterPose('idle', 0),
+            { right: defaultWeapon },
+            'right',
+        );
+        const shieldLayers = characterLayers(
+            parts,
+            characterPose('idle', 0),
+            { right: shield },
+            'right',
+        );
+
+        expect(weaponLayers[8].transforms[2].rotation).toBeCloseTo(Math.PI / 2);
+        expect(shieldLayers[10].transforms[2].rotation).toBe(0);
     });
 
     it('draws the foreground hand above its weapon and the body on either facing', () => {
@@ -243,14 +438,28 @@ describe('Character', () => {
             animation,
             190,
         );
-        expect(armed[9].transforms[0].rotation).toBeCloseTo(-1.32);
-        expect(armed[8].transforms[1].rotation).toBeCloseTo(0.35);
-        expect(armed[8].transforms[2].rotation).toBeCloseTo(2.87);
+        const windup = characterLayers(
+            parts,
+            characterPose('idle', 0),
+            { right: weapon },
+            'right',
+            animation,
+            100,
+        );
+        expect(windup[9].transforms[0].rotation).toBeCloseTo(-2.03);
+        const windupSwordAngle = windup[8].transforms.reduce(
+            (rotation, transform) => rotation + transform.rotation,
+            0,
+        );
+        expect(windupSwordAngle).toBeCloseTo(0.17);
+        expect(armed[9].transforms[0].rotation).toBeCloseTo(-0.62);
+        expect(armed[8].transforms[1].rotation).toBeCloseTo(0.45);
+        expect(armed[8].transforms[2].rotation).toBeCloseTo(2.5);
         const swordAngle = armed[8].transforms.reduce(
             (rotation, transform) => rotation + transform.rotation,
             0,
         );
-        expect(swordAngle).toBeCloseTo(1.9);
+        expect(swordAngle).toBeCloseTo(2.33);
         expect(swordAngle - Math.PI / 2).toBeGreaterThan(0);
 
         const unarmed = characterLayers(
@@ -261,7 +470,7 @@ describe('Character', () => {
             animation,
             190,
         );
-        expect(unarmed[8].transforms[0].rotation).toBeCloseTo(-1.32);
+        expect(unarmed[8].transforms[0].rotation).toBeCloseTo(-0.62);
     });
 
     it('overlays a combat stance on locomotion and jump, then restores the current pose', () => {
@@ -286,7 +495,7 @@ describe('Character', () => {
             expect(layers[4].transforms[0].rotation).toBeCloseTo(0.18);
             expect(layers[7].transforms[0].rotation).toBeCloseTo(0.18);
             expect(layers[7].part.x).toBeGreaterThan(baseLayers[7].part.x);
-            expect(layers[8].transforms[0].rotation).toBeCloseTo(basePose.frontArm - 1.32);
+            expect(layers[8].transforms[0].rotation).toBeCloseTo(basePose.frontArm - 0.62);
             expect(layers[8].transforms[0].x).toBeGreaterThan(baseLayers[8].transforms[0].x);
             expect(layers[5].transforms[0].rotation).toBeCloseTo(basePose.frontLeg - 0.4);
             expect(layers[6].transforms[1].rotation).toBeCloseTo(basePose.frontKnee + 0.1);

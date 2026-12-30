@@ -112,7 +112,7 @@ function measureInk(text: string): TextMetrics {
 }
 
 describe('static layer cache', () => {
-    it('repaints animated character parts inside a local damage region', () => {
+    it.each([false, true])('repaints characters (default body: %s)', (defaultBody) => {
         const { context } = makeContext();
         context.canvas.width = 1200;
         context.canvas.height = 900;
@@ -127,7 +127,15 @@ describe('static layer cache', () => {
         };
         const parts = {
             head: part,
-            body: part,
+            body: defaultBody
+                ? {
+                      src: part.src,
+                      width: part.width,
+                      height: part.height,
+                      pivotX: part.pivotX,
+                      pivotY: part.pivotY,
+                  }
+                : part,
             backUpperArm: part,
             backLowerArm: part,
             frontUpperArm: part,
@@ -184,9 +192,15 @@ describe('static layer cache', () => {
         expect(stats?.mode).toBe('partial');
         expect(stats!.paintPixels).toBeLessThan(1200 * 900 * 0.1);
         expect(vi.mocked(context.clearRect)).toHaveBeenCalledTimes(1);
-        const [, , width, height] = vi.mocked(context.clearRect).mock.calls[0];
+        const [x, y, width, height] = vi.mocked(context.clearRect).mock.calls[0];
         expect(width).toBeLessThan(300);
         expect(height).toBeLessThan(250);
+        const bodyLeft = 100 + (defaultBody ? 90 : 10) - part.pivotX;
+        const bodyTop = 100 + (defaultBody ? 60 : 20) - part.pivotY;
+        expect(x).toBeLessThanOrEqual(bodyLeft);
+        expect(y).toBeLessThanOrEqual(bodyTop);
+        expect(x + width).toBeGreaterThanOrEqual(bodyLeft + part.width);
+        expect(y + height).toBeGreaterThanOrEqual(bodyTop + part.height);
         dispose();
     });
 

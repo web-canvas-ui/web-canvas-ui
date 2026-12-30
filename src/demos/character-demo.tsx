@@ -1,21 +1,9 @@
 import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, Character, Rect } from '../canvas-ui/react';
-import type {
-    CharacterAction,
-    CharacterPart,
-    CharacterParts,
-    CharacterWeapons,
-} from '../canvas-ui/react';
+import type { CharacterAction, CharacterParts, CharacterWeapons } from '../canvas-ui/react';
 
 const base = '/character-demo/';
-const part = (src: string, x: number, y: number, width: number, height: number): CharacterPart => ({
-    src: base + src,
-    x,
-    y,
-    width,
-    height,
-});
 const jointPart = (src: string, width: number, height: number): CharacterParts['backUpperArm'] => ({
     src: base + src,
     width,
@@ -23,16 +11,16 @@ const jointPart = (src: string, width: number, height: number): CharacterParts['
 });
 
 const parts: CharacterParts = {
-    head: jointPart('head.png', 48, 58),
-    body: part('body_front.png', 90, 62, 39, 38),
-    backUpperArm: jointPart('arm.png', 17, 24),
-    backLowerArm: jointPart('arm.png', 17, 24),
-    frontUpperArm: jointPart('arm.png', 17, 24),
-    frontLowerArm: jointPart('arm.png', 17, 24),
-    backUpperLeg: jointPart('leg.png', 20, 27),
-    backLowerLeg: jointPart('leg.png', 20, 27),
-    frontUpperLeg: jointPart('leg.png', 20, 27),
-    frontLowerLeg: jointPart('leg.png', 20, 27),
+    head: jointPart('head2.png', 48, 58),
+    body: jointPart('body_front.png', 39, 38),
+    backUpperArm: jointPart('upper-arm.png', 17, 24),
+    backLowerArm: { ...jointPart('lower-arm.png', 17, 24), pivotY: 3 },
+    frontUpperArm: jointPart('upper-arm.png', 17, 24),
+    frontLowerArm: { ...jointPart('lower-arm.png', 17, 24), pivotY: 3 },
+    backUpperLeg: jointPart('upper-leg.png', 20, 27),
+    backLowerLeg: { ...jointPart('leg.png', 20, 27), x: 2 },
+    frontUpperLeg: jointPart('upper-leg.png', 20, 27),
+    frontLowerLeg: { ...jointPart('leg.png', 20, 27), x: 2 },
 };
 const demoWeapons: CharacterWeapons = {
     left: {
@@ -45,7 +33,7 @@ const demoWeapons: CharacterWeapons = {
         src: base + 'sword.png',
         width: 28,
         height: 96,
-        rotation: 0.55,
+        rotation: Math.PI / 2,
     },
 };
 
