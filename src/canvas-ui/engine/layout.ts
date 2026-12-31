@@ -24,7 +24,11 @@ import {
 import { transitionProgress } from './carousel';
 import type { EngineCore, EngineState, TextControlDescription } from './state';
 import { prepareForm } from './forms';
-import { validateCharacter } from '../components/Character';
+import {
+    mergeCharacterWeapons,
+    resolveCharacterWeaponChildren,
+    validateCharacter,
+} from '../components/Character';
 import { createTableChildren, tableCellHeight, validateTableProps } from '../components/Table';
 import {
     createPaginationChildren,
@@ -197,6 +201,12 @@ export function prepare(
         const vnode = skipNullishNode(inputNode, parentType);
         const path = descriptorKey(vnode, index, parentPath);
         const props = vnode.props;
+        if (vnode.type === 'weapon' && parentType !== 'character') {
+            throw new Error('<Weapon> must be used inside <Character>.');
+        }
+        const characterWeapons =
+            vnode.type === 'character' ? resolveCharacterWeaponChildren(vnode.children) : undefined;
+        const mergedCharacterWeapons = mergeCharacterWeapons(props.weapons, characterWeapons);
         if (isRadioKind(vnode.type) || isCheckboxKind(vnode.type)) {
             for (const key of ['width', 'height', 'size'] as const) {
                 if (props[key] !== undefined)
@@ -206,7 +216,13 @@ export function prepare(
             }
         }
         if (vnode.type === 'alert') validateAlert(props);
-        if (vnode.type === 'character') validateCharacter(props);
+        if (vnode.type === 'character') {
+            validateCharacter(
+                mergedCharacterWeapons === props.weapons
+                    ? props
+                    : { ...props, weapons: mergedCharacterWeapons },
+            );
+        }
         if (vnode.type === 'formItem' && props._formItemManaged !== true) {
             throw new Error('<FormItem> must be used inside <Form>.');
         }
@@ -221,6 +237,9 @@ export function prepare(
             props.visible !== false &&
             (vnode.type !== 'dialog' || props.open === true);
         const nextProps = { ...props };
+        if (vnode.type === 'character' && mergedCharacterWeapons !== props.weapons) {
+            nextProps.weapons = mergedCharacterWeapons;
+        }
         if (vnode.type === 'stack' || vnode.type === 'flex') {
             validateStackProps(props, vnode.type);
             if (vnode.type === 'flex') {
@@ -281,6 +300,7 @@ export function prepare(
         }
 
         let children = vnode.children;
+        if (vnode.type === 'character') children = [];
         if (vnode.type === 'table') {
             validateTableProps(props);
             state.activeTableKeys.add(path);

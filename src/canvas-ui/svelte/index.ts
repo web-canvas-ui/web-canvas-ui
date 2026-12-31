@@ -11,6 +11,7 @@ export { default as GridItem } from './GridItem.svelte';
 export { default as Rect } from './Rect.svelte';
 export { default as Circle } from './Circle.svelte';
 export { default as Character } from './Character.svelte';
+export { default as Weapon } from './Weapon.svelte';
 export { default as Text } from './Text.svelte';
 export { default as Input } from './Input.svelte';
 export { default as InputNumber } from './InputNumber.svelte';
@@ -119,6 +120,7 @@ export type {
     CharacterProps,
     CharacterWeapon,
     CharacterWeapons,
+    WeaponProps,
     TextProps,
     InputProps,
     InputNumberProps,

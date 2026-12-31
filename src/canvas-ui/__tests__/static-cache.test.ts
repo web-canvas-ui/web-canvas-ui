@@ -8,6 +8,7 @@ import { nodeTransform } from '../engine/transform';
 import { setWorkerThemeColors } from '../components/draw-utils';
 import { EngineState } from '../engine/state';
 import { registerCanvasImageProvider } from '../image-assets';
+import { characterLayers, characterPose } from '../components/Character';
 import { GlassSwitch, Slider, Switch, Table } from '../uniapp/components';
 import { compileVueChildren } from '../uniapp/compile';
 import { UniInputBridge } from '../uniapp/runtime';
@@ -145,6 +146,18 @@ describe('static layer cache', () => {
             frontUpperLeg: part,
             frontLowerLeg: part,
         };
+        const weapons = {
+            right: {
+                src: 'sword.png',
+                width: 28,
+                height: 96,
+                pivotX: 14,
+                pivotY: 82,
+                gripX: 12,
+                gripY: 20,
+                rotation: 0.5,
+            },
+        };
         const dispose = registerCanvasImageProvider(context, {
             get: () => ({}) as CanvasImageSource,
             subscribe: () => () => {},
@@ -162,18 +175,7 @@ describe('static layer cache', () => {
                         height: 150,
                         parts,
                         action: 'walk',
-                        weapons: {
-                            right: {
-                                src: 'sword.png',
-                                width: 28,
-                                height: 96,
-                                pivotX: 14,
-                                pivotY: 82,
-                                gripX: 12,
-                                gripY: 20,
-                                rotation: 0.5,
-                            },
-                        },
+                        weapons,
                     },
                     children: [],
                 },
@@ -201,6 +203,88 @@ describe('static layer cache', () => {
         expect(y).toBeLessThanOrEqual(bodyTop);
         expect(x + width).toBeGreaterThanOrEqual(bodyLeft + part.width);
         expect(y + height).toBeGreaterThanOrEqual(bodyTop + part.height);
+
+        root.children[0].setProps({ combat: true });
+        renderer.render(context, root);
+        vi.mocked(context.clearRect).mockClear();
+        root.children[0].setProps({ _characterTime: 200 });
+        renderer.render(context, root);
+        expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+        const [clearX, clearY, clearWidth, clearHeight] = vi.mocked(context.clearRect).mock
+            .calls[0];
+        const weapon = characterLayers(
+            parts,
+            characterPose('walk', 200),
+            weapons,
+            'right',
+            undefined,
+            0,
+            { width: 180, height: 150 },
+            true,
+            'walk',
+        ).find((layer) => layer.part.src === 'sword.png')!;
+        const expectInside = (
+            layer: ReturnType<typeof characterLayers>[number],
+            [left, top, width, height]: number[],
+            facing: 'left' | 'right' = 'right',
+        ) => {
+            for (const [cornerX, cornerY] of [
+                [0, 0],
+                [layer.part.width, 0],
+                [0, layer.part.height],
+                [layer.part.width, layer.part.height],
+            ]) {
+                let point = { x: cornerX - layer.part.pivotX, y: cornerY - layer.part.pivotY };
+                for (const step of [...layer.transforms].reverse()) {
+                    point = {
+                        x:
+                            step.x +
+                            point.x * Math.cos(step.rotation) -
+                            point.y * Math.sin(step.rotation),
+                        y:
+                            step.y +
+                            point.x * Math.sin(step.rotation) +
+                            point.y * Math.cos(step.rotation),
+                    };
+                }
+                const x = facing === 'left' ? 180 - point.x : point.x;
+                expect(left).toBeLessThanOrEqual(100 + x);
+                expect(top).toBeLessThanOrEqual(100 + point.y);
+                expect(left + width).toBeGreaterThanOrEqual(100 + x);
+                expect(top + height).toBeGreaterThanOrEqual(100 + point.y);
+            }
+        };
+        expectInside(weapon, [clearX, clearY, clearWidth, clearHeight]);
+
+        const animation = { action: 1, hand: 'right' as const, trigger: 1 };
+        for (const facing of ['left', 'right'] as const) {
+            root.children[0].setProps({
+                action: 'idle',
+                facing,
+                animation,
+                _characterAnimationTime: 100,
+            });
+            renderer.render(context, root);
+            vi.mocked(context.clearRect).mockClear();
+            root.children[0].setProps({ _characterAnimationTime: 190 });
+            renderer.render(context, root);
+            expect(renderer.getLastRenderStats()?.mode).toBe('partial');
+            const swingBounds = vi.mocked(context.clearRect).mock.calls[0];
+            for (const time of [100, 190]) {
+                const layers = characterLayers(
+                    parts,
+                    characterPose('idle', 0),
+                    weapons,
+                    facing,
+                    animation,
+                    time,
+                    { width: 180, height: 150 },
+                    true,
+                    'idle',
+                );
+                for (const layer of layers) expectInside(layer, swingBounds, facing);
+            }
+        }
         dispose();
     });
 

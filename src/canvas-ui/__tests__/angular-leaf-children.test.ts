@@ -142,6 +142,30 @@ describe('Angular leaf click bindings', () => {
         expect(table.getProps().compact).toBe(true);
     });
 
+    it('forwards character combat, swing, and weapon inputs', () => {
+        const Character = directives.Character as new (ref: angular.ElementRef<HTMLElement>) => {
+            combat?: boolean;
+            animation?: { action: number; trigger: number };
+            weapons?: { style: 'single_weapon' | 'two_handed_spear'; right: { src: string; width: number; height: number } };
+            getProps(): Record<string, unknown>;
+        };
+        const character = new Character(new angular.ElementRef({} as HTMLElement));
+        const animation = { action: 1, trigger: 1 };
+        const weapons = { style: 'single_weapon' as const, right: { src: 'sword.png', width: 28, height: 96 } };
+        character.combat = false;
+        character.animation = animation;
+        character.weapons = weapons;
+        expect(character.getProps()).toMatchObject({
+            combat: false,
+            animation,
+            weapons,
+        });
+        character.combat = true;
+        character.weapons = { ...weapons, style: 'two_handed_spear' };
+        expect(character.getProps().combat).toBe(true);
+        expect(character.getProps().weapons).toMatchObject({ style: 'two_handed_spear' });
+    });
+
     it.each(['Text', 'Image', 'Icon'])(
         'exposes a click callback only while %s has a listener or input',
         (name) => {

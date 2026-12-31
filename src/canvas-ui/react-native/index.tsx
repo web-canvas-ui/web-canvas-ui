@@ -27,6 +27,7 @@ export {
     Rect,
     Circle,
     Character,
+    Weapon,
     Text,
     Button,
     GlassButton,

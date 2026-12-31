@@ -302,6 +302,7 @@ export class Canvas
         directive.kind === 'stack' ||
         directive.kind === 'flex' ||
         directive.kind === 'gridItem' ||
+        directive.kind === 'character' ||
         directive.kind === 'dialog' ||
         directive.kind === 'tooltip' ||
         directive.kind === 'popover' ||

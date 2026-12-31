@@ -73,8 +73,17 @@ import {
 import { nativeImageBounds } from './image';
 import { nativeAlphabeticTextTranslation, nativeWebTextBaselineOffset } from './text-baseline';
 import { NativeFrameScene } from './frame';
-import { CHARACTER_SWING_DURATION } from '../components/Character';
-import type { CharacterAnimation, CharacterHand } from '../components/Character';
+import { characterAnimationDuration } from '../components/Character';
+import {
+    advanceCharacterSwing,
+    canBufferCharacterSwing,
+    syncCharacterAnimation,
+    type CharacterPlayback,
+} from '../components/Character/logic';
+import type {
+    CharacterAnimation,
+    CharacterWeapons,
+} from '../components/Character';
 import { NativeGuides } from './guides';
 import { hitNativeCanvas, NativeEventSequence } from './events';
 import {
@@ -1195,19 +1204,7 @@ function CanvasImpl({
             ),
         [roots, compositeStates, theme, carouselMotion, carouselMotionVersion, touchEnabled],
     );
-    const characterAnimations = useRef(
-        new Map<
-            string,
-            {
-                action: string;
-                elapsed: number;
-                animationName?: string;
-                animationHand?: CharacterHand;
-                animationTrigger?: string | number;
-                animationElapsed: number;
-            }
-        >(),
-    ).current;
+    const characterAnimations = useRef(new Map<string, CharacterPlayback>()).current;
     const [characterVersion, setCharacterVersion] = useState(0);
     useEffect(() => {
         const characters = compiled.filter((node) => node.type === 'character');
@@ -1218,7 +1215,10 @@ function CanvasImpl({
         for (const node of characters) {
             const action = typeof node.props.action === 'string' ? node.props.action : 'idle';
             const request = node.props.animation as CharacterAnimation | undefined;
-            const hand = request?.hand ?? 'right';
+            const duration = characterAnimationDuration(
+                node.props.weapons as CharacterWeapons | undefined,
+                request,
+            );
             let playback = characterAnimations.get(node.key);
             if (!playback) {
                 playback = { action, elapsed: 0, animationElapsed: 0 };
@@ -1227,23 +1227,19 @@ function CanvasImpl({
                 playback.action = action;
                 playback.elapsed = 0;
             }
-            if (
-                playback.animationName !== request?.name ||
-                playback.animationHand !== (request ? hand : undefined) ||
-                playback.animationTrigger !== request?.trigger
-            ) {
-                playback.animationName = request?.name;
-                playback.animationHand = request ? hand : undefined;
-                playback.animationTrigger = request?.trigger;
-                playback.animationElapsed = 0;
-            }
+            syncCharacterAnimation(playback, request, duration);
         }
         const active = characters.filter((node) => {
             const playback = characterAnimations.get(node.key);
             const locomotion = node.props.action === 'walk' || node.props.action === 'run';
+            const duration = characterAnimationDuration(
+                node.props.weapons as CharacterWeapons | undefined,
+                node.props.animation as CharacterAnimation | undefined,
+            );
             const oneShot =
-                playback?.animationName === 'swing' &&
-                playback.animationElapsed < CHARACTER_SWING_DURATION;
+                playback?.animationAction !== undefined &&
+                duration > 0 &&
+                playback.animationElapsed < duration;
             return (
                 !node.hidden &&
                 node.props.visible !== false &&
@@ -1262,16 +1258,13 @@ function CanvasImpl({
                 const playback = characterAnimations.get(node.key);
                 if (!playback) continue;
                 const speed = typeof node.props.speed === 'number' ? node.props.speed : 1;
+                const duration = characterAnimationDuration(
+                    node.props.weapons as CharacterWeapons | undefined,
+                    node.props.animation as CharacterAnimation | undefined,
+                );
                 if (node.props.action === 'walk' || node.props.action === 'run')
                     playback.elapsed = (playback.elapsed + delta * speed) % (Math.PI * 1000);
-                if (
-                    playback.animationName === 'swing' &&
-                    playback.animationElapsed < CHARACTER_SWING_DURATION
-                )
-                    playback.animationElapsed = Math.min(
-                        CHARACTER_SWING_DURATION,
-                        playback.animationElapsed + delta * speed,
-                    );
+                advanceCharacterSwing(playback, duration, delta, speed);
             }
             if (delta > 0) setCharacterVersion((version) => version + 1);
             handle = requestAnimationFrame(tick);
@@ -1340,10 +1333,16 @@ function CanvasImpl({
             const animation = characterAnimations.get(node.key);
             const action = typeof node.props.action === 'string' ? node.props.action : 'idle';
             const request = node.props.animation as CharacterAnimation | undefined;
+            const duration = characterAnimationDuration(
+                node.props.weapons as CharacterWeapons | undefined,
+                request,
+            );
             const sameAnimation =
-                animation?.animationName === request?.name &&
+                animation?.animationAction === request?.action &&
                 animation?.animationHand === (request ? (request.hand ?? 'right') : undefined) &&
-                animation?.animationTrigger === request?.trigger;
+                (animation?.animationTrigger === request?.trigger ||
+                    (animation !== undefined &&
+                        canBufferCharacterSwing(animation, request, duration)));
             return {
                 ...node,
                 props: {

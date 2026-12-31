@@ -574,12 +574,16 @@ function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
             const weapons = props.weapons as CharacterWeapons | undefined;
             const animation = props.animation as CharacterAnimation | undefined;
             const animationTime = number(props._characterAnimationTime, 0);
-            const action = props.action;
+            const action =
+                props.action === 'walk' ||
+                props.action === 'run' ||
+                props.action === 'jump' ||
+                props.action === 'fall'
+                    ? props.action
+                    : 'idle';
             const direction = props.direction;
             const pose = characterPose(
-                action === 'walk' || action === 'run' || action === 'jump' || action === 'fall'
-                    ? action
-                    : 'idle',
+                action,
                 number(props._characterTime, 0),
                 direction === 'backward' ? 'backward' : 'forward',
             );
@@ -595,6 +599,8 @@ function paintLocalBounds(node: SceneNode): LocalPaintBounds | null {
                 animation,
                 animationTime,
                 { width: number(props.width, 0), height: number(props.height, 0) },
+                props.combat === true,
+                action,
             )) {
                 let transform = facingTransform;
                 for (const step of layer.transforms) transform = multiplyTransform(transform, step);

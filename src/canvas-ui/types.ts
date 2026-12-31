@@ -14,6 +14,7 @@ import type {
     CheckboxProps,
     CircleProps,
     CharacterProps,
+    WeaponProps,
     CollapseItemProps,
     CollapseProps,
     CounterProps,
@@ -25,7 +26,6 @@ import type {
     GridItemProps,
     GridProps,
     ScrollViewProps,
-    ScrollbarProps,
     StackProps,
     FlexProps,
     GroupProps,
@@ -67,6 +67,7 @@ export type ComponentKind =
     | 'rect'
     | 'circle'
     | 'character'
+    | 'weapon'
     | 'text'
     | 'input'
     | 'glassInput'
@@ -184,6 +185,7 @@ export type {
     CircleProps,
     CharacterAnimation,
     CharacterAction,
+    CharacterCombatStyle,
     CharacterDirection,
     CharacterFacing,
     CharacterHand,
@@ -193,6 +195,7 @@ export type {
     CharacterProps,
     CharacterWeapon,
     CharacterWeapons,
+    WeaponProps,
     CollapseItemProps,
     CollapseProps,
     ComponentSize,
@@ -266,6 +269,7 @@ export interface CanvasComponentProps {
     rect: RectProps;
     circle: CircleProps;
     character: CharacterProps;
+    weapon: WeaponProps;
     text: TextProps;
     input: InputProps;
     glassInput: GlassInputProps;

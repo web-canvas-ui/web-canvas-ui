@@ -9,6 +9,7 @@ import {
 
 const PAINT_ONLY_PROPS = new Set([
     '_characterTime',
+    '_characterAnimationTime',
     'color',
     'backgroundColor',
     'text',

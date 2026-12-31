@@ -8,6 +8,7 @@ false %} {% if page.url contains api_path %}{% assign is_api = true %}{% endif %
 {% assign open_component_menu = false %} {% if is_api and page_name != 'index' and page_name !=
 'common' and page_name != 'canvas' %} {% assign open_component_menu = true %} {% endif %} {% assign
 is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true %}{% endif %}
+{% assign is_animation = false %}{% if is_api %}{% for group in site.data.components %}{% if group.animation %}{% for item in group.items %}{% if item.page == page_name %}{% assign is_animation = true %}{% endif %}{% endfor %}{% endif %}{% endfor %}{% endif %}
 {% assign gallery_url = prefix | append: '/components.html' %}
 <!doctype html>
 <html lang="{{ lang }}">
@@ -201,12 +202,12 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                     >
                     <details
                         class="component-menu"
-                        {% if open_component_menu and is_glass == false %}open{% endif %}
+                        {% if open_component_menu and is_glass == false and is_animation == false %}open{% endif %}
                     >
                         <summary>
                             {% if lang == 'zh-CN' %}普通组件{% else %}Standard components{% endif %}
                         </summary>
-                        {% for group in site.data.components %} {% unless group.glass %}
+                        {% for group in site.data.components %} {% unless group.glass or group.animation %}
                         <details
                             class="component-group-menu"
                             {% for item in group.items %}{% if item.page == page_name %}open{% endif %}{% endfor %}
@@ -227,6 +228,23 @@ is_glass = false %}{% if page_name contains 'glass-' %}{% assign is_glass = true
                             </div>
                         </details>
                         {% endunless %} {% endfor %}
+                    </details>
+                    <details class="component-menu" {% if is_animation %}open{% endif %}>
+                        <summary>
+                            {% if lang == 'zh-CN' %}动画组件{% else %}Animation components{% endif %}
+                        </summary>
+                        {% for group in site.data.components %}{% if group.animation %}
+                        <div class="component-group">
+                            {% for item in group.items %} {% assign component_url = api_path |
+                            append: item.page | append: '.html' %}
+                            <a
+                                href="{{ component_url | relative_url }}"
+                                class="{% if is_api and item.page == page_name %}active{% endif %}"
+                                >{{ item.name }}</a
+                            >
+                            {% endfor %}
+                        </div>
+                        {% endif %}{% endfor %}
                     </details>
                     <details class="component-menu" {% if is_glass %}open{% endif %}>
                         <summary>

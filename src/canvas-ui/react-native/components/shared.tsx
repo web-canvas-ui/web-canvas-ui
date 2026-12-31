@@ -6,6 +6,7 @@ import {
     visibleGridChildren,
 } from '../../engine/vnodes';
 import type { VirtualGridLayout } from '../../engine/vnodes';
+import { mergeCharacterWeapons, resolveCharacterWeaponChildren } from '../../components/Character';
 import { layoutStacks, validateStackProps } from '../../engine/stack';
 import { SceneNode } from '../../scene';
 import { number } from '../../components/draw-utils';
@@ -105,6 +106,7 @@ function isCanvasKind(value: unknown): value is NativeCanvasKind {
             'rect',
             'circle',
             'character',
+            'weapon',
             'text',
             'button',
             'glassButton',
@@ -380,6 +382,7 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
                 'flex',
                 'grid',
                 'gridItem',
+                'character',
                 'scrollView',
                 'tabs',
                 'tabItem',
@@ -399,6 +402,26 @@ export function compileChildren(children: React.ReactNode): NativeCanvasNode[] {
         }
         const key = child.key ?? `${kind}-${path}`;
         const nodeIdentity = [...identity, kind, child.key];
+        if (kind === 'character') {
+            const childWeapons = resolveCharacterWeaponChildren(
+                compileChild(
+                    childrenProp as React.ReactNode,
+                    `${path}.${String(key)}.weapon`,
+                    0,
+                    0,
+                    hidden,
+                    nodeIdentity,
+                    undefined,
+                    true,
+                ).map((node) => ({
+                    type: node.type,
+                    props: node.props,
+                    children: node.children,
+                })),
+            );
+            const mergedWeapons = mergeCharacterWeapons(props.weapons, childWeapons);
+            if (mergedWeapons !== props.weapons) props.weapons = mergedWeapons;
+        }
         const stateKey = JSON.stringify(nodeIdentity);
         const renderKey = stateKey;
         const childOffsetX = offsetX + localX;

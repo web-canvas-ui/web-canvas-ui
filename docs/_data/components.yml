@@ -11,6 +11,7 @@
       - { name: Table, page: table }
 - en: Animation
   zh: 动画组件
+  animation: true
   sidebar_only: true
   items:
       - { name: Character, page: character }

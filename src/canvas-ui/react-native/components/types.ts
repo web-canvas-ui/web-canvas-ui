@@ -14,9 +14,11 @@ import type { TextProps as SharedTextProps } from '../../components/Text';
 import type { RectProps as SharedRectProps } from '../../components/Rect';
 import type { CircleProps as SharedCircleProps } from '../../components/Circle';
 import type { CharacterProps as SharedCharacterProps } from '../../components/Character';
+import type { WeaponProps as SharedWeaponProps } from '../../components/Character';
 export type {
     CharacterAnimation,
     CharacterAction,
+    CharacterCombatStyle,
     CharacterDirection,
     CharacterFacing,
     CharacterHand,
@@ -100,6 +102,7 @@ export type SwitchProps = SharedSwitchProps;
 
 export type CircleProps = SharedCircleProps;
 export type CharacterProps = SharedCharacterProps;
+export type WeaponProps = SharedWeaponProps;
 
 export type SliderProps = SharedSliderProps;
 

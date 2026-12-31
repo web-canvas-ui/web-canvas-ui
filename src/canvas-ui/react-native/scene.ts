@@ -38,6 +38,8 @@ import { tabIconStart } from '../components/Tabs/logic';
 import {
     characterLayers,
     characterPose,
+    mergeCharacterWeapons,
+    resolveCharacterWeaponChildren,
     validateCharacter,
     type CharacterProps,
 } from '../components/Character';
@@ -48,6 +50,7 @@ export type NativeCanvasKind =
     | 'rect'
     | 'circle'
     | 'character'
+    | 'weapon'
     | 'text'
     | 'button'
     | 'glassButton'
@@ -1306,6 +1309,9 @@ export function createNativeCanvasFrame(
             node.transformedGroup
         )
             return;
+        if (node.type === 'weapon') {
+            throw new Error('<Weapon> must be used inside <Character>.');
+        }
         if (node.type === 'datePicker') {
             validateDateBounds(props.minDate, props.maxDate);
             datePickers.push({
@@ -1416,8 +1422,12 @@ export function createNativeCanvasFrame(
         }
         if (node.hidden === true || props.visible === false) return;
         if (node.type === 'character') {
-            validateCharacter(props);
-            const character = props as unknown as CharacterProps & {
+            const childWeapons = resolveCharacterWeaponChildren(node.children ?? []);
+            const mergedWeapons = mergeCharacterWeapons(props.weapons, childWeapons);
+            const characterProps =
+                mergedWeapons === props.weapons ? props : { ...props, weapons: mergedWeapons };
+            validateCharacter(characterProps);
+            const character = characterProps as unknown as CharacterProps & {
                 _characterTime?: number;
                 _characterAnimationTime?: number;
             };
@@ -1438,6 +1448,8 @@ export function createNativeCanvasFrame(
                 character.animation,
                 character._characterAnimationTime,
                 character,
+                character.combat,
+                character.action,
             ).forEach(({ part, transforms }, index) => {
                 let transform = root;
                 for (const step of transforms) transform = multiplyTransform(transform, step);

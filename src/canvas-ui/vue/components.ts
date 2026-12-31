@@ -12,6 +12,7 @@ import type {
     GlassInputProps,
     CircleProps,
     CharacterProps,
+    WeaponProps,
     ComponentKind,
     DropdownProps,
     DatePickerProps,
@@ -92,6 +93,7 @@ export const GridItem = createComponent<Omit<GridItemProps, 'children'>>('gridIt
 export const Rect = createComponent<RectProps>('rect');
 export const Circle = createComponent<CircleProps>('circle');
 export const Character = createComponent<CharacterProps>('character');
+export const Weapon = createComponent<WeaponProps>('weapon');
 export const Icon = createComponent<IconProps>('icon');
 export const Menu = createComponent<MenuProps>('menu');
 export const Text = createComponent<TextProps>('text');

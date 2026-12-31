@@ -115,6 +115,8 @@ export function nullishPropProblem(
             return required(type, props, ['source', 'width', 'height']);
         case 'character':
             return required(type, props, ['parts', 'width', 'height']);
+        case 'weapon':
+            return required(type, props, ['hand', 'src', 'width', 'height']);
         case 'customDraw':
             return required(
                 type,

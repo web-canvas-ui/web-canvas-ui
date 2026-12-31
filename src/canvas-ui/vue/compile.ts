@@ -284,6 +284,7 @@ function compileNode(child: VueVNode, kind: ComponentKind, path: string): VNode[
         kind === 'stack' ||
         kind === 'flex' ||
         kind === 'gridItem' ||
+        kind === 'character' ||
         kind === 'dialog' ||
         kind === 'tooltip' ||
         kind === 'popover' ||

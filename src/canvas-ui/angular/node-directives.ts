@@ -40,6 +40,10 @@ const PROP_KEYS = [
     'x',
     'parts',
     'action',
+    'combat',
+    'animation',
+    'hand',
+    'weapons',
     'facing',
     'speed',
     'y',
@@ -247,6 +251,10 @@ export abstract class CanvasNodeDirective {
     @AngularInput() x?: CanvasNodePropValue<'x'>;
     @AngularInput() parts?: CanvasNodePropValue<'parts'>;
     @AngularInput() action?: CanvasNodePropValue<'action'>;
+    @AngularInput() combat?: CanvasNodePropValue<'combat'>;
+    @AngularInput() animation?: CanvasNodePropValue<'animation'>;
+    @AngularInput() hand?: CanvasNodePropValue<'hand'>;
+    @AngularInput() weapons?: CanvasNodePropValue<'weapons'>;
     @AngularInput() facing?: CanvasNodePropValue<'facing'>;
     @AngularInput() speed?: CanvasNodePropValue<'speed'>;
     @AngularInput() y?: CanvasNodePropValue<'y'>;
@@ -846,6 +854,14 @@ export class Image extends CanvasNodeDirective {
 @Directive({ selector: 'canvas-character', standalone: true })
 export class Character extends CanvasNodeDirective {
     readonly kind = 'character';
+    constructor(elementRef: ElementRef<HTMLElement>) {
+        super(elementRef);
+    }
+}
+
+@Directive({ selector: 'canvas-weapon', standalone: true })
+export class Weapon extends CanvasNodeDirective {
+    readonly kind = 'weapon';
     constructor(elementRef: ElementRef<HTMLElement>) {
         super(elementRef);
     }

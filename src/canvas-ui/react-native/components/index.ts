@@ -6,6 +6,7 @@ export { Input } from './Input';
 export { Switch } from './Switch';
 export { Circle } from './Circle';
 export { Character } from './Character';
+export { Weapon } from './Weapon';
 export { Slider } from './Slider';
 export { Textarea } from './Textarea';
 export { InputNumber } from './InputNumber';
@@ -66,6 +67,7 @@ export type {
     CharacterProps,
     CharacterWeapon,
     CharacterWeapons,
+    WeaponProps,
     SliderProps,
     TextareaProps,
     InputNumberProps,

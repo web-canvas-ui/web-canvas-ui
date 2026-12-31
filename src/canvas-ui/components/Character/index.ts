@@ -1,15 +1,20 @@
 export {
     CHARACTER_SWING_DURATION,
     Character,
+    Weapon,
     characterPose,
     characterLayers,
     characterSources,
+    characterAnimationDuration,
     drawCharacter,
+    mergeCharacterWeapons,
+    resolveCharacterWeaponChildren,
     validateCharacter,
 } from './character';
 export type {
     CharacterAnimation,
     CharacterAction,
+    CharacterCombatStyle,
     CharacterDirection,
     CharacterFacing,
     CharacterHand,
@@ -19,4 +24,5 @@ export type {
     CharacterProps,
     CharacterWeapon,
     CharacterWeapons,
+    WeaponProps,
 } from './character';

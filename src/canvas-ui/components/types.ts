@@ -15,6 +15,7 @@ export type { CircleProps } from './Circle';
 export type {
     CharacterAnimation,
     CharacterAction,
+    CharacterCombatStyle,
     CharacterDirection,
     CharacterFacing,
     CharacterHand,
@@ -24,6 +25,7 @@ export type {
     CharacterProps,
     CharacterWeapon,
     CharacterWeapons,
+    WeaponProps,
 } from './Character';
 export type { CollapseItemProps, CollapseProps } from './Collapse';
 export type {

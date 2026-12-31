@@ -3,6 +3,7 @@ import { Comment, Fragment, Text as VueText, createVNode, h } from 'vue';
 import { describe, expect, it } from 'vitest';
 import {
     Button,
+    Character,
     Grid,
     GridItem,
     Group,
@@ -10,19 +11,36 @@ import {
     Image,
     Rect,
     Text,
+    Weapon,
     compileChildren,
 } from '../react/components';
 import { reuseVirtualGrids } from '../engine/vnodes';
 import { compileVueChildren } from '../vue/compile';
 import {
     Button as VueButton,
+    Character as VueCharacter,
     Group as VueGroup,
     Icon as VueIcon,
     Image as VueImage,
     Rect as VueRect,
     Text as VueTextComponent,
+    Weapon as VueWeapon,
 } from '../vue/components';
 import { buildTree, createRootScope, registerNode } from '../svelte/registry';
+
+const characterPart = { src: 'part.png', width: 10, height: 20 };
+const characterParts = {
+    head: characterPart,
+    body: characterPart,
+    backUpperArm: characterPart,
+    backLowerArm: characterPart,
+    frontUpperArm: characterPart,
+    frontLowerArm: characterPart,
+    backUpperLeg: characterPart,
+    backLowerLeg: characterPart,
+    frontUpperLeg: characterPart,
+    frontLowerLeg: characterPart,
+};
 
 describe('leaf click callback forwarding', () => {
     it('preserves click callbacks in React and Vue compiled nodes', () => {
@@ -166,6 +184,27 @@ describe('React leaf children', () => {
             ),
         ).toThrow('accepts only text children');
     });
+
+    it('allows Weapon children on Character', () => {
+        const [node] = compileChildren(
+            React.createElement(
+                Character,
+                { parts: characterParts, width: 80, height: 120 },
+                React.createElement(Weapon, {
+                    hand: 'right',
+                    src: 'sword.png',
+                    width: 20,
+                    height: 60,
+                }),
+            ),
+        );
+        expect(node.children).toMatchObject([
+            {
+                type: 'weapon',
+                props: { hand: 'right', src: 'sword.png', width: 20, height: 60 },
+            },
+        ]);
+    });
 });
 
 describe('Vue leaf children', () => {
@@ -208,5 +247,31 @@ describe('Vue leaf children', () => {
         expect(() => compileVueChildren(h(VueButton, { text: 'click' }, () => h(VueRect)))).toThrow(
             'accepts only text children',
         );
+    });
+
+    it('allows Weapon slots on Character', () => {
+        const [node] = compileVueChildren(
+            h(VueCharacter, { parts: characterParts, width: 80, height: 120 }, () =>
+                h(VueWeapon, {
+                    hand: 'left',
+                    src: 'shield.png',
+                    width: 30,
+                    height: 30,
+                    type: 'shield',
+                }),
+            ),
+        );
+        expect(node.children).toMatchObject([
+            {
+                type: 'weapon',
+                props: {
+                    hand: 'left',
+                    src: 'shield.png',
+                    width: 30,
+                    height: 30,
+                    type: 'shield',
+                },
+            },
+        ]);
     });
 });
